@@ -38,6 +38,8 @@ object Scheduler {
     private const val TAG = "AutoFlowScheduler"
     const val MIN_PERIODIC_MS = 15 * 60_000L
     private const val KEY_FLOW = "flowId"
+    /** A delayed one-shot (cron without exact alarms): it only hands over to [handOff] when its time comes. */
+    private const val KEY_DELAYED = "delayed"
     /** Per flow, the time (epoch ms) of the occurrence a one-shot alarm or one-shot work is currently set for. */
     private const val PREFS = "autoflow.schedule"
 
@@ -47,7 +49,8 @@ object Scheduler {
 
     private fun workName(id: String) = "schedule-$id"
 
-    fun reconcile(context: Context, previous: Collection<Flow>, next: Collection<Flow>) {
+    /** [restoring]: [next] was read back from storage at process start ([previous] is empty), so nothing changed. */
+    fun reconcile(context: Context, previous: Collection<Flow>, next: Collection<Flow>, restoring: Boolean = false) {
         val nextById = next.associateBy { it.id }
         for (p in previous) {
             val n = nextById[p.id]
@@ -57,7 +60,7 @@ object Scheduler {
         for (n in next) {
             if (n.trigger !is Trigger.Schedule) continue
             // Unchanged schedules keep their pending work (KEEP); changed ones were cancelled above.
-            scheduleNext(context, n, replace = prevById[n.id]?.trigger != n.trigger)
+            scheduleNext(context, n, replace = !restoring && prevById[n.id]?.trigger != n.trigger)
         }
     }
 
@@ -104,7 +107,11 @@ object Scheduler {
                 wm.enqueueUniquePeriodicWork(workName(flow.id), if (replace) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP, req)
             }
             everyMs != null && exact -> {
-                val at = maxOf(start, now + everyMs)
+                // Unchanged (a sync after an unrelated edit, a process start, a reboot): keep the pending occurrence.
+                // Counting from now again would push the alarm back on every sync, so it might never fire. Setting
+                // the same time again is harmless and restores the alarm after a reboot.
+                val noted = prefs(context).getLong(flow.id, 0L)
+                val at = if (!replace && noted > now) noted else maxOf(start, now + everyMs)
                 noteNext(context, flow.id, at)
                 setAlarm(context, flow.id, at)
             }
@@ -115,7 +122,7 @@ object Scheduler {
     private fun oneShot(context: Context, flowId: String, delayMs: Long) {
         val req = OneTimeWorkRequestBuilder<ScheduleWorker>()
             .setInitialDelay(maxOf(0, delayMs), TimeUnit.MILLISECONDS)
-            .setInputData(workDataOf(KEY_FLOW to flowId, "oneShot" to true))
+            .setInputData(workDataOf(KEY_FLOW to flowId, "oneShot" to true, KEY_DELAYED to true))
             .addTag("autoflow-schedule")
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(workName(flowId), ExistingWorkPolicy.REPLACE, req)
@@ -171,6 +178,10 @@ object Scheduler {
                 if (inputData.getBoolean("oneShot", false)) ensureNextScheduled(applicationContext, id)
                 return Result.success()
             }
+            if (inputData.getBoolean(KEY_DELAYED, false)) {
+                handOff(applicationContext, id)
+                return Result.success()
+            }
             fireScheduled(applicationContext, id, rescheduleAfter = inputData.getBoolean("oneShot", false))
             return Result.success()
         }
@@ -190,17 +201,26 @@ object Scheduler {
         )
     }
 
+    /**
+     * Starts the occurrence that is due now in its own unique work (`schedule-<id>-now`). The worker that runs the flow
+     * reschedules the following occurrence under `schedule-<id>`; were it itself that work, the REPLACE would cancel
+     * it at once and it could no longer keep the process alive while the run lasts.
+     * Expedited: ordinary work is deferred in Doze, which would undo setExactAndAllowWhileIdle. No initial delay and
+     * no constraints (expedited work allows neither); out of quota it runs as ordinary work.
+     */
+    private fun handOff(context: Context, flowId: String) {
+        val req = OneTimeWorkRequestBuilder<ScheduleWorker>()
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            .setInputData(workDataOf(KEY_FLOW to flowId, "oneShot" to true))
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork("${workName(flowId)}-now", ExistingWorkPolicy.REPLACE, req)
+    }
+
     class AlarmReceiver : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val id = intent.getStringExtra(KEY_FLOW) ?: return
             // Hand over to a one-shot worker at once (a receiver only gets ~10 s; the run may last minutes).
-            // Expedited: ordinary work is deferred in Doze, which would undo setExactAndAllowWhileIdle. No initial
-            // delay and no constraints (expedited work allows neither); out of quota it runs as ordinary work.
-            val req = OneTimeWorkRequestBuilder<ScheduleWorker>()
-                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-                .setInputData(workDataOf(KEY_FLOW to id, "oneShot" to true))
-                .build()
-            WorkManager.getInstance(context).enqueueUniqueWork("${workName(id)}-now", ExistingWorkPolicy.REPLACE, req)
+            handOff(context, id)
         }
     }
 }

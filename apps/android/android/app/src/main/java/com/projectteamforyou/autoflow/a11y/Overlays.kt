@@ -148,7 +148,9 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
 
     /** Center of the Halt button in screen px (for cancelling gestures), or null when hidden. */
     fun haltCenter(): Pair<Float, Float>? {
-        val v = halt ?: return null
+        // Also null while [withHaltClear] has it hidden for a gesture next to it: the 1 ms cancelling touch would then
+        // land on the app below, right where that gesture is (a long press cut short would end as a tap there).
+        val v = halt?.takeIf { it.visibility == View.VISIBLE } ?: return null
         val loc = IntArray(2)
         v.getLocationOnScreen(loc)
         return (loc[0] + v.width / 2f) to (loc[1] + v.height / 2f)

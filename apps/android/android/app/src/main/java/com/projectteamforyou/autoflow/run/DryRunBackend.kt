@@ -29,10 +29,23 @@ class DryRunBackend(private val context: Context) : Backend {
             "read" -> Value.Str(files[action.path] ?: "")
             "exists" -> Value.of(files.containsKey(action.path))
             "delete" -> { files.remove(action.path); null }
+            "copy", "move" -> {
+                val dest = action.dest
+                val content = files[action.path]
+                if (!dest.isNullOrEmpty() && content != null) {
+                    files[dest] = content
+                    if (action.op == "move" && dest != action.path) files.remove(action.path)
+                }
+                null
+            }
             else -> null
         }
         is InputAction.Ocr -> Value.Str("")
         is InputAction.FindImage -> Value.Null
+        // A black screen, like SandboxBackend without a world: pixel and scene conditions evaluate instead of failing
+        // the dry run as "this device cannot read screen pixels".
+        is InputAction.Pixel -> Value.Str("#000000")
+        is InputAction.SceneHash -> Value.Str("0000000000000000")
         else -> null
     }
 
