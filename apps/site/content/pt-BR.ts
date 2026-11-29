@@ -489,7 +489,7 @@ export const ptBR: Content = {
     lead: "A página que você procura não existe ou mudou de lugar.",
     back: "Voltar ao início",
   },
-  legalUi: { contents: "Sumário", effective: "Vigência: 20 de outubro de 2026", updated: "Última atualização: 20 de outubro de 2026", other: "Leia também" },
+  legalUi: { contents: "Sumário", effective: "Vigência: 20 de outubro de 2026", updated: "Última atualização: 29 de novembro de 2026", other: "Leia também" },
   templates: {
     "auto-clicker": { n: "Auto clicker clássico", d: "Clica com o botão esquerdo no centro da tela 100 vezes, quatro por segundo. Ctrl+Alt+Esc para." },
     "multi-point": { n: "Ciclo de cliques em três pontos", d: "Clica em três posições em ordem e repete até você parar." },

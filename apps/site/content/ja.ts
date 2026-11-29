@@ -489,7 +489,7 @@ export const ja: Content = {
     lead: "お探しのページは存在しないか、移動しました。",
     back: "ホームに戻る",
   },
-  legalUi: { contents: "目次", effective: "施行日：2026 年 10 月 20 日", updated: "最終更新：2026 年 10 月 20 日", other: "あわせて読む" },
+  legalUi: { contents: "目次", effective: "施行日：2026 年 10 月 20 日", updated: "最終更新：2026 年 11 月 29 日", other: "あわせて読む" },
   templates: {
     "auto-clicker": { n: "定番オートクリッカー", d: "画面中央を 1 秒に 4 回、合計 100 回左クリック。Ctrl+Alt+Esc で停止します。" },
     "multi-point": { n: "3 点クリックサイクル", d: "3 か所を順番にクリックし、止めるまで繰り返します。" },

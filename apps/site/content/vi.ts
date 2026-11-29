@@ -489,7 +489,7 @@ export const vi: Content = {
     lead: "Trang bạn tìm không tồn tại hoặc đã được chuyển đi.",
     back: "Về trang chủ",
   },
-  legalUi: { contents: "Mục lục", effective: "Ngày hiệu lực: 20 tháng 10 năm 2026", updated: "Cập nhật lần cuối: 20 tháng 10 năm 2026", other: "Xem thêm" },
+  legalUi: { contents: "Mục lục", effective: "Ngày hiệu lực: 20 tháng 10 năm 2026", updated: "Cập nhật lần cuối: 29 tháng 11 năm 2026", other: "Xem thêm" },
   templates: {
     "auto-clicker": { n: "Auto click cơ bản", d: "Nhấp chuột trái vào giữa màn hình 100 lần, bốn lần mỗi giây. Ctrl+Alt+Esc để dừng." },
     "multi-point": { n: "Chu kỳ nhấp ba điểm", d: "Nhấp lần lượt ba vị trí rồi lặp lại cho đến khi bạn dừng." },

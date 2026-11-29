@@ -73,7 +73,7 @@ export const privacy: Privacy = {
     processors: sec(
       "13. 受託處理者",
       "我們委託少數服務供應商代為處理資料，並以契約要求其負擔保密與安全義務：",
-      ["**Cloudflare, Inc.**——網站與網頁版的代管、內容傳遞與攻擊防護；", "**Railway Corporation**——AutoFlow API 與資料庫（帳號資料、加密同步資料、Atlas）的代管；", "下載透過 **GitHub**（Windows）與 **Google Play**（Android）提供，這些服務依各自的隱私權政策處理你的資料。", "**PortOne**（Korea PortOne Inc.）與 **NHN KCP Corp.** — Business 方案的韓元信用卡付款；**PayPal** — 其他幣別的付款。它們接收你在其付款頁面輸入的付款資訊；我們只接收付款結果（金額、狀態、付款 ID 與你的帳號電子郵件），從不接收你的卡號。"],
+      ["**Cloudflare, Inc.**——網站與網頁版的代管、內容傳遞與攻擊防護；", "**Railway Corporation**——AutoFlow API 與資料庫（帳號資料、加密同步資料、Atlas）的代管；", "**Resend, Inc.**——帳號郵件（電子郵件驗證、密碼重設、安全通知）的寄送，接收你的電子郵件地址與這些郵件的內容；", "下載透過 **GitHub**（Windows）與 **Google Play**（Android）提供，這些服務依各自的隱私權政策處理你的資料。", "**PortOne**（Korea PortOne Inc.）與 **NHN KCP Corp.** — Business 方案的韓元信用卡付款；**PayPal** — 其他幣別的付款。它們接收你在其付款頁面輸入的付款資訊；我們只接收付款結果（金額、狀態、付款 ID 與你的帳號電子郵件），從不接收你的卡號。"],
     ),
     transfers: sec(
       "14. 跨境傳輸",

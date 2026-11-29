@@ -73,7 +73,7 @@ export const privacy: Privacy = {
     processors: sec(
       "13. 처리 위탁",
       "저희는 계약상 비밀 유지와 보안 의무를 지는 소수의 업체에 다음과 같이 처리를 위탁합니다:",
-      ["**Cloudflare, Inc.** — 웹사이트와 웹 앱 호스팅, 콘텐츠 전송, 공격 방어", "**Railway Corporation** — AutoFlow API와 데이터베이스(계정 정보, 암호화된 동기화 데이터, Atlas) 호스팅", "다운로드는 **GitHub**(Windows)와 **Google Play**(Android)를 통해 제공되며, 해당 서비스는 각자의 개인정보처리방침에 따라 정보를 처리합니다.", "**PortOne**(코리아포트원)과 **NHN KCP** — Business 플랜의 원화 카드 결제, **PayPal** — 그 밖의 통화 결제. 이들 업체는 결제 화면에서 이용자가 입력한 결제 정보를 받으며, 회사는 결제 결과(금액, 상태, 결제 ID, 계정 이메일)만 받고 카드 번호는 받지 않습니다."],
+      ["**Cloudflare, Inc.** — 웹사이트와 웹 앱 호스팅, 콘텐츠 전송, 공격 방어", "**Railway Corporation** — AutoFlow API와 데이터베이스(계정 정보, 암호화된 동기화 데이터, Atlas) 호스팅", "**Resend, Inc.** — 계정 메일(이메일 인증, 비밀번호 재설정, 보안 알림) 발송. 이메일 주소와 해당 메일의 내용을 받습니다.", "다운로드는 **GitHub**(Windows)와 **Google Play**(Android)를 통해 제공되며, 해당 서비스는 각자의 개인정보처리방침에 따라 정보를 처리합니다.", "**PortOne**(코리아포트원)과 **NHN KCP** — Business 플랜의 원화 카드 결제, **PayPal** — 그 밖의 통화 결제. 이들 업체는 결제 화면에서 이용자가 입력한 결제 정보를 받으며, 회사는 결제 결과(금액, 상태, 결제 ID, 계정 이메일)만 받고 카드 번호는 받지 않습니다."],
     ),
     transfers: sec(
       "14. 개인정보의 국외 이전",

@@ -73,7 +73,7 @@ export const privacy: Privacy = {
     processors: sec(
       "13. 委托处理方",
       "我们委托少数服务商代表我们处理数据，并通过合同约定其保密和安全义务：",
-      ["**Cloudflare, Inc.**——网站和网页版的托管、内容分发和攻击防护；", "**Railway Corporation**——AutoFlow API 和数据库（账号数据、加密同步数据、Atlas）的托管；", "下载通过 **GitHub**（Windows）和 **Google Play**（Android）提供，这些服务依据其各自的隐私政策处理你的数据。", "**PortOne**（Korea PortOne Inc.）和 **NHN KCP Corp.** — Business 方案的韩元银行卡支付；**PayPal** — 其他币种的支付。它们接收你在其支付页面输入的支付信息；我们只接收支付结果（金额、状态、支付 ID 和你的账号邮箱），从不接收你的卡号。"],
+      ["**Cloudflare, Inc.**——网站和网页版的托管、内容分发和攻击防护；", "**Railway Corporation**——AutoFlow API 和数据库（账号数据、加密同步数据、Atlas）的托管；", "**Resend, Inc.**——账号邮件（邮箱验证、密码重置、安全通知）的发送，接收你的邮箱地址和这些邮件的内容；", "下载通过 **GitHub**（Windows）和 **Google Play**（Android）提供，这些服务依据其各自的隐私政策处理你的数据。", "**PortOne**（Korea PortOne Inc.）和 **NHN KCP Corp.** — Business 方案的韩元银行卡支付；**PayPal** — 其他币种的支付。它们接收你在其支付页面输入的支付信息；我们只接收支付结果（金额、状态、支付 ID 和你的账号邮箱），从不接收你的卡号。"],
     ),
     transfers: sec(
       "14. 跨境传输",

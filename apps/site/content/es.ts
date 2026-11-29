@@ -489,7 +489,7 @@ export const es: Content = {
     lead: "La página que buscabas no existe o se ha movido.",
     back: "Volver al inicio",
   },
-  legalUi: { contents: "Índice", effective: "Fecha de entrada en vigor: 20 de octubre de 2026", updated: "Última actualización: 20 de octubre de 2026", other: "Lee también" },
+  legalUi: { contents: "Índice", effective: "Fecha de entrada en vigor: 20 de octubre de 2026", updated: "Última actualización: 29 de noviembre de 2026", other: "Lee también" },
   templates: {
     "auto-clicker": { n: "Autoclicker clásico", d: "Hace clic izquierdo en el centro de la pantalla 100 veces, cuatro por segundo. Ctrl+Alt+Esc lo detiene." },
     "multi-point": { n: "Ciclo de clics en tres puntos", d: "Hace clic en tres posiciones por orden y repite hasta que lo detengas." },
