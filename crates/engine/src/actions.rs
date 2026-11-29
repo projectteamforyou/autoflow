@@ -192,7 +192,9 @@ fn check_http_url(url: &str) -> Result<(), BackendError> {
     // flow should talk to; a host name is resolved first so `{{host}}` cannot smuggle one in.
     // Loopback and private ranges stay reachable (local LLM servers, the user's own devices) and are
     // flagged by the Safety Score instead.
-    let blocked = |ip: std::net::IpAddr| match ip {
+    // An IPv4-mapped IPv6 address (`[::ffff:169.254.169.254]`, or a name whose AAAA record is one)
+    // reaches the same IPv4 host on a dual-stack socket, so it is judged by the IPv4 inside.
+    let blocked = |ip: std::net::IpAddr| match ip.to_canonical() {
         std::net::IpAddr::V4(v4) => v4.is_link_local(),
         std::net::IpAddr::V6(v6) => (v6.segments()[0] & 0xffc0) == 0xfe80 || v6.segments()[0] == 0xfd00 && v6.segments()[1] == 0x0ec2,
     };
@@ -393,5 +395,24 @@ mod tests {
         let c = RunControl::new();
         let e = http_action(&c, HttpMethod::Get, "file:///etc/passwd", &IndexMap::new(), None).expect_err("blocked");
         assert_eq!(e.category, Some(ErrorCategory::Validation));
+    }
+
+    #[test]
+    fn rejects_link_local_hosts_in_every_spelling() {
+        let c = RunControl::new();
+        for url in [
+            "http://169.254.169.254/latest/meta-data",
+            "http://2852039166/",
+            "http://[fe80::1]/",
+            "http://[fd00:ec2::254]/",
+            "http://[::ffff:169.254.169.254]/latest/meta-data",
+            "http://[::ffff:a9fe:a9fe]/",
+        ] {
+            let e = http_action(&c, HttpMethod::Get, url, &IndexMap::new(), None).expect_err(url);
+            assert_eq!(e.category, Some(ErrorCategory::Validation), "{url}: {}", e.message);
+            assert!(e.message.contains("link-local"), "{url}: {}", e.message);
+        }
+        // Loopback stays reachable (local servers); only link-local is refused before connecting.
+        assert!(check_http_url("http://[::ffff:127.0.0.1]:1/").is_ok());
     }
 }
