@@ -203,6 +203,7 @@ scripts/        release/publish-r2.mjs, play/publish.mjs, play/demo-video.mjs, w
 - **Rust/Windows**: IPv4-mapped IPv6 link-local 차단 · UIA 요소 찾기가 중지·단계 시간 제한을 따름(§9 항목 해결) · 지역 없는 이미지 찾기가 16 Mpx 초과 데스크톱에서 모니터별 검색
 - **워크플로·사이트**: 릴리스 실행은 X.Y.Z 필수(`v` 접두사 허용, "vdev" 릴리스 방지), 입력은 env로 전달 · site 빌드 `VITE_API_URL` · 개인정보처리방침에 Resend 추가(12개 언어, 최종 수정 2026-11-29)
 - **남긴 것(결정/후속)**: ① 호출된 흐름 안의 `onError: goto`가 호출자 최상위를 찾고, `break`가 호출자 반복을 빠져나감(세 엔진 동일 — 바꾸려면 세 엔진 함께) ② 공유 링크로 가져온 흐름의 트리거가 바로 켜짐(검토 화면에 "무인 실행" 표시) ③ Android `BootReceiver`가 자동 시작 꺼짐이어도 예약 재설정 ④ DNS 재바인딩(검사 후 재해석) ⑤ UIA 알 수 없는 role 무시 ⑥ 서명 사용자 공유 만료·개수 제한 없음 ⑦ PayPal 재시도 Request-Id·401 토큰 캐시 ⑧ 사용된/만료 메일 토큰 정리 없음
+- **1.2.3 릴리스(2026-11-30)**: PR #53 병합(main 4a138be) · Android `committed 16285770228591916195`(versionCode 25, 00:41:08 UTC, production 심사 대기 — 앱 모듈 변경은 이 빌드에서 처음 컴파일, 통과) · Windows run 46328745793(회사 PC `FELIXLEE-see`, 서명·검증 통과) · R2 `--from-public` 미러, `latest.json` 1.2.3·고정 주소 5개 실제 다운로드 SHA-256 일치 · 사이트 changelog 1.2.3, 개인정보처리방침 Resend 반영
 - 검증: core 156, web 144(+i18n 1553, smoke 22), API 124, site 722쪽 verify-seo, engine 94 + clippy(Linux·windows-msvc), Kotlin engine 65. Android 앱 모듈은 `android.yml`로 컴파일 확인
 
 ## 8. 러너 메모
