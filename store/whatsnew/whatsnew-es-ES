@@ -1,4 +1,4 @@
-AutoFlow 1.2.2
-• Los flujos programados, por evento o atajo con pasos de riesgo (envío de datos, escritura de archivos) necesitan tu aprobación una vez: ejecútalo desde la app y apruébalo
-• Si editas el flujo o uno que ejecuta, se vuelve a pedir
-• Hasta entonces la ejecución automática se detiene y te avisa
+AutoFlow 1.2.3
+• Las programaciones de menos de 15 minutos ya no se retrasan al abrir o editar la app
+• «Wi-Fi conectado» ya no se activa al iniciar la app con Wi-Fi
+• La sincronización sigue aunque el servidor rechace un elemento; las variables de lista funcionan en bucles; las ejecuciones se ven desde el primer paso

@@ -117,24 +117,50 @@ pub fn find_on_screen(
     control: &RunControl,
 ) -> Result<Option<(i32, i32)>, BackendError> {
     let tpl = load_png(template)?;
-    let (x, y, w, h) = region.unwrap_or_else(|| {
-        let v = super::screen::virtual_screen();
-        (v.left, v.top, v.right - v.left, v.bottom - v.top)
-    });
+    let areas = search_areas(region);
     let deadline = Instant::now() + Duration::from_millis(timeout_ms);
     loop {
-        let shot = capture(x, y, w, h)?;
-        let img = Gray::from_bgra(shot.w, shot.h, &shot.bgra);
-        if let Some((mx, my, score)) = find_template(&img, &tpl, control)? {
-            if f64::from(score) >= confidence {
-                let cx = x + i32::try_from(mx + tpl.w / 2).unwrap_or(0);
-                let cy = y + i32::try_from(my + tpl.h / 2).unwrap_or(0);
-                return Ok(Some((cx, cy)));
+        let mut best: Option<(i32, i32, f32)> = None;
+        for &(x, y, w, h) in &areas {
+            let shot = capture(x, y, w, h)?;
+            let img = Gray::from_bgra(shot.w, shot.h, &shot.bgra);
+            if let Some((mx, my, score)) = find_template(&img, &tpl, control)? {
+                if f64::from(score) >= confidence && best.map_or(true, |b| score > b.2) {
+                    let cx = x + i32::try_from(mx + tpl.w / 2).unwrap_or(0);
+                    let cy = y + i32::try_from(my + tpl.h / 2).unwrap_or(0);
+                    best = Some((cx, cy, score));
+                }
             }
+        }
+        if let Some((cx, cy, _)) = best {
+            return Ok(Some((cx, cy)));
         }
         if Instant::now() >= deadline {
             return Ok(None);
         }
         super::input::pause(250, control)?;
+    }
+}
+
+/// Rectangles `(x, y, w, h)` a template search captures: the given region, else the whole virtual
+/// desktop — or, when the desktop is larger than one capture may be (two 4K monitors side by side
+/// are 16.6 Mpx), each monitor on its own, so a search without a region still works there.
+fn search_areas(region: Option<(i32, i32, i32, i32)>) -> Vec<(i32, i32, i32, i32)> {
+    if let Some(r) = region {
+        return vec![r];
+    }
+    let v = super::screen::virtual_screen();
+    let whole = (v.left, v.top, v.right - v.left, v.bottom - v.top);
+    if i64::from(whole.2) * i64::from(whole.3) <= MAX_CAPTURE_PIXELS {
+        return vec![whole];
+    }
+    let each: Vec<_> = super::screen::monitors()
+        .iter()
+        .map(|m| (m.rect.left, m.rect.top, m.rect.right - m.rect.left, m.rect.bottom - m.rect.top))
+        .collect();
+    if each.is_empty() {
+        vec![whole]
+    } else {
+        each
     }
 }

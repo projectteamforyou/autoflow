@@ -166,7 +166,7 @@ impl WindowsBackend {
             Some(p) => p,
             None => match t {
                 Target::Element { selector } => {
-                    let r = uia::find_element(selector)?;
+                    let r = uia::find_element(selector, control)?;
                     ((r.left + r.right) / 2, (r.top + r.bottom) / 2)
                 }
                 Target::Image(img) => {

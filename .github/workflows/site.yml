@@ -70,7 +70,8 @@ jobs:
         if: hashFiles('apps/web/package.json') != ''
         env:
           VITE_BASE: /app/
-          VITE_API_ORIGIN: ${{ env.API_ORIGIN }}
+          # The app reads VITE_API_URL (apps/web/src/lib/store.ts); it must be the origin the site CSP's connect-src allows.
+          VITE_API_URL: ${{ env.API_ORIGIN }}
         run: pnpm --filter "./apps/web" build
 
       - name: Merge web app into /app/

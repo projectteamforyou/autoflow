@@ -301,7 +301,7 @@ export function Library() {
                     </td>
                     <td><TriggerBadge flow={f} /></td>
                     <td><span className="badge">{t(`mode.${f.mode}`)}</span></td>
-                    <td><SafetyBadge flow={f} /></td>
+                    <td><SafetyBadge flow={f} library={flows} /></td>
                     <td className="small muted">{sort === "lastRun" ? (lastRun.has(f.id) ? formatRelative(lastRun.get(f.id)!) : "—") : formatRelative(Date.parse(f.updatedAt))}</td>
                     <td>
                       <div className="row end">

@@ -146,12 +146,20 @@ jobs:
       - name: App version from tag
         id: version
         shell: powershell
+        env:
+          # Through env, not an expression inside the script: a quote in the typed version cannot break the PowerShell string.
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          $ref = '${{ github.ref_name }}'
+          $ref = $env:GITHUB_REF_NAME
           $cfg = Join-Path $env:RUNNER_TEMP 'tauri.version.json'
-          $inputVersion = '${{ inputs.version }}'
+          # "1.2.3", " 1.2.3 " and "v1.2.3" all mean v1.2.3.
+          $inputVersion = "$env:INPUT_VERSION".Trim() -replace '^v', ''
           if ($inputVersion -match '^\d+\.\d+\.\d+$') { $ref = "v$inputVersion" }
-          if ((('${{ github.ref_type }}' -eq 'tag') -or $inputVersion) -and $ref -match '^v(\d+\.\d+\.\d+)$') {
+          # Same test as the release steps' if: (tag, or any version input at all).
+          $release = ($env:GITHUB_REF_TYPE -eq 'tag') -or ("$env:INPUT_VERSION" -ne '')
+          # A release run must carry X.Y.Z: otherwise the release steps below would publish a "vdev" GitHub Release.
+          if ($release -and $ref -notmatch '^v\d+\.\d+\.\d+$') { throw "version must be X.Y.Z (got input '$env:INPUT_VERSION', ref '$env:GITHUB_REF_NAME')" }
+          if ($release -and $ref -match '^v(\d+\.\d+\.\d+)$') {
             '{"version":"' + $Matches[1] + '"}' | Set-Content -Encoding ascii $cfg
             [IO.File]::AppendAllText($env:GITHUB_OUTPUT, "args=--config `"$cfg`"`n")
             [IO.File]::AppendAllText($env:GITHUB_OUTPUT, "version=$($Matches[1])`n")

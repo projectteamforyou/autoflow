@@ -1,4 +1,4 @@
-AutoFlow 1.2.2
-• Scheduled, event and hotkey flows with risky steps (sending data, writing files) now need your approval once: run the flow from the app and approve it, and later automatic runs go ahead
-• Editing such a flow, or a flow it runs, asks again
-• Until then an automatic run stops and a notification tells you
+AutoFlow 1.2.3
+• Schedules shorter than 15 minutes no longer slip later each time you open or edit the app
+• “Wi-Fi connected” no longer fires when the app starts on Wi-Fi
+• Sync carries on past one item the server refuses; list variables work in loops; runs show from the first step

@@ -61,7 +61,9 @@ object DeviceEventMonitor {
 
         val cm = context.getSystemService(ConnectivityManager::class.java)
         net = object : ConnectivityManager.NetworkCallback() {
-            private val up = HashSet<Network>()
+            // registerNetworkCallback reports every network that already matches right away: a Wi-Fi that was
+            // connected before the monitor started (the app opening, a process restart) is not a "wifiConnected".
+            private val up = HashSet<Network>().apply { cm?.let { addAll(connectedWifi(it)) } }
             override fun onAvailable(network: Network) {
                 synchronized(up) { if (up.add(network) && up.size == 1) fire(context, "wifiConnected") }
             }
@@ -96,6 +98,19 @@ object DeviceEventMonitor {
             override fun onInputDeviceChanged(deviceId: Int) = Unit
         }.also { im?.registerInputDeviceListener(it, main) }
     }
+
+    /** Wi-Fi networks connected now that match the callback's request (Wi-Fi, plus a default request's capabilities). */
+    @Suppress("DEPRECATION") // allNetworks: the only way to list current networks without a callback (API 26+)
+    private fun connectedWifi(cm: ConnectivityManager): List<Network> = runCatching {
+        cm.allNetworks.filter { n ->
+            val c = cm.getNetworkCapabilities(n) ?: return@filter false
+            c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+                c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                c.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED) &&
+                c.hasCapability(NetworkCapabilities.NET_CAPABILITY_TRUSTED) &&
+                c.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+        }
+    }.getOrDefault(emptyList())
 
     private fun externalDevice(d: InputDevice): Boolean = if (android.os.Build.VERSION.SDK_INT >= 29) d.isExternal else true
 

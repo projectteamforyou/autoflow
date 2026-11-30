@@ -66,7 +66,8 @@ object TriggerEngine {
             try {
                 val o = FlowParser.json.parseToJsonElement(f.readText()).jsonObject
                 (o["library"] as? JsonArray)?.let { rememberLibrary(it) }
-                load(context, o["flows"] as? JsonArray ?: JsonArray(emptyList()), o["emergencyStop"]?.let { hotkeyOf(it) })
+                // Restoring after a process start: pending schedules keep their next occurrence.
+                load(context, o["flows"] as? JsonArray ?: JsonArray(emptyList()), o["emergencyStop"]?.let { hotkeyOf(it) }, restoring = true)
             } catch (e: Exception) {
                 Log.w(TAG, "stored triggers unreadable: ${e.message}")
             }
@@ -132,7 +133,12 @@ object TriggerEngine {
         }
     }
 
-    private fun load(context: Context, flowsJson: JsonArray, emergency: Hotkey?): SyncResult {
+    /**
+     * [restoring]: the set read back from storage when the process starts, not a change. Schedules then count as
+     * unchanged; otherwise every cold start (the app opening, a schedule or event waking the process) would push each
+     * short-interval alarm one interval later and update every periodic schedule as if it had been edited.
+     */
+    private fun load(context: Context, flowsJson: JsonArray, emergency: Hotkey?, restoring: Boolean = false): SyncResult {
         val registered = ArrayList<String>()
         val failed = ArrayList<Pair<String, String>>()
         val next = LinkedHashMap<String, Flow>()
@@ -151,7 +157,7 @@ object TriggerEngine {
         flows = next
         RunManager.rememberFlows(next.values)
         HotkeyRouter.setEmergencyStop(emergency)
-        Scheduler.reconcile(context, previous.values, next.values)
+        Scheduler.reconcile(context, previous.values, next.values, restoring)
         DeviceEventMonitor.reconcile(context, next.values.any { it.trigger is Trigger.DeviceEvent })
         AutoFlowAccessibilityService.instance?.updateKeyFiltering()
         return SyncResult(registered.filter { flows[it]?.trigger !is Trigger.Manual }, failed)

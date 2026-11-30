@@ -4,7 +4,8 @@
 //! UIA calls can block on other processes.
 
 use super::window;
-use crate::engine::{BackendError, ErrorCategory};
+use crate::actions::run_interruptible;
+use crate::engine::{BackendError, ErrorCategory, RunControl};
 use crate::schema::{ElementSelector, WindowMatch};
 use ::windows::Win32::Foundation::RECT;
 use ::windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
@@ -113,7 +114,17 @@ fn matches(el: &IUIAutomationElement, sel: &ElementSelector, role: Option<i32>) 
 }
 
 /// Finds an element and returns its bounding rectangle (physical pixels).
-pub fn find_element(sel: &ElementSelector) -> Result<RECT, BackendError> {
+///
+/// The search runs on a helper thread raced against the run's stop signal and the step deadline
+/// (like OCR and HTTP): `FindAll` and the per-element property reads are cross-process calls that
+/// can take seconds in a large window and cannot be cancelled, so a step timeout or Stop would
+/// otherwise wait for the whole tree walk.
+pub fn find_element(sel: &ElementSelector, control: &RunControl) -> Result<RECT, BackendError> {
+    let sel = sel.clone();
+    run_interruptible(control, move || find_element_blocking(&sel))
+}
+
+fn find_element_blocking(sel: &ElementSelector) -> Result<RECT, BackendError> {
     let a = automation()?;
     let role = sel.role.as_deref().and_then(control_type_id);
     let has_window = sel.window.is_some() || sel.app.is_some();

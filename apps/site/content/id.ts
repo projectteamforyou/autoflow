@@ -489,7 +489,7 @@ export const id: Content = {
     lead: "Halaman yang Anda cari tidak ada atau sudah dipindahkan.",
     back: "Kembali ke beranda",
   },
-  legalUi: { contents: "Daftar isi", effective: "Tanggal berlaku: 20 Oktober 2026", updated: "Terakhir diperbarui: 20 Oktober 2026", other: "Baca juga" },
+  legalUi: { contents: "Daftar isi", effective: "Tanggal berlaku: 20 Oktober 2026", updated: "Terakhir diperbarui: 29 November 2026", other: "Baca juga" },
   templates: {
     "auto-clicker": { n: "Auto clicker klasik", d: "Klik kiri di tengah layar 100 kali, empat kali per detik. Ctrl+Alt+Esc untuk berhenti." },
     "multi-point": { n: "Siklus klik tiga titik", d: "Klik tiga posisi secara berurutan, lalu ulangi sampai Anda menghentikannya." },

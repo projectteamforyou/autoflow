@@ -213,10 +213,16 @@ jobs:
           path: out
       - name: Pick the signed release APK
         id: apk
+        env:
+          # Through env, not an expression inside the script, so a typed value cannot become shell code.
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
           apk=$(find out -path '*release*' -name '*.apk' ! -name '*unsigned*' | head -1)
           if [ -z "$apk" ]; then echo "::warning::no signed release APK (keystore secrets missing) - nothing attached"; exit 0; fi
-          V="${{ inputs.version }}"; [ -n "$V" ] || V="${GITHUB_REF_NAME#v}"
+          V="$(echo "$INPUT_VERSION" | tr -d '[:space:]')"; [ -n "$V" ] || V="${GITHUB_REF_NAME}"
+          V="${V#v}"
+          # "v1.2.3" typed as the input would otherwise attach the APK to a separate "vv1.2.3" release.
+          if ! [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::version must be X.Y.Z (got '$V')"; exit 1; fi
           echo "tag=v$V" >> "$GITHUB_OUTPUT"
           cp "$apk" "AutoFlow-$V-android.apk"
           aab=$(find out -path '*release*' -name '*.aab' | head -1)

@@ -489,7 +489,7 @@ export const zhTW: Content = {
     lead: "你要找的頁面不存在，或已經移動了。",
     back: "回到首頁",
   },
-  legalUi: { contents: "目錄", effective: "生效日期：2026 年 10 月 20 日", updated: "最後更新：2026 年 10 月 20 日", other: "延伸閱讀" },
+  legalUi: { contents: "目錄", effective: "生效日期：2026 年 10 月 20 日", updated: "最後更新：2026 年 11 月 29 日", other: "延伸閱讀" },
   templates: {
     "auto-clicker": { n: "經典連點器", d: "以每秒 4 次的速度左鍵點擊螢幕中央，共 100 次。按 Ctrl+Alt+Esc 停止。" },
     "multi-point": { n: "三點循環點擊", d: "依序點擊三個位置，然後循環，直到你停止。" },

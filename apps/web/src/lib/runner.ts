@@ -154,17 +154,48 @@ export async function runInCanvas(flow: Flow, opts: CanvasRunOptions = {}): Prom
   return { run, done, backend };
 }
 
+/**
+ * Events of native runs nobody has claimed yet. The executor starts the run before `run_start` answers,
+ * so its first events (and, for a short flow without a countdown, even `runEnded`) can arrive before
+ * `runNative` knows the run id; `claimEarly` replays them. Runs started by triggers are never claimed,
+ * hence the caps.
+ */
+const early = new Map<string, Extract<BridgeEvent, { kind: "run" | "runEnded" }>[]>();
+const MAX_EARLY_RUNS = 8;
+const MAX_EARLY_EVENTS = 200;
+
+function holdEarly(e: Extract<BridgeEvent, { kind: "run" | "runEnded" }>): void {
+  let list = early.get(e.runId);
+  if (!list) {
+    if (early.size >= MAX_EARLY_RUNS) early.delete(early.keys().next().value!);
+    early.set(e.runId, (list = []));
+  }
+  // Keep the end of a run even when its start overflowed the buffer.
+  if (list.length >= MAX_EARLY_EVENTS) list.splice(0, 1);
+  list.push(e);
+}
+
+function dispatchRunEvent(l: Live, e: Extract<BridgeEvent, { kind: "run" | "runEnded" }>): void {
+  if (e.kind === "run") onEvent(l, e.event);
+  else void end(l, e.result);
+}
+
+function claimEarly(l: Live): void {
+  const list = early.get(l.runId);
+  if (!list) return;
+  early.delete(l.runId);
+  for (const e of list) if (live.get(l.runId) === l) dispatchRunEvent(l, e);
+}
+
 let bridgeAttached = false;
 function attachBridge(): void {
   if (bridgeAttached || !hasNativeBridge) return;
   bridgeAttached = true;
   onBridgeEvent((e: BridgeEvent) => {
-    if (e.kind === "run") {
+    if (e.kind === "run" || e.kind === "runEnded") {
       const l = live.get(e.runId);
-      if (l) onEvent(l, e.event);
-    } else if (e.kind === "runEnded") {
-      const l = live.get(e.runId);
-      if (l) void end(l, e.result);
+      if (l) dispatchRunEvent(l, e);
+      else holdEarly(e);
     } else if (e.kind === "hotkey" && e.action === "halt") {
       useStore.getState().toast("warning", t("pulse.halted"));
     }
@@ -202,7 +233,7 @@ export async function runNative(flow: Flow, inputs?: Record<string, unknown>, op
   // The executor only knows flows with triggers: the flows this one calls travel with it.
   const called = calledFlows([flow], (id) => library.find((f) => f.id === id));
   const { runId } = await invoke("run_start", { flow, inputs, approvedRisk, approvedScreenChange, ...(opts.transient ? { transient: true } : {}), ...(called.length ? { library: called } : {}) });
-  begin(flow, "native", runId, platform, opts.transient);
+  claimEarly(begin(flow, "native", runId, platform, opts.transient));
   return runId;
 }
 

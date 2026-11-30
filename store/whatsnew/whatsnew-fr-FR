@@ -1,4 +1,4 @@
-AutoFlow 1.2.2
-• Les flux planifiés, sur événement ou raccourci avec des étapes à risque (envoi de données, écriture de fichiers) demandent une approbation unique : lancez-le depuis l'app et approuvez
-• Modifier ce flux ou un flux qu'il lance la redemande
-• D'ici là l'exécution automatique s'arrête et une notification vous prévient
+AutoFlow 1.2.3
+• Les planifications de moins de 15 minutes ne sont plus repoussées à chaque ouverture ou modification de l’app
+• « Wi-Fi connecté » ne se déclenche plus au démarrage de l’app en Wi-Fi
+• La synchronisation continue malgré un élément refusé ; les variables liste fonctionnent dans les boucles ; les exécutions s’affichent dès la première étape

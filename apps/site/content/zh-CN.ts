@@ -489,7 +489,7 @@ export const zhCN: Content = {
     lead: "你要找的页面不存在或已被移动。",
     back: "返回首页",
   },
-  legalUi: { contents: "目录", effective: "生效日期：2026 年 10 月 20 日", updated: "最后更新：2026 年 10 月 20 日", other: "另请阅读" },
+  legalUi: { contents: "目录", effective: "生效日期：2026 年 10 月 20 日", updated: "最后更新：2026 年 11 月 29 日", other: "另请阅读" },
   templates: {
     "auto-clicker": { n: "经典连点器", d: "以每秒 4 次的速度左键点击屏幕中心，共 100 次。按 Ctrl+Alt+Esc 停止。" },
     "multi-point": { n: "三点循环点击", d: "按顺序点击三个位置，然后循环，直到你停止。" },

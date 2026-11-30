@@ -1,4 +1,4 @@
-AutoFlow 1.2.2
-• Alur terjadwal, peristiwa, atau pintasan dengan langkah berisiko (mengirim data, menulis file) perlu persetujuan sekali: jalankan dari aplikasi dan setujui
-• Mengedit alur itu atau alur yang dipanggilnya akan meminta lagi
-• Sampai saat itu proses otomatis berhenti dan notifikasi memberi tahu
+AutoFlow 1.2.3
+• Jadwal di bawah 15 menit tidak lagi mundur setiap kali aplikasi dibuka atau diedit
+• “Wi-Fi terhubung” tidak lagi terpicu saat aplikasi dibuka di Wi-Fi
+• Sinkronisasi tetap berjalan meski satu item ditolak server; variabel daftar berfungsi di loop; jalannya alur tampil dari langkah pertama

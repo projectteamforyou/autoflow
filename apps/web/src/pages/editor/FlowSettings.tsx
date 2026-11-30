@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { PLATFORMS, TRIGGER_CAPABILITIES, analyzeRisk, describeDisplay, type Flow, type OnMissingDisplay, type Trigger, type VariableDef } from "@autoflow/core";
+import { PLATFORMS, TRIGGER_CAPABILITIES, analyzeRiskWithCalls, describeDisplay, type Flow, type OnMissingDisplay, type Trigger, type VariableDef } from "@autoflow/core";
 import { Icon } from "../../components/Icon";
 import { Field, HotkeyInput, Switch } from "../../components/ui";
 import { DraftInput, parseNumberDraft } from "../../components/DraftInput";
@@ -7,6 +7,8 @@ import { formatDuration, tp, useT } from "../../i18n";
 import { platform } from "../../platform";
 import { isoToLocalInput, localInputToIso } from "../../lib/datetime";
 import { AppInput } from "./NativePickers";
+import { useStore } from "../../lib/store";
+import { parseListInitial, retypeVariable, showListInitial } from "../../lib/variables";
 
 const TRIGGERS: Trigger["type"][] = ["manual", "hotkey", "schedule", "appEvent", "deviceEvent", "location", "notification"];
 const DEVICE_EVENTS = ["charging", "batteryLow", "wifiConnected", "wifiDisconnected", "bluetoothConnected", "headsetPlugged", "bootCompleted", "deviceConnected", "deviceDisconnected"] as const;
@@ -27,7 +29,9 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
   const t = useT();
   const navigate = useNavigate();
   const tr = flow.trigger;
-  const risk = analyzeRisk(flow);
+  const library = useStore((s) => s.flows);
+  // Includes the flows this one calls: the same report the pre-run approval shows.
+  const risk = analyzeRiskWithCalls(flow, (id) => library.find((f) => f.id === id));
   const setTrigger = (trigger: Trigger) => onChange({ ...flow, trigger });
   const setLimits = (patch: Partial<Flow["limits"]>) => onChange({ ...flow, limits: { ...flow.limits, ...patch } });
   const setVars = (variables: VariableDef[]) => onChange({ ...flow, variables });
@@ -201,7 +205,7 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
         <div key={i} className="card stack-sm" style={{ padding: 10, background: "var(--af-bg-2)" }}>
           <div className="row">
             <input className="input mono" value={v.name} onChange={(e) => setVars(flow.variables.map((x, j) => (j === i ? { ...x, name: e.target.value.replace(/[^A-Za-z0-9_]/g, "").slice(0, 48) || "v" } : x)))} aria-label={t("editor.varName")} />
-            <select className="select" style={{ width: 110 }} value={v.type} onChange={(e) => setVars(flow.variables.map((x, j) => (j === i ? { ...x, type: e.target.value as VariableDef["type"] } : x)))} aria-label={t("editor.varType")}>
+            <select className="select" style={{ width: 110 }} value={v.type} onChange={(e) => setVars(flow.variables.map((x, j) => (j === i ? retypeVariable(x, e.target.value as VariableDef["type"]) : x)))} aria-label={t("editor.varType")}>
               {(["string", "number", "boolean", "list"] as const).map((ty) => <option key={ty} value={ty}>{t(`editor.varType.${ty}`)}</option>)}
             </select>
             <button className="btn ghost icon sm" onClick={() => setVars(flow.variables.filter((_, j) => j !== i))} aria-label={t("common.remove")}><Icon name="Trash2" size={14} /></button>
@@ -209,6 +213,14 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
           {v.type === "number" ? (
             // "-5" and "1.5" are typed one character at a time: nothing is stored until the text is a number.
             <DraftInput className="input" inputMode="decimal" placeholder={t("editor.initial")} value={typeof v.initial === "number" ? v.initial : Number(v.initial ?? 0) || 0} show={String} parse={(text) => parseNumberDraft(text, -Number.MAX_VALUE, Number.MAX_VALUE, false)} onChange={(n) => setVars(flow.variables.map((x, j) => (j === i ? { ...x, initial: n } : x)))} />
+          ) : v.type === "boolean" ? (
+            <select className="select" value={v.initial === true || v.initial === "true" ? "true" : "false"} onChange={(e) => setVars(flow.variables.map((x, j) => (j === i ? { ...x, initial: e.target.value === "true" } : x)))} aria-label={t("editor.initial")}>
+              <option value="false">{t("common.no")}</option>
+              <option value="true">{t("common.yes")}</option>
+            </select>
+          ) : v.type === "list" ? (
+            // Stored as an array: the executors use a list variable's initial value as it is.
+            <DraftInput className="input" placeholder={`${t("editor.initial")} — ${t("editor.tagsHint")}`} aria-label={t("editor.initial")} value={v.initial} show={showListInitial} parse={parseListInitial} onChange={(list) => setVars(flow.variables.map((x, j) => (j === i ? { ...x, initial: list } : x)))} />
           ) : (
             <input className="input" placeholder={t("editor.initial")} value={v.initial === undefined ? "" : String(v.initial)} onChange={(e) => setVars(flow.variables.map((x, j) => (j === i ? { ...x, initial: e.target.value } : x)))} />
           )}

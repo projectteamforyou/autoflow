@@ -161,9 +161,20 @@ export async function syncNow(): Promise<SyncReport> {
   // Business use without a plan (after the free period) pauses uploads only: what was pulled above
   // is still recorded, and the caller gets the 402 to explain why nothing went up.
   let paused: ApiError | null = null;
+  // One item the server will not take (too large, storage full) must not hold back the others, the
+  // deletes below (which free space) or the record of what was pulled: it is reported at the end.
+  let refused = null as ApiError | null;
+  const pushOne = async (kind: Kind, value: Flow | InputProfile): Promise<void> => {
+    try {
+      await push(kind, value.id, value);
+    } catch (e) {
+      if (!(e instanceof ApiError && (e.status === 413 || e.code === "payload_too_large" || e.code === "quota_exceeded"))) throw e;
+      refused ??= e;
+    }
+  };
   try {
-    for (const f of useStore.getState().flows) await push("flow", f.id, f);
-    for (const p of useStore.getState().profiles) await push("profile", p.id, p);
+    for (const f of useStore.getState().flows) await pushOne("flow", f);
+    for (const p of useStore.getState().profiles) await pushOne("profile", p);
   } catch (e) {
     if (!(e instanceof ApiError && e.code === "business_plan_required")) throw e;
     paused = e;
@@ -199,6 +210,7 @@ export async function syncNow(): Promise<SyncReport> {
   await kv.set(STATE, state);
   await useStore.getState().updateSettings({ sync: { ...useStore.getState().settings.sync, cursor, lastSyncAt: Date.now() } });
   if (paused) throw paused;
+  if (refused) throw refused;
   return report;
 }
 

@@ -494,7 +494,7 @@ export const en = {
     lead: "The page you were looking for doesn’t exist or has moved.",
     back: "Back to home",
   },
-  legalUi: { contents: "Contents", effective: "Effective date: 20 October 2026", updated: "Last updated: 20 October 2026", other: "Also read" },
+  legalUi: { contents: "Contents", effective: "Effective date: 20 October 2026", updated: "Last updated: 29 November 2026", other: "Also read" },
   templates: {
     "auto-clicker": { n: "Classic auto clicker", d: "Left-clicks the centre of the screen 100 times, four times a second. Ctrl+Alt+Esc stops it." },
     "multi-point": { n: "Three-point click cycle", d: "Clicks three positions in order, then repeats until you stop it." },

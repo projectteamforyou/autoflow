@@ -489,7 +489,7 @@ export const fr: Content = {
     lead: "La page que vous cherchez n’existe pas ou a été déplacée.",
     back: "Retour à l’accueil",
   },
-  legalUi: { contents: "Sommaire", effective: "Date d’entrée en vigueur : 20 octobre 2026", updated: "Dernière mise à jour : 20 octobre 2026", other: "À lire aussi" },
+  legalUi: { contents: "Sommaire", effective: "Date d’entrée en vigueur : 20 octobre 2026", updated: "Dernière mise à jour : 29 novembre 2026", other: "À lire aussi" },
   templates: {
     "auto-clicker": { n: "Autoclicker classique", d: "Clique 100 fois au centre de l’écran, quatre fois par seconde. Ctrl+Alt+Échap l’arrête." },
     "multi-point": { n: "Cycle de clics sur trois points", d: "Clique sur trois positions dans l’ordre, puis recommence jusqu’à ce que vous l’arrêtiez." },
