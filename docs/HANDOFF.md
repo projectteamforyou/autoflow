@@ -196,6 +196,15 @@ scripts/        release/publish-r2.mjs, play/publish.mjs, play/demo-video.mjs, w
 - **집 PC 러너 WiX 사건**: `%LOCALAPPDATA%\tauri\WixTools314`는 계정의 모든 저장소가 함께 씀. 다른 저장소의 포워더(`light-sval.rs`)가 `light.exe` 자리에 있었고, 이전 단계가 그것을 진짜 linker로 보고 `light-real.exe`를 덮어써 자기 자신을 재귀 호출(os error 206)로 1.2.2 첫 빌드 실패(run 46132633951). PR #51: 버전 정보가 "Windows Installer XML"인 파일만 진짜로 인정, 없으면 공식 WiX 3.14.1 zip(SHA-256 검증)으로 복구 후 포워더 설치. 집 PC의 다른 저장소 Windows 빌드는 이제 우리 포워더(-sval 추가, 재귀 방지)를 거치므로 그쪽 빌드 1회 확인 권장
 - 회사 PC 러너는 토요일에 꺼져 있어 `runner_label: OFFICE` 실행이 대기만 함 → 라벨 없이 재실행(집 PC 디스크는 이번엔 여유 있었음)
 
+## 7-13. 1.2.2 이후 A–Z 재감사 → 1.2.3 (2026-11-30)
+- 4개 영역 병렬 감사(웹·core / API·사이트·스크립트·워크플로 / Rust·데스크톱 / Android), 결과를 직접 재검증 후 반영
+- **Android**: 15분 미만 정확 알람 예약이 `triggers_sync`(편집 800 ms 후)와 프로세스 시작마다 "지금+간격"으로 다시 잡혀 실행되지 않을 수 있던 문제(`restoring` 플래그, 저장된 다음 시각 유지) · 정확 알람 없는 cron의 지연 워커가 자기 자신을 REPLACE로 취소하던 문제(`handOff`) · Wi-Fi 연결 중 앱 시작 시 `wifiConnected` 오발 · Halt 버튼이 숨겨진 동안 취소 터치가 아래 앱에 닿던 문제 · 드라이런 픽셀/장면·파일 복사/이동
+- **웹·core**: 네이티브 실행의 초기 이벤트(짧은 흐름은 `runEnded`까지) 유실 → 미할당 runId 버퍼 후 재생 · 서버가 거부한 항목 하나(413/quota)가 동기화 전체를 중단 → 계속 진행 후 보고 · 목록 변수 초기값을 배열로 저장, 타입 변경 시 맞지 않는 값 제거, 불리언 Yes/No · Safety 배지가 호출 흐름 위험 포함(`analyzeRiskWithCalls`) · 샌드박스 파일 copy/move · 공유 시 drag의 이미지 참조 제거
+- **Rust/Windows**: IPv4-mapped IPv6 link-local 차단 · UIA 요소 찾기가 중지·단계 시간 제한을 따름(§9 항목 해결) · 지역 없는 이미지 찾기가 16 Mpx 초과 데스크톱에서 모니터별 검색
+- **워크플로·사이트**: 릴리스 실행은 X.Y.Z 필수(`v` 접두사 허용, "vdev" 릴리스 방지), 입력은 env로 전달 · site 빌드 `VITE_API_URL` · 개인정보처리방침에 Resend 추가(12개 언어, 최종 수정 2026-11-29)
+- **남긴 것(결정/후속)**: ① 호출된 흐름 안의 `onError: goto`가 호출자 최상위를 찾고, `break`가 호출자 반복을 빠져나감(세 엔진 동일 — 바꾸려면 세 엔진 함께) ② 공유 링크로 가져온 흐름의 트리거가 바로 켜짐(검토 화면에 "무인 실행" 표시) ③ Android `BootReceiver`가 자동 시작 꺼짐이어도 예약 재설정 ④ DNS 재바인딩(검사 후 재해석) ⑤ UIA 알 수 없는 role 무시 ⑥ 서명 사용자 공유 만료·개수 제한 없음 ⑦ PayPal 재시도 Request-Id·401 토큰 캐시 ⑧ 사용된/만료 메일 토큰 정리 없음
+- 검증: core 156, web 144(+i18n 1553, smoke 22), API 124, site 722쪽 verify-seo, engine 94 + clippy(Linux·windows-msvc), Kotlin engine 65. Android 앱 모듈은 `android.yml`로 컴파일 확인
+
 ## 8. 러너 메모
 - 회사 PC 러너(FELIXLEE*)는 2026-11-25 현재 **`ghrunner` 계정**으로 동작(예전엔 LocalSystem). WiX ICE 검사는 LocalSystem에서만 되므로 `windows.yml`이 그 외 계정에서는 `-sval`로 MSI를 만듦(7-10). 전체 ICE 검사를 되살리려면 러너 서비스를 LocalSystem으로 바꾸면 됨. Rust는 `CARGO_HOME=C:\Rust\cargo`
 - 집 PC 러너는 C 드라이브가 가득 참 → 정리 전까지 Windows 릴리스는 `runner_label: OFFICE`
@@ -207,4 +216,4 @@ scripts/        release/publish-r2.mjs, play/publish.mjs, play/demo-video.mjs, w
 - ~~Play 선언 심사 완료 후 `play-upload.yml submit`~~ → 2026-11-24 16:28 KST 제출 완료(7-5). Play 심사 결과(출시됨/거부)만 Console에서 확인
 - 집 PC 러너 디스크 정리, Google 서비스 계정 키 교체, Cloudflare API 토큰 교체(2026-11-19 채팅에 노출 → 새 토큰으로 GitHub 시크릿 `CLOUDFLARE_API_TOKEN` 갱신)
 - 7-9 보류 항목 중 남은 것: 메이저 의존성(React 19·vite 8·vitest 5·zod 4) 이행 (단계 타임아웃 선점·lazy 분할은 1.2.0에서 완료)
-- 1.2.0 실기기 확인: Windows 트레이/알림/이미지 가져오기, Android 예약·알림·이미지 가져오기·백업 내려받기; `uia::find_element`에 단계 시간 제한 적용
+- 1.2.0 실기기 확인: Windows 트레이/알림/이미지 가져오기, Android 예약·알림·이미지 가져오기·백업 내려받기

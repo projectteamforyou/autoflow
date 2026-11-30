@@ -1,4 +1,4 @@
-AutoFlow 1.2.2
-• Luồng theo lịch, sự kiện hoặc phím tắt có bước rủi ro (gửi dữ liệu, ghi tệp) cần bạn phê duyệt một lần: chạy luồng trong ứng dụng và phê duyệt
-• Sửa luồng đó hoặc luồng mà nó gọi sẽ được hỏi lại
-• Trước đó lần chạy tự động sẽ dừng và có thông báo
+AutoFlow 1.2.3
+• Lịch dưới 15 phút không còn bị lùi mỗi lần mở hoặc sửa ứng dụng
+• “Đã kết nối Wi-Fi” không còn kích hoạt khi mở ứng dụng trong Wi-Fi
+• Đồng bộ tiếp tục dù máy chủ từ chối một mục; biến danh sách chạy đúng trong vòng lặp; lần chạy hiện từ bước đầu tiên

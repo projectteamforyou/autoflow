@@ -1,4 +1,4 @@
-AutoFlow 1.2.2
-• Fluxos agendados, por evento ou atalho com etapas de risco (envio de dados, gravação de arquivos) precisam da sua aprovação uma vez: execute pelo app e aprove
-• Editar o fluxo ou um fluxo que ele executa pede de novo
-• Até lá a execução automática para e uma notificação avisa
+AutoFlow 1.2.3
+• Agendamentos de menos de 15 minutos não atrasam mais ao abrir ou editar o app
+• “Wi-Fi conectado” não dispara mais quando o app inicia no Wi-Fi
+• A sincronização continua mesmo se o servidor recusar um item; variáveis de lista funcionam em loops; execuções aparecem desde o primeiro passo

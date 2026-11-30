@@ -14,6 +14,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.2.3",
+    date: "2026-11-30",
+    platforms: ["windows", "android", "web"],
+    items: [
+      "Android: schedules shorter than 15 minutes kept slipping one interval later whenever the app synced or restarted, so they might never run; they now keep their time. “Wi-Fi connected” no longer fires when the app starts while already on Wi-Fi, and a scheduled run without exact alarms is no longer cut short.",
+      "Sync: one flow the server refuses (too large, over quota) no longer stops the whole sync; the other flows and deletions go through and the problem is reported.",
+      "Variables: a list variable’s starting value is saved as a list (comma separated), so “for each” loops over it; switching a variable’s type drops a value the new type cannot hold; true/false variables get a Yes/No choice.",
+      "The Safety badge counts the risky steps of flows a flow runs, matching the approval asked before running. Practice runs copy and move files; shared drag steps no longer carry local image references.",
+      "Windows and Android apps: the first events of a quick run are no longer lost (a short flow could stay on “preflight” and never reach run history).",
+      "Windows: finding a UI element stops at Stop and at the step’s time limit; image search without a region works on desktops wider than two 4K monitors; HTTP steps also block link-local addresses written as IPv4-mapped IPv6.",
+      "Privacy policy: lists Resend, which sends account emails.",
+    ],
+  },
+  {
     version: "1.2.2",
     date: "2026-11-28",
     platforms: ["android"],
