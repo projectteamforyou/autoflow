@@ -323,3 +323,28 @@ describe("2026-11-27 audit", () => {
     expect(calledFlows([all[4]!], resolve)).toEqual([]);
   });
 });
+
+describe("2026-11-29 audit", () => {
+  it("the practice sandbox copies and moves files like a real device", async () => {
+    const flow = mk([
+      { id: "w", type: "file", op: "write", path: "a.txt", content: "hello" },
+      { id: "c", type: "file", op: "copy", path: "a.txt", dest: "b.txt" },
+      { id: "m", type: "file", op: "move", path: "a.txt", dest: "c.txt" },
+      { id: "rb", type: "file", op: "read", path: "b.txt", resultVar: "b" },
+      { id: "rc", type: "file", op: "read", path: "c.txt", resultVar: "c" },
+      { id: "ea", type: "file", op: "exists", path: "a.txt", resultVar: "a" },
+    ]);
+    const r = await new FlowRun(flow, new SandboxBackend({ platform: "windows" }), { skipCountdown: true, clock: createVirtualClock(), confirmRisk: async () => true }).start();
+    expect(r.status).toBe("completed");
+    expect({ a: r.vars.a, b: r.vars.b, c: r.vars.c }).toEqual({ a: false, b: "hello", c: "hello" });
+  });
+});
+
+describe("2026-11-29 audit: sharing", () => {
+  it("drag steps lose their local image references too", () => {
+    const img = (ref: string) => ({ kind: "image", ref, confidence: 0.9 });
+    const flow = mk([{ id: "d", type: "drag", from: img("img_from.png"), to: img("img_to.png") }]);
+    const d = sanitizeForSharing(flow).steps[0] as Extract<Step, { type: "drag" }>;
+    expect([d.from, d.to].map((t) => (t.kind === "image" ? t.ref : null))).toEqual(["", ""]);
+  });
+});

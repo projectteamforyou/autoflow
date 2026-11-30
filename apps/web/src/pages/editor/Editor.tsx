@@ -35,6 +35,7 @@ function EditorInner() {
   const t = useT();
   const navigate = useNavigate();
   const stored = useStore((s) => s.flows.find((f) => f.id === id));
+  const library = useStore((s) => s.flows);
   const ready = useStore((s) => s.ready);
   const save = useStore((s) => s.saveFlow);
   const [flow, setFlow] = useState<Flow | undefined>(stored);
@@ -286,7 +287,7 @@ function EditorInner() {
         <div className="row">
           <button className="btn sm ghost" disabled={!hist.undo} onClick={undo} title={`${t("common.undo")} (Ctrl+Z)`} aria-label={t("common.undo")}><Icon name="Undo2" size={15} /></button>
           <button className="btn sm ghost" disabled={!hist.redo} onClick={redo} title={`${t("common.redo")} (Ctrl+Shift+Z)`} aria-label={t("common.redo")}><Icon name="Redo2" size={15} /></button>
-          <SafetyBadge flow={flow} />
+          <SafetyBadge flow={flow} library={library} />
           {(errors > 0 || warnings > 0) && <span className={`badge ${errors ? "err" : "warn"}`}><Icon name="Bug" size={13} /> {errors + warnings}</span>}
           <button className="btn sm ghost" onClick={() => setPanel("explain")} title={t("editor.explain")}><Icon name="BookOpen" size={15} /></button>
           <button className="btn sm ghost" onClick={() => setPanel("versions")} title={t("editor.versions")}><Icon name="History" size={15} /></button>

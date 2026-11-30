@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { analyzeRisk, hotkeyToString, type Flow, type Hotkey, type RiskLevel } from "@autoflow/core";
+import { analyzeRisk, analyzeRiskWithCalls, hotkeyToString, type Flow, type Hotkey, type RiskLevel } from "@autoflow/core";
 import { Icon } from "./Icon";
 import { useT } from "../i18n";
 import { isTopModal, popModal, pushModal } from "../lib/modalStack";
@@ -96,9 +96,13 @@ export function Seg<T extends string>({ value, options, onChange, label }: { val
   );
 }
 
-export function SafetyBadge({ flow, level }: { flow?: Pick<Flow, "steps" | "trigger" | "limits">; level?: RiskLevel }) {
+/**
+ * `library`: the flows "run flow" steps can reach. A flow that only calls a risky one is as risky as
+ * that flow (the pre-run approval says so), so a library flow's badge must not read "low".
+ */
+export function SafetyBadge({ flow, level, library }: { flow?: Pick<Flow, "steps" | "trigger" | "limits"> & Partial<Pick<Flow, "id">>; level?: RiskLevel; library?: readonly Flow[] }) {
   const t = useT();
-  const r = level ? { level, score: undefined as number | undefined } : analyzeRisk(flow!);
+  const r = level ? { level, score: undefined as number | undefined } : library ? analyzeRiskWithCalls(flow!, (id) => library.find((f) => f.id === id)) : analyzeRisk(flow!);
   return (
     <span className={`badge ${r.level}`} title={t("safety.tooltip")}>
       <Icon name={r.level === "low" ? "ShieldCheck" : "ShieldAlert"} size={13} />

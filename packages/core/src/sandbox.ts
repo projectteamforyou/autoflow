@@ -136,6 +136,10 @@ export class SandboxBackend implements Backend {
         else if (action.op === "read") result = this.files.get(action.path) ?? "";
         else if (action.op === "exists") result = this.files.has(action.path);
         else if (action.op === "delete") this.files.delete(action.path);
+        else if ((action.op === "copy" || action.op === "move") && action.dest && this.files.has(action.path)) {
+          this.files.set(action.dest, this.files.get(action.path)!);
+          if (action.op === "move" && action.dest !== action.path) this.files.delete(action.path);
+        }
         break;
       case "ocr":
         result = "";

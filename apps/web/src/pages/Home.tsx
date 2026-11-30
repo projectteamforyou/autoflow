@@ -183,6 +183,7 @@ export function RunStatus({ status }: { status: string }) {
 export function FlowCard({ id, actions, select }: { id: string; actions?: ReactNode; select?: { checked: boolean; onToggle: () => void } }) {
   const t = useT();
   const flow = useStore((s) => s.flows.find((f) => f.id === id));
+  const library = useStore((s) => s.flows);
   const save = useStore((s) => s.saveFlow);
   const navigate = useNavigate();
   if (!flow) return null;
@@ -205,7 +206,7 @@ export function FlowCard({ id, actions, select }: { id: string; actions?: ReactN
       </div>
       <div className="meta">
         <span className="badge">{flow.mode === "easy" ? t("mode.easy") : t("mode.pro")}</span>
-        <SafetyBadge flow={flow} />
+        <SafetyBadge flow={flow} library={library} />
         {flow.tags.slice(0, 2).map((tag) => (
           <span key={tag} className="badge">#{tag}</span>
         ))}
