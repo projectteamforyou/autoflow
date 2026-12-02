@@ -1551,5 +1551,22 @@
   "ledger.partial": "部分執行",
   "ledger.partialHint": "只執行了流程一部分的測試執行。",
   "import.missingCode": "此連結沒有分享代碼。",
-  "editor.oneStep": "1 個步驟"
+  "editor.oneStep": "1 個步驟",
+  "settings.window": "視窗",
+  "settings.closeAction": "關閉按鈕（X）",
+  "settings.closeAction.tray": "在系統匣中繼續執行",
+  "settings.closeAction.quit": "結束 AutoFlow",
+  "settings.closeAction.trayHint": "快捷鍵、排程與執行中的流程會繼續運作。可從系統匣圖示重新開啟。",
+  "settings.closeAction.quitHint": "關閉視窗後，在重新啟動 AutoFlow 之前，執行中的流程、快捷鍵與排程都會停止。",
+  "settings.minimizeToTray": "最小化到系統匣",
+  "settings.alwaysOnTop": "視窗置頂",
+  "window.pin": "將視窗置頂",
+  "window.unpin": "取消視窗置頂",
+  "tray.show": "顯示 AutoFlow",
+  "tray.hide": "隱藏 AutoFlow",
+  "tray.alwaysOnTop": "視窗置頂",
+  "tray.halt": "停止所有執行（{hotkey}）",
+  "tray.quit": "結束 AutoFlow",
+  "tray.stillRunning": "AutoFlow 仍在執行",
+  "tray.stillRunningBody": "快捷鍵與排程會繼續運作。可從系統匣圖示重新開啟，或在 設定 → 視窗 中選擇關閉按鈕的行為。"
 }

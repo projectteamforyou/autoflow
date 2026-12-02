@@ -13,6 +13,7 @@ import { haltAll, liveCounters, pauseRun, resumeRun, stopRun } from "../lib/runn
 import { setLocale, useLocale, useT } from "../i18n";
 import { downloadBackup, startFlow } from "../lib/actions";
 import { platform, shell } from "../platform";
+import { hasWindowPrefs, setWindowPrefs, useWindowPrefs } from "../lib/windowPrefs";
 
 const NAV = [
   { to: "/", icon: "Home", key: "nav.home", end: true },
@@ -83,6 +84,7 @@ export function Shell({ children, flush, title, actions }: { children: ReactNode
           <div className="topbar-title row">{title}</div>
           {actions && <div className="topbar-actions">{actions}</div>}
           <TrialChip />
+          <PinToggle />
           <LangMenu />
           <ThemeToggle />
         </header>
@@ -180,6 +182,25 @@ export function applyTheme(theme: "system" | "dark" | "light") {
   const root = document.documentElement;
   if (theme === "system") root.removeAttribute("data-theme");
   else root.setAttribute("data-theme", theme);
+}
+
+/** Windows app: keep the window above other windows (the tray's "Always on top" does the same). */
+function PinToggle() {
+  const t = useT();
+  const prefs = useWindowPrefs();
+  if (!hasWindowPrefs || !prefs) return null;
+  const on = prefs.alwaysOnTop;
+  return (
+    <button
+      className={`btn ghost icon sm${on ? " active" : ""}`}
+      onClick={() => void setWindowPrefs({ alwaysOnTop: !on }).catch((e: Error) => useStore.getState().toast("error", e.message))}
+      title={on ? t("window.unpin") : t("window.pin")}
+      aria-label={t("settings.alwaysOnTop")}
+      aria-pressed={on}
+    >
+      <Icon name={on ? "Pin" : "PinOff"} size={16} />
+    </button>
+  );
 }
 
 function ThemeToggle() {

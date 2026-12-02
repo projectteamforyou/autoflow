@@ -1551,5 +1551,22 @@
   "ledger.partial": "部分运行",
   "ledger.partialHint": "只运行了流程一部分的测试运行。",
   "import.missingCode": "此链接没有分享代码。",
-  "editor.oneStep": "1 个步骤"
+  "editor.oneStep": "1 个步骤",
+  "settings.window": "窗口",
+  "settings.closeAction": "关闭按钮（X）",
+  "settings.closeAction.tray": "在托盘中继续运行",
+  "settings.closeAction.quit": "退出 AutoFlow",
+  "settings.closeAction.trayHint": "快捷键、定时任务和正在运行的流程会继续工作。可从托盘图标重新打开。",
+  "settings.closeAction.quitHint": "关闭窗口后，在重新启动 AutoFlow 之前，正在运行的流程、快捷键和定时任务都会停止。",
+  "settings.minimizeToTray": "最小化到托盘",
+  "settings.alwaysOnTop": "窗口置顶",
+  "window.pin": "将窗口置顶",
+  "window.unpin": "取消窗口置顶",
+  "tray.show": "显示 AutoFlow",
+  "tray.hide": "隐藏 AutoFlow",
+  "tray.alwaysOnTop": "窗口置顶",
+  "tray.halt": "停止所有运行（{hotkey}）",
+  "tray.quit": "退出 AutoFlow",
+  "tray.stillRunning": "AutoFlow 仍在运行",
+  "tray.stillRunningBody": "快捷键和定时任务会继续工作。可从托盘图标重新打开，或在 设置 → 窗口 中选择关闭按钮的行为。"
 }

@@ -12,6 +12,7 @@ import { Library } from "../pages/Library";
 import { Onboarding } from "../pages/Onboarding";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { loadPageChunk } from "../lib/lazyPage";
+import { startWindowPrefs } from "../lib/windowPrefs";
 
 // Home and the library open instantly; every other screen is its own chunk, fetched the first time it is
 // opened (from disk in the desktop / Android shells, from the precache in the PWA). The start-up bundle was
@@ -47,6 +48,8 @@ function Effects() {
   const settings = useStore((s) => s.settings);
   const flows = useStore((s) => s.flows);
   useEffect(() => applyTheme(settings.theme), [settings.theme]);
+  // Windows app: window preferences and the tray texts in the app's language.
+  useEffect(() => startWindowPrefs(), []);
   useEffect(() => {
     if (settings.reduceMotion) document.documentElement.setAttribute("data-motion", "reduce");
     else document.documentElement.removeAttribute("data-motion");

@@ -25,7 +25,27 @@ export type BridgeEvent =
   | { kind: "profileActivated"; profileId: string | null }
   | { kind: "pointPicked"; x: number; y: number; screen: ScreenInfo; displayId?: string }
   /** Monitors were added, removed, moved or rescaled (Stage panel, display chips). */
-  | { kind: "displays"; displays: DisplayInfo[] };
+  | { kind: "displays"; displays: DisplayInfo[] }
+  /** Windows: the window preferences changed (also from the tray's "Always on top"). */
+  | { kind: "windowPrefs"; prefs: WindowPrefs };
+
+/** Windows: what the close button does, minimize to tray, always on top (stored by the app). */
+export interface WindowPrefs {
+  closeAction: "tray" | "quit";
+  minimizeToTray: boolean;
+  alwaysOnTop: boolean;
+}
+
+/** Windows: tray menu and notice texts in the app's language. `halt` contains `{hotkey}`. */
+export interface TrayLabels {
+  show: string;
+  hide: string;
+  alwaysOnTop: string;
+  halt: string;
+  quit: string;
+  stillRunning: string;
+  stillRunningBody: string;
+}
 
 /**
  * `"exactAlarm"` (Android "Alarms & reminders": exact times for schedules under 15 minutes and cron
@@ -94,6 +114,10 @@ export interface BridgeCommands {
    */
   open_settings: [{ page: NativePermission | "app" }, void];
   autostart_set: [{ enabled: boolean }, void];
+  /** Windows only: the stored window preferences. */
+  window_prefs_get: [Record<string, never>, WindowPrefs];
+  /** Windows only: changes any of the preferences and/or the tray texts; answers the result. */
+  window_prefs_set: [{ prefs: Partial<WindowPrefs> & { labels?: TrayLabels } }, WindowPrefs];
   /** Opens an https link in the system browser (the app WebView never navigates away). */
   open_external: [{ url: string }, void];
   /**

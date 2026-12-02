@@ -1551,5 +1551,22 @@
   "ledger.partial": "부분 실행",
   "ledger.partialHint": "플로우의 일부만 실행한 테스트 실행입니다.",
   "import.missingCode": "이 링크에 공유 코드가 없습니다.",
-  "editor.oneStep": "1단계"
+  "editor.oneStep": "1단계",
+  "settings.window": "창",
+  "settings.closeAction": "닫기 버튼(X)",
+  "settings.closeAction.tray": "트레이에서 계속 실행",
+  "settings.closeAction.quit": "AutoFlow 종료",
+  "settings.closeAction.trayHint": "단축키·예약·실행 중인 플로우가 계속 동작합니다. 트레이 아이콘에서 다시 열 수 있습니다.",
+  "settings.closeAction.quitHint": "창을 닫으면 AutoFlow를 다시 시작할 때까지 실행 중인 플로우·단축키·예약이 멈춥니다.",
+  "settings.minimizeToTray": "최소화하면 트레이로",
+  "settings.alwaysOnTop": "항상 위",
+  "window.pin": "창을 항상 위에 고정",
+  "window.unpin": "항상 위 고정 해제",
+  "tray.show": "AutoFlow 보이기",
+  "tray.hide": "AutoFlow 숨기기",
+  "tray.alwaysOnTop": "항상 위",
+  "tray.halt": "모든 실행 중지 ({hotkey})",
+  "tray.quit": "AutoFlow 종료",
+  "tray.stillRunning": "AutoFlow가 계속 실행 중입니다",
+  "tray.stillRunningBody": "단축키와 예약은 계속 동작합니다. 트레이 아이콘에서 다시 열거나, 설정 → 창에서 닫기 버튼 동작을 바꿀 수 있습니다."
 }

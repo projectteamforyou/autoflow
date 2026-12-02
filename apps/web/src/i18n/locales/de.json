@@ -1551,5 +1551,22 @@
   "ledger.partial": "Teilausführung",
   "ledger.partialHint": "Ein Testlauf, bei dem nur ein Teil des Flows ausgeführt wurde.",
   "import.missingCode": "Dieser Link enthält keinen Freigabecode.",
-  "editor.oneStep": "1 Schritt"
+  "editor.oneStep": "1 Schritt",
+  "settings.window": "Fenster",
+  "settings.closeAction": "Schließen-Schaltfläche (X)",
+  "settings.closeAction.tray": "Im Infobereich weiterlaufen",
+  "settings.closeAction.quit": "AutoFlow beenden",
+  "settings.closeAction.trayHint": "Tastenkürzel, Zeitpläne und laufende Flows arbeiten weiter. Über das Symbol im Infobereich öffnen Sie AutoFlow wieder.",
+  "settings.closeAction.quitHint": "Schließen beendet laufende Flows, Tastenkürzel und Zeitpläne, bis Sie AutoFlow wieder starten.",
+  "settings.minimizeToTray": "In den Infobereich minimieren",
+  "settings.alwaysOnTop": "Immer im Vordergrund",
+  "window.pin": "Fenster im Vordergrund halten",
+  "window.unpin": "Nicht mehr im Vordergrund halten",
+  "tray.show": "AutoFlow anzeigen",
+  "tray.hide": "AutoFlow ausblenden",
+  "tray.alwaysOnTop": "Immer im Vordergrund",
+  "tray.halt": "Alle Läufe stoppen ({hotkey})",
+  "tray.quit": "AutoFlow beenden",
+  "tray.stillRunning": "AutoFlow läuft weiter",
+  "tray.stillRunningBody": "Tastenkürzel und Zeitpläne arbeiten weiter. Öffnen Sie AutoFlow über das Symbol im Infobereich oder legen Sie unter Einstellungen → Fenster fest, was die Schließen-Schaltfläche tut."
 }

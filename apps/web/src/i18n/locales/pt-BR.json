@@ -1551,5 +1551,22 @@
   "ledger.partial": "Execução parcial",
   "ledger.partialHint": "Uma execução de teste de apenas parte do fluxo.",
   "import.missingCode": "Este link não tem código de compartilhamento.",
-  "editor.oneStep": "1 passo"
+  "editor.oneStep": "1 passo",
+  "settings.window": "Janela",
+  "settings.closeAction": "Botão fechar (X)",
+  "settings.closeAction.tray": "Continuar na bandeja",
+  "settings.closeAction.quit": "Sair do AutoFlow",
+  "settings.closeAction.trayHint": "Atalhos, agendamentos e fluxos em execução continuam funcionando. Abra o AutoFlow de novo pelo ícone da bandeja.",
+  "settings.closeAction.quitHint": "Fechar a janela interrompe fluxos em execução, atalhos e agendamentos até você abrir o AutoFlow de novo.",
+  "settings.minimizeToTray": "Minimizar para a bandeja",
+  "settings.alwaysOnTop": "Sempre visível",
+  "window.pin": "Manter a janela por cima",
+  "window.unpin": "Parar de manter por cima",
+  "tray.show": "Mostrar AutoFlow",
+  "tray.hide": "Ocultar AutoFlow",
+  "tray.alwaysOnTop": "Sempre visível",
+  "tray.halt": "Parar tudo ({hotkey})",
+  "tray.quit": "Sair do AutoFlow",
+  "tray.stillRunning": "O AutoFlow continua em execução",
+  "tray.stillRunningBody": "Atalhos e agendamentos continuam funcionando. Abra de novo pelo ícone da bandeja ou escolha o que o botão fechar faz em Configurações → Janela."
 }

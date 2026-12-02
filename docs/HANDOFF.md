@@ -206,6 +206,17 @@ scripts/        release/publish-r2.mjs, play/publish.mjs, play/demo-video.mjs, w
 - **1.2.3 릴리스(2026-11-30)**: PR #53 병합(main 4a138be) · Android `committed 16285770228591916195`(versionCode 25, 00:41:08 UTC, production 심사 대기 — 앱 모듈 변경은 이 빌드에서 처음 컴파일, 통과) · Windows run 46328745793(회사 PC `FELIXLEE-see`, 서명·검증 통과) · R2 `--from-public` 미러, `latest.json` 1.2.3·고정 주소 5개 실제 다운로드 SHA-256 일치 · 사이트 changelog 1.2.3, 개인정보처리방침 Resend 반영
 - 검증: core 156, web 144(+i18n 1553, smoke 22), API 124, site 722쪽 verify-seo, engine 94 + clippy(Linux·windows-msvc), Kotlin engine 65. Android 앱 모듈은 `android.yml`로 컴파일 확인
 
+## 7-14. 로그 점검 + Windows 창 동작(닫기·항상 위·트레이) → 1.2.4 (2026-12-02)
+- **로그 점검**: Railway API 7일 293k 요청, 5xx 0건. 4xx는 `.env`·`.git`·키 파일을 찾는 스캐너 봇뿐(robots·전역 rate limit으로 충분). `/v1/stats/hit` 499 1건(클라이언트가 69초 뒤 끊음, 서버 문제 아님)
+- **Windows 창 동작**(`apps/desktop/src-tauri/src/window_prefs.rs` 신규, `<app data>/window.json`에 저장 → 웹이 뜨기 전부터 적용)
+  - 닫기(X): 설정 → 창에서 "트레이에서 계속 실행"(기본) / "AutoFlow 종료". 트레이로 처음 닫을 때 한 번만 "계속 실행 중" 알림
+  - 항상 위: 상단 바 고정 버튼(📌, Windows 앱에서만) · 설정 → 창 · 트레이 체크 메뉴, 재시작 후에도 유지
+  - 최소화하면 트레이로(선택), 트레이 왼쪽 클릭 = 보이기/숨기기 전환, 트레이 메뉴(보이기/숨기기·항상 위·모두 중지·종료)가 앱 언어로 표시(`window_prefs_set`의 `labels`)
+  - 브리지: `window_prefs_get` / `window_prefs_set`, 이벤트 `{ kind: "windowPrefs" }`(트레이에서 바꾼 값을 웹이 따라감). 새 i18n 키 17개 × 12개 언어
+- smoke 9번(백업) 경합 수정: 폴더 필터 적용 전 첫 프레임에서 카드 수를 세던 테스트 → 필터 결과를 기다림
+- 검증: core 156, web 147(+windowPrefs 3), i18n, smoke 3회 연속 OK, desktop clippy(windows-msvc) `-D warnings`, `window_prefs` 단위 테스트 5
+- **세션 제약**: 이 세션은 GitHub API(PR·병합·workflow 실행)가 막힘(저장소 이전 `work517/autoflow` → `projectteamforyou/autoflow`, 내장 GitHub MCP 종료). 새 세션을 `projectteamforyou/autoflow`로 시작하면 해결
+
 ## 8. 러너 메모
 - 회사 PC 러너(FELIXLEE*)는 2026-11-25 현재 **`ghrunner` 계정**으로 동작(예전엔 LocalSystem). WiX ICE 검사는 LocalSystem에서만 되므로 `windows.yml`이 그 외 계정에서는 `-sval`로 MSI를 만듦(7-10). 전체 ICE 검사를 되살리려면 러너 서비스를 LocalSystem으로 바꾸면 됨. Rust는 `CARGO_HOME=C:\Rust\cargo`
 - 집 PC 러너는 C 드라이브가 가득 참 → 정리 전까지 Windows 릴리스는 `runner_label: OFFICE`

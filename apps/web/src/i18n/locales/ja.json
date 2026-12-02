@@ -1551,5 +1551,22 @@
   "ledger.partial": "部分実行",
   "ledger.partialHint": "フローの一部だけを実行したテスト実行です。",
   "import.missingCode": "このリンクには共有コードがありません。",
-  "editor.oneStep": "1ステップ"
+  "editor.oneStep": "1ステップ",
+  "settings.window": "ウィンドウ",
+  "settings.closeAction": "閉じるボタン（X）",
+  "settings.closeAction.tray": "トレイで実行を続ける",
+  "settings.closeAction.quit": "AutoFlow を終了",
+  "settings.closeAction.trayHint": "ホットキー・スケジュール・実行中のフローは動き続けます。トレイアイコンから再び開けます。",
+  "settings.closeAction.quitHint": "ウィンドウを閉じると、AutoFlow を再起動するまで実行中のフロー・ホットキー・スケジュールが止まります。",
+  "settings.minimizeToTray": "最小化でトレイへ",
+  "settings.alwaysOnTop": "常に手前に表示",
+  "window.pin": "ウィンドウを常に手前に表示",
+  "window.unpin": "常に手前に表示を解除",
+  "tray.show": "AutoFlow を表示",
+  "tray.hide": "AutoFlow を隠す",
+  "tray.alwaysOnTop": "常に手前に表示",
+  "tray.halt": "すべての実行を停止（{hotkey}）",
+  "tray.quit": "AutoFlow を終了",
+  "tray.stillRunning": "AutoFlow は実行中です",
+  "tray.stillRunningBody": "ホットキーとスケジュールは動き続けます。トレイアイコンから再び開くか、設定 → ウィンドウで閉じるボタンの動作を選べます。"
 }

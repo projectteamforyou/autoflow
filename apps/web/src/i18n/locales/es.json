@@ -1551,5 +1551,22 @@
   "ledger.partial": "Ejecución parcial",
   "ledger.partialHint": "Una ejecución de prueba de solo una parte del flujo.",
   "import.missingCode": "Este enlace no tiene código para compartir.",
-  "editor.oneStep": "1 paso"
+  "editor.oneStep": "1 paso",
+  "settings.window": "Ventana",
+  "settings.closeAction": "Botón cerrar (X)",
+  "settings.closeAction.tray": "Seguir en la bandeja",
+  "settings.closeAction.quit": "Salir de AutoFlow",
+  "settings.closeAction.trayHint": "Los atajos, las programaciones y los flujos en curso siguen funcionando. Vuelve a abrir AutoFlow desde el icono de la bandeja.",
+  "settings.closeAction.quitHint": "Al cerrar la ventana se detienen los flujos en curso, los atajos y las programaciones hasta que vuelvas a abrir AutoFlow.",
+  "settings.minimizeToTray": "Minimizar a la bandeja",
+  "settings.alwaysOnTop": "Siempre visible",
+  "window.pin": "Mantener la ventana encima",
+  "window.unpin": "Dejar de mantener encima",
+  "tray.show": "Mostrar AutoFlow",
+  "tray.hide": "Ocultar AutoFlow",
+  "tray.alwaysOnTop": "Siempre visible",
+  "tray.halt": "Detener todo ({hotkey})",
+  "tray.quit": "Salir de AutoFlow",
+  "tray.stillRunning": "AutoFlow sigue en marcha",
+  "tray.stillRunningBody": "Los atajos y las programaciones siguen funcionando. Ábrelo desde el icono de la bandeja o elige qué hace el botón cerrar en Ajustes → Ventana."
 }

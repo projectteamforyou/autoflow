@@ -69,6 +69,12 @@ function subscribe(cb: () => void) {
   return () => subs.delete(cb);
 }
 
+/** Calls `cb` after every language change; returns the unsubscribe function. */
+export function onLocaleChange(cb: () => void): () => void {
+  subscribe(cb);
+  return () => void subs.delete(cb);
+}
+
 /** Re-renders the component when the language changes. */
 export function useLocale(): LocaleCode {
   return useSyncExternalStore(subscribe, () => current, () => current);

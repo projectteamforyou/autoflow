@@ -1551,5 +1551,22 @@
   "ledger.partial": "Dijalankan sebagian",
   "ledger.partialHint": "Uji coba yang hanya menjalankan sebagian alur.",
   "import.missingCode": "Tautan ini tidak memiliki kode berbagi.",
-  "editor.oneStep": "1 langkah"
+  "editor.oneStep": "1 langkah",
+  "settings.window": "Jendela",
+  "settings.closeAction": "Tombol tutup (X)",
+  "settings.closeAction.tray": "Tetap berjalan di baki",
+  "settings.closeAction.quit": "Keluar dari AutoFlow",
+  "settings.closeAction.trayHint": "Pintasan, jadwal, dan alur yang berjalan tetap bekerja. Buka lagi dari ikon baki.",
+  "settings.closeAction.quitHint": "Menutup jendela menghentikan alur yang berjalan, pintasan, dan jadwal sampai AutoFlow dibuka lagi.",
+  "settings.minimizeToTray": "Perkecil ke baki",
+  "settings.alwaysOnTop": "Selalu di atas",
+  "window.pin": "Jaga jendela tetap di atas",
+  "window.unpin": "Berhenti menjaga di atas",
+  "tray.show": "Tampilkan AutoFlow",
+  "tray.hide": "Sembunyikan AutoFlow",
+  "tray.alwaysOnTop": "Selalu di atas",
+  "tray.halt": "Hentikan semua ({hotkey})",
+  "tray.quit": "Keluar dari AutoFlow",
+  "tray.stillRunning": "AutoFlow masih berjalan",
+  "tray.stillRunningBody": "Pintasan dan jadwal tetap bekerja. Buka lagi dari ikon baki, atau pilih fungsi tombol tutup di Pengaturan → Jendela."
 }

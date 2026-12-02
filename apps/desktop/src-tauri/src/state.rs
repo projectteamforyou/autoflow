@@ -3,6 +3,7 @@
 use crate::approvals::{self, Approved};
 use crate::platform::{self, AppHooks};
 use crate::triggers::TriggerTable;
+use crate::window_prefs::{self, WindowPrefs};
 use autoflow_engine::bridge::{BridgeEvent, BRIDGE_EVENT};
 use autoflow_engine::schema::{default_stop_hotkey, Flow, Hotkey};
 use autoflow_engine::RunHandle;
@@ -58,12 +59,22 @@ pub struct AppState {
     /// Last failure notice per flow (message, when), so a schedule that fails on every firing
     /// does not raise the same toast every time.
     pub failure_notices: Mutex<HashMap<String, (String, Instant)>>,
+    /// Window behaviour (close button, minimize, always on top) and the tray texts.
+    pub window_prefs: Mutex<WindowPrefs>,
+    /// `<app data>/window.json`.
+    pub window_prefs_path: PathBuf,
+    /// The tray's Show/Hide item (its text follows the window's visibility).
+    pub show_item: Mutex<Option<tauri::menu::MenuItem<tauri::Wry>>>,
+    /// The tray's "Always on top" check item.
+    pub pin_item: Mutex<Option<tauri::menu::CheckMenuItem<tauri::Wry>>>,
+    /// The tray's Quit item.
+    pub quit_item: Mutex<Option<tauri::menu::MenuItem<tauri::Wry>>>,
 }
 
 impl AppState {
     /// Empty state, plus the approvals remembered in `approved_path` (a missing or corrupt file
     /// means none).
-    pub fn new(images_dir: PathBuf, approved_path: PathBuf) -> Self {
+    pub fn new(images_dir: PathBuf, approved_path: PathBuf, window_prefs_path: PathBuf) -> Self {
         Self {
             runs: Mutex::new(HashMap::new()),
             library: Mutex::new(HashMap::new()),
@@ -79,6 +90,11 @@ impl AppState {
             approved_path,
             halt_item: Mutex::new(None),
             failure_notices: Mutex::new(HashMap::new()),
+            window_prefs: Mutex::new(window_prefs::load(&window_prefs_path)),
+            window_prefs_path,
+            show_item: Mutex::new(None),
+            pin_item: Mutex::new(None),
+            quit_item: Mutex::new(None),
         }
     }
 }
