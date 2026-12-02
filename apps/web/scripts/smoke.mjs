@@ -724,7 +724,8 @@ try {
     await go("/flows");
     await page.getByRole("group", { name: "Folders" }).getByRole("button", { name: "Work · 1" }).click();
     await card("Form Lab").waitFor();
-    assert((await page.locator(".flow-card").count()) === 1, "the folder should hold the restored flow");
+    // "Form Lab" is already on screen before the folder filter applies: wait for the filtered list, not the first frame.
+    await until(async () => (await page.locator(".flow-card").count()) === 1, "the folder to hold only the restored flow");
     await go("/flows");
     step("Backup: downloaded from Settings, flow deleted, backup restored → the flow is back in its folder (no duplicates)");
   });

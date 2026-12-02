@@ -16,6 +16,7 @@ pub mod runs;
 pub mod state;
 pub mod tray;
 pub mod triggers;
+pub mod window_prefs;
 
 use state::{lock, AppState, Hooks};
 use std::sync::Arc;
@@ -28,6 +29,7 @@ pub fn show_main(app: &tauri::AppHandle) {
         let _unminimized = w.unminimize();
         let _focused = w.set_focus();
     }
+    tray::refresh(app);
 }
 
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
@@ -35,7 +37,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let data_dir = app.path().app_data_dir().unwrap_or_else(|_| std::env::temp_dir().join("autoflow"));
     let images_dir = data_dir.join("images");
     let _created = std::fs::create_dir_all(&images_dir);
-    app.manage(AppState::new(images_dir, data_dir.join("approved.json")));
+    app.manage(AppState::new(images_dir, data_dir.join("approved.json"), data_dir.join("window.json")));
     let handle = app.handle().clone();
 
     let hk_app = handle.clone();
@@ -55,6 +57,11 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     triggers::spawn_watcher(handle.clone());
     commands::spawn_display_watcher(handle.clone());
     tray::create(&handle)?;
+    if lock(&app.state::<AppState>().window_prefs).always_on_top {
+        if let Some(w) = app.get_webview_window("main") {
+            let _pinned = w.set_always_on_top(true);
+        }
+    }
 
     // Started by Windows at sign-in: stay in the tray.
     if std::env::args().any(|a| a == "--autostart") {
@@ -96,12 +103,50 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .setup(setup)
         .on_window_event(|window, event| {
-            // Closing the window keeps AutoFlow (and running flows) alive in the tray.
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                if window.label() == "main" {
-                    api.prevent_close();
-                    let _hidden = window.hide();
+            if window.label() != "main" {
+                return;
+            }
+            let app = window.app_handle();
+            match event {
+                WindowEvent::CloseRequested { api, .. } => {
+                    let (action, hint_due, title, body) = {
+                        let state = app.state::<AppState>();
+                        let mut prefs = lock(&state.window_prefs);
+                        let due = prefs.close_action == window_prefs::CloseAction::Tray && !prefs.tray_hint_shown;
+                        if due {
+                            prefs.tray_hint_shown = true;
+                        }
+                        (prefs.close_action, due, prefs.labels.still_running.clone(), prefs.labels.still_running_body.clone())
+                    };
+                    match action {
+                        // Quitting stops running flows first (RunEvent::Exit → shutdown).
+                        window_prefs::CloseAction::Quit => app.exit(0),
+                        // Closing keeps AutoFlow (hotkeys, schedules, running flows) alive in the tray.
+                        window_prefs::CloseAction::Tray => {
+                            api.prevent_close();
+                            let _hidden = window.hide();
+                            if hint_due {
+                                // Once: a user who did not know about the tray would think AutoFlow quit.
+                                state::notify_problem(app, &title, &body);
+                                let state = app.state::<AppState>();
+                                let prefs = lock(&state.window_prefs).clone();
+                                if let Err(e) = window_prefs::save(&state.window_prefs_path, &prefs) {
+                                    eprintln!("autoflow: cannot save window preferences: {e}");
+                                }
+                            }
+                            tray::refresh(app);
+                        }
+                    }
                 }
+                // Minimize to tray: a minimized window leaves the taskbar and lives in the tray.
+                WindowEvent::Resized(_) => {
+                    let to_tray = lock(&app.state::<AppState>().window_prefs).minimize_to_tray;
+                    if to_tray && window.is_minimized().unwrap_or(false) {
+                        let _hidden = window.hide();
+                        tray::refresh(app);
+                    }
+                }
+                _ => {}
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -132,6 +177,8 @@ pub fn run() {
             commands::image_list,
             commands::image_delete,
             commands::windows_list,
+            commands::window_prefs_get,
+            commands::window_prefs_set,
         ]);
     match builder.build(tauri::generate_context!()) {
         Ok(app) => app.run(|handle, event| {

@@ -1551,5 +1551,22 @@
   "ledger.partial": "Chạy một phần",
   "ledger.partialHint": "Lần chạy thử chỉ thực hiện một phần của luồng.",
   "import.missingCode": "Liên kết này không có mã chia sẻ.",
-  "editor.oneStep": "1 bước"
+  "editor.oneStep": "1 bước",
+  "settings.window": "Cửa sổ",
+  "settings.closeAction": "Nút đóng (X)",
+  "settings.closeAction.tray": "Tiếp tục chạy ở khay hệ thống",
+  "settings.closeAction.quit": "Thoát AutoFlow",
+  "settings.closeAction.trayHint": "Phím tắt, lịch và các luồng đang chạy vẫn hoạt động. Mở lại AutoFlow từ biểu tượng ở khay.",
+  "settings.closeAction.quitHint": "Đóng cửa sổ sẽ dừng các luồng đang chạy, phím tắt và lịch cho đến khi bạn mở lại AutoFlow.",
+  "settings.minimizeToTray": "Thu nhỏ xuống khay",
+  "settings.alwaysOnTop": "Luôn ở trên cùng",
+  "window.pin": "Giữ cửa sổ ở trên cùng",
+  "window.unpin": "Bỏ giữ ở trên cùng",
+  "tray.show": "Hiện AutoFlow",
+  "tray.hide": "Ẩn AutoFlow",
+  "tray.alwaysOnTop": "Luôn ở trên cùng",
+  "tray.halt": "Dừng tất cả ({hotkey})",
+  "tray.quit": "Thoát AutoFlow",
+  "tray.stillRunning": "AutoFlow vẫn đang chạy",
+  "tray.stillRunningBody": "Phím tắt và lịch vẫn hoạt động. Mở lại từ biểu tượng ở khay, hoặc chọn chức năng nút đóng trong Cài đặt → Cửa sổ."
 }

@@ -1551,5 +1551,22 @@
   "ledger.partial": "Частичный запуск",
   "ledger.partialHint": "Тестовый запуск только части сценария.",
   "import.missingCode": "В этой ссылке нет кода для обмена.",
-  "editor.oneStep": "1 шаг"
+  "editor.oneStep": "1 шаг",
+  "settings.window": "Окно",
+  "settings.closeAction": "Кнопка закрытия (X)",
+  "settings.closeAction.tray": "Продолжать работу в трее",
+  "settings.closeAction.quit": "Выйти из AutoFlow",
+  "settings.closeAction.trayHint": "Горячие клавиши, расписания и запущенные сценарии продолжают работать. Откройте AutoFlow снова значком в трее.",
+  "settings.closeAction.quitHint": "Закрытие окна останавливает запущенные сценарии, горячие клавиши и расписания до следующего запуска AutoFlow.",
+  "settings.minimizeToTray": "Сворачивать в трей",
+  "settings.alwaysOnTop": "Поверх всех окон",
+  "window.pin": "Держать окно поверх всех",
+  "window.unpin": "Не держать поверх всех",
+  "tray.show": "Показать AutoFlow",
+  "tray.hide": "Скрыть AutoFlow",
+  "tray.alwaysOnTop": "Поверх всех окон",
+  "tray.halt": "Остановить всё ({hotkey})",
+  "tray.quit": "Выйти из AutoFlow",
+  "tray.stillRunning": "AutoFlow продолжает работать",
+  "tray.stillRunningBody": "Горячие клавиши и расписания продолжают работать. Откройте его значком в трее или выберите действие кнопки закрытия в разделе Настройки → Окно."
 }

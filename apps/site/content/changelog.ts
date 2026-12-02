@@ -14,6 +14,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.2.4",
+    date: "2026-12-02",
+    platforms: ["windows", "web"],
+    items: [
+      "Windows: choose what the close button (X) does in Settings → Window: keep AutoFlow running in the tray (hotkeys and schedules keep working) or quit it. The first time the window closes to the tray, a notice says where AutoFlow went.",
+      "Windows: “Always on top” keeps the AutoFlow window above other windows; switch it with the pin button in the top bar, in Settings → Window or from the tray menu. It is remembered across restarts.",
+      "Windows: optional minimize to the tray, a tray icon that shows or hides the window with one click, and a tray menu in your language.",
+    ],
+  },
+  {
     version: "1.2.3",
     date: "2026-11-30",
     platforms: ["windows", "android", "web"],

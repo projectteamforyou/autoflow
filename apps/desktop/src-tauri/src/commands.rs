@@ -21,7 +21,7 @@ use autoflow_engine::Value;
 use indexmap::IndexMap;
 use std::sync::Arc;
 use std::time::Duration;
-use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_autostart::ManagerExt;
 
 /// `device_info`
@@ -388,4 +388,62 @@ pub fn autostart_set(app: AppHandle, enabled: bool) -> Result<(), String> {
     let launcher = app.autolaunch();
     let r = if enabled { launcher.enable() } else { launcher.disable() };
     r.map_err(|e| format!("cannot change start-up registration: {e}"))
+}
+
+/// Sends the current window preferences to the web app (Settings → Window and the pin button
+/// follow a change made from the tray).
+fn emit_window_prefs(app: &AppHandle, prefs: &crate::window_prefs::PublicPrefs) {
+    let _ignored = app.emit(autoflow_engine::bridge::BRIDGE_EVENT, serde_json::json!({ "kind": "windowPrefs", "prefs": prefs }));
+}
+
+/// Stores the preferences (best effort: a write failure only costs the setting after a restart).
+fn save_window_prefs(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let prefs = lock(&state.window_prefs).clone();
+    if let Err(e) = crate::window_prefs::save(&state.window_prefs_path, &prefs) {
+        eprintln!("autoflow: cannot save window preferences: {e}");
+    }
+}
+
+/// Puts the main window on top (or not), remembers it, and updates the tray and the web app.
+pub fn set_always_on_top(app: &AppHandle, on: bool) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _pinned = w.set_always_on_top(on);
+    }
+    let public = {
+        let state = app.state::<AppState>();
+        let mut prefs = lock(&state.window_prefs);
+        prefs.always_on_top = on;
+        prefs.public()
+    };
+    save_window_prefs(app);
+    crate::tray::refresh(app);
+    emit_window_prefs(app, &public);
+}
+
+/// `window_prefs_get`
+#[tauri::command]
+pub fn window_prefs_get(app: AppHandle) -> crate::window_prefs::PublicPrefs {
+    lock(&app.state::<AppState>().window_prefs).public()
+}
+
+/// `window_prefs_set` — any subset of the preferences, plus the tray texts in the app's language.
+#[tauri::command]
+pub fn window_prefs_set(app: AppHandle, prefs: crate::window_prefs::PrefsPatch) -> crate::window_prefs::PublicPrefs {
+    let (changed, public) = {
+        let state = app.state::<AppState>();
+        let mut stored = lock(&state.window_prefs);
+        (stored.apply(&prefs), stored.public())
+    };
+    if prefs.always_on_top.is_some() {
+        if let Some(w) = app.get_webview_window("main") {
+            let _pinned = w.set_always_on_top(public.always_on_top);
+        }
+    }
+    if changed {
+        save_window_prefs(&app);
+        crate::tray::refresh(&app);
+        emit_window_prefs(&app, &public);
+    }
+    public
 }

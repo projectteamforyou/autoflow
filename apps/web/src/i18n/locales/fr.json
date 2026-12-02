@@ -1551,5 +1551,22 @@
   "ledger.partial": "Exécution partielle",
   "ledger.partialHint": "Une exécution de test d'une partie seulement du flux.",
   "import.missingCode": "Ce lien ne contient pas de code de partage.",
-  "editor.oneStep": "1 étape"
+  "editor.oneStep": "1 étape",
+  "settings.window": "Fenêtre",
+  "settings.closeAction": "Bouton fermer (X)",
+  "settings.closeAction.tray": "Continuer dans la zone de notification",
+  "settings.closeAction.quit": "Quitter AutoFlow",
+  "settings.closeAction.trayHint": "Les raccourcis, planifications et flux en cours continuent. Rouvrez AutoFlow depuis l’icône de la zone de notification.",
+  "settings.closeAction.quitHint": "Fermer la fenêtre arrête les flux en cours, les raccourcis et les planifications jusqu’au prochain lancement d’AutoFlow.",
+  "settings.minimizeToTray": "Réduire dans la zone de notification",
+  "settings.alwaysOnTop": "Toujours au premier plan",
+  "window.pin": "Garder la fenêtre au premier plan",
+  "window.unpin": "Ne plus garder au premier plan",
+  "tray.show": "Afficher AutoFlow",
+  "tray.hide": "Masquer AutoFlow",
+  "tray.alwaysOnTop": "Toujours au premier plan",
+  "tray.halt": "Tout arrêter ({hotkey})",
+  "tray.quit": "Quitter AutoFlow",
+  "tray.stillRunning": "AutoFlow continue de fonctionner",
+  "tray.stillRunningBody": "Les raccourcis et planifications continuent. Rouvrez-le depuis l’icône de la zone de notification ou choisissez l’action du bouton fermer dans Paramètres → Fenêtre."
 }

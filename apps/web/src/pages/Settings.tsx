@@ -15,6 +15,8 @@ import { isImeKey } from "../lib/ime";
 import { formatNumber, formatRelative, getLocale, setLocale, useLocale, useT } from "../i18n";
 import { usePublicStats } from "../lib/stats";
 import { hasNativeBridge, invoke } from "../platform";
+import { hasWindowPrefs, setWindowPrefs, useWindowPrefs } from "../lib/windowPrefs";
+import type { WindowPrefs } from "@autoflow/core";
 import { Link } from "react-router-dom";
 import { BillingPolicy, BillingSection } from "./Billing";
 import { EditionNote } from "../components/Edition";
@@ -72,6 +74,8 @@ export function SettingsPage() {
           </Field>
           {hasNativeBridge && <AutostartRow />}
         </section>
+
+        <WindowSection />
 
         <SecretsCard />
 
@@ -203,6 +207,24 @@ function BusinessInfo() {
       </dl>
       <p className="subtle" style={{ marginTop: 8 }}>{t("settings.copyright", { brand: "Projectteamforyou" })}</p>
     </details>
+  );
+}
+
+/** Windows app: the close button, minimize to tray and always on top. */
+function WindowSection() {
+  const t = useT();
+  const prefs = useWindowPrefs();
+  if (!hasWindowPrefs || !prefs) return null;
+  const set = (patch: Partial<WindowPrefs>) => void setWindowPrefs(patch).catch((e: Error) => useStore.getState().toast("error", e.message));
+  return (
+    <section className="card stack">
+      <h3><Icon name="AppWindow" size={16} /> {t("settings.window")}</h3>
+      <Field label={t("settings.closeAction")} hint={prefs.closeAction === "tray" ? t("settings.closeAction.trayHint") : t("settings.closeAction.quitHint")}>
+        <Seg value={prefs.closeAction} onChange={(closeAction) => set({ closeAction })} options={[{ value: "tray", label: t("settings.closeAction.tray"), icon: "EyeOff" }, { value: "quit", label: t("settings.closeAction.quit"), icon: "X" }]} />
+      </Field>
+      <div className="row between"><span className="label">{t("settings.minimizeToTray")}</span><Switch checked={prefs.minimizeToTray} onChange={(v) => set({ minimizeToTray: v })} label={t("settings.minimizeToTray")} /></div>
+      <div className="row between"><span className="label">{t("settings.alwaysOnTop")}</span><Switch checked={prefs.alwaysOnTop} onChange={(v) => set({ alwaysOnTop: v })} label={t("settings.alwaysOnTop")} /></div>
+    </section>
   );
 }
 
