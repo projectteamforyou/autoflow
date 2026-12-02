@@ -216,6 +216,8 @@ scripts/        release/publish-r2.mjs, play/publish.mjs, play/demo-video.mjs, w
 - smoke 9번(백업) 경합 수정: 폴더 필터 적용 전 첫 프레임에서 카드 수를 세던 테스트 → 필터 결과를 기다림
 - 검증: core 156, web 147(+windowPrefs 3), i18n, smoke 3회 연속 OK, desktop clippy(windows-msvc) `-D warnings`, `window_prefs` 단위 테스트 5
 - **세션 제약**: 이 세션은 GitHub API(PR·병합·workflow 실행)가 막힘(저장소 이전 `work517/autoflow` → `projectteamforyou/autoflow`, 내장 GitHub MCP 종료). 새 세션을 `projectteamforyou/autoflow`로 시작하면 해결
+- **1.2.4 릴리스(2026-12-02)**: PR #55 병합(main d263fca) · Windows run 46805782479(집 PC `부산집업무용`, 서명·검증 통과, 04:13 UTC) · Android run 46805785516(track none, APK만 릴리스 첨부, release-apk 04:00:09 UTC) · R2 `--from-public --published-at 2026-12-02T04:00:09Z`, `latest.json` 1.2.4·고정 주소 5개 실제 다운로드 SHA-256 일치 · 사이트 /ko/changelog 1.2.4 확인 · R2 첫 실행은 깨진 npx 캐시(`rollup-plugin-node-polyfills` 없음)로 실패 → `~/.npm/_npx/<해시>` 삭제 후 재실행 성공
+- **병합 후 rust 워크플로 실패 → 수정**: Windows 러너(`부산집업무용-2`)에서 `pauses_and_resumes`가 10 ms 고정 대기 후 pause를 불러, 실행 스레드가 아직 `Idle`이라 pause가 무시됨(엔진 의도대로 "실행 중일 때만"). 테스트에 `wait_until`(최대 2초 상태 폴링)을 두고 pause·countdown 테스트 3곳을 바꿈. 엔진 코드는 그대로. 부하(yes×2·nproc) 중 40회·일반 30회 반복 통과
 
 ## 8. 러너 메모
 - 회사 PC 러너(FELIXLEE*)는 2026-11-25 현재 **`ghrunner` 계정**으로 동작(예전엔 LocalSystem). WiX ICE 검사는 LocalSystem에서만 되므로 `windows.yml`이 그 외 계정에서는 `-sval`로 MSI를 만듦(7-10). 전체 ICE 검사를 되살리려면 러너 서비스를 LocalSystem으로 바꾸면 됨. Rust는 `CARGO_HOME=C:\Rust\cargo`
