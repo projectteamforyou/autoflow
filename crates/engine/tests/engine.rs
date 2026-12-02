@@ -13,6 +13,15 @@ use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+/// Polls until `cond` holds (or 2 s pass) instead of a fixed sleep: a busy CI runner can start the run
+/// thread late, and `pause()` is a no-op before the run is `Running`.
+fn wait_until(cond: impl Fn() -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while !cond() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
 fn click(id: &str) -> serde_json::Value {
     json!({ "id": id, "type": "click", "target": { "kind": "point", "x": 10, "y": 20, "space": "screen" }, "button": "left", "clicks": 1, "holdMs": 0, "modifiers": [] })
 }
@@ -105,7 +114,7 @@ fn stop_interrupts_long_waits_and_countdowns_within_one_slice() {
     // During the countdown.
     let flow = mk(json!([click("c")]));
     let (handle, join) = FlowRun::new(flow, Box::new(MockBackend::new(Platform::Windows)), RunOptions::default()).spawn().expect("thread");
-    std::thread::sleep(Duration::from_millis(50));
+    wait_until(|| handle.state() == RunState::Countdown);
     assert_eq!(handle.state(), RunState::Countdown);
     let t0 = Instant::now();
     handle.stop("user");
@@ -127,7 +136,7 @@ fn pauses_and_resumes() {
     )
     .spawn()
     .expect("thread");
-    std::thread::sleep(Duration::from_millis(10));
+    wait_until(|| handle.state() == RunState::Running);
     handle.pause();
     assert_eq!(handle.state(), RunState::Paused);
     std::thread::sleep(Duration::from_millis(50));
@@ -143,8 +152,9 @@ fn stop_while_paused_ends_the_run() {
         FlowRun::new(flow, Box::new(MockBackend::new(Platform::Web)), RunOptions { skip_countdown: true, ..RunOptions::default() })
             .spawn()
             .expect("thread");
-    std::thread::sleep(Duration::from_millis(20));
+    wait_until(|| handle.state() == RunState::Running);
     handle.pause();
+    assert_eq!(handle.state(), RunState::Paused);
     std::thread::sleep(Duration::from_millis(20));
     handle.stop("user");
     let r = join.join().expect("run thread");
