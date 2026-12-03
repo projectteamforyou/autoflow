@@ -7,10 +7,11 @@ import { formatDuration, tp, useT } from "../../i18n";
 import { platform } from "../../platform";
 import { isoToLocalInput, localInputToIso } from "../../lib/datetime";
 import { AppInput } from "./NativePickers";
+import { GestureEditor } from "./GestureEditor";
 import { useStore } from "../../lib/store";
 import { parseListInitial, retypeVariable, showListInitial } from "../../lib/variables";
 
-const TRIGGERS: Trigger["type"][] = ["manual", "hotkey", "schedule", "appEvent", "deviceEvent", "location", "notification"];
+const TRIGGERS: Trigger["type"][] = ["manual", "hotkey", "gesture", "schedule", "appEvent", "deviceEvent", "location", "notification"];
 const DEVICE_EVENTS = ["charging", "batteryLow", "wifiConnected", "wifiDisconnected", "bluetoothConnected", "headsetPlugged", "bootCompleted", "deviceConnected", "deviceDisconnected"] as const;
 
 function defaultTrigger(type: Trigger["type"]): Trigger {
@@ -22,6 +23,7 @@ function defaultTrigger(type: Trigger["type"]): Trigger {
     case "deviceEvent": return { type, event: "charging" };
     case "location": return { type, lat: 37.5665, lng: 126.978, radiusM: 300, on: "enter" };
     case "notification": return { type, app: "com.example.app" };
+    case "gesture": return { type, button: "right", modifiers: [], directions: ["down", "right"], diagonals: false, scope: "global" };
   }
 }
 
@@ -67,6 +69,7 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
           {tr.scope === "app" && <AppInput placeholder="app.exe" label={t("editor.app")} value={tr.app ?? ""} onChange={(v) => setTrigger({ ...tr, app: v || undefined })} />}
         </div>
       )}
+      {tr.type === "gesture" && <GestureEditor flow={flow} trigger={tr} onChange={setTrigger} />}
       {tr.type === "schedule" && (
         <>
           <Field label={t("editor.every")} hint={t("editor.everyHint")}>

@@ -847,6 +847,114 @@ try {
   // --- 13. Top bar layout (not on the 1.2.0 list: added because the route check above found the Practice Canvas
   // title collapsed to zero width at 1400 px, and the phone screenshots showed the editor's Run button cut off).
   // Every control of the top bar must be on screen and clickable, on the desktop and on the phone. ---
+  // --- 14. Mouse gestures (1.3.0): drawing pad, arrow keys, diagonals, app scope, conflicts, settings ---
+  await section("14 gestures", async () => {
+    const gid = (ids.gestureOne = await newProFlow("Gesture One"));
+    await page.locator('.flow-col [data-step-id="__flow"]').click();
+    await field("Start when").locator("select").selectOption("gesture");
+    await savedFlow(gid, (f) => f.trigger.type === "gesture" && f.trigger.directions?.join() === "down,right" && f.trigger.button === "right" && f.trigger.scope === "global", "the default ↓→ gesture trigger");
+    const pad = inspector().getByRole("application", { name: "Gesture drawing pad" });
+    await pad.scrollIntoViewIfNeeded();
+    const draw = async (pts) => {
+      const b = await pad.boundingBox();
+      const at = ([x, y]) => [b.x + x, b.y + y];
+      await page.mouse.move(...at(pts[0]));
+      await page.mouse.down();
+      for (const p of pts.slice(1)) await page.mouse.move(...at(p), { steps: 12 });
+      await page.mouse.up();
+    };
+    // A press that barely moves is a click, not a gesture.
+    await draw([[100, 100], [104, 102]]);
+    await inspector().getByRole("status").filter({ hasText: "Too short" }).waitFor();
+    // Up, then left — recorded with the same recognizer as the Windows app.
+    await draw([[160, 130], [160, 40], [40, 40]]);
+    await inspector().getByRole("status").filter({ hasText: "Recorded ↑←." }).waitFor();
+    await savedFlow(gid, (f) => f.trigger.directions?.join() === "up,left", "the drawn ↑← gesture");
+    // Arrow buttons: add ↓, the same direction twice in a row is disabled, remove last.
+    await inspector().getByRole("button", { name: "Add stroke: Down" }).click();
+    await savedFlow(gid, (f) => f.trigger.directions?.join() === "up,left,down", "↑←↓ from the arrow button");
+    assert(await inspector().getByRole("button", { name: "Add stroke: Down" }).isDisabled(), "repeating the last direction should be disabled");
+    await inspector().getByRole("button", { name: "Remove the last stroke" }).click();
+    await savedFlow(gid, (f) => f.trigger.directions?.join() === "up,left", "↑← after removing the last stroke");
+    // Diagonals on → diagonal arrows appear; off again → diagonal strokes are dropped.
+    const diag = inspector().getByRole("checkbox", { name: "Diagonal strokes" });
+    await diag.locator("..").click();
+    await inspector().getByRole("button", { name: "Add stroke: Down-right" }).click();
+    await savedFlow(gid, (f) => f.trigger.diagonals && f.trigger.directions?.join() === "up,left,downRight", "the ↘ stroke");
+    await diag.locator("..").click();
+    await savedFlow(gid, (f) => !f.trigger.diagonals && f.trigger.directions?.join() === "up,left", "4 directions again without the diagonal");
+    assert((await inspector().getByRole("button", { name: "Add stroke: Down-right" }).count()) === 0, "diagonal arrows should hide with diagonals off");
+    // Button and modifiers.
+    await inspector().getByRole("group", { name: "Button held while drawing" }).getByRole("button", { name: "Middle" }).click();
+    await inspector().getByRole("button", { name: "Ctrl", exact: true }).click();
+    await savedFlow(gid, (f) => f.trigger.button === "middle" && f.trigger.modifiers?.join() === "ctrl", "middle button + Ctrl");
+    await inspector().getByRole("button", { name: "Ctrl", exact: true }).click();
+    await inspector().getByRole("group", { name: "Button held while drawing" }).getByRole("button", { name: "Right" }).click();
+    await savedFlow(gid, (f) => f.trigger.button === "right" && f.trigger.modifiers?.length === 0, "back to the right button");
+    // App scope needs an app.
+    await inspector().locator("select.select").filter({ has: page.locator('option[value="app"]') }).last().selectOption("app");
+    await inspector().getByText("Choose the app (e.g. chrome.exe).").waitFor();
+    await page.locator(".lint-list .lint-item.error").first().waitFor();
+    await inspector().getByPlaceholder("chrome.exe").fill("chrome.exe");
+    await savedFlow(gid, (f) => f.trigger.scope === "app" && f.trigger.app === "chrome.exe", "the chrome.exe scope");
+    await until(async () => (await inspector().getByText("Choose the app (e.g. chrome.exe).").count()) === 0, "the missing-app message to go away");
+    await inspector().locator("select.select").filter({ has: page.locator('option[value="app"]') }).last().selectOption("global");
+    await savedFlow(gid, (f) => f.trigger.scope === "global", "the global scope again");
+
+    // A second flow with the same ↑← gesture is flagged as a conflict.
+    const two = (ids.gestureTwo = await newProFlow("Gesture Two"));
+    await page.locator('.flow-col [data-step-id="__flow"]').click();
+    await field("Start when").locator("select").selectOption("gesture");
+    await inspector().getByRole("button", { name: "Start over" }).click();
+    await savedFlow(two, (f) => f.trigger.directions?.join() === "down", "↓ after starting over");
+    await inspector().getByRole("button", { name: "Remove the last stroke" }).isDisabled();
+    await inspector().getByRole("button", { name: "Add stroke: Left" }).click();
+    await savedFlow(two, (f) => f.trigger.directions?.join() === "down,left", "↓←");
+    await draw([[160, 130], [160, 40], [40, 40]]);
+    await savedFlow(two, (f) => f.trigger.directions?.join() === "up,left", "the drawn ↑← on the second flow");
+    await inspector().locator(".callout.warn", { hasText: "“Gesture One” already uses ↑←" }).waitFor();
+
+    // Settings → Mouse gestures: off shows a warning in the editor with a link back; excluded apps persist.
+    await go("/settings#gestures");
+    const box = page.locator("section#gestures");
+    await box.getByRole("heading", { name: "Mouse gestures" }).waitFor();
+    await box.getByText("Gestures run in the Windows app.", { exact: false }).waitFor();
+    const enabled = box.getByRole("checkbox", { name: "Use mouse gestures" });
+    assert(await enabled.isChecked(), "gestures should be on by default");
+    await enabled.locator("..").click();
+    await box.getByPlaceholder("game.exe").fill("mygame.exe");
+    await box.getByRole("button", { name: "Add", exact: true }).click();
+    await box.getByRole("button", { name: "Remove mygame.exe" }).waitFor();
+    await page.reload();
+    await page.locator("section#gestures").getByRole("button", { name: "Remove mygame.exe" }).waitFor();
+    assert(!(await page.locator("section#gestures").getByRole("checkbox", { name: "Use mouse gestures" }).isChecked()), "the switch should stay off after a reload");
+    await openFlow(two);
+    await page.locator('.flow-col [data-step-id="__flow"]').click();
+    const off = inspector().locator(".callout.warn", { hasText: "Mouse gestures are turned off" });
+    await off.waitFor();
+    await off.getByRole("link", { name: "Turn on in Settings" }).click();
+    await page.waitForURL(/#\/settings/);
+    const box2 = page.locator("section#gestures");
+    await box2.getByRole("checkbox", { name: "Use mouse gestures" }).locator("..").click();
+    await box2.getByRole("button", { name: "Remove mygame.exe" }).click();
+    await until(async () => (await box2.getByRole("button", { name: "Remove mygame.exe" }).count()) === 0, "the excluded app to be removed");
+    await box2.getByRole("button", { name: "Restore defaults" }).click();
+    await noHScroll("Settings with the gestures card");
+
+    // Library badge and the Atlas template.
+    await go("/library");
+    await card("Gesture One").waitFor();
+    await go("/atlas");
+    await page.getByText("Close tab with a mouse gesture").first().waitFor();
+
+    // Phone: the gesture editor fits.
+    await openFlow(gid);
+    await page.setViewportSize(PHONE);
+    await noHScroll("Editor with a gesture trigger (phone)");
+    await page.setViewportSize(DESKTOP);
+    step("Gestures: pad records ↑← (short press = click), arrow keys, diagonals on/off, button + Ctrl, app scope needs an app, conflict between two flows, Settings switch/excluded apps persist and the editor links back, Atlas template, phone fits");
+  });
+
   await section("13 top bar", async () => {
     const flow = (await flowByName("Partial Lab")) ?? (await idb("flows")).find((f) => f.mode === "pro");
     const easy = (await idb("flows")).find((f) => f.mode === "easy");
@@ -954,6 +1062,18 @@ try {
     hits.push(...(await scan("Editor shortcuts sheet")));
     await page.keyboard.press("Escape");
     await page.locator(".modal").waitFor({ state: "detached" });
+
+    if (ids.gestureTwo) {
+      await openFlow(ids.gestureTwo);
+      await page.locator('.flow-col [data-step-id="__flow"]').click();
+      await inspector().locator(".gesture-pad").waitFor();
+      hits.push(...(await scan("Editor gesture trigger")));
+      await page.screenshot({ path: join(SHOTS, "ko-gesture-editor.png") });
+      await go("/settings#gestures");
+      await page.locator("section#gestures").waitFor();
+      hits.push(...(await scan("Settings mouse gestures")));
+      await page.locator("section#gestures").screenshot({ path: join(SHOTS, "ko-gesture-settings.png") });
+    }
 
     await go("/ledger");
     await page.locator("table tbody tr").first().waitFor();

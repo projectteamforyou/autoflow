@@ -1,7 +1,7 @@
-//! Native triggers synced from the web app (`triggers_sync`): global hotkeys, schedules and
-//! app/device events. The emergency stop (Halt) is always registered.
+//! Native triggers synced from the web app (`triggers_sync`): global hotkeys, mouse gestures,
+//! schedules and app/device events. The emergency stop (Halt) is always registered.
 //!
-//! Hotkey and Keyforge starts are attended (a person pressed a key), so risky flows ask for
+//! Hotkey, gesture and Keyforge starts are attended (a person pressed a key), so risky flows ask for
 //! approval in a native dialog. Schedules and app/device events are unattended: risky steps only
 //! pass when exactly those steps were approved in the app before (`crate::approvals`); otherwise
 //! the run fails visibly — a notification — with "risky steps were not approved — …".
@@ -9,7 +9,8 @@
 use crate::platform;
 use crate::runs::{self, Origin};
 use crate::state::{emit, lock, AppState};
-use autoflow_engine::bridge::{BridgeEvent, HotkeyAction, TriggerFailure, TriggersSynced};
+use autoflow_engine::bridge::{BridgeEvent, HotkeyAction, TriggerFailure, TriggerSource, TriggersSynced};
+use autoflow_engine::gesture::{self, GestureSettings};
 use autoflow_engine::keys::{canonical_key, is_modifier, is_printable};
 use autoflow_engine::schedule::Schedule;
 use autoflow_engine::schema::{
@@ -51,6 +52,8 @@ pub struct TriggerTable {
     pub app_events: Vec<(String, AppEventKind, String)>,
     /// Device events per flow.
     pub device_events: Vec<(String, DeviceEventKind)>,
+    /// Mouse gesture bindings (applied to the gesture service).
+    pub gestures: Vec<gesture::Binding>,
     prev_processes: Option<HashSet<String>>,
     prev_foreground: Option<String>,
     prev_power: Option<(bool, Option<u8>)>,
@@ -171,7 +174,7 @@ fn fail(failed: &mut Vec<TriggerFailure>, flow: &str, reason: String) {
 
 /// Replaces every trigger with those of `flows`.
 #[allow(clippy::too_many_lines)]
-pub fn sync(app: &AppHandle, flows: &[serde_json::Value], emergency: Hotkey) -> TriggersSynced {
+pub fn sync(app: &AppHandle, flows: &[serde_json::Value], emergency: Hotkey, gestures: GestureSettings) -> TriggersSynced {
     let state = app.state::<AppState>();
     let mut failed: Vec<TriggerFailure> = Vec::new();
     let mut ok_flows: Vec<Flow> = Vec::new();
@@ -256,6 +259,15 @@ pub fn sync(app: &AppHandle, flows: &[serde_json::Value], emergency: Hotkey) -> 
                 }
                 other => fail(&mut failed, &f.id, format!("device event {other:?} is not available on Windows")),
             },
+            Trigger::Gesture { button, modifiers, directions, diagonals, scope, app } => {
+                let only = if *scope == HotkeyScope::App { app.as_deref().map(str::trim).filter(|a| !a.is_empty()) } else { None };
+                if *scope == HotkeyScope::App && only.is_none() {
+                    fail(&mut failed, &f.id, "choose the app this gesture works in".into());
+                } else {
+                    table.gestures.push(gesture::Binding::new(f.id.clone(), *button, modifiers, directions.clone(), *diagonals, only));
+                    watched.insert(f.id.clone());
+                }
+            }
             Trigger::Location { .. } | Trigger::Notification { .. } => {
                 fail(&mut failed, &f.id, format!("{} triggers are not available on Windows", f.trigger.type_name()));
             }
@@ -285,6 +297,8 @@ pub fn sync(app: &AppHandle, flows: &[serde_json::Value], emergency: Hotkey) -> 
             bind(&f.hotkeys.stop, Binding::Stop(f.id.clone()), &mut failed, &mut table);
         }
     }
+
+    let gestures_active = apply_gestures(app, &mut table.gestures, gestures, &mut failed);
 
     // Try the requested emergency stop first; if Windows refuses it, fall back to the previous
     // one (then the default) so Halt is never lost.
@@ -360,7 +374,45 @@ pub fn sync(app: &AppHandle, flows: &[serde_json::Value], emergency: Hotkey) -> 
     let failed_ids: HashSet<&str> = failed.iter().map(|f| f.flow_id.as_str()).collect();
     let mut registered: Vec<String> = watched.into_iter().filter(|id| !failed_ids.contains(id.as_str())).collect();
     registered.sort();
-    TriggersSynced { registered, failed }
+    TriggersSynced { registered, failed, gestures_active }
+}
+
+/// Drops duplicate gestures (the first flow keeps one), applies the rest to the gesture service
+/// and reports flows whose gesture cannot work. Returns whether gestures are being watched.
+fn apply_gestures(
+    app: &AppHandle,
+    bindings: &mut Vec<gesture::Binding>,
+    settings: GestureSettings,
+    failed: &mut Vec<TriggerFailure>,
+) -> bool {
+    for (kept, dropped) in gesture::conflicts(bindings) {
+        let arrows = bindings.iter().find(|b| b.flow_id == dropped).map(|b| gesture::arrows(&b.directions)).unwrap_or_default();
+        fail(failed, &dropped, format!("the gesture {arrows} is already used by {kept}"));
+        bindings.retain(|b| b.flow_id != dropped);
+    }
+    if !settings.enabled {
+        for b in bindings.iter() {
+            fail(failed, &b.flow_id, "mouse gestures are turned off in Settings".into());
+        }
+        bindings.clear();
+    }
+    let state = app.state::<AppState>();
+    let service = lock(&state.gestures);
+    let result = match service.as_ref() {
+        Some(g) => g.configure(bindings.clone(), settings),
+        None if bindings.is_empty() => Ok(()),
+        None => Err("mouse gestures are unavailable".to_owned()),
+    };
+    match result {
+        Ok(()) => !bindings.is_empty(),
+        Err(reason) => {
+            for b in bindings.iter() {
+                fail(failed, &b.flow_id, reason.clone());
+            }
+            bindings.clear();
+            false
+        }
+    }
 }
 
 /// Handles a global hotkey press (hotkey thread).
@@ -377,7 +429,7 @@ pub fn on_hotkey(app: &AppHandle, id: i32) {
                     return;
                 }
             }
-            runs::start_known(app, &flow_id, Origin::Attended);
+            runs::start_triggered(app, &flow_id, Origin::Attended, TriggerSource::Hotkey);
             emit(app, &BridgeEvent::Hotkey { action: HotkeyAction::Start, flow_id: Some(flow_id) });
         }
         Some(Binding::Pause(flow_id)) => {
@@ -393,13 +445,13 @@ pub fn on_hotkey(app: &AppHandle, id: i32) {
 }
 
 /// Collects flows whose schedule / app / device trigger fired since the last tick.
-fn due_flows(table: &mut TriggerTable) -> Vec<String> {
+fn due_flows(table: &mut TriggerTable) -> Vec<(String, TriggerSource)> {
     let mut due = Vec::new();
     let now = now_ms();
     let local = chrono::Local::now().naive_local();
     for (flow, s) in &mut table.schedules {
         if s.due(now, &local) {
-            due.push(flow.clone());
+            due.push((flow.clone(), TriggerSource::Schedule));
         }
     }
     if !table.app_events.is_empty() {
@@ -417,7 +469,7 @@ fn due_flows(table: &mut TriggerTable) -> Vec<String> {
                     }
                 };
                 if fired {
-                    due.push(flow.clone());
+                    due.push((flow.clone(), TriggerSource::AppEvent));
                 }
             }
         }
@@ -434,7 +486,7 @@ fn due_flows(table: &mut TriggerTable) -> Vec<String> {
                     _ => false,
                 };
                 if fired {
-                    due.push(flow.clone());
+                    due.push((flow.clone(), TriggerSource::DeviceEvent));
                 }
             }
         }
@@ -448,8 +500,8 @@ pub fn spawn_watcher(app: AppHandle) {
     let spawned = std::thread::Builder::new().name("autoflow-triggers".into()).spawn(move || loop {
         std::thread::sleep(Duration::from_secs(1));
         let due = due_flows(&mut lock(&app.state::<AppState>().triggers));
-        for flow in due {
-            runs::start_known(&app, &flow, Origin::Unattended);
+        for (flow, source) in due {
+            runs::start_triggered(&app, &flow, Origin::Unattended, source);
         }
     });
     if let Err(e) = spawned {

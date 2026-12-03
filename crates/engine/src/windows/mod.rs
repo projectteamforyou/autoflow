@@ -8,6 +8,8 @@
 //!   (emergency stop Ctrl+Alt+Esc by default).
 //! - [`hooks::HookService`] — `WH_KEYBOARD_LL` / `WH_MOUSE_LL` hooks for recording and Keyforge
 //!   remapping; events injected by AutoFlow carry [`INJECTED_MARKER`] and are ignored.
+//! - [`gestures::GestureService`] — mouse gestures (strokes drawn while a button is held) that
+//!   start flows; recognition in [`crate::gesture`].
 //! - [`credentials`] — Windows Credential Manager for `{{secret:…}}` values (`AutoFlow:` prefix).
 //!
 //! Safety rules enforced here: AutoFlow never automates the secure desktop (UAC prompts, the
@@ -19,6 +21,7 @@ pub mod capture;
 pub mod clipboard;
 pub mod credentials;
 pub mod device;
+pub mod gestures;
 pub mod hooks;
 pub mod hotkeys;
 pub mod input;

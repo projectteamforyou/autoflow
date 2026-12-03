@@ -58,6 +58,7 @@ val TRIGGER_CAPABILITIES: Map<String, Map<Platform, CapabilityNote>> = mapOf(
     "deviceEvent" to row(l("cap.deviceEvent.windows"), S, u("cap.native")),
     "location" to row(u("cap.location.windows"), l("cap.location.android"), u("cap.native")),
     "notification" to row(u("cap.notification.windows"), l("cap.notification.android"), u("cap.native")),
+    "gesture" to row(S, u("cap.gesture"), u("cap.gesture")),
 )
 
 private fun row(w: CapabilityNote, a: CapabilityNote, web: CapabilityNote) = mapOf(Platform.WINDOWS to w, Platform.ANDROID to a, Platform.WEB to web)

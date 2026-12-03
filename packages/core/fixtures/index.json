@@ -143,6 +143,15 @@
     "explain": "When you press Ctrl+Alt+V\n  Read the clipboard into clip\n  Set clip = replace(replace(clip, \"\\n\", \" \"), \"  \", \" \")\n  Copy text to the clipboard\n  Show notification “Clipboard cleaned”\nStops automatically after 10m · emergency stop Ctrl+Alt+Escape"
   },
   {
+    "id": "gesture-close-tab",
+    "category": "office",
+    "platforms": [
+      "windows",
+      "web"
+    ],
+    "explain": "When you draw ↓→ with right mouse button\n  Press Ctrl+W ×1\nStops automatically after 10m · emergency stop Ctrl+Alt+Escape"
+  },
+  {
     "id": "countdown-timer",
     "category": "wellbeing",
     "platforms": [

@@ -160,8 +160,8 @@ export async function runInCanvas(flow: Flow, opts: CanvasRunOptions = {}): Prom
 /**
  * Events of native runs nobody has claimed yet. The executor starts the run before `run_start` answers,
  * so its first events (and, for a short flow without a countdown, even `runEnded`) can arrive before
- * `runNative` knows the run id; `claimEarly` replays them. Runs started by triggers are never claimed,
- * hence the caps.
+ * `runNative` knows the run id; `claimEarly` replays them. Runs started by triggers are claimed by their
+ * `triggerRun` event (sent right after the start); the caps bound what an unknown run can leave behind.
  */
 const early = new Map<string, Extract<BridgeEvent, { kind: "run" | "runEnded" }>[]>();
 const MAX_EARLY_RUNS = 8;
@@ -191,6 +191,10 @@ function claimEarly(l: Live): void {
 }
 
 let bridgeAttached = false;
+/** Listens to the native executor from app start, so runs started by hotkeys, gestures and schedules reach the run bar and the Ledger. */
+export function attachRunBridge(): void {
+  attachBridge();
+}
 function attachBridge(): void {
   if (bridgeAttached || !hasNativeBridge) return;
   bridgeAttached = true;
@@ -199,6 +203,13 @@ function attachBridge(): void {
       const l = live.get(e.runId);
       if (l) dispatchRunEvent(l, e);
       else holdEarly(e);
+    } else if (e.kind === "triggerRun") {
+      if (live.has(e.runId)) return;
+      const flow = useStore.getState().flows.find((f) => f.id === e.flowId);
+      // A flow deleted meanwhile: its buffered events age out of `early`.
+      if (flow) claimEarly(begin(flow, "native", e.runId, platform));
+    } else if (e.kind === "gesture") {
+      useStore.getState().logGesture(e.report);
     } else if (e.kind === "hotkey" && e.action === "halt") {
       useStore.getState().toast("warning", t("pulse.halted"));
     }

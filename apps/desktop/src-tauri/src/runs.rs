@@ -12,7 +12,7 @@
 use crate::approvals;
 use crate::platform;
 use crate::state::{emit, lock, notify_flow_problem, AppState, Hooks, RunEntry};
-use autoflow_engine::bridge::BridgeEvent;
+use autoflow_engine::bridge::{BridgeEvent, TriggerSource};
 use autoflow_engine::risk::RiskReport;
 use autoflow_engine::schema::{Flow, Platform};
 use autoflow_engine::{
@@ -264,6 +264,13 @@ pub fn start_known(app: &AppHandle, flow_id: &str, origin: Origin) -> Option<Str
             None
         }
     }
+}
+
+/// Starts a flow for a trigger and tells the UI, which follows and records the run like its own.
+pub fn start_triggered(app: &AppHandle, flow_id: &str, origin: Origin, source: TriggerSource) -> Option<String> {
+    let run_id = start_known(app, flow_id, origin)?;
+    emit(app, &BridgeEvent::TriggerRun { run_id: run_id.clone(), flow_id: flow_id.to_owned(), source });
+    Some(run_id)
 }
 
 /// Stops every run and every Keyforge auto-repeat (Halt).

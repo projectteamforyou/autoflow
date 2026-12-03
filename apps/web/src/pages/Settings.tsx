@@ -11,6 +11,7 @@ import { hasSyncKey, resetSyncState, setSyncKey, syncNow } from "../lib/sync";
 import { confirmDialog, promptDialog } from "../lib/dialog";
 import { downloadBackup, restoreBackupFile, toastRestored } from "../lib/actions";
 import { SecretsCard } from "./SecretsCard";
+import { GestureSettingsCard } from "./GestureSettingsCard";
 import { isImeKey } from "../lib/ime";
 import { formatNumber, formatRelative, getLocale, setLocale, useLocale, useT } from "../i18n";
 import { usePublicStats } from "../lib/stats";
@@ -77,6 +78,8 @@ export function SettingsPage() {
           </Field>
           {hasNativeBridge && <AutostartRow />}
         </section>
+
+        <GestureSettingsCard />
 
         <WindowSection />
 

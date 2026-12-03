@@ -132,6 +132,7 @@ export function lintFlow(flow: Flow, opts: { knownFlowIds?: string[] } = {}): Li
   const hotkeys: Array<Hotkey | undefined> = [flow.trigger.type === "hotkey" ? flow.trigger.hotkey : undefined, flow.hotkeys.start, flow.hotkeys.pause, flow.hotkeys.stop];
   for (const h of hotkeys) if (h && !isSafeGlobalHotkey(h)) out.push({ severity: "error", key: "lint.hotkeyNoModifier", params: { hotkey: [...h.modifiers, h.key].join("+") } });
   if (flow.trigger.type === "schedule" && !flow.trigger.cron && !flow.trigger.everyMs) out.push({ severity: "error", key: "lint.scheduleEmpty" });
+  if (flow.trigger.type === "gesture" && flow.trigger.scope === "app" && !flow.trigger.app?.trim()) out.push({ severity: "error", key: "lint.gestureNoApp" });
   return out;
 }
 

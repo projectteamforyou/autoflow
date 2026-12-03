@@ -71,6 +71,7 @@ pub fn trigger_capability(trigger_type: &str, platform: Platform) -> CapabilityN
         "deviceEvent" => [l("cap.deviceEvent.windows"), S, u("cap.native")],
         "location" => [u("cap.location.windows"), l("cap.location.android"), u("cap.native")],
         "notification" => [u("cap.notification.windows"), l("cap.notification.android"), u("cap.native")],
+        "gesture" => [S, u("cap.gesture"), u("cap.gesture")],
         _ => [S, S, S],
     };
     match platform {

@@ -140,9 +140,10 @@ pub fn triggers_sync(
     flows: Vec<serde_json::Value>,
     emergency_stop: Hotkey,
     library: Option<Vec<serde_json::Value>>,
+    gestures: Option<autoflow_engine::gesture::GestureSettings>,
 ) -> TriggersSynced {
     remember_called_flows(&app, library);
-    triggers::sync(&app, &flows, emergency_stop)
+    triggers::sync(&app, &flows, emergency_stop, gestures.unwrap_or_default())
 }
 
 /// `record_start`

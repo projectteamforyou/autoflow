@@ -146,7 +146,7 @@ Rules:
 - Targets: {"kind":"point","x":0..1,"y":0..1,"space":"normalized"} (preferred) or {"kind":"current"}.
 - Keys use KeyboardEvent.key names ("Enter","Tab","a","F5","ArrowDown"); modifiers from ["ctrl","alt","shift","meta"].
 - Expressions are NOT JavaScript: operators + - * / % == != < <= > >= && || ! ?: and functions ${FUNCTION_NAMES.join(", ")}. Text fields may use {{expr}}. Never put passwords in text: use {{secret:name}}.
-- Triggers: {"type":"manual"} | {"type":"hotkey","hotkey":{"key","modifiers"}} | {"type":"schedule","everyMs"} | {"type":"appEvent","event":"launched","app"} | {"type":"deviceEvent","event":"charging"}.
+- Triggers: {"type":"manual"} | {"type":"hotkey","hotkey":{"key","modifiers"}} | {"type":"schedule","everyMs"} | {"type":"appEvent","event":"launched","app"} | {"type":"deviceEvent","event":"charging"} | {"type":"gesture","button":"right","modifiers":[],"directions":["down","right"],"diagonals":false,"scope":"global"} (Windows mouse gesture: strokes drawn while the button is held; directions up/down/left/right, diagonals upLeft/upRight/downLeft/downRight only with "diagonals":true, no stroke repeated twice in a row).
 - Always add waits inside loops. Prefer bounded loops. Set limits.maxDurationMs sensibly.
 - Never create automations that bypass CAPTCHAs, anti-cheat, security prompts, payments, or send spam. If asked, return {"refused": "<short reason>"}.`;
 

@@ -45,7 +45,11 @@ class FixturesTest {
             val id = o["id"]!!.jsonPrimitive.content
             val platforms = o["platforms"]!!.jsonArray.map { it.jsonPrimitive.content }
             val flow = load(id)
-            assertEquals("$id android support", "android" in platforms, isRunnableOn(flow.steps, Platform.ANDROID))
+            // A trigger Android cannot watch (a Windows mouse gesture) makes the template Windows-only even when its steps
+            // would run here; the parser maps such triggers to manual, so the raw type is read from the fixture.
+            val triggerType = Json.parseToJsonElement(File(dir, "$id.json").readText()).jsonObject["trigger"]?.jsonObject?.get("type")?.jsonPrimitive?.content ?: "manual"
+            val triggerOk = TRIGGER_CAPABILITIES[triggerType]?.get(Platform.ANDROID)?.support != Support.UNSUPPORTED
+            assertEquals("$id android support", "android" in platforms, triggerOk && isRunnableOn(flow.steps, Platform.ANDROID))
             assertEquals("$id web support", "web" in platforms, isRunnableOn(flow.steps, Platform.WEB))
         }
     }
@@ -62,7 +66,9 @@ class FixturesTest {
             val id = o["id"]!!.jsonPrimitive.content
             val platforms = o["platforms"]!!.jsonArray.map { it.jsonPrimitive.content }
             val (result, _) = runFixture(id)
-            if ("android" in platforms) {
+            // A template that is Windows-only because of its trigger (a mouse gesture) can still be run by hand on Android:
+            // the trigger never fires here, but its steps are allowed. Only unsupported steps block a run.
+            if ("android" in platforms || isRunnableOn(load(id).steps, Platform.ANDROID)) {
                 // Forever loops end at the duration limit; everything else completes.
                 assertTrue("$id: ${result.status} ${result.error}", result.status == RunStatus.COMPLETED || result.error?.category == ErrorCategory.LIMIT)
             } else {

@@ -12,6 +12,7 @@
 //!   native bridge (`packages/core/src/bridge.ts`).
 //! - [`remap`] — the platform-independent Keyforge remapping state machine.
 //! - [`schedule`] — cron / interval evaluation for schedule triggers.
+//! - [`gesture`] — mouse gesture recognition (strokes from a pointer path) for gesture triggers.
 //! - [`actions`] — file and HTTP actions shared by native backends.
 //! - [`imagematch`] — template-image search for `findImage`.
 //! - `windows` (Windows only) — `SendInput`, clipboard, shell, window management, hotkeys,
@@ -25,6 +26,7 @@ pub mod capabilities;
 pub mod display;
 pub mod engine;
 pub mod expr;
+pub mod gesture;
 pub mod imagematch;
 pub mod input_profile;
 pub mod keys;

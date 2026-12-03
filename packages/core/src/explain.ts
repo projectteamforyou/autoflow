@@ -5,6 +5,7 @@
  */
 import type { Condition, DisplayRef, Flow, Step, Target, Trigger } from "./schema.js";
 import { hotkeyToString } from "./engine.js";
+import { gestureArrows } from "./gesture.js";
 
 export interface Phrase {
   key: string;
@@ -169,6 +170,14 @@ export function describeTrigger(t: Trigger): Phrase {
       return p(`trigger.location.${t.on}`, { r: t.radiusM });
     case "notification":
       return p("trigger.notification", { app: t.app });
+    case "gesture": {
+      const key = gestureArrows(t.directions);
+      // "Ctrl+Shift+" (hotkeyToString of an empty key ends with the separator).
+      const mods = t.modifiers.length ? hotkeyToString({ key: "", modifiers: t.modifiers }) : "";
+      return t.scope === "app" && t.app
+        ? p("trigger.gestureApp", { gesture: key, mods, app: t.app }, { button: button(t.button) })
+        : p("trigger.gesture", { gesture: key, mods }, { button: button(t.button) });
+    }
   }
 }
 
@@ -305,6 +314,8 @@ export const EXPLAIN_EN: Record<string, string> = {
   "explain.limits": "Stops automatically after {s} · emergency stop {stop}",
   "trigger.manual": "When you press Run",
   "trigger.hotkey": "When you press {key}",
+  "trigger.gesture": "When you draw {gesture} with {mods}{button} mouse button",
+  "trigger.gestureApp": "When you draw {gesture} with {mods}{button} mouse button in {app}",
   "trigger.cron": "On schedule ({cron})",
   "trigger.every": "Every {s}",
   "trigger.app.launched": "When {app} opens",

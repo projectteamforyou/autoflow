@@ -574,7 +574,7 @@ private class Reader(val o: JsonObject, val path: String, val issues: MutableLis
 
     fun trigger(): Trigger {
         val r = child("trigger") ?: return Trigger.Manual
-        return when (r.enum("type", listOf("manual", "hotkey", "schedule", "appEvent", "deviceEvent", "location", "notification"), null)) {
+        return when (r.enum("type", listOf("manual", "hotkey", "schedule", "appEvent", "deviceEvent", "location", "notification", "gesture"), null)) {
             "hotkey" -> Trigger.HotkeyTrigger(r.hotkey("hotkey") ?: Hotkey("?"), r.enum("scope", listOf("global", "app"), "global")!!, r.str("app", false, max = 260))
             "schedule" -> Trigger.Schedule(
                 r.str("cron", false, max = 120), r.long("everyMs", -1, 60_000)?.takeIf { it >= 0 },
@@ -587,6 +587,8 @@ private class Reader(val o: JsonObject, val path: String, val issues: MutableLis
                 r.num("radiusM", min = 50.0, max = 50_000.0) ?: 50.0, r.enum("on", listOf("enter", "exit"), null) ?: "enter",
             )
             "notification" -> Trigger.Notification(r.str("app", max = 260) ?: "", r.str("contains", false, max = 200))
+            // Mouse gestures are drawn on Windows; on Android the flow still runs from the app (manually).
+            "gesture" -> Trigger.Manual
             else -> Trigger.Manual
         }
     }

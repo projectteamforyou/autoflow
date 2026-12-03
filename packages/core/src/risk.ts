@@ -186,7 +186,8 @@ export function analyzeRisk(flow: Pick<Flow, "steps" | "trigger" | "limits"> & P
     findings.push({ key: "risk.notificationRead", weight: 10, needsConfirm: false });
     perms.add("perm.notificationAccess");
   }
-  if (flow.trigger.type !== "manual" && flow.trigger.type !== "hotkey") findings.push({ key: "risk.unattended", weight: 8, needsConfirm: false });
+  // A gesture, like a hotkey, is a person at the mouse: attended.
+  if (flow.trigger.type !== "manual" && flow.trigger.type !== "hotkey" && flow.trigger.type !== "gesture") findings.push({ key: "risk.unattended", weight: 8, needsConfirm: false });
   if (flow.limits.maxDurationMs > 3_600_000) findings.push({ key: "risk.longRun", weight: 5, needsConfirm: false });
 
   const score = Math.min(100, findings.reduce((a, f) => a + f.weight, 0));

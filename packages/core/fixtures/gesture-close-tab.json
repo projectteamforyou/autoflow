@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "1.0",
+  "id": "tpl_gesture-close-tab",
+  "name": "Close tab with a mouse gesture",
+  "description": "Hold the right mouse button and draw down, then right (↓→) to close the current tab or document (Ctrl+W). A plain right-click still opens the menu.",
+  "tags": [],
+  "icon": "hand",
+  "color": "#2563EB",
+  "targets": [
+    "windows",
+    "web"
+  ],
+  "mode": "pro",
+  "trigger": {
+    "type": "gesture",
+    "button": "right",
+    "modifiers": [],
+    "directions": [
+      "down",
+      "right"
+    ],
+    "diagonals": false,
+    "scope": "global"
+  },
+  "hotkeys": {
+    "stop": {
+      "key": "Escape",
+      "modifiers": [
+        "ctrl",
+        "alt"
+      ]
+    }
+  },
+  "limits": {
+    "maxDurationMs": 600000,
+    "maxActions": 100000,
+    "maxIterations": 1000000,
+    "countdownMs": 0,
+    "preventOverlap": true,
+    "cooldownMs": 0
+  },
+  "variables": [],
+  "steps": [
+    {
+      "id": "k",
+      "type": "key",
+      "key": "w",
+      "modifiers": [
+        "ctrl"
+      ],
+      "action": "press",
+      "repeat": 1
+    }
+  ],
+  "favorite": false,
+  "createdAt": "2026-10-19T00:00:00.000Z",
+  "updatedAt": "2026-10-19T00:00:00.000Z",
+  "revision": 0
+}

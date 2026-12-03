@@ -166,10 +166,36 @@ function tplIcon(tpl: Template): string {
   return map[tpl.flow.icon ?? ""] ?? byCat[tpl.category];
 }
 
+/** Stable anchor for a release on the changelog page (dots are not valid in a bare #id selector). */
+const releaseId = (v: string) => `v${v.replace(/\./g, "-")}`;
+
+/** One of the two core pillars on the home page: what it is, three proofs and where to read more. */
+function pillar(p: { tag: string; h3: string; p: string; bullets: string[]; link: string; badge?: string }, ic: string, visual: string, href: string, glow = false) {
+  return html`<article class="pillar card${glow ? " card-glow" : ""}">
+<div class="pillar-head"><span class="tile">${icon(ic, 20)}</span><span class="kicker">${esc(p.tag)}</span>${p.badge ? `<span class="pill-new">${esc(p.badge)}</span>` : ""}</div>
+<h3 class="pillar-title">${esc(p.h3)}</h3><p>${md(p.p)}</p>
+${visual}
+${ticks(p.bullets)}
+<a class="text-link" href="${href}">${esc(p.link)}${icon("arrow", 16)}</a>
+</article>`;
+}
+
+/** A right-button stroke drawn ↓ then →, ending in the label the Windows trail overlay shows. */
+function gestureMini(d: { app: string; label: string; click: string }) {
+  return html`<div class="frame ui pillar-visual gesture-demo" aria-hidden="true">
+<div class="gd-window"><div class="gd-bar"><span></span><span></span><span></span><b>${esc(d.app)}</b></div>
+<div class="gd-body"><svg class="gd-svg" viewBox="0 0 320 170" preserveAspectRatio="xMidYMid meet"><path class="gd-trail" d="M70 28 L70 128 L250 128"/><circle class="gd-start" cx="70" cy="28" r="6"/><path class="gd-head" d="M240 118 L252 128 L240 138"/></svg>
+<span class="gd-label"><span class="gd-arrows">↓→</span>${esc(d.label)}</span>
+<span class="gd-mouse"><svg viewBox="0 0 24 34" width="22" height="31"><rect x="1.5" y="1.5" width="21" height="31" rx="10.5"/><path d="M12 1.5v11M1.5 12.5h21"/><path class="gd-rb" d="M12 1.5h0a10.5 10.5 0 0 1 10.5 10.5v.5H12z"/></svg></span>
+<small class="gd-click">${esc(d.click)}</small></div></div>
+</div>`;
+}
+
 /* ------------------------------------------------------------------ pages */
 function home(ctx: Ctx): PageOut {
   const { t, lang } = ctx;
   const h = t.home;
+  const latest = CHANGELOG[0]!;
   const visuals: Record<string, string> = {
     modes: `<div class="frame ui">${easyMini(t)}</div>`,
     canvas: `<div class="frame">${img("practice-canvas")}</div>`,
@@ -193,7 +219,7 @@ function home(ctx: Ctx): PageOut {
 <section class="hero">
 <div class="hero-art">${img("hero-universe", true, "100vw")}</div>
 <div class="wrap">
-<a class="eyebrow" href="${LINKS.app}"><b>NEW</b><span>${esc(h.eyebrow)}</span>${icon("arrow", 14)}</a>
+<a class="eyebrow" href="${pagePath(lang, "changelog")}#${releaseId(latest.version)}"><b>NEW</b><span>${esc(h.eyebrow)}</span>${icon("arrow", 14)}</a>
 <h1 class="display"><span class="line">${esc(h.h1a)}</span> <span class="line grad">${esc(h.h1b)}</span></h1>
 <p class="hero-slogan">${esc(h.slogan)}</p>
 <p class="lead">${brk(h.lead)}</p>
@@ -202,6 +228,14 @@ ${ctaRow(ctx)}
 <div class="hero-visual">${editorMock(t)}</div>
 </div>
 </section>
+<section class="section-tight" id="pillars"><div class="wrap">
+<div class="section-head"><span class="kicker">${esc(h.pillars.kicker)}</span><h2 class="h2">${esc(h.pillars.h2)}</h2><p class="lead">${esc(h.pillars.lead)}</p></div>
+<div class="pillars">
+${pillar(h.pillars.flows, "flow", `<div class="frame ui pillar-visual">${easyMini(t)}</div>`, pagePath(lang, "features"))}
+${pillar(h.pillars.gestures, "cursor", gestureMini(h.pillars.gestures.demo), pagePath(lang, "windows"), true)}
+</div>
+</div></section>
+<section class="wrap" aria-label="${esc(t.nav.changelog)}"><a class="news" href="${pagePath(lang, "changelog")}#${releaseId(latest.version)}"><span class="news-tag">${icon("bell", 16)}${esc(t.nav.changelog)}</span><b class="news-ver">v${esc(latest.version)}</b><time datetime="${latest.date}">${esc(latest.date)}</time><span class="news-text">${esc(h.eyebrow)}</span>${icon("arrow", 16)}</a></section>
 <section class="wrap" aria-label="AutoFlow"><div class="stats">${h.stats.map((s) => `<div class="stat"><b>${esc(s.v)}</b><span>${esc(s.l)}</span></div>`)}</div></section>
 <section class="section"><div class="wrap rows">
 ${h.rows.map(
@@ -409,7 +443,7 @@ function changelog(ctx: Ctx): PageOut {
   const { t } = ctx;
   const c = t.changelog;
   const entries = CHANGELOG.map(
-    (e) => html`<article class="card release"><div class="release-head"><h2 class="h2">${esc(e.version)}</h2><time datetime="${e.date}">${esc(e.date)}</time><span class="release-plat">${e.platforms.map((p) => `<span class="chip">${esc(t.labels.platforms[p])}</span>`).join(" ")}</span></div>${list(e.items)}</article>`,
+    (e) => html`<article class="card release" id="${releaseId(e.version)}"><div class="release-head"><h2 class="h2">${esc(e.version)}</h2><time datetime="${e.date}">${esc(e.date)}</time><span class="release-plat">${e.platforms.map((p) => `<span class="chip">${esc(t.labels.platforms[p])}</span>`).join(" ")}</span></div>${list(e.items)}</article>`,
   );
   const main = html`${pageHero(ctx, "changelog", c.h1, c.lead, `<div class="cta-row">${ext(t, LINKS.windows, `${brand("windows", 18)}<span>${esc(t.cta.windows)}</span>`, "btn btn-primary")}${ext(t, LINKS.android, `${brand("android", 18)}<span>${esc(t.cta.android)}</span>`, "btn btn-secondary")}</div>`)}
 <section class="section-tight"><div class="wrap releases">${entries.join("")}</div></section>

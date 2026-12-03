@@ -588,6 +588,30 @@ export const Hotkey = z.object({
 });
 export type Hotkey = z.infer<typeof Hotkey>;
 
+/** Directions of a mouse gesture stroke (screen space: "up" is towards the top of the screen). */
+export const GestureDirection = z.enum(["up", "down", "left", "right", "upLeft", "upRight", "downLeft", "downRight"]);
+export type GestureDirection = z.infer<typeof GestureDirection>;
+/** Buttons that can draw a gesture. The left button is never used: it would break every drag and selection. */
+export const GestureButton = z.enum(["right", "middle", "x1", "x2"]);
+export type GestureButton = z.infer<typeof GestureButton>;
+
+export const GestureTrigger = z.object({
+    type: z.literal("gesture"),
+    /** Button held while drawing (right by default). */
+    button: GestureButton.default("right"),
+    /** Modifiers that must be held as the button goes down (exactly these). */
+    modifiers: z.array(Modifier).max(4).default([]),
+    /** The strokes, in order (consecutive repeats are merged when recognised, so they never appear twice in a row). */
+    directions: z.array(GestureDirection).min(1).max(8),
+    /** Recognise diagonal strokes (8 directions); off = up/down/left/right only, more forgiving. */
+    diagonals: z.boolean().default(false),
+    scope: z.enum(["global", "app"]).default("global"),
+    /** Executable (e.g. chrome.exe) the gesture is limited to when scope is "app"; matched against the window under the pointer. */
+  app: z.string().max(260).optional(),
+});
+
+const CARDINAL: readonly GestureDirection[] = ["up", "down", "left", "right"];
+
 export const Trigger = z.discriminatedUnion("type", [
   z.object({ type: z.literal("manual") }),
   z.object({ type: z.literal("hotkey"), hotkey: Hotkey, scope: z.enum(["global", "app"]).default("global"), app: z.string().max(260).optional() }),
@@ -604,7 +628,13 @@ export const Trigger = z.discriminatedUnion("type", [
   z.object({ type: z.literal("deviceEvent"), event: z.enum(["charging", "batteryLow", "wifiConnected", "wifiDisconnected", "bluetoothConnected", "headsetPlugged", "bootCompleted", "deviceConnected", "deviceDisconnected"]) }),
   z.object({ type: z.literal("location"), lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), radiusM: z.number().min(50).max(50_000), on: z.enum(["enter", "exit"]) }),
   z.object({ type: z.literal("notification"), app: z.string().max(260), contains: z.string().max(200).optional() }),
-]);
+  GestureTrigger,
+]).superRefine((t, ctx) => {
+  if (t.type !== "gesture") return;
+  // Recognition merges repeated strokes, so "right, right" could never match; diagonals only exist in 8-direction mode.
+  if (t.directions.some((d, i) => i > 0 && d === t.directions[i - 1])) ctx.addIssue({ code: "custom", path: ["directions"], message: "gesture directions must not repeat in a row" });
+  if (!t.diagonals && t.directions.some((d) => !CARDINAL.includes(d))) ctx.addIssue({ code: "custom", path: ["directions"], message: "diagonal directions need diagonals: true" });
+});
 export type Trigger = z.infer<typeof Trigger>;
 
 /* ------------------------------------------------------------------- limits */

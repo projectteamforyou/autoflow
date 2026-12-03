@@ -4,7 +4,7 @@ import { calledFlows, hotkeyToString } from "@autoflow/core";
 import { useStore } from "../lib/store";
 import { applyTheme, DialogHost, PulseBar, Toasts } from "../components/Shell";
 import { keyFromEvent } from "../components/ui";
-import { haltAll } from "../lib/runner";
+import { attachRunBridge, haltAll } from "../lib/runner";
 import { invoke, hasNativeBridge } from "../platform";
 import { armedFlows } from "../lib/triggers";
 import { Home } from "../pages/Home";
@@ -87,6 +87,10 @@ function Effects() {
     };
   }, []);
   const ready = useStore((s) => s.ready);
+  // Runs that triggers start natively show in the run bar and the Ledger like the app's own.
+  useEffect(() => {
+    if (hasNativeBridge && ready) attachRunBridge();
+  }, [ready]);
   useEffect(() => {
     // Not before the library has loaded: an empty list would unregister every trigger for a moment.
     if (!hasNativeBridge || !ready) return;
@@ -94,18 +98,19 @@ function Effects() {
       // Flows the armed ones call ("run flow") go along: a schedule that fires must be able to resolve them.
       const armed = armedFlows(flows, paused);
       const called = calledFlows(armed, (id) => flows.find((f) => f.id === id));
-      void invoke("triggers_sync", { flows: armed, emergencyStop: settings.haltHotkey, ...(called.length ? { library: called } : {}) })
+      void invoke("triggers_sync", { flows: armed, emergencyStop: settings.haltHotkey, gestures: settings.gestures, ...(called.length ? { library: called } : {}) })
         .then((r) => {
           const st = useStore.getState();
           // Toast only what is newly failing (this runs after every library edit); the Library badge shows the reason for as long as it lasts.
           const before = st.triggerFailures;
           for (const f of r.failed) if (before[f.flowId] !== f.reason) st.toast("warning", `${flows.find((x) => x.id === f.flowId)?.name ?? f.flowId}: ${f.reason}`);
           st.setTriggerFailures(r.failed);
+          st.setGesturesActive(r.gesturesActive ?? false);
         })
         .catch(() => undefined);
     }, 800);
     return () => clearTimeout(id);
-  }, [flows, paused, settings.haltHotkey, ready]);
+  }, [flows, paused, settings.haltHotkey, settings.gestures, ready]);
   return null;
 }
 

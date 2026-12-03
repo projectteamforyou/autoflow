@@ -37,7 +37,7 @@ export function TriggerBadge({ flow }: { flow: Flow }) {
   return (
     <span className={`trigger-badge${off ? " off" : ""}`}>
       <span className="badge" title={label}>
-        <Icon name={flow.trigger.type === "hotkey" || flow.trigger.type === "manual" ? "Keyboard" : "Zap"} size={12} />
+        <Icon name={flow.trigger.type === "gesture" ? "MousePointer2" : flow.trigger.type === "hotkey" || flow.trigger.type === "manual" ? "Keyboard" : "Zap"} size={12} />
         <span className="truncate">{off ? t("triggers.paused") : label}</span>
       </span>
       <Switch checked={!off} onChange={(on) => void setPaused([flow.id], !on)} label={t("triggers.switch", { name: flow.name })} />
