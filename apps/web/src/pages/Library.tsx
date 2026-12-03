@@ -12,6 +12,7 @@ import { downloadBackup, exportToFile, importFileTooLarge, restoreBackupFile, sh
 import { blockImeSubmit } from "../lib/ime";
 import { formatRelative, useT } from "../i18n";
 import { ImportReview } from "../components/ImportReview";
+import { errorText } from "../lib/errorText";
 
 type Sort = "updated" | "name" | "created" | "lastRun";
 
@@ -110,7 +111,7 @@ export function Library() {
       if (r) return toastRestored(r);
       setPending(await importFlow(await file.text()));
     } catch (e) {
-      return toast("error", (e as Error).message);
+      return toast("error", errorText(e));
     }
   };
 
@@ -150,7 +151,7 @@ export function Library() {
     for (const f of list) await del(f.id);
     setSelected((s) => (s ? new Set([...s].filter((id) => !list.some((f) => f.id === id))) : s));
     // Undo re-saves the flows as they were (their version history is gone, as with a single delete).
-    toast("info", one ? t("flows.deleted") : t("flows.bulk.deleted", { n: list.length }), { label: t("common.undo"), run: () => void (async () => { for (const f of list) await saveFlow(f, { snapshot: false }); })().catch((e) => toast("error", (e as Error).message)) });
+    toast("info", one ? t("flows.deleted") : t("flows.bulk.deleted", { n: list.length }), { label: t("common.undo"), run: () => void (async () => { for (const f of list) await saveFlow(f, { snapshot: false }); })().catch((e) => toast("error", errorText(e))) });
   };
 
   const rename = async (f: Flow) => {

@@ -390,6 +390,13 @@ pub fn autostart_set(app: AppHandle, enabled: bool) -> Result<(), String> {
     r.map_err(|e| format!("cannot change start-up registration: {e}"))
 }
 
+/// `autostart_get`: whether AutoFlow is registered to start at sign-in (the registry is the truth;
+/// the user or another tool may have changed it in Task Manager → Startup apps).
+#[tauri::command]
+pub fn autostart_get(app: AppHandle) -> Result<bool, String> {
+    app.autolaunch().is_enabled().map_err(|e| format!("cannot read start-up registration: {e}"))
+}
+
 /// Sends the current window preferences to the web app (Settings → Window and the pin button
 /// follow a change made from the tray).
 fn emit_window_prefs(app: &AppHandle, prefs: &crate::window_prefs::PublicPrefs) {

@@ -7,9 +7,10 @@ import { Icon } from "../components/Icon";
 import { Switch } from "../components/ui";
 import { createFromKind } from "../lib/actions";
 import { useStore } from "../lib/store";
-import { useT } from "../i18n";
+import { getLocale, useT } from "../i18n";
 import { hasNativeBridge, invoke, onBridgeEvent } from "../platform";
 import { trimStopHotkey } from "../lib/recording";
+import { errorText } from "../lib/errorText";
 
 /** /new/:kind — creates a flow and opens it. "record" opens the native recorder or the canvas recorder. */
 export function NewFlowPage() {
@@ -48,7 +49,7 @@ function RecordIntro() {
           <p className="muted">{t("record.webBody")}</p>
           <div className="row wrap">
             <button className="btn primary" onClick={() => navigate("/canvas")}><Icon name="Target" size={16} /> {t("record.openCanvas")}</button>
-            <a className="btn" href={`${SITE_URL}/download/`} target="_blank" rel="noopener"><Icon name="Download" size={16} /> {t("home.getApps")}</a>
+            <a className="btn" href={`${SITE_URL}/${getLocale()}/download/`} target="_blank" rel="noopener"><Icon name="Download" size={16} /> {t("home.getApps")}</a>
           </div>
         </div>
       </div>
@@ -75,7 +76,7 @@ function NativeRecorder() {
       setCount(0);
       setRecording(true);
     } catch (e) {
-      toast("error", (e as Error).message);
+      toast("error", errorText(e));
     }
   };
   const stop = async (byHotkey = false) => {
@@ -93,7 +94,7 @@ function NativeRecorder() {
       const f = await save(createFlow({ name: t("canvas.recordedName", { date: new Date().toLocaleString() }), id: newId("f"), mode: "pro", icon: "sparkles", color: "#EF4444", steps, ...(multi ? { onMissingDisplay: "ask" as const } : { screen: r.screen }) }), { snapshot: false });
       navigate(`/flows/${f.id}`, { replace: true });
     } catch (e) {
-      toast("error", (e as Error).message);
+      toast("error", errorText(e));
     } finally {
       stopping.current = false;
       setRecording(false);

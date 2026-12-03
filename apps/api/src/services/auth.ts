@@ -147,9 +147,17 @@ export async function resendVerification(deps: AppDeps, auth: AuthContext): Prom
 }
 
 export async function verifyEmail(deps: AppDeps, token: string): Promise<void> {
-  const userId = await users.consumeEmailToken(deps.sql, "verify_email", sha256(token), deps.now());
-  if (!userId) throw new ApiError(400, "invalid_token", "This verification link is invalid or has expired");
+  const hash = sha256(token);
+  const userId = await users.consumeEmailToken(deps.sql, "verify_email", hash, deps.now());
+  if (!userId) {
+    // The same link opened again (another device, a reload): the address is verified, so that is not an error.
+    const owner = await users.findUsedEmailToken(deps.sql, "verify_email", hash, deps.now());
+    if (owner && (await users.findUserById(deps.sql, owner))?.emailVerifiedAt) return;
+    throw new ApiError(400, "invalid_token", "This verification link is invalid or has expired");
+  }
   await users.markEmailVerified(deps.sql, userId);
+  // Older verification links are no longer needed.
+  await users.invalidateEmailTokens(deps.sql, userId, "verify_email");
 }
 
 /** Always succeeds from the caller's point of view, so it cannot be used to probe for accounts. */
@@ -174,6 +182,8 @@ export async function resetPassword(deps: AppDeps, token: string, newPassword: s
     await users.updatePasswordHash(tx, id, await hashPassword(newPassword), true);
     // Proving control of the inbox also verifies the address.
     await users.markEmailVerified(tx, id);
+    // Every other reset link still in someone's inbox must not be able to undo this.
+    await users.invalidateEmailTokens(tx, id, "password_reset");
     await users.revokeUserSessions(tx, id);
     return found;
   });

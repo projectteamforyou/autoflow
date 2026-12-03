@@ -9,6 +9,7 @@ import { SECRET_NAME, deleteSecret, listSecrets, secretUsage, setSecret } from "
 import { hasNativeBridge } from "../platform";
 import { useT } from "../i18n";
 import { blockImeSubmit } from "../lib/ime";
+import { errorText } from "../lib/errorText";
 
 /**
  * Settings card for flow secrets ({{secret:name}}). Values are write-only: this screen lists names,
@@ -22,7 +23,7 @@ export function SecretsCard() {
   const [name, setName] = useState("");
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
-  const reload = () => listSecrets().then(setNames).catch((e) => { setNames([]); toast("error", (e as Error).message); });
+  const reload = () => listSecrets().then(setNames).catch((e) => { setNames([]); toast("error", errorText(e)); });
   useEffect(() => void reload(), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const usage = useMemo(() => secretUsage(flows), [flows]);
@@ -37,7 +38,7 @@ export function SecretsCard() {
       await reload();
       return true;
     } catch (e) {
-      toast("error", (e as Error).message);
+      toast("error", errorText(e));
       return false;
     } finally {
       setBusy(false);
@@ -65,7 +66,7 @@ export function SecretsCard() {
       await deleteSecret(n);
       toast("info", t("secrets.deleted", { name: n }));
     } catch (e) {
-      toast("error", (e as Error).message);
+      toast("error", errorText(e));
     }
     await reload();
   };

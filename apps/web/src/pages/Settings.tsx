@@ -15,11 +15,14 @@ import { isImeKey } from "../lib/ime";
 import { formatNumber, formatRelative, getLocale, setLocale, useLocale, useT } from "../i18n";
 import { usePublicStats } from "../lib/stats";
 import { hasNativeBridge, invoke } from "../platform";
+import { tryInvoke } from "../lib/native";
 import { hasWindowPrefs, setWindowPrefs, useWindowPrefs } from "../lib/windowPrefs";
 import type { WindowPrefs } from "@autoflow/core";
 import { Link } from "react-router-dom";
 import { BillingPolicy, BillingSection } from "./Billing";
 import { EditionNote } from "../components/Edition";
+import { errorText } from "../lib/errorText";
+import { NumberInput } from "../components/DraftInput";
 
 export function SettingsPage() {
   const t = useT();
@@ -43,7 +46,7 @@ export function SettingsPage() {
         <section className="card stack">
           <h3><Icon name="Palette" size={16} /> {t("settings.appearance")}</h3>
           <Field label={t("settings.language")}>
-            <select className="select" value={loc} onChange={(e) => void setLocale(e.target.value as LocaleCode)}>
+            <select className="select" value={loc} onChange={(e) => void setLocale(e.target.value as LocaleCode).then((ok) => ok || useStore.getState().toast("error", t("err.network")))}>
               {LOCALES.map((l) => <option key={l.code} value={l.code}>{l.name} — {l.english}</option>)}
             </select>
           </Field>
@@ -63,14 +66,14 @@ export function SettingsPage() {
           </Field>
           <div className="grid cols-2">
             <Field label={t("editor.countdown")}>
-              <div className="input-group"><input className="input" type="number" min={0} max={60} value={s.countdownMs / 1000} onChange={(e) => void update({ countdownMs: Math.max(0, Math.min(60, Number(e.target.value) || 0)) * 1000 })} /><span className="small muted">s</span></div>
+              <div className="input-group"><NumberInput className="input" min={0} max={60} value={s.countdownMs / 1000} onChange={(v) => void update({ countdownMs: Math.round(v * 1000) })} /><span className="small muted">s</span></div>
             </Field>
             <Field label={t("editor.maxDuration")}>
-              <div className="input-group"><input className="input" type="number" min={1} max={10080} value={s.maxDurationMs / 60_000} onChange={(e) => void update({ maxDurationMs: Math.max(1, Number(e.target.value) || 1) * 60_000 })} /><span className="small muted">{t("common.minutes")}</span></div>
+              <div className="input-group"><NumberInput className="input" min={1} max={10080} value={s.maxDurationMs / 60_000} onChange={(v) => void update({ maxDurationMs: Math.round(v * 60_000) })} /><span className="small muted">{t("common.minutes")}</span></div>
             </Field>
           </div>
           <Field label={t("settings.ledgerRetention")}>
-            <div className="input-group"><input className="input" type="number" min={1} max={365} value={s.ledgerRetentionDays} onChange={(e) => void update({ ledgerRetentionDays: Math.max(1, Math.min(365, Number(e.target.value) || 30)) })} style={{ maxWidth: 140 }} /><span className="small muted">{t("common.days")}</span></div>
+            <div className="input-group"><NumberInput className="input" integer min={1} max={365} value={s.ledgerRetentionDays} onChange={(v) => void update({ ledgerRetentionDays: v })} style={{ maxWidth: 140 }} /><span className="small muted">{t("common.days")}</span></div>
           </Field>
           {hasNativeBridge && <AutostartRow />}
         </section>
@@ -95,7 +98,7 @@ export function SettingsPage() {
                 if (r) toastRestored(r);
                 else useStore.getState().toast("error", t("import.invalid"));
               } catch (e) {
-                useStore.getState().toast("error", (e as Error).message);
+                useStore.getState().toast("error", errorText(e));
               }
             }}><Icon name="Upload" size={15} /> {t("settings.restore")}</button>
             <button className="btn danger" onClick={async () => {
@@ -228,13 +231,40 @@ function WindowSection() {
   );
 }
 
+function readAutostart(): boolean {
+  try {
+    return localStorage.getItem("af.autostart") === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeAutostart(on: boolean): void {
+  try {
+    localStorage.setItem("af.autostart", on ? "1" : "0");
+  } catch {
+    /* private mode */
+  }
+}
+
 function AutostartRow() {
   const t = useT();
-  const [on, setOn] = useState(() => localStorage.getItem("af.autostart") === "1");
+  const [on, setOn] = useState(() => readAutostart());
+  // The OS registration is the truth (Task Manager → Startup apps can turn it off; Android starts with it on).
+  // Shells before 1.2.5 have no autostart_get: the remembered value stays.
+  useEffect(() => {
+    let live = true;
+    void tryInvoke("autostart_get", {}).then((r) => {
+      if (!live || !r.ok || typeof r.value !== "boolean") return;
+      setOn(r.value);
+      writeAutostart(r.value);
+    });
+    return () => { live = false; };
+  }, []);
   return (
     <div className="row between">
       <span className="label">{t("settings.autostart")}</span>
-      <Switch checked={on} onChange={async (v) => { try { await invoke("autostart_set", { enabled: v }); setOn(v); localStorage.setItem("af.autostart", v ? "1" : "0"); } catch (e) { useStore.getState().toast("error", (e as Error).message); } }} label={t("settings.autostart")} />
+      <Switch checked={on} onChange={async (v) => { try { await invoke("autostart_set", { enabled: v }); setOn(v); writeAutostart(v); } catch (e) { useStore.getState().toast("error", errorText(e)); } }} label={t("settings.autostart")} />
     </div>
   );
 }
@@ -252,9 +282,59 @@ function AccountSection() {
   const [busy, setBusy] = useState(false);
   const [unlocked, setUnlocked] = useState(hasSyncKey());
 
+  const [offline, setOffline] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resendBusy, setResendBusy] = useState(false);
+
   useEffect(() => {
-    auth.me().then(setUser).catch(() => setUser(null)).finally(() => setChecking(false));
-  }, []);
+    auth
+      .me()
+      .then(async (u) => {
+        setUser(u);
+        // The session ended elsewhere (password reset, expiry): drop this device's sync key and
+        // position too, or the next account to sign in would upload with the previous account's key.
+        const s = useStore.getState().settings.sync;
+        if (!u && (hasSyncKey() || s.enabled || s.accountId)) {
+          await resetSyncState();
+          setUnlocked(false);
+          await update({ sync: { enabled: false } });
+        }
+      })
+      .catch((e) => {
+        // Offline / server unreachable is not "signed out": keep showing the account we know about.
+        const s = useStore.getState().settings.sync;
+        if (e instanceof ApiError && e.status === 0 && s.accountId && s.email) {
+          setUser({ id: s.accountId, email: s.email });
+          setOffline(true);
+        } else setUser(null);
+      })
+      .finally(() => setChecking(false));
+  }, [update]);
+
+  const forgot = async () => {
+    if (!email) return toast("info", t("account.enterEmail"));
+    setResetBusy(true);
+    try {
+      await auth.requestReset(email);
+      toast("success", t("account.resetSent"));
+    } catch (e) {
+      toast("error", errorText(e));
+    } finally {
+      setResetBusy(false);
+    }
+  };
+
+  const resendVerification = async () => {
+    setResendBusy(true);
+    try {
+      await auth.resendVerification();
+      toast("success", t("account.verifySent", { email: user?.email ?? "" }));
+    } catch (e) {
+      toast("error", errorText(e));
+    } finally {
+      setResendBusy(false);
+    }
+  };
 
   const submit = async () => {
     setBusy(true);
@@ -265,7 +345,7 @@ function AccountSection() {
       await update({ sync: { ...sync, accountId: u.id, email: u.email } });
       toast("success", t("account.welcome", { email: u.email }));
     } catch (e) {
-      toast("error", (e as Error).message);
+      toast("error", errorText(e));
     } finally {
       setBusy(false);
     }
@@ -293,7 +373,7 @@ function AccountSection() {
       toast("success", t("sync.done", { up: r.uploaded, down: r.downloaded, conflicts: r.conflicts }));
     } catch (e) {
       if (e instanceof ApiError && e.code === "business_plan_required") toast("warning", t("billing.requiredBody"));
-      else toast("error", (e as Error).message);
+      else toast("error", errorText(e));
     } finally {
       setBusy(false);
     }
@@ -311,13 +391,20 @@ function AccountSection() {
         <>
           <div className="row">
             <div className="tile-icon" style={{ background: "var(--af-gradient)" }}><Icon name="User" /></div>
-            <div className="grow"><b>{user.email}</b><div className="small muted">{t("account.signedIn")}</div></div>
+            <div className="grow"><b>{user.email}</b><div className="small muted">{offline ? t("account.offline") : t("account.signedIn")}</div></div>
             <button className="btn sm ghost" onClick={async () => {
               // Offline logout still clears the local session and UI.
               try { await auth.logout(); } catch { /* token already dropped by auth.logout's finally */ }
               setUser(null); await resetSyncState(); setUnlocked(false); await update({ sync: { enabled: false } });
             }}><Icon name="LogOut" size={14} /> {t("account.logout")}</button>
           </div>
+          {!offline && user.emailVerified === false && (
+            <div className="callout warn small">
+              <Icon name="Mail" size={16} />
+              <span className="grow">{t("account.unverified")}</span>
+              <button className="btn sm" disabled={resendBusy} onClick={() => void resendVerification()}>{resendBusy ? t("common.loading") : t("account.resendVerify")}</button>
+            </div>
+          )}
           <div className="callout info small"><Icon name="Lock" size={16} /> {t("sync.e2e")}</div>
           <div className="row wrap">
             {!unlocked ? (
@@ -330,12 +417,12 @@ function AccountSection() {
           </div>
           <div className="row wrap">
             <button className="btn sm ghost" onClick={async () => {
-              try { download(`autoflow-account-export-${Date.now().toString(36)}.json`, JSON.stringify(await auth.exportData(), null, 2)); } catch (e) { toast("error", (e as Error).message); }
+              try { download(`autoflow-account-export-${Date.now().toString(36)}.json`, JSON.stringify(await auth.exportData(), null, 2)); } catch (e) { toast("error", errorText(e)); }
             }}><Icon name="Download" size={14} /> {t("account.export")}</button>
             <button className="btn sm ghost" style={{ color: "var(--af-danger)" }} onClick={async () => {
               const pw = await promptDialog({ title: t("account.deleteTitle"), body: t("account.deleteBody"), tone: "danger", input: { label: t("account.password"), type: "password" }, confirmLabel: t("account.delete") });
               if (!pw) return;
-              try { await auth.deleteAccount(pw); setUser(null); await resetSyncState(); await update({ sync: { enabled: false } }); toast("success", t("account.deleted")); } catch (e) { toast("error", (e as Error).message); }
+              try { await auth.deleteAccount(pw); setUser(null); await resetSyncState(); await update({ sync: { enabled: false } }); toast("success", t("account.deleted")); } catch (e) { toast("error", errorText(e)); }
             }}><Icon name="Trash2" size={14} /> {t("account.delete")}</button>
             {user.isAdmin && <Link className="btn sm ghost" to="/admin"><Icon name="Shield" size={14} /> {t("admin.open")}</Link>}
           </div>
@@ -346,7 +433,7 @@ function AccountSection() {
           <Field label={t("account.email")}><input className="input" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
           <Field label={t("account.password")} hint={mode === "signup" ? t("account.passwordHint") : undefined}><input className="input" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} required minLength={mode === "signup" ? 10 : 1} value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
           <div className="row between">
-            {mode === "login" ? <button type="button" className="btn sm ghost" onClick={async () => { if (!email) return toast("info", t("account.enterEmail")); await auth.requestReset(email).catch(() => undefined); toast("success", t("account.resetSent")); }}>{t("account.forgot")}</button> : <span className="hint">{t("account.consent")}</span>}
+            {mode === "login" ? <button type="button" className="btn sm ghost" disabled={resetBusy} onClick={() => void forgot()}>{resetBusy ? t("common.loading") : t("account.forgot")}</button> : <span className="hint">{t("account.consent")}</span>}
             <button className="btn primary" disabled={busy}>{busy ? t("common.loading") : mode === "login" ? t("account.login") : t("account.signup")}</button>
           </div>
         </form>

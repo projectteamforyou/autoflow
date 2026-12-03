@@ -14,6 +14,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.2.5",
+    date: "2026-12-03",
+    platforms: ["windows", "android", "web"],
+    items: [
+      "Clearer errors everywhere: sign-in, sign-up, payments, sync and settings now say what went wrong and what to do (no connection, wrong password, too many attempts, expired link, full storage…) in your language instead of technical codes.",
+      "Payments: a cancelled or failed payment no longer switches your account to business use; unfinished orders can be cancelled from Orders, and a payment that the provider confirms a few seconds late is picked up automatically.",
+      "Account: resend the verification email from Settings → Account; a password-reset link keeps working until the password is actually changed, and a rejected password asks again instead of sending you back to your inbox. Opening a verification link twice no longer shows an error.",
+      "Number fields no longer jump or save half-typed values; an invalid input profile is no longer auto-saved; the page you opened from a shared link opens after the welcome tour; restoring a backup says which items were skipped; switching language offline keeps the current language and tells you why.",
+      "Windows: if AutoFlow cannot start (for example a broken WebView2 runtime), a message explains how to fix it instead of nothing happening; without a tray icon, closing the window quits instead of hiding it; “Start with Windows” shows the real setting; update checks retry after being offline and repeat while AutoFlow runs in the tray.",
+      "Android: Back goes to the previous screen (and closes an open dialog first) instead of leaving the app; backups, exports and run logs can be saved or shared; the app recovers when Android’s WebView stops, and shows how to update the WebView if it is too old; screens no longer sit under the status bar; a schedule can no longer fire twice after the exact-alarm permission changes.",
+    ],
+  },
+  {
     version: "1.2.4",
     date: "2026-12-02",
     platforms: ["windows", "web"],

@@ -114,6 +114,10 @@ export interface BridgeCommands {
    */
   open_settings: [{ page: NativePermission | "app" }, void];
   autostart_set: [{ enabled: boolean }, void];
+  /** Android only: saves a file through the share sheet (the WebView ignores `<a download>`). Not in shells before 1.2.5. */
+  file_save: [{ name: string; mime: string; base64: string }, void];
+  /** The current start-up registration (Windows: sign-in; Android: boot flows). Not in shells before 1.2.5. */
+  autostart_get: [Record<string, never>, boolean];
   /** Windows only: the stored window preferences. */
   window_prefs_get: [Record<string, never>, WindowPrefs];
   /** Windows only: changes any of the preferences and/or the tray texts; answers the result. */

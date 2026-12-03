@@ -8,6 +8,7 @@ import { askText, generateImage, previewRequest, type ImageRequest } from "../li
 import { confirmDialog } from "../lib/dialog";
 import { kv } from "../lib/db";
 import { formatRelative, useT } from "../i18n";
+import { errorText } from "../lib/errorText";
 
 interface StudioItem {
   id: string;
@@ -56,7 +57,7 @@ export function StudioPage() {
       setPreview({ url: URL.createObjectURL(blob), blob });
       await remember({ id: crypto.randomUUID(), kind: "image", prompt: img.prompt, model: ai.imageModel, at: Date.now() });
     } catch (e) {
-      toast("error", (e as Error).message);
+      toast("error", errorText(e));
     } finally {
       setBusy(false);
     }
@@ -78,7 +79,7 @@ export function StudioPage() {
       setText(out);
       await remember({ id: crypto.randomUUID(), kind: "text", prompt: idea, model: ai.model, at: Date.now() });
     } catch (e) {
-      toast("error", (e as Error).message);
+      toast("error", errorText(e));
     } finally {
       setBusy(false);
     }

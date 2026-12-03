@@ -3,10 +3,11 @@ import { useEffect, useState } from "react";
 import type { DeviceInfo, PermissionStatus } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
-import { useT } from "../i18n";
+import { getLocale, useT } from "../i18n";
 import { hasNativeBridge, invoke, onBridgeEvent, platform, shell } from "../platform";
 import { useStore } from "../lib/store";
 import { tryInvoke } from "../lib/native";
+import { errorText } from "../lib/errorText";
 
 export function FleetPage() {
   const t = useT();
@@ -21,7 +22,7 @@ export function FleetPage() {
       setInfo(await invoke("device_info", {}));
       setPerms(await invoke("permissions_status", {}));
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e));
     }
   };
   useEffect(() => {
@@ -104,7 +105,7 @@ export function FleetPage() {
                 {!p.granted && (
                   <button className="btn sm" onClick={async () => {
                     // Accessibility: the Android app shows its own native disclosure (Play policy) before opening Settings.
-                    try { await invoke("permission_request", { permission: p.permission }); } catch (e) { toast("error", (e as Error).message); }
+                    try { await invoke("permission_request", { permission: p.permission }); } catch (e) { toast("error", errorText(e)); }
                     void refresh();
                   }}>{t("fleet.grant")}</button>
                 )}
@@ -127,7 +128,7 @@ export function FleetPage() {
             {browserCaps.map((c) => (
               <div key={c.k} className="row small"><Icon name={c.ok ? "Check" : "X"} size={15} /> {t(c.k)}</div>
             ))}
-            <div className="callout info small"><Icon name="Download" size={16} /> {t("fleet.getNative")} <a href={`${SITE_URL}/download/`} target="_blank" rel="noopener">{t("home.getApps")}</a></div>
+            <div className="callout info small"><Icon name="Download" size={16} /> {t("fleet.getNative")} <a href={`${SITE_URL}/${getLocale()}/download/`} target="_blank" rel="noopener">{t("home.getApps")}</a></div>
           </div>
         )}
       </div>

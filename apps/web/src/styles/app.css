@@ -4,6 +4,13 @@
 *::before,
 *::after { box-sizing: border-box; }
 html, body, #root { height: 100%; }
+/* System bar insets: native env() on current WebViews; Capacitor's SystemBars injects --safe-area-inset-* where env() is unreliable (WebView < 140). 0 on desktop and in browsers without a notch. */
+:root {
+  --af-inset-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --af-inset-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+}
+/* Android draws edge to edge (target SDK 35+): every screen starts below the status bar. */
+#root { padding-top: var(--af-inset-top); }
 body {
   margin: 0;
   font-family: var(--af-font);
@@ -66,9 +73,9 @@ kbd {
 @media (max-width: 900px) {
   .shell { grid-template-columns: 1fr; }
   .sidebar { display: none; }
-  .content { padding: 16px; padding-bottom: 96px; }
+  .content { padding: 16px; padding-bottom: calc(96px + var(--af-inset-bottom)); }
   .mobile-nav {
-    display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; justify-content: space-around; padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; justify-content: space-around; padding: 6px 4px calc(6px + var(--af-inset-bottom));
     background: color-mix(in srgb, var(--af-bg-2) 92%, transparent); backdrop-filter: blur(14px); border-top: 1px solid var(--af-border);
   }
   .mobile-nav a, .mobile-nav button { display: grid; justify-items: center; gap: 2px; font-size: 11px; font-family: inherit; color: var(--af-muted); text-decoration: none; padding: 4px 8px; border-radius: 10px; background: none; border: 0; cursor: pointer; }
@@ -282,7 +289,7 @@ kbd {
 @media (max-width: 900px) {
   .editor { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .palette { display: none; }
-  .inspector { position: fixed; inset: auto 0 0 0; max-height: 70vh; z-index: 40; border-left: 0; border-top: 1px solid var(--af-border); border-radius: 18px 18px 0 0; box-shadow: 0 -10px 40px rgba(0, 0, 0, .4); }
+  .inspector { position: fixed; inset: auto 0 0 0; max-height: 70vh; padding-bottom: calc(16px + var(--af-inset-bottom)); z-index: 40; border-left: 0; border-top: 1px solid var(--af-border); border-radius: 18px 18px 0 0; box-shadow: 0 -10px 40px rgba(0, 0, 0, .4); }
   /* Bottom sheet only while a step or the trigger node is selected, so it never covers the step list by default. */
   .inspector:not(.open) { display: none; }
   .inspector-head { display: flex; }
@@ -344,7 +351,7 @@ kbd {
 
 /* ---------- pulse bar ---------- */
 .pulse {
-  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px;
+  position: fixed; left: 50%; bottom: calc(20px + var(--af-inset-bottom)); transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px;
   border-radius: 999px; background: color-mix(in srgb, var(--af-surface) 92%, transparent); border: 1px solid var(--af-border-strong); box-shadow: 0 12px 40px rgba(0, 0, 0, .45);
   backdrop-filter: blur(14px); min-width: 320px; max-width: calc(100vw - 24px); animation: slidein .2s ease-out;
 }
@@ -355,14 +362,14 @@ kbd {
 @media (max-width: 900px) { .pulse { bottom: 76px; } }
 
 /* ---------- overlays ---------- */
-.backdrop { position: fixed; inset: 0; z-index: 80; background: rgba(5, 5, 15, .6); backdrop-filter: blur(4px); display: grid; place-items: center; padding: 16px; animation: fadein .15s; }
+.backdrop { position: fixed; inset: 0; z-index: 80; background: rgba(5, 5, 15, .6); backdrop-filter: blur(4px); display: grid; place-items: center; padding: calc(16px + var(--af-inset-top)) 16px calc(16px + var(--af-inset-bottom)); animation: fadein .15s; }
 .modal { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; background: var(--af-surface); border: 1px solid var(--af-border-strong); border-radius: 20px; padding: 22px; box-shadow: 0 30px 80px rgba(0, 0, 0, .5); display: grid; gap: 16px; animation: pop .18s ease-out; }
 .modal.wide { width: min(860px, 100%); }
 .modal-head { display: flex; align-items: center; gap: 12px; }
 .modal-foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 @keyframes fadein { from { opacity: 0; } }
 @keyframes pop { from { transform: scale(.97) translateY(6px); opacity: 0; } }
-.toasts { position: fixed; top: 16px; right: 16px; z-index: 90; display: grid; gap: 8px; width: min(380px, calc(100vw - 32px)); }
+.toasts { position: fixed; top: calc(16px + var(--af-inset-top)); right: 16px; z-index: 90; display: grid; gap: 8px; width: min(380px, calc(100vw - 32px)); }
 .toast { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: var(--af-surface); border: 1px solid var(--af-border-strong); box-shadow: var(--af-shadow); animation: slidein .2s; }
 .toast.success { box-shadow: inset 3px 0 0 var(--af-success), var(--af-shadow); }
 .toast.error { box-shadow: inset 3px 0 0 var(--af-danger), var(--af-shadow); }

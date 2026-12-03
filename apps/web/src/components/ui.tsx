@@ -3,6 +3,7 @@ import { analyzeRisk, analyzeRiskWithCalls, hotkeyToString, type Flow, type Hotk
 import { Icon } from "./Icon";
 import { useT } from "../i18n";
 import { isTopModal, popModal, pushModal } from "../lib/modalStack";
+import { invoke, shell } from "../platform";
 
 export function Modal({ title, icon, onClose, children, footer, wide }: { title: ReactNode; icon?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const t = useT();
@@ -186,7 +187,32 @@ export function Kbd({ hotkey }: { hotkey: Hotkey }) {
 }
 
 export function download(name: string, data: BlobPart, type = "application/json") {
-  const url = URL.createObjectURL(new Blob([data], { type }));
+  const blob = new Blob([data], { type });
+  // Android: the WebView ignores <a download>; the native shell saves through the share sheet instead.
+  if (shell === "capacitor") {
+    void saveOnAndroid(name, blob).then((saved) => { if (!saved) anchorDownload(name, blob); });
+    return;
+  }
+  anchorDownload(name, blob);
+}
+
+async function saveOnAndroid(name: string, blob: Blob): Promise<boolean> {
+  try {
+    const base64 = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ""));
+      reader.onerror = () => reject(reader.error ?? new Error("read failed"));
+      reader.readAsDataURL(blob);
+    });
+    await invoke("file_save", { name, mime: blob.type || "application/octet-stream", base64 });
+    return true;
+  } catch {
+    return false; // shells before 1.2.5 have no file_save
+  }
+}
+
+function anchorDownload(name: string, blob: Blob) {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = name;

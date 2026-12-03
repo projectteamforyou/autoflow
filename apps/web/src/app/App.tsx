@@ -40,7 +40,8 @@ function Guard({ children }: { children: JSX.Element }) {
   const onboarded = useStore((s) => s.settings.onboarded);
   const loc = useLocation();
   // Deep links that must work on a first visit (shared flows, payment return, operator page) skip onboarding.
-  if (!onboarded && !/^\/(import|admin|billing|business)/.test(loc.pathname)) return <Navigate to="/welcome" replace />;
+  // The page that was asked for is carried through onboarding, so e.g. a flow saved from a shared link opens after it.
+  if (!onboarded && !/^\/(import|admin|billing|business)/.test(loc.pathname)) return <Navigate to="/welcome" replace state={{ next: loc.pathname + loc.search }} />;
   return children;
 }
 

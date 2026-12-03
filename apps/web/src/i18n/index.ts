@@ -31,11 +31,30 @@ export function initialLocale(): LocaleCode {
   return stored() ?? matchLocale(typeof navigator !== "undefined" ? navigator.languages ?? [navigator.language] : []);
 }
 
-export async function setLocale(code: LocaleCode): Promise<void> {
+/**
+ * Switches the UI language. The language file is loaded on demand; when that fails (offline, or an
+ * old page asking for a file name a newer deploy replaced) it is tried once more, and otherwise the
+ * current language stays and the promise resolves `false` instead of rejecting into nowhere.
+ */
+export async function setLocale(code: LocaleCode): Promise<boolean> {
   let next: Dict = base;
   if (code !== "en") {
     const load = loaders[`./locales/${code}.json`];
-    if (load) next = { ...base, ...(await load()).default };
+    if (load) {
+      let loaded: Dict | null = null;
+      for (let attempt = 0; attempt < 2 && !loaded; attempt++) {
+        try {
+          loaded = (await load()).default;
+        } catch (e) {
+          if (attempt === 1) {
+            console.warn(`language ${code} could not be loaded`, e);
+            return false;
+          }
+          await new Promise((r) => setTimeout(r, 800));
+        }
+      }
+      next = { ...base, ...loaded! };
+    }
   }
   current = code;
   dict = next;
@@ -49,6 +68,7 @@ export async function setLocale(code: LocaleCode): Promise<void> {
     document.documentElement.dir = LOCALES.find((l) => l.code === code)?.dir ?? "ltr";
   }
   subs.forEach((s) => s());
+  return true;
 }
 
 export function getLocale(): LocaleCode {

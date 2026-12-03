@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { LOCALES, type LocaleCode } from "@autoflow/core";
 import { Icon } from "../components/Icon";
 import { useStore } from "../lib/store";
@@ -19,12 +19,16 @@ export function Onboarding() {
   const navigate = useNavigate();
   const update = useStore((s) => s.updateSettings);
   const [params] = useSearchParams();
+  const routeState = useLocation().state as { next?: string } | null;
+  const next = routeState?.next && routeState.next !== "/" && !routeState.next.startsWith("/welcome") ? routeState.next : null;
   const [i, setI] = useState(params.get("step") === "choose" ? SLIDES.length : 0);
   const current = useStore((s) => s.settings.defaultMode);
   const onboarded = useStore((s) => s.settings.onboarded);
   const last = i === SLIDES.length;
   const finish = async (mode: "easy" | "pro") => {
     await update({ onboarded: true, defaultMode: mode });
+    // A page asked for before onboarding (e.g. a flow just saved from a shared link) wins.
+    if (next) return navigate(next, { replace: true });
     // First visit: jump straight into a first flow. Later visits (logo): just switch and go home.
     navigate(onboarded ? "/" : mode === "easy" ? "/new/click" : "/new/pro", { replace: true });
   };
@@ -57,7 +61,7 @@ export function Onboarding() {
             <p className="small subtle">{t("onboard.switchLater")}</p>
             {!hasNativeBridge && (
               <p className="small muted">
-                <a href={`${SITE_URL}/download/`} target="_blank" rel="noopener">{t("onboard.webOnly")}</a>
+                <a href={`${SITE_URL}/${loc}/download/`} target="_blank" rel="noopener">{t("onboard.webOnly")}</a>
               </p>
             )}
           </>
@@ -69,10 +73,10 @@ export function Onboarding() {
           {i > 0 && <button className="btn" onClick={() => setI(i - 1)}>{t("common.back")}</button>}
           {!last && <button className="btn primary lg" onClick={() => setI(i + 1)}>{t("common.next")} <Icon name="ChevronRight" size={16} /></button>}
         </div>
-        <select className="select" style={{ width: "auto" }} value={loc} onChange={(e) => void setLocale(e.target.value as LocaleCode)} aria-label={t("settings.language")}>
+        <select className="select" style={{ width: "auto" }} value={loc} onChange={(e) => void setLocale(e.target.value as LocaleCode).then((ok) => ok || useStore.getState().toast("error", t("err.network")))} aria-label={t("settings.language")}>
           {LOCALES.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
         </select>
-        <button className="btn ghost sm" onClick={() => void update({ onboarded: true }).then(() => navigate("/", { replace: true }))}>{onboarded ? t("common.back") : t("onboard.skip")}</button>
+        <button className="btn ghost sm" onClick={() => void update({ onboarded: true }).then(() => navigate(next ?? "/", { replace: true }))}>{onboarded ? t("common.back") : t("onboard.skip")}</button>
       </div>
     </div>
   );

@@ -5,7 +5,7 @@ import {
   Move, OctagonX, PanelsTopLeft, Pause, Pen, Play, Plus, Pointer, Radio, Repeat, RotateCcw, Save, ScanSearch, ScanText, ScrollText, Search, Send, Settings, Share2, Shield,
   ShieldAlert, ShieldCheck, SkipForward, Smartphone, Sparkles, Square, Star, StepForward, Sun, Table, Tag, Target, Timer, TimerReset, Trash2, Type, Upload, User, Variable,
   Wand2, Workflow, X, Zap, Brain, Wrench, KeyRound, Link, Palette, Layout, Eraser, Code2, Wifi, BatteryCharging, MapPin, CreditCard, MonitorPlay, Pipette, ScanEye, Crosshair, Images, Camera, Hash, MonitorCog, Menu, Ellipsis, Folder, FolderInput, ListChecks, TriangleAlert,
-  ArrowDown, ArrowUp, EyeOff, PlayCircle, Redo2, Undo2, Pin, PinOff,
+  ArrowDown, ArrowUp, EyeOff, PlayCircle, Redo2, Undo2, Pin, PinOff, Mail,
   type LucideIcon,
 } from "lucide-react";
 
@@ -16,7 +16,7 @@ const ICONS: Record<string, LucideIcon> = {
   Move, OctagonX, PanelsTopLeft, Pause, Pen, Play, Plus, Pointer, Radio, Repeat, RotateCcw, Save, ScanSearch, ScanText, ScrollText, Search, Send, Settings, Share2, Shield,
   ShieldAlert, ShieldCheck, SkipForward, Smartphone, Sparkles, Square, Star, StepForward, Sun, Table, Tag, Target, Timer, TimerReset, Trash2, Type, Upload, User, Variable,
   Wand2, Workflow, X, Zap, Brain, Wrench, KeyRound, Link, Palette, Layout, Eraser, Code2, Wifi, BatteryCharging, MapPin, CreditCard, MonitorPlay, Pipette, ScanEye, Crosshair, Images, Camera, Hash, MonitorCog, Menu, Ellipsis, Folder, FolderInput, ListChecks, TriangleAlert,
-  ArrowDown, ArrowUp, EyeOff, PlayCircle, Redo2, Undo2, Pin, PinOff,
+  ArrowDown, ArrowUp, EyeOff, PlayCircle, Redo2, Undo2, Pin, PinOff, Mail,
   // aliases used by flow/template icon names
   bolt: Zap, cursor: MousePointerClick, target: Target, keyboard: Keyboard, pen: Pen, table: Table, eye: Eye, pulse: Activity, flask: FlaskConical, book: BookOpen, hand: Hand,
   phone: Smartphone, moon: Moon, layout: Layout, globe: Globe, clipboard: Clipboard, timer: Timer, gamepad: Gamepad2, sparkles: Sparkles, workflow: Workflow,

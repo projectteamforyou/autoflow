@@ -126,12 +126,17 @@ object Scheduler {
             .addTag("autoflow-schedule")
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(workName(flowId), ExistingWorkPolicy.REPLACE, req)
+        // Exact-alarm permission revoked since the last schedule: an alarm left behind would fire the same occurrence twice.
+        context.getSystemService(AlarmManager::class.java)?.cancel(alarmIntent(context, flowId))
     }
 
     private fun setAlarm(context: Context, flowId: String, at: Long) {
         val am = context.getSystemService(AlarmManager::class.java) ?: return
         try {
             am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarmIntent(context, flowId))
+            // Exact alarms allowed since the last schedule: drop the inexact one-shot (only ever a delayed hand-off;
+            // the run itself goes in `schedule-<id>-now`), or it would fire the same occurrence a second time.
+            WorkManager.getInstance(context).cancelUniqueWork(workName(flowId))
         } catch (e: SecurityException) {
             // Permission revoked between the check and the call: fall back to inexact work.
             oneShot(context, flowId, at - System.currentTimeMillis())

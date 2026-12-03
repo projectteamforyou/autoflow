@@ -25,11 +25,12 @@ import { EditionNote } from "../components/Edition";
 import { LicensedDownloads } from "../components/TrialBanner";
 import { Seg } from "../components/ui";
 import { ApiError, auth, type User } from "../lib/api";
-import { billingApi, loadPortOne, providerForLocale, startCheckout, type BillingConfig, type BillingStatus, type LicenseDto, type OrderDto } from "../lib/billing";
+import { abandonOrder, billingApi, confirmWithRetry, loadPortOne, providerForLocale, startCheckout, takePendingOrder, type BillingConfig, type BillingStatus, type LicenseDto, type OrderDto } from "../lib/billing";
 import { SITE_URL } from "../lib/site";
 import { useStore } from "../lib/store";
 import { getLocale, useLocale, useT } from "../i18n";
 import { hasNativeBridge } from "../platform";
+import { errorText } from "../lib/errorText";
 
 const formatDate = (iso: string) => new Intl.DateTimeFormat(getLocale(), { dateStyle: "long" }).format(new Date(iso));
 
@@ -99,7 +100,7 @@ function RedeemForm({ onDone }: { onDone: (s: BillingStatus) => void }) {
       toast("success", t("billing.license.done", { date: formatDate(r.redeemed.validUntil) }));
     } catch (e) {
       const code = e instanceof ApiError ? e.code : "";
-      setError(code === "license_key_used" ? t("billing.license.used") : code === "license_key_revoked" ? t("billing.license.revoked") : code === "invalid_license_key" ? t("billing.license.invalid") : (e as Error).message);
+      setError(code === "license_key_used" ? t("billing.license.used") : code === "license_key_revoked" ? t("billing.license.revoked") : code === "invalid_license_key" ? t("billing.license.invalid") : errorText(e));
     } finally {
       setBusy(false);
     }
@@ -175,7 +176,7 @@ export function BillingSection({ user, onUser, purchase = false }: { user: User;
       onUser(await auth.update({ usageType }));
       toast("success", t("billing.usageSaved"));
     } catch (e) {
-      toast("error", (e as Error).message);
+      toast("error", errorText(e));
     }
   };
 
@@ -184,21 +185,39 @@ export function BillingSection({ user, onUser, purchase = false }: { user: User;
     if (!consent) return toast("info", t("billing.consentNeeded"));
     setBusy(true);
     try {
-      // Buying a Business license means the account is used for work.
-      if (user.usageType !== "business") onUser(await auth.update({ usageType: "business" }));
+      // The account becomes "business" only when the payment settles (server side), so closing the
+      // payment window leaves a personal account as it was.
       const r = await startCheckout(provider, period);
-      if (r.kind === "failed") toast("warning", t("billing.failed", { message: r.message }));
-      else if (r.kind === "confirm") {
-        const done = await billingApi.confirm(r.provider, r.paymentId);
+      if (r.kind === "failed") {
+        // The PG's own message is attacker-influenced and often English: show our copy, and cancel the order.
+        void abandonOrder(r.orderId).then(() => refresh());
+        toast("warning", /CANCEL/i.test(r.message) ? t("billing.cancelled") : t("billing.failedPg"));
+      } else if (r.kind === "confirm") {
+        const done = await confirmWithRetry(r.provider, r.paymentId);
         settle(done.billing);
+        if (done.billing.usageType !== user.usageType) onUser({ ...user, usageType: done.billing.usageType });
         if (done.licenseKey) setNewKey(done.licenseKey);
         toast("success", t("billing.paid", { date: formatDate(done.billing.entitlement!.validUntil) }));
       }
     } catch (e) {
-      toast("error", e instanceof ApiError && e.code === "payment_not_completed" ? t("billing.pendingCheck") : (e as Error).message);
+      toast("error", errorText(e));
       void refresh();
     } finally {
       setBusy(false);
+    }
+  };
+
+  /** Cancel a pending order the buyer gave up on (frees the slot; five pending orders block a new checkout). */
+  const cancelOrder = async (o: OrderDto) => {
+    setBusy(true);
+    try {
+      await billingApi.cancel(o.id);
+      toast("success", t("billing.orderCancelled"));
+    } catch (e) {
+      toast("error", errorText(e));
+    } finally {
+      setBusy(false);
+      void refresh();
     }
   };
 
@@ -212,7 +231,7 @@ export function BillingSection({ user, onUser, purchase = false }: { user: User;
       if (done.licenseKey) setNewKey(done.licenseKey);
       toast("success", t("billing.paid", { date: formatDate(done.billing.entitlement!.validUntil) }));
     } catch (e) {
-      toast("error", e instanceof ApiError && e.code === "payment_not_completed" ? t("billing.pendingCheck") : (e as Error).message);
+      toast("error", errorText(e));
       void refresh();
     } finally {
       setBusy(false);
@@ -291,7 +310,7 @@ export function BillingSection({ user, onUser, purchase = false }: { user: User;
 
       <RedeemForm onDone={onRedeemed} />
       {!!status?.licenseKeys?.length && <Licenses keys={status.licenseKeys} />}
-      {!!status?.orders.length && <Orders orders={status.orders} busy={busy} onRecheck={(o) => void recheck(o)} />}
+      {!!status?.orders.length && <Orders orders={status.orders} busy={busy} onRecheck={(o) => void recheck(o)} onCancel={(o) => void cancelOrder(o)} />}
       <small className="hint">{t("billing.contact", { email: BILLING_CONTACT_EMAIL })}</small>
     </section>
   );
@@ -328,12 +347,12 @@ function Licenses({ keys }: { keys: LicenseDto[] }) {
   );
 }
 
-function Orders({ orders, busy, onRecheck }: { orders: OrderDto[]; busy: boolean; onRecheck: (o: OrderDto) => void }) {
+function Orders({ orders, busy, onRecheck, onCancel }: { orders: OrderDto[]; busy: boolean; onRecheck: (o: OrderDto) => void; onCancel: (o: OrderDto) => void }) {
   const t = useT();
   const loc = useLocale();
   const tone = { paid: "ok", pending: "", failed: "err", cancelled: "" } as const;
   return (
-    <details className="small">
+    <details className="small" open={orders.some((o) => o.status === "pending") || undefined}>
       <summary className="label" style={{ cursor: "pointer" }}>{t("billing.orders")}</summary>
       <table className="table" style={{ marginTop: 8 }}>
         <thead>
@@ -352,7 +371,14 @@ function Orders({ orders, busy, onRecheck }: { orders: OrderDto[]; busy: boolean
               <td>{t(`billing.period.${o.period}`)}</td>
               <td>{formatPrice(o.amount, o.currency, loc)}</td>
               <td><span className={`badge ${tone[o.status]}`}>{t(`billing.order.status.${o.status}`)}</span></td>
-              <td>{o.status === "pending" && o.paymentId && <button className="btn sm" disabled={busy} onClick={() => onRecheck(o)}><Icon name="RotateCcw" size={13} /> {t("billing.retry")}</button>}</td>
+              <td>
+                {o.status === "pending" && (
+                  <div className="row wrap" style={{ gap: 6 }}>
+                    {o.paymentId && <button className="btn sm" disabled={busy} onClick={() => onRecheck(o)}><Icon name="RotateCcw" size={13} /> {t("billing.retry")}</button>}
+                    <button className="btn sm ghost" disabled={busy} onClick={() => onCancel(o)}>{t("billing.cancelOrder")}</button>
+                  </div>
+                )}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -375,6 +401,10 @@ export function BillingReturnPage() {
   const paymentId = provider === "paypal" ? params.get("token") : params.get("paymentId");
 
   const run = useCallback(async () => {
+    const abandoned = params.get("cancelled") === "1" || !!params.get("code");
+    // Cancel the order this tab started when the buyer backed out at the provider (best effort).
+    const pendingOrder = takePendingOrder();
+    if (abandoned) void abandonOrder(pendingOrder);
     if (params.get("cancelled") === "1") return setState({ kind: "error", text: t("billing.cancelled") });
     // The return URL is attacker-controllable, so its `message` is never shown: known PG codes map to
     // our own copy and everything else gets the generic text.
@@ -384,18 +414,12 @@ export function BillingReturnPage() {
     if (!(await auth.me().catch(() => null))) return setState({ kind: "signin", text: t("billing.signInFirst") });
     setState({ kind: "working", text: t("billing.verifying") });
     // A card payment can take a moment to settle at the PG; ask a few times before giving up.
-    for (let attempt = 0; ; attempt++) {
-      try {
-        const r = await billingApi.confirm(provider, paymentId);
-        return setState((prev) => ({ kind: "ok", text: t("billing.paid", { date: formatDate(r.billing.entitlement!.validUntil) }), licenseKey: r.licenseKey ?? prev.licenseKey ?? null }));
-      } catch (e) {
-        if (e instanceof ApiError && e.code === "payment_not_completed" && attempt < 4) {
-          await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
-          continue;
-        }
-        if (e instanceof ApiError && e.code === "payment_not_completed") return setState({ kind: "pending", text: t("billing.pendingCheck") });
-        return setState({ kind: "error", text: e instanceof ApiError && (e.code === "payment_failed" || e.code === "payment_declined") ? t("billing.failed", { message: e.message }) : (e as Error).message });
-      }
+    try {
+      const r = await confirmWithRetry(provider, paymentId);
+      return setState((prev) => ({ kind: "ok", text: t("billing.paid", { date: formatDate(r.billing.entitlement!.validUntil) }), licenseKey: r.licenseKey ?? prev.licenseKey ?? null }));
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "payment_not_completed") return setState({ kind: "pending", text: t("billing.pendingCheck") });
+      return setState({ kind: "error", text: errorText(e) });
     }
   }, [params, paymentId, provider, t]);
 

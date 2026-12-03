@@ -120,6 +120,9 @@ export const auth = {
   async update(patch: { usageType?: "personal" | "business" }): Promise<User> {
     return (await api<{ user: User }>("/v1/me", { method: "PATCH", json: patch })).user;
   },
+  async resendVerification(): Promise<void> {
+    await api("/v1/auth/verify-email/resend", { method: "POST" });
+  },
   async requestReset(email: string): Promise<void> {
     await api("/v1/auth/password/forgot", { method: "POST", json: { email }, auth: false });
   },

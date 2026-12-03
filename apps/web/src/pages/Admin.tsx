@@ -11,6 +11,7 @@ import { Empty, Field, Seg, Switch, download } from "../components/ui";
 import { api, auth, type User } from "../lib/api";
 import { useStore } from "../lib/store";
 import { getLocale, useLocale, useT } from "../i18n";
+import { errorText } from "../lib/errorText";
 
 interface SecretView {
   set: boolean;
@@ -97,7 +98,7 @@ export function SignInCard({ onSignedIn }: { onSignedIn: (u: User) => void }) {
     try {
       onSignedIn(mode === "login" ? await auth.login(email, password) : await auth.signup(email, password));
     } catch (err) {
-      toast("error", (err as Error).message);
+      toast("error", errorText(err));
     } finally {
       setBusy(false);
     }
@@ -175,7 +176,7 @@ function KeysCard() {
   }, []);
 
   useEffect(() => {
-    api<{ settings: AdminSettings }>("/v1/admin/billing/settings").then((r) => load(r.settings)).catch((e) => toast("error", (e as Error).message));
+    api<{ settings: AdminSettings }>("/v1/admin/billing/settings").then((r) => load(r.settings)).catch((e) => toast("error", errorText(e)));
   }, [load, toast]);
 
   if (!s) return <p className="muted small">{t("common.loading")}</p>;
@@ -199,7 +200,7 @@ function KeysCard() {
       load(r.settings);
       toast("success", t("admin.saved"));
     } catch (e) {
-      toast("error", (e as Error).message);
+      toast("error", errorText(e));
     } finally {
       setBusy(false);
     }
@@ -256,7 +257,7 @@ function EntitlementCard() {
       setFound(await api<Lookup>(`/v1/admin/billing/users?email=${encodeURIComponent(email)}`));
     } catch (e) {
       setFound(null);
-      toast("error", (e as Error).message);
+      toast("error", errorText(e));
     }
   };
   const change = async (action: "grant" | "revoke") => {
@@ -265,7 +266,7 @@ function EntitlementCard() {
       toast("success", t(action === "grant" ? "admin.granted" : "admin.revoked"));
       await lookup();
     } catch (e) {
-      toast("error", (e as Error).message);
+      toast("error", errorText(e));
     }
   };
 
@@ -332,7 +333,7 @@ function LicenseKeysCard() {
       toast("success", t("admin.licenses.issued", { count: r.keys.length }));
       load();
     } catch (e) {
-      toast("error", (e as Error).message);
+      toast("error", errorText(e));
     } finally {
       setBusy(false);
     }
@@ -344,7 +345,7 @@ function LicenseKeysCard() {
       toast("success", t("admin.licenses.revokedToast"));
       load();
     } catch (e) {
-      toast("error", (e as Error).message);
+      toast("error", errorText(e));
     }
   };
 

@@ -10,6 +10,7 @@ import { download } from "../components/ui";
 import { confirmDialog, promptDialog } from "./dialog";
 import { MAX_BACKUP_FILE_BYTES, MAX_FLOW_FILE_BYTES, backupFileName, buildBackup, importSizeLimit, mergePausedTriggers, parseBackup } from "./backup";
 import { t } from "../i18n";
+import { errorText } from "./errorText";
 
 /** Collects declared input values (variables with a prompt) before a run. */
 export async function collectInputs(flow: Flow): Promise<Record<string, string> | null> {
@@ -35,7 +36,7 @@ export async function startFlow(flow: Flow, navigate: NavigateFunction, opts: { 
     try {
       await runNative(flow, inputs, { transient: opts.transient });
     } catch (e) {
-      useStore.getState().toast("error", (e as Error).message);
+      useStore.getState().toast("error", errorText(e));
     }
     return;
   }
@@ -48,7 +49,7 @@ export async function startFlow(flow: Flow, navigate: NavigateFunction, opts: { 
     try {
       await runInCanvas(flow, { inputs, speed: useStore.getState().settings.canvasSpeed, partial: true });
     } catch (e) {
-      useStore.getState().toast("error", (e as Error).message);
+      useStore.getState().toast("error", errorText(e));
     }
     return;
   }
@@ -130,6 +131,8 @@ export interface RestoreResult {
   flows: number;
   profiles: number;
   settings: boolean;
+  /** Entries in the file this version could not read. */
+  skipped?: number;
   /** Flows in the file that could not be saved (first reason in `failedIssue`). */
   failed?: number;
   failedIssue?: string;
@@ -168,11 +171,17 @@ export async function restoreBackupFile(file: File): Promise<RestoreResult | nul
     await useStore.getState().updateSettings(otherSettings);
     settings = true;
   }
-  return { flows: count, profiles: backup.profiles.length, settings, ...(failed.length ? { failed: failed.length, failedIssue: `${failed[0]!.name}: ${failed[0]!.issue}` } : {}) };
+  return { flows: count, profiles: backup.profiles.length, settings, skipped: backup.skipped, ...(failed.length ? { failed: failed.length, failedIssue: `${failed[0]!.name}: ${failed[0]!.issue}` } : {}) };
 }
 
 /** Toast for a finished restore (counts profiles only when the backup had any). */
-export function toastRestored(r: { flows: number; profiles: number; settings?: boolean; failed?: number; failedIssue?: string }): void {
+export function toastRestored(r: { flows: number; profiles: number; settings?: boolean; failed?: number; failedIssue?: string; skipped?: number }): void {
+  // Entries this version could not read (a newer app's step type, a hand-edited file) are never dropped silently.
+  if (r.skipped) useStore.getState().toast("warning", t("import.skipped", { n: r.skipped }));
+  if (!r.flows && !r.profiles && !r.settings && (r.skipped || r.failed)) {
+    if (r.failed) useStore.getState().toast("error", t("import.someFailed", { n: r.failed, issue: r.failedIssue ?? "" }));
+    return;
+  }
   const text = r.profiles ? t("import.restoredProfiles", { n: r.flows, p: r.profiles }) : t("import.restored", { n: r.flows });
   useStore.getState().toast("success", r.settings ? `${text} ${t("import.settings.applied")}` : text);
   if (r.failed) useStore.getState().toast("error", t("import.someFailed", { n: r.failed, issue: r.failedIssue ?? "" }));

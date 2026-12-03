@@ -91,8 +91,10 @@ async function end(l: Live, result: RunResult): Promise<void> {
   live.delete(l.runId);
   Object.assign(l.record, { status: result.status, reason: result.reason, error: result.error, actions: result.actions, iterations: result.iterations, steps: result.steps, durationMs: result.durationMs, endedAt: Date.now() });
   const st = useStore.getState();
-  await st.recordRun(l.record);
+  // The run is over either way: a failed history write (full storage) must not leave the run bar
+  // stuck on "running" and every later run refused as "already running".
   st.setActive((a) => (a && a.runId === l.runId ? null : a));
+  await st.recordRun(l.record).catch((e) => console.warn("run history not saved", e));
   if (result.status === "completed") st.toast("success", t("run.done", { name: l.record.flowName }));
   else if (result.status === "stopped") st.toast("info", t("run.stopped", { name: l.record.flowName }));
   else st.toast("error", t("run.failed", { name: l.record.flowName, error: result.error?.message ?? "" }));
@@ -122,9 +124,10 @@ export async function askMissingDisplay(label: string): Promise<boolean> {
 export async function runInCanvas(flow: Flow, opts: CanvasRunOptions = {}): Promise<{ run: FlowRun; done: Promise<RunResult>; backend: SandboxBackend }> {
   const plat = simulatedPlatform(flow);
   const runId = `canvas_${Date.now().toString(36)}`;
+  // Read the vault before the run is marked active, so a failure here cannot leave a phantom run.
+  const secrets = await vault.snapshot();
   const l = begin(flow, "canvas", runId, plat, opts.partial);
   const flows = useStore.getState().flows;
-  const secrets = await vault.snapshot();
   const backend = new SandboxBackend({
     platform: plat,
     screen: opts.screen,

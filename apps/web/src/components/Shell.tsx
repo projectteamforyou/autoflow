@@ -167,7 +167,7 @@ function LangMenu() {
   return (
     <label className="row" style={{ gap: 6 }} title={t("settings.language")}>
       <Icon name="Languages" size={16} />
-      <select className="select" style={{ height: 32, width: "auto", paddingRight: 8 }} value={loc} onChange={(e) => void setLocale(e.target.value as LocaleCode)} aria-label={t("settings.language")}>
+      <select className="select" style={{ height: 32, width: "auto", paddingRight: 8 }} value={loc} onChange={(e) => void setLocale(e.target.value as LocaleCode).then((ok) => ok || useStore.getState().toast("error", t("err.network")))} aria-label={t("settings.language")}>
         {LOCALES.map((l) => (
           <option key={l.code} value={l.code}>
             {l.name}

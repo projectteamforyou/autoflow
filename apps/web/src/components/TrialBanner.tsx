@@ -9,7 +9,7 @@ import { Icon } from "./Icon";
 import { Modal } from "./ui";
 import { useStore } from "../lib/store";
 import { SITE_URL } from "../lib/site";
-import { useT } from "../i18n";
+import { getLocale, useT } from "../i18n";
 import { hasNativeBridge } from "../platform";
 
 const PLAY_URL = "https://play.google.com/store/apps/details?id=com.projectteamforyou.autoflow";
@@ -28,7 +28,7 @@ function useDownloadLinks() {
   return {
     windows: `${api}/v1/stats/download/windows`,
     android: `${api}/v1/stats/download/android`,
-    page: `${SITE_URL}/download/`,
+    page: `${SITE_URL}/${getLocale()}/download/`,
   };
 }
 
@@ -93,7 +93,7 @@ export function TrialChip() {
   const t = useT();
   if (hasNativeBridge) return null;
   return (
-    <a className="trial-chip" href={`${SITE_URL}/download/`} target="_blank" rel="noopener" title={t("trial.body")}>
+    <a className="trial-chip" href={`${SITE_URL}/${getLocale()}/download/`} target="_blank" rel="noopener" title={t("trial.body")}>
       <Icon name="FlaskConical" size={14} /> <span>{t("trial.chip")}</span> <b>{t("trial.install")}</b>
     </a>
   );
