@@ -1,8 +1,8 @@
 # AutoFlow — 인수인계 (새 채팅에서 이어서 작업용)
 
-갱신: 2026-11-28 KST · 저장소 `projectteamforyou/autoflow`(구 `work517/autoflow`) · 기본 브랜치 `main` · 작업 브랜치 `claude/charming-bell-7loc6o` · 마지막 PR projectteamforyou/autoflow#48 (7-11, 감사 수정 + 1.2.1 릴리스)
+갱신: 2026-12-03 KST · 저장소 `projectteamforyou/autoflow`(구 `work517/autoflow`) · 기본 브랜치 `main` · 작업 브랜치 `claude/intelligent-maxwell-4kcv1b` · 마지막 PR projectteamforyou/autoflow#60 (7-16, 마우스 제스처 + 1.3.0 릴리스)
 
-## 1. 현재 배포 상태 (Windows 1.2.1 · Android 1.2.1 · 웹 1.2.1)
+## 1. 현재 배포 상태 (Windows 1.3.0 · Android 1.3.0(APK, Play 업로드는 별도) · 웹 1.3.0) — 아래 표의 1.2.1 세부는 당시 기록, 최신 릴리스는 7-16
 | 항목 | 값 |
 |---|---|
 | 사이트 (12개 언어, 710페이지 — 가이드 24·대체 프로그램 21 × 12개 언어 포함) | https://autoflowmacro.com |
@@ -229,6 +229,19 @@ scripts/        release/publish-r2.mjs, play/publish.mjs, play/demo-video.mjs, w
 - 검증: core 156, web 147, api 125, `i18n:check`, web/site 타입 검사, PR #57 CI·API·Site·rust(Windows `FELIXLEE` clippy) 통과, Android 에뮬레이터 smoke(run 47024075994, API 35 시작·FATAL 없음·접근성 안내 화면 확인)
 - **1.2.5 릴리스(2026-12-03)**: PR #57 병합(main 3436bfc) · Windows run 47025427938(회사 PC `FELIXLEE`, 서명·검증 통과, 03:14 UTC) · Android run 47025431229(track none, release-apk 03:16:53 UTC) · R2 `--from-public --published-at 2026-12-03T03:16:53Z`, `latest.json` 1.2.5·고정 주소 5개 실제 다운로드 SHA-256 일치 · 사이트 /ko/changelog 1.2.5 확인 · `/v1/stats`의 `windowsVersion`은 API의 latest.json 캐시(5분 TTL)가 갱신되면 1.2.5(1.2.4 사용자에게 업데이트 알림)
 - 남은 후보: Play production 트랙 업로드(이번에는 track none), 실기기에서 뒤로 버튼·공유 시트 저장·자동 시작 표시 확인, share.ts 가져오기 오류 문구 번역(낮음), Windows `--autostart` 시 창 깜박임(`visible:false`는 창이 안 뜰 위험이 있어 보류)
+
+## 7-16. 마우스 제스처 트리거 + 랜딩 두 갈래 핵심 기능 → 1.3.0 (2026-12-03)
+- **명세**: 사용자 업로드 `autoflow-mouse-gesture-trigger-spec.md`(버튼을 누른 채 그리는 스트로크, 4/8방향, 전역·앱별, 충돌 감지, 움직임 임계값 미만은 클릭, 인식될 때만 컨텍스트 메뉴 억제, 원시 경로 저장 금지, 궤적·진단·설정, 전체 화면·RDP·VM 제외, 관리자 앱은 설명만, 종료 시 훅 해제)를 모두 구현하고 DPI 배율 임계값·편집기 그리기 패드·화살표 버튼·Atlas 템플릿·트리거 실행 Ledger 기록을 추가함
+- **엔진(Rust)**: `crates/engine/src/gesture.rs` — 인식기(START_PX 16, SEGMENT_PX 18, MIN_STROKE_PX 36, 최대 8획)와 누름 상태 기계(`Machine`: 안 쓰는 누름은 통과, 움직임 없으면 클릭 재생, 일치하면 실행(앱 바인딩 우선), 불일치는 클릭 재생, 700ms 정지 누름은 down 재생, 그리는 중 Esc 취소, 건너뜀 보고는 30초에 1번), `conflicts()`; 테스트 21개. `capabilities.rs`에 gesture 행 추가
+- **Windows**: `crates/engine/src/windows/gestures.rs` — 저수준 마우스 훅 싱크(주입 입력 무시, WindowFromPoint→exe·관리자 권한(10초 캐시)·전체 화면 판정, GetDpiForMonitor 배율), 재생 워커(40ms tick), 클릭 통과 궤적 오버레이(레이어드 창, 450ms 뒤 숨김, 생성은 훅 스레드가 아닌 configure에서). `hooks.rs`는 `want_moves`가 켜졌을 때만 WM_MOUSEMOVE 전달
+- **데스크톱**: `platform.rs` Gestures 서비스, `triggers.rs` `sync(..., gestures)`·`apply_gestures()`(충돌로 빠진 플로우는 실패 보고, 꺼지면 전부 해제), `runs.rs` `start_triggered()` + `BridgeEvent::TriggerRun`(단축키·예약·앱/장치 이벤트·제스처로 시작한 실행이 웹 Ledger에 남음), `BridgeEvent::Gesture`(최근 인식 로그)
+- **core/web**: 스키마 `Trigger.gesture`, explain·lint(`lint.gestureNoApp`), `gesture.ts`(TS 인식기 = Rust와 동일), 템플릿 `gesture-close-tab`(↓→ = Ctrl+W, 템플릿 20개), 편집기 `GestureEditor.tsx`(그리기 패드·화살표·버튼·수정키·대각선·범위·충돌), 설정 `GestureSettingsCard.tsx`(사용·궤적·전체 화면 건너뛰기·제외 앱(기본: mstsc·VM·원격 도구)·관리자 안내·최근 인식), 12개 언어. 웹·Android에서는 `cap.gesture`("마우스 제스처는 Windows 앱에서 작동합니다")로 표시
+- **Android**: FlowParser가 gesture를 수동으로 매핑(앱 멈춤 없음), Capabilities에 gesture=미지원, FixturesTest는 트리거 때문에 Windows 전용인 템플릿도 단계가 허용되면 수동 실행 완료를 기대하도록 수정
+- **랜딩**: 홈에 "두 갈래 핵심 기능" 섹션(자동화 플로우 + 마우스 제스처, ↓→ 궤적 애니메이션, reduced-motion 대응), 그 아래 "새 소식 v1.3.0" 띠와 NEW 배너 → `/{lang}/changelog/#v1-3-0`(릴리스마다 `#v1-2-5` 형식 앵커), 기능·Windows 페이지 제스처 카드, 템플릿 수 19→20, 1.3.0 changelog. 12개 언어 × 데스크톱/폰 가로 넘침 없음 확인
+- **A–Z 고객 여정 점검**: `apps/web/scripts/smoke.mjs`에 섹션 14(제스처) 추가 — 패드 그리기(짧은 누름=클릭), 화살표, 대각선, 버튼+Ctrl, 앱 범위 필수, 두 플로우 충돌, 설정 스위치·제외 앱 유지, 편집기 → 설정 링크, Atlas 템플릿, 폰 레이아웃, 한국어 원시 키 없음. 이 점검에서 찾아 고친 것: 그리기 패드 안내 아이콘이 패드 전체로 늘어남, 웹 안내가 "Windows 또는 Android 앱 필요"로 잘못 표시, Rust 트리거 표에 gesture 누락, 한국어 "흐름"→"플로우"
+- **릴리스**: PR #59 병합(main a489400) · Windows run 47091062694(서명·검증 통과, GitHub Release 11:11 UTC) · Android 릴리스 빌드가 Maven Central 429로 2번 실패 → PR #60(Google Maven Central 미러 + Gradle init 스크립트 + setup-java gradle 캐시, main cd0d1c6) 후 run 47095011532 성공(release-apk 11:25:06 UTC) · R2 `--from-public --published-at 2026-12-03T11:25:06Z` → `latest.json` 1.3.0, 고정 주소 5개 실제 다운로드 SHA-256 일치 · 사이트 /ko/(두 갈래·새 소식)·/ko/changelog(#v1-3-0)·/en/atlas(제스처 템플릿) 확인 · `/v1/stats`의 `windowsVersion`은 API 캐시(5분)가 갱신되면 1.3.0
+- 검증: core 166, web 152, api 125, engine(제스처 21 포함)·desktop 테스트, clippy(Linux·`x86_64-pc-windows-msvc`), fmt, `pnpm -r lint`, i18n, 사이트 verify-seo 722페이지, 브라우저 smoke 전체 통과, CI(Windows self-hosted 포함)·Android 에뮬레이터 smoke(시작 정상) 통과
+- 남은 후보: 실제 Windows PC에서 제스처 체감 확인(브라우저·탐색기에서 ↓→, 우클릭 메뉴 정상, 게임 전체 화면 건너뜀, 관리자 앱 안내), Play production 업로드(이번에도 track none), 제스처 획 길이·임계값 사용자 조절 옵션, Android 제스처(엣지 스와이프 등) 검토
 
 ## 8. 러너 메모
 - 회사 PC 러너(FELIXLEE*)는 2026-11-25 현재 **`ghrunner` 계정**으로 동작(예전엔 LocalSystem). WiX ICE 검사는 LocalSystem에서만 되므로 `windows.yml`이 그 외 계정에서는 `-sval`로 MSI를 만듦(7-10). 전체 ICE 검사를 되살리려면 러너 서비스를 LocalSystem으로 바꾸면 됨. Rust는 `CARGO_HOME=C:\Rust\cargo`
