@@ -66,7 +66,9 @@ class FixturesTest {
             val id = o["id"]!!.jsonPrimitive.content
             val platforms = o["platforms"]!!.jsonArray.map { it.jsonPrimitive.content }
             val (result, _) = runFixture(id)
-            if ("android" in platforms) {
+            // A template that is Windows-only because of its trigger (a mouse gesture) can still be run by hand on Android:
+            // the trigger never fires here, but its steps are allowed. Only unsupported steps block a run.
+            if ("android" in platforms || isRunnableOn(load(id).steps, Platform.ANDROID)) {
                 // Forever loops end at the duration limit; everything else completes.
                 assertTrue("$id: ${result.status} ${result.error}", result.status == RunStatus.COMPLETED || result.error?.category == ErrorCategory.LIMIT)
             } else {
