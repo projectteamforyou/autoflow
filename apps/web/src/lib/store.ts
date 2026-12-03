@@ -19,6 +19,7 @@ import {
 import { db, kv } from "./db";
 import { deleteAllSecrets } from "./secrets";
 import { clearCopiedStep } from "./stepClipboard";
+import { t } from "../i18n";
 
 export type Theme = "system" | "dark" | "light";
 
@@ -263,7 +264,7 @@ export const useStore = create<State>((set, get) => ({
     const src = get().flows.find((f) => f.id === id);
     if (!src) return undefined;
     const now = new Date().toISOString();
-    const copy: Flow = { ...structuredClone(src), id: newId("f"), name: `${src.name} (copy)`.slice(0, 120), createdAt: now, updatedAt: now, revision: 0, favorite: false };
+    const copy: Flow = { ...structuredClone(src), id: newId("f"), name: t("flow.copyName", { name: src.name }).slice(0, 120), createdAt: now, updatedAt: now, revision: 0, favorite: false };
     const saved = await get().saveFlow(copy, { snapshot: false });
     // A copy of a flow whose trigger is switched off starts switched off too (it would fire on the same schedule / hotkey).
     const paused = get().settings.pausedTriggers;

@@ -47,6 +47,26 @@ async function tx(store: StoreName, mode: IDBTransactionMode): Promise<IDBObject
   return db.transaction(store, mode).objectStore(store);
 }
 
+/**
+ * Runs one write and resolves only when its transaction has committed. A full disk
+ * (QuotaExceededError) surfaces at commit time, after the request itself already succeeded, so
+ * resolving on the request would report "saved" for data that was never stored.
+ */
+async function write(store: StoreName, op: (s: IDBObjectStore) => IDBRequest): Promise<void> {
+  const d = await open();
+  return new Promise((resolve, reject) => {
+    const t = d.transaction(store, "readwrite");
+    t.oncomplete = () => resolve();
+    t.onabort = () => reject(t.error ?? new DOMException("transaction aborted", "AbortError"));
+    t.onerror = () => reject(t.error);
+    try {
+      op(t.objectStore(store));
+    } catch (e) {
+      reject(e);
+    }
+  });
+}
+
 export const db = {
   async all<T>(store: StoreName): Promise<T[]> {
     return wrap((await tx(store, "readonly")).getAll()) as Promise<T[]>;
@@ -55,16 +75,16 @@ export const db = {
     return wrap((await tx(store, "readonly")).get(key)) as Promise<T | undefined>;
   },
   async put<T>(store: StoreName, value: T, key?: IDBValidKey): Promise<void> {
-    await wrap((await tx(store, "readwrite")).put(value, key));
+    await write(store, (s) => s.put(value, key));
   },
   async delete(store: StoreName, key: IDBValidKey): Promise<void> {
-    await wrap((await tx(store, "readwrite")).delete(key));
+    await write(store, (s) => s.delete(key));
   },
   async byIndex<T>(store: StoreName, index: string, value: IDBValidKey): Promise<T[]> {
     return wrap((await tx(store, "readonly")).index(index).getAll(value)) as Promise<T[]>;
   },
   async clear(store: StoreName): Promise<void> {
-    await wrap((await tx(store, "readwrite")).clear());
+    await write(store, (s) => s.clear());
   },
   async clearAll(): Promise<void> {
     for (const s of STORES) await this.clear(s);

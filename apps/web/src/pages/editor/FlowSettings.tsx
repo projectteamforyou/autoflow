@@ -2,7 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { PLATFORMS, TRIGGER_CAPABILITIES, analyzeRiskWithCalls, describeDisplay, type Flow, type OnMissingDisplay, type Trigger, type VariableDef } from "@autoflow/core";
 import { Icon } from "../../components/Icon";
 import { Field, HotkeyInput, Switch } from "../../components/ui";
-import { DraftInput, parseNumberDraft } from "../../components/DraftInput";
+import { DraftInput, parseNumberDraft, NumberInput } from "../../components/DraftInput";
 import { formatDuration, tp, useT } from "../../i18n";
 import { platform } from "../../platform";
 import { isoToLocalInput, localInputToIso } from "../../lib/datetime";
@@ -139,18 +139,18 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
       </Field>
       <Field label={t("editor.maxDuration")} hint={formatDuration(flow.limits.maxDurationMs)}>
         <div className="input-group">
-          <input className="input" type="number" min={1} max={10080} value={Math.round(flow.limits.maxDurationMs / 60_000) || 1} onChange={(e) => setLimits({ maxDurationMs: Math.max(1, Math.min(10080, Math.round(Number(e.target.value)) || 1)) * 60_000 })} />
+          <NumberInput className="input" integer min={1} max={10080} value={Math.round(flow.limits.maxDurationMs / 60_000) || 1} onChange={(v) => setLimits({ maxDurationMs: v * 60_000 })} />
           <span className="small muted">{t("common.minutes")}</span>
         </div>
       </Field>
       <div className="grid cols-2">
-        <Field label={t("editor.maxActions")}><input className="input" type="number" min={1} value={flow.limits.maxActions} onChange={(e) => setLimits({ maxActions: Math.max(1, Math.min(100_000_000, Math.round(Number(e.target.value)) || 1)) })} /></Field>
-        <Field label={t("editor.maxIterations")}><input className="input" type="number" min={1} value={flow.limits.maxIterations} onChange={(e) => setLimits({ maxIterations: Math.max(1, Math.min(100_000_000, Math.round(Number(e.target.value)) || 1)) })} /></Field>
+        <Field label={t("editor.maxActions")}><NumberInput className="input" integer min={1} max={100_000_000} value={flow.limits.maxActions} onChange={(v) => setLimits({ maxActions: v })} /></Field>
+        <Field label={t("editor.maxIterations")}><NumberInput className="input" integer min={1} max={100_000_000} value={flow.limits.maxIterations} onChange={(v) => setLimits({ maxIterations: v })} /></Field>
         <Field label={t("editor.countdown")}>
-          <div className="input-group"><input className="input" type="number" min={0} max={60} value={flow.limits.countdownMs / 1000} onChange={(e) => setLimits({ countdownMs: Math.round(Math.max(0, Math.min(60, Number(e.target.value) || 0)) * 1000) })} /><span className="small muted">s</span></div>
+          <div className="input-group"><NumberInput className="input" min={0} max={60} value={flow.limits.countdownMs / 1000} onChange={(v) => setLimits({ countdownMs: Math.round(v * 1000) })} /><span className="small muted">s</span></div>
         </Field>
         <Field label={t("editor.cooldown")}>
-          <div className="input-group"><input className="input" type="number" min={0} value={flow.limits.cooldownMs / 1000} onChange={(e) => setLimits({ cooldownMs: Math.round(Math.max(0, Math.min(86_400, Number(e.target.value) || 0)) * 1000) })} /><span className="small muted">s</span></div>
+          <div className="input-group"><NumberInput className="input" min={0} max={86_400} value={flow.limits.cooldownMs / 1000} onChange={(v) => setLimits({ cooldownMs: Math.round(v * 1000) })} /><span className="small muted">s</span></div>
         </Field>
         {/* Optional watchdog on executed steps of any type; empty = no limit (the field stays unset). */}
         <Field label={t("editor.maxSteps")}>
@@ -170,10 +170,10 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
         <>
           <div className="grid cols-2">
             <Field label={t("editor.humanizeOffset")}>
-              <div className="input-group"><input className="input" type="number" min={0} max={50} value={flow.humanize.offsetPx} onChange={(e) => onChange({ ...flow, humanize: { ...flow.humanize!, offsetPx: Math.max(0, Math.min(50, Math.round(Number(e.target.value)) || 0)) } })} /><span className="small muted">px</span></div>
+              <div className="input-group"><NumberInput className="input" integer min={0} max={50} value={flow.humanize.offsetPx} onChange={(v) => onChange({ ...flow, humanize: { ...flow.humanize!, offsetPx: v } })} /><span className="small muted">px</span></div>
             </Field>
             <Field label={t("editor.humanizeDelay")}>
-              <div className="input-group"><input className="input" type="number" min={0} max={5000} step={10} value={flow.humanize.delayMs} onChange={(e) => onChange({ ...flow, humanize: { ...flow.humanize!, delayMs: Math.max(0, Math.min(5000, Math.round(Number(e.target.value)) || 0)) } })} /><span className="small muted">ms</span></div>
+              <div className="input-group"><NumberInput className="input" integer min={0} max={5000} step={10} value={flow.humanize.delayMs} onChange={(v) => onChange({ ...flow, humanize: { ...flow.humanize!, delayMs: v } })} /><span className="small muted">ms</span></div>
             </Field>
           </div>
           <p className="hint">{t("editor.humanizeHint")}</p>

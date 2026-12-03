@@ -43,7 +43,15 @@ export class BridgeUnavailableError extends Error {
 }
 
 export async function invoke<C extends BridgeCommand>(cmd: C, args: BridgeArgs<C>): Promise<BridgeResult<C>> {
-  if (shell === "tauri") return (await window.__TAURI_INTERNALS__!.invoke(cmd, args)) as BridgeResult<C>;
+  if (shell === "tauri") {
+    try {
+      return (await window.__TAURI_INTERNALS__!.invoke(cmd, args)) as BridgeResult<C>;
+    } catch (e) {
+      // Tauri rejects with the command's Err(String) itself, not an Error: without this every
+      // `(e as Error).message` shows an empty toast in the Windows app.
+      throw e instanceof Error ? e : new Error(typeof e === "string" ? e : JSON.stringify(e));
+    }
+  }
   if (shell === "capacitor") {
     const plugin = window.Capacitor?.Plugins?.AutoFlowNative;
     const fn = plugin?.[cmd];

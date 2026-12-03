@@ -8,6 +8,7 @@ import { useStore } from "../lib/store";
 import { api, ApiError, getToken } from "../lib/api";
 import { promptDialog } from "../lib/dialog";
 import { getLocale, tp, useT } from "../i18n";
+import { errorText } from "../lib/errorText";
 
 interface CommunityTemplate {
   id: string;
@@ -176,7 +177,7 @@ function CommunityCard({ item }: { item: CommunityTemplate }) {
       const f = await save({ ...parsed.flow, id: `f_${item.id.slice(0, 20)}_${Date.now().toString(36)}`, createdAt: now, updatedAt: now, revision: 0 }, { snapshot: false });
       navigate(`/flows/${f.id}`);
     } catch (e) {
-      toast("error", (e as Error).message);
+      toast("error", errorText(e));
     }
   };
   const report = async () => {
@@ -186,7 +187,7 @@ function CommunityCard({ item }: { item: CommunityTemplate }) {
       await api(`/v1/atlas/templates/${item.id}/reports`, { method: "POST", json: { reason: "other", details: reason.slice(0, 1000) } });
       toast("success", t("atlas.reported"));
     } catch (e) {
-      toast("error", (e as Error).message);
+      toast("error", errorText(e));
     }
   };
   return (
@@ -227,7 +228,7 @@ function PublishButton() {
       toast("success", t("atlas.published"));
       setOpen(false);
     } catch (e) {
-      toast("error", (e as Error).message);
+      toast("error", errorText(e));
     }
   };
   return (

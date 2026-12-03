@@ -9,6 +9,7 @@ import { PROVIDER_PRESETS, askText, keyName, draftFlow, isLocalUrl, previewReque
 import { vault } from "../lib/crypto";
 import { confirmDialog } from "../lib/dialog";
 import { getLocale, tp, useT } from "../i18n";
+import { errorText } from "../lib/errorText";
 
 export function ProviderSettings() {
   const t = useT();
@@ -96,7 +97,7 @@ export function ProviderSettings() {
             </>
           )}
           <div className="row">
-            <button className="btn sm" disabled={testing} onClick={async () => { setTesting(true); try { toast("success", `${t("copilot.connected")}: ${await testConnection()}`); } catch (e) { toast("error", (e as Error).message); } finally { setTesting(false); } }}>
+            <button className="btn sm" disabled={testing} onClick={async () => { setTesting(true); try { toast("success", `${t("copilot.connected")}: ${await testConnection()}`); } catch (e) { toast("error", errorText(e)); } finally { setTesting(false); } }}>
               <Icon name="Zap" size={14} /> {testing ? t("common.loading") : t("copilot.test")}
             </button>
           </div>
@@ -144,7 +145,7 @@ export function CopilotPage() {
     try {
       setResult(await draftFlow(prompt, langName));
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -160,7 +161,7 @@ export function CopilotPage() {
     try {
       setReview(await askText(`You review desktop/mobile automation flows for reliability and safety. Answer in ${langName}. Be concise: up to 6 bullet points with concrete improvements (waits, stop conditions, error handling, safer targets). Never suggest bypassing CAPTCHAs, anti-cheat or security prompts.`, text));
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }

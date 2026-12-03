@@ -38,6 +38,7 @@ import { haltAll, liveCounters, liveEvents, pauseRun, resumeRun, runInCanvas, ru
 import { collectInputs } from "../lib/actions";
 import { formatDuration, tp, useT } from "../i18n";
 import { hasNativeBridge, invoke } from "../platform";
+import { errorText } from "../lib/errorText";
 
 const REGIONS: Record<string, Rect> = {
   content: { x: 0, y: 0.1, w: 1, h: 0.9 },
@@ -180,7 +181,7 @@ export function StagePage() {
       await save({ ...flow, scenes: [...others, scene] });
       toast("success", t("scene.saved", { name }));
     } catch (e) {
-      toast("error", (e as Error).message);
+      toast("error", errorText(e));
     } finally {
       setBusy(false);
     }
@@ -197,7 +198,7 @@ export function StagePage() {
       }
       setMatches(out);
     } catch (e) {
-      toast("error", (e as Error).message);
+      toast("error", errorText(e));
     } finally {
       setBusy(false);
     }

@@ -339,9 +339,15 @@ describe("PortOne checkout and verification", () => {
     respond = (id) => portonePaid(id, 9_900, { channel: { key: "channel-key-test-00000000", type: "TEST" } });
     expect((await t.call("POST", "/v1/billing/confirm", { token: biz.token, body: { provider: "portone", paymentId: co3.json.portone.paymentId } })).json.error.code).toBe("payment_mismatch");
 
-    // Personal users are not sold a plan they do not need.
+    // A personal account may start a checkout without first becoming "business": closing the payment
+    // window leaves it personal, and only the settled payment switches it to business use.
     const personal = await t.signup();
-    expect((await t.call("POST", "/v1/billing/checkout", { token: personal.token, body: { provider: "portone", period: "month" } })).status).toBe(409);
+    const pco = await t.call("POST", "/v1/billing/checkout", { token: personal.token, body: { provider: "portone", period: "month" } });
+    expect(pco.status).toBe(201);
+    expect((await t.call("GET", "/v1/me", { token: personal.token })).json.user.usageType).toBe("personal");
+    respond = (id) => portonePaid(id, 9_900);
+    expect((await t.call("POST", "/v1/billing/confirm", { token: personal.token, body: { provider: "portone", paymentId: pco.json.portone.paymentId } })).status).toBe(200);
+    expect((await t.call("GET", "/v1/me", { token: personal.token })).json.user.usageType).toBe("business");
   });
 });
 

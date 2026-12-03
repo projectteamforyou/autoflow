@@ -9,6 +9,7 @@ import { api, ApiError } from "./api";
 import { open, seal } from "./crypto";
 import { kv } from "./db";
 import { useStore } from "./store";
+import { t } from "../i18n";
 
 type Kind = "flow" | "profile";
 
@@ -96,7 +97,7 @@ async function applyRemote(item: RemoteItem, state: SyncState, report: SyncRepor
   if (local && lh !== known?.hash && lh !== item.contentHash) {
     // Both sides changed: keep the remote copy as a "(conflict)" duplicate and the local version as is;
     // it will be uploaded on top of the server revision.
-    const name = `${remote.name} (conflict)`;
+    const name = t("sync.conflictName", { name: remote.name });
     if (kind === "flow") {
       const copy = await st.saveFlow({ ...(remote as Flow), id: newId("f"), name: name.slice(0, 120) }, { snapshot: false });
       // The copy of a flow whose trigger is switched off here must not start firing on its own.

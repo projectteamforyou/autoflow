@@ -6,6 +6,7 @@ import { Modal, SafetyBadge } from "./ui";
 import { saveImportedFlow } from "../lib/actions";
 import { useStore } from "../lib/store";
 import { tp, useT } from "../i18n";
+import { errorText } from "../lib/errorText";
 
 // Lives here (not in pages/ImportFlow) because the Library — part of the start-up bundle — shows it
 // too: importing it from the page module pulled the whole lazy ImportFlow chunk into start-up.
@@ -40,7 +41,7 @@ export function ImportReview({ result, onClose }: { result: ImportResult; onClos
       navigate(`/flows/${saved.id}`);
     } catch (e) {
       saving.current = false;
-      useStore.getState().toast("error", (e as Error).message);
+      useStore.getState().toast("error", errorText(e));
     }
   };
   return (

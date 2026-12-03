@@ -205,8 +205,8 @@ export async function invalidateEmailTokens(db: Db, userId: string, purpose: Tok
 }
 
 export async function insertEmailToken(db: Db, t: { userId: string; purpose: TokenPurpose; tokenHash: Buffer; expiresAt: Date }): Promise<void> {
-  // Only the most recent token of a purpose stays valid.
-  await invalidateEmailTokens(db, t.userId, t.purpose);
+  // Earlier links stay valid until they expire or one of them is used: a buyer who asks twice because the first mail
+  // was slow must be able to open either mail. Using any reset link (or changing the password) invalidates the rest.
   await db`INSERT INTO email_tokens (user_id, purpose, token_hash, expires_at) VALUES (${t.userId}, ${t.purpose}, ${t.tokenHash}, ${t.expiresAt})`;
 }
 
@@ -216,5 +216,13 @@ export async function consumeEmailToken(db: Db, purpose: TokenPurpose, tokenHash
     UPDATE email_tokens SET used_at = ${now}
     WHERE token_hash = ${tokenHash} AND purpose = ${purpose} AND used_at IS NULL AND expires_at > ${now}
     RETURNING user_id`;
+  return rows[0]?.user_id ?? null;
+}
+
+/** Owner of a token that was already used (and is not expired), e.g. a verification link opened a second time. */
+export async function findUsedEmailToken(db: Db, purpose: TokenPurpose, tokenHash: Buffer, now: Date): Promise<string | null> {
+  const rows = await db<{ user_id: string }[]>`
+    SELECT user_id FROM email_tokens
+    WHERE token_hash = ${tokenHash} AND purpose = ${purpose} AND used_at IS NOT NULL AND expires_at > ${now}`;
   return rows[0]?.user_id ?? null;
 }

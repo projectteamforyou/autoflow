@@ -129,20 +129,38 @@ describe("email verification and password reset", () => {
 
     expect((await t.call("POST", "/v1/auth/verify-email", { body: { token } })).status).toBe(200);
     expect((await t.call("GET", "/v1/me", { token: u.token })).json.user.emailVerified).toBe(true);
-    const again = await t.call("POST", "/v1/auth/verify-email", { body: { token } });
-    expect(again.status).toBe(400);
-    expect(again.json.error.code).toBe("invalid_token");
+    // Opening the same link again (another device, a reload) is not an error once the address is verified.
+    expect((await t.call("POST", "/v1/auth/verify-email", { body: { token } })).status).toBe(200);
+    const bogus = await t.call("POST", "/v1/auth/verify-email", { body: { token: "afv_" + "x".repeat(43) } });
+    expect(bogus.status).toBe(400);
+    expect(bogus.json.error.code).toBe("invalid_token");
   });
 
-  it("resend issues a new verification link and invalidates the old one", async () => {
+  it("resend issues a new verification link; either link verifies, then the rest are spent", async () => {
     const t = makeApp(db);
     const u = await t.signup();
     const first = t.tokenFromMail(u.email, "verify_email");
     expect((await t.call("POST", "/v1/auth/verify-email/resend", { token: u.token })).status).toBe(202);
     const second = t.tokenFromMail(u.email, "verify_email");
     expect(second).not.toBe(first);
-    expect((await t.call("POST", "/v1/auth/verify-email", { body: { token: first } })).status).toBe(400);
+    // The slow first mail still works.
+    expect((await t.call("POST", "/v1/auth/verify-email", { body: { token: first } })).status).toBe(200);
+    expect((await t.call("GET", "/v1/me", { token: u.token })).json.user.emailVerified).toBe(true);
+    // The second one is spent by then, but still answers "verified" rather than an error.
     expect((await t.call("POST", "/v1/auth/verify-email", { body: { token: second } })).status).toBe(200);
+  });
+
+  it("keeps an earlier reset link valid until one link is used", async () => {
+    const t = makeApp(db);
+    const u = await t.signup();
+    await t.call("POST", "/v1/auth/password/forgot", { body: { email: u.email } });
+    const first = t.tokenFromMail(u.email, "password_reset");
+    await t.call("POST", "/v1/auth/password/forgot", { body: { email: u.email } });
+    const second = t.tokenFromMail(u.email, "password_reset");
+    expect(second).not.toBe(first);
+    expect((await t.call("POST", "/v1/auth/password/reset", { body: { token: first, password: "brand new passphrase" } })).status).toBe(200);
+    // Once a reset went through, the other link must not be able to undo it.
+    expect((await t.call("POST", "/v1/auth/password/reset", { body: { token: second, password: "another passphrase" } })).status).toBe(400);
   });
 
   it("resets the password, revoking all sessions; does not reveal unknown emails", async () => {

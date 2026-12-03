@@ -271,7 +271,8 @@ function billingDisabled(provider: PaymentProvider): ApiError {
 const orderName = (period: BillingPeriod) => `AutoFlow Business (${period === "month" ? "1 month" : "12 months"})`;
 
 export async function checkout(deps: AppDeps, auth: AuthContext, input: { provider: PaymentProvider; period: BillingPeriod; returnUrl?: string }) {
-  if (auth.user.usageType !== "business") throw errors.conflict("The Business plan is only needed for business use. Set your usage type to business first.");
+  // A personal account may start a checkout: it becomes "business" only once the payment settles (see `settle`),
+  // so a buyer who closes the payment window keeps the plan they had instead of a Business account with no license.
   const s = await loadBillingSettings(deps);
   // Keeps one account from piling up checkouts that never finish (they expire after 72 h, or cancel them).
   if ((await db.countPendingOrders(deps.sql, auth.user.id)) >= MAX_PENDING_ORDERS)
@@ -358,6 +359,8 @@ export async function settle(deps: AppDeps, order: Order, raw: unknown): Promise
     let licenseKey: string | null = null;
     if (userAlive && validUntil) {
       await db.upsertEntitlement(tx, order.userId!, order.plan, validUntil);
+      // Paying for Business means the account is used for work (checkout no longer flips it beforehand).
+      await updateUsageType(tx, order.userId!, "business");
       // The buyer's license number for this order — already applied to their own account.
       licenseKey = (await issueKey(tx, { period: order.period, orderId: order.id, redeemedBy: order.userId, redeemedAt: now, validUntil })).key;
     } else deps.logger.warn("billing.paid_without_account", { orderId: order.id });

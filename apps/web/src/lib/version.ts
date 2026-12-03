@@ -5,7 +5,7 @@
 import { tryInvoke } from "./native";
 import { openExternal, SITE_URL } from "./site";
 import { useStore } from "./store";
-import { t } from "../i18n";
+import { getLocale, t } from "../i18n";
 import { shell } from "../platform";
 
 /** "1.2.3" (optionally "v1.2.3", "1.2", "1.2.3-beta.1+build") → [1, 2, 3]; null when it is not a version. */
@@ -46,16 +46,34 @@ function rememberDismissed(version: string): void {
   }
 }
 
-let checked = false;
+let started = false;
+let offered: string | null = null;
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+/** Hours between checks while the app keeps running in the tray (it can stay up for weeks). */
+const RECHECK_MS = 12 * 60 * 60 * 1000;
+/** After a failed check (offline, server busy). */
+const RETRY_MS = 30 * 60 * 1000;
+
+function schedule(ms: number): void {
+  if (timer) clearTimeout(timer);
+  timer = setTimeout(() => void runCheck(), ms);
+}
 
 /**
  * Windows shell only (the stats endpoint publishes no Android version; Play updates that app).
  * Shows one sticky toast "AutoFlow X is available" with a Download action. Closing the toast
- * with ✕ remembers that version so it is not offered again.
+ * with ✕ remembers that version so it is not offered again. Checks at start, every 12 hours while
+ * running, and again soon after a failed check or when the connection comes back.
  */
 export async function checkDesktopUpdate(): Promise<void> {
-  if (checked || shell !== "tauri") return;
-  checked = true;
+  if (started || shell !== "tauri") return;
+  started = true;
+  window.addEventListener("online", () => schedule(5_000));
+  await runCheck();
+}
+
+async function runCheck(): Promise<void> {
   // The installed shell's version; the web bundle's own __APP_VERSION__ is not the installer's version.
   const info = await tryInvoke("device_info", {});
   const current = info.ok ? info.value?.appVersion : undefined;
@@ -64,18 +82,20 @@ export async function checkDesktopUpdate(): Promise<void> {
   try {
     const base = useStore.getState().settings.apiUrl.replace(/\/+$/, "");
     const r = await fetch(`${base}/v1/stats`);
-    if (!r.ok) return;
+    if (!r.ok) return schedule(RETRY_MS);
     latest = ((await r.json()) as { windowsVersion?: unknown }).windowsVersion;
   } catch {
-    return; // offline: ask again next session
+    return schedule(RETRY_MS); // offline or the server is unreachable: try again later
   }
-  if (typeof latest !== "string" || !isNewerVersion(latest, current) || dismissedVersion() === latest) return;
+  schedule(RECHECK_MS);
+  if (typeof latest !== "string" || !isNewerVersion(latest, current) || dismissedVersion() === latest || offered === latest) return;
   const version = latest;
+  offered = version;
   let downloading = false;
   useStore.getState().toast(
     "info",
     t("app.updateAvailable", { version }),
-    { label: t("app.download"), run: () => { downloading = true; openExternal(`${SITE_URL}/download/`); } },
+    { label: t("app.download"), run: () => { downloading = true; openExternal(`${SITE_URL}/${getLocale()}/download/`); } },
     // Dismissed with ✕: not offered again for this version. After "Download" it may come back next session until the update is installed.
     () => { if (!downloading) rememberDismissed(version); },
   );

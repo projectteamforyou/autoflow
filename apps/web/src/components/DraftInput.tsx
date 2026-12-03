@@ -82,3 +82,20 @@ export function parseHeaderLines(text: string): Record<string, string> {
   }
   return out;
 }
+
+/**
+ * A number field that lets people type freely: the stored value only changes once the text is a
+ * number inside [min, max] (so "0.5", "50" or clearing the field to retype it are not clamped on
+ * every keystroke), and leaving the field shows the stored value again.
+ */
+export function NumberInput({ value, min, max, integer, onChange, ...rest }: { value: number; min?: number; max?: number; integer?: boolean; onChange: (v: number) => void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "min" | "max" | "type">) {
+  const parse = (text: string): number | undefined => {
+    if (!text.trim()) return undefined;
+    const n = Number(text);
+    if (!Number.isFinite(n)) return undefined;
+    if (integer && !Number.isInteger(n)) return undefined;
+    if ((min !== undefined && n < min) || (max !== undefined && n > max)) return undefined;
+    return n;
+  };
+  return <DraftInput {...rest} type="number" inputMode={integer ? "numeric" : "decimal"} min={min} max={max} value={value} show={(v) => String(v)} parse={parse} onChange={onChange} />;
+}

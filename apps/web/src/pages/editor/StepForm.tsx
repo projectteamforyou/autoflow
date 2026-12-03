@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FUNCTION_NAMES, STEP_CAPABILITIES, checkExpr, type Flow, type LintIssue, type OnError, type Step, type Target } from "@autoflow/core";
 import { Icon } from "../../components/Icon";
 import { Field, HotkeyInput, Seg, Switch } from "../../components/ui";
-import { DraftInput, DraftTextarea, parseHeaderLines, parseNumberDraft } from "../../components/DraftInput";
+import { DraftInput, DraftTextarea, parseHeaderLines, parseNumberDraft, NumberInput } from "../../components/DraftInput";
 import { STEP_BY_TYPE, type WrapKind } from "../../lib/steps";
 import type { PartialMode } from "../../lib/partialRun";
 import { useStore } from "../../lib/store";
@@ -147,9 +147,9 @@ function OnErrorEditor({ step, set, flow }: { step: Step; set: (p: Record<string
         </select>
         {oe.strategy === "retry" && (
           <div className="row">
-            <input className="input" type="number" min={1} max={10} value={oe.retries} onChange={(e) => patch({ retries: Math.max(1, Math.min(10, Math.round(Number(e.target.value)) || 1)) })} aria-label={t("editor.retries")} />
+            <NumberInput className="input" integer min={1} max={10} value={oe.retries} onChange={(v) => patch({ retries: v })} aria-label={t("editor.retries")} />
             <span className="small muted">{t("editor.retries")}</span>
-            <input className="input" type="number" min={0} max={60000} step={100} value={oe.backoffMs} onChange={(e) => patch({ backoffMs: Math.max(0, Math.min(86_400_000, Math.round(Number(e.target.value)) || 0)) })} aria-label={t("editor.backoff")} />
+            <NumberInput className="input" integer min={0} max={86_400_000} step={100} value={oe.backoffMs} onChange={(v) => patch({ backoffMs: v })} aria-label={t("editor.backoff")} />
             <span className="small muted">ms</span>
           </div>
         )}
@@ -177,7 +177,7 @@ function OnErrorEditor({ step, set, flow }: { step: Step; set: (p: Record<string
           </Field>
           <Field label={t("editor.retryJitter")} hint={t("editor.retryJitterHint")}>
             <div className="input-group">
-              <input className="input" type="number" min={0} max={100} step={5} value={Math.round((oe.jitter ?? 0) * 100)} onChange={(e) => patch({ jitter: Math.max(0, Math.min(100, Number(e.target.value) || 0)) / 100 || undefined })} />
+              <NumberInput className="input" min={0} max={100} step={5} value={Math.round((oe.jitter ?? 0) * 100)} onChange={(v) => patch({ jitter: v / 100 || undefined })} />
               <span className="small muted">%</span>
             </div>
           </Field>
@@ -464,7 +464,7 @@ function TypeFields({ step, set, flow }: { step: Step; set: (p: Record<string, u
           <Field label={t("editor.indexVar")} hint={t("editor.indexVarHint")}><input className="input mono" value={step.indexVar ?? ""} onChange={(e) => set({ indexVar: e.target.value.replace(/[^A-Za-z0-9_]/g, "") || undefined })} /></Field>
           <Field label={t("editor.loopCooldown")} hint={t("editor.loopCooldownHint")}>
             <div className="input-group">
-              <input className="input" type="number" min={0} max={86_400_000} step={500} value={step.cooldownMs ?? 0} onChange={(e) => set({ cooldownMs: Math.max(0, Math.min(86_400_000, Number(e.target.value) || 0)) || undefined })} />
+              <NumberInput className="input" integer min={0} max={86_400_000} step={500} value={step.cooldownMs ?? 0} onChange={(v) => set({ cooldownMs: v || undefined })} />
               <span className="small muted">ms</span>
             </div>
           </Field>

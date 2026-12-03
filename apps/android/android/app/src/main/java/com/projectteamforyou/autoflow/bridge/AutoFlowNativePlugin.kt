@@ -2,7 +2,13 @@ package com.projectteamforyou.autoflow.bridge
 
 import android.Manifest
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.Intent
 import android.os.Build
+import android.util.Base64
+import androidx.core.content.FileProvider
+import java.io.File
 import androidx.activity.result.ActivityResult
 import com.getcapacitor.JSObject
 import com.getcapacitor.PermissionState
@@ -414,6 +420,56 @@ class AutoFlowNativePlugin : Plugin() {
     fun autostart_set(call: PluginCall) {
         TriggerEngine.setAutostart(context, args(call).bool("enabled"))
         ok(call)
+    }
+
+    /**
+     * `file_save`: the WebView ignores `<a download>`, so backups, exports and run logs went nowhere on Android.
+     * The file is written to the app's shared cache folder (the only FileProvider scope) and offered through the
+     * share sheet, where the user picks Files/Drive/e-mail. Files older than a day are cleared on the next save.
+     */
+    @PluginMethod
+    fun file_save(call: PluginCall) {
+        val a = args(call)
+        val name = a.string("name")?.replace(Regex("[^A-Za-z0-9._-]"), "_")?.trimStart('.')?.take(120)?.ifBlank { null } ?: "autoflow.json"
+        val mime = a.string("mime")?.substringBefore(';')?.trim()?.takeIf { Regex("^[a-z]+/[A-Za-z0-9.+-]+$").matches(it) } ?: "application/octet-stream"
+        val data = a.string("base64") ?: return fail(call, "file_save: base64 is required", "validation")
+        val bytes = try {
+            Base64.decode(data, Base64.DEFAULT)
+        } catch (e: IllegalArgumentException) {
+            return fail(call, "file_save: invalid data", "validation")
+        }
+        val act = activity ?: return fail(call, "file_save: no screen to show the share sheet on", "unavailable")
+        val uri = try {
+            val dir = File(context.cacheDir, "shared").apply { mkdirs() }
+            val cutoff = System.currentTimeMillis() - 86_400_000L
+            dir.listFiles()?.forEach { if (it.lastModified() < cutoff) it.delete() }
+            val file = File(dir, name)
+            file.writeBytes(bytes)
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        } catch (e: Exception) {
+            return fail(call, "file_save: ${e.message ?: "cannot write the file"}", "failed")
+        }
+        val send = Intent(Intent.ACTION_SEND)
+            .setType(mime)
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .putExtra(Intent.EXTRA_TITLE, name)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = ClipData.newRawUri(name, uri)
+        val chooser = Intent.createChooser(send, name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        act.runOnUiThread {
+            try {
+                act.startActivity(chooser)
+                ok(call)
+            } catch (e: ActivityNotFoundException) {
+                fail(call, "file_save: no app can receive the file", "unavailable")
+            }
+        }
+    }
+
+    /** Whether device-boot flows start with the device (Settings shows the stored value, default on). */
+    @PluginMethod
+    fun autostart_get(call: PluginCall) {
+        ok(call, JsonPrimitive(TriggerEngine.autostart(context)))
     }
 }
 

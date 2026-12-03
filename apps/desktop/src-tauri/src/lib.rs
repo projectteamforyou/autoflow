@@ -56,15 +56,23 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     }
     triggers::spawn_watcher(handle.clone());
     commands::spawn_display_watcher(handle.clone());
-    tray::create(&handle)?;
+    // Without a tray icon (Explorer not ready at sign-in, shell extension trouble) the app still works:
+    // the window stays reachable and starting AutoFlow again shows it (single instance).
+    let tray_ok = match tray::create(&handle) {
+        Ok(()) => true,
+        Err(e) => {
+            eprintln!("autoflow: tray icon unavailable: {e}");
+            false
+        }
+    };
     if lock(&app.state::<AppState>().window_prefs).always_on_top {
         if let Some(w) = app.get_webview_window("main") {
             let _pinned = w.set_always_on_top(true);
         }
     }
 
-    // Started by Windows at sign-in: stay in the tray.
-    if std::env::args().any(|a| a == "--autostart") {
+    // Started by Windows at sign-in: stay in the tray (only when there is one to come back from).
+    if tray_ok && std::env::args().any(|a| a == "--autostart") {
         if let Some(w) = app.get_webview_window("main") {
             let _hidden = w.hide();
         }
@@ -88,6 +96,28 @@ fn shutdown(app: &tauri::AppHandle) {
         lock(&state.hotkeys).take();
     }
 }
+
+/// Tells the user why AutoFlow could not open (most often a missing or broken WebView2 runtime).
+#[cfg(windows)]
+fn startup_error(detail: &str) {
+    #[link(name = "user32")]
+    extern "system" {
+        fn MessageBoxW(hwnd: *mut std::ffi::c_void, text: *const u16, caption: *const u16, utype: u32) -> i32;
+    }
+    let text = format!(
+        "AutoFlow could not start.\n\n{detail}\n\nIf this keeps happening, install or repair the Microsoft Edge WebView2 Runtime (https://go.microsoft.com/fwlink/p/?LinkId=2124703), then start AutoFlow again.\n\nAutoFlow를 시작할 수 없습니다. Microsoft Edge WebView2 런타임을 설치하거나 복구한 뒤 다시 실행해 주세요."
+    );
+    let wide = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
+    let (text, caption) = (wide(&text), wide("AutoFlow"));
+    const MB_OK_ICONERROR_SETFOREGROUND: u32 = 0x0000_0010 | 0x0001_0000;
+    // SAFETY: both pointers are NUL-terminated UTF-16 buffers that outlive the call; a null owner window is allowed.
+    unsafe {
+        MessageBoxW(std::ptr::null_mut(), text.as_ptr(), caption.as_ptr(), MB_OK_ICONERROR_SETFOREGROUND);
+    }
+}
+
+#[cfg(not(windows))]
+fn startup_error(_detail: &str) {}
 
 /// Builds and runs the app.
 pub fn run() {
@@ -118,6 +148,8 @@ pub fn run() {
                         }
                         (prefs.close_action, due, prefs.labels.still_running.clone(), prefs.labels.still_running_body.clone())
                     };
+                    // No tray icon to come back from: closing must not leave an invisible app behind.
+                    let action = if app.tray_by_id("autoflow").is_some() { action } else { window_prefs::CloseAction::Quit };
                     match action {
                         // Quitting stops running flows first (RunEvent::Exit → shutdown).
                         window_prefs::CloseAction::Quit => app.exit(0),
@@ -140,7 +172,7 @@ pub fn run() {
                 }
                 // Minimize to tray: a minimized window leaves the taskbar and lives in the tray.
                 WindowEvent::Resized(_) => {
-                    let to_tray = lock(&app.state::<AppState>().window_prefs).minimize_to_tray;
+                    let to_tray = lock(&app.state::<AppState>().window_prefs).minimize_to_tray && app.tray_by_id("autoflow").is_some();
                     if to_tray && window.is_minimized().unwrap_or(false) {
                         let _hidden = window.hide();
                         tray::refresh(app);
@@ -168,6 +200,7 @@ pub fn run() {
             commands::secret_list,
             commands::open_settings,
             commands::autostart_set,
+            commands::autostart_get,
             commands::open_external,
             commands::displays_list,
             commands::displays_identify,
@@ -188,6 +221,8 @@ pub fn run() {
         }),
         Err(e) => {
             eprintln!("autoflow: failed to start: {e}");
+            // Started from the Start menu there is no console: without a message the click just does nothing.
+            startup_error(&e.to_string());
             std::process::exit(1);
         }
     }

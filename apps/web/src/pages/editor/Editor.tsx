@@ -15,6 +15,7 @@ import { EasyEditor } from "./EasyEditor";
 import { ProEditor } from "./ProEditor";
 import { ShortcutsSheet, isTypingTarget } from "./Shortcuts";
 import { openModalCount } from "../../lib/modalStack";
+import { errorText } from "../../lib/errorText";
 
 /**
  * One editor instance per flow. Going from /flows/A to /flows/B (command palette, Pulse bar pen,
@@ -421,7 +422,7 @@ function JsonPanel({ flow, onApply, onClose }: { flow: Flow; onApply: (f: Flow) 
       if (!r.ok) return setErrors(r.issues.slice(0, 6).map((i) => `${i.path || "/"}: ${i.message}`));
       onApply({ ...r.flow, id: flow.id });
     } catch (e) {
-      setErrors([(e as Error).message]);
+      setErrors([errorText(e)]);
     }
   };
   return (

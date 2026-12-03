@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { createProfile, findConflicts, hotkeyToString, newId, sourceKey, type InputOutput, type InputProfile, type InputSource, type Mapping, type ProfileRule } from "@autoflow/core";
+import { InputProfileSchema, createProfile, findConflicts, hotkeyToString, newId, sourceKey, type InputOutput, type InputProfile, type InputSource, type Mapping, type ProfileRule } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
 import { Empty, Field, HotkeyInput, Seg, Switch, keyFromEvent } from "../components/ui";
@@ -8,6 +8,7 @@ import { useStore } from "../lib/store";
 import { confirmDialog } from "../lib/dialog";
 import { useT } from "../i18n";
 import { hasNativeBridge, invoke } from "../platform";
+import { errorText } from "../lib/errorText";
 
 export function KeyforgePage() {
   const t = useT();
@@ -30,7 +31,7 @@ export function KeyforgePage() {
       useStore.getState().toast("success", t("keyforge.applied", { name: profiles.find((p) => p.id === r.active)?.name ?? "—" }));
       for (const w of r.warnings) useStore.getState().toast("warning", w);
     } catch (e) {
-      useStore.getState().toast("error", (e as Error).message);
+      useStore.getState().toast("error", errorText(e));
     }
   };
 
@@ -116,19 +117,32 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
   const pRef = useRef(p);
   const dirtyRef = useRef(false);
   const deletedRef = useRef(false);
+  // An edit the schema rejects (a 1-letter abbreviation, an empty time) is kept here and not saved,
+  // with a visible reason, instead of failing silently and losing every edit made after it.
+  const invalid = useMemo(() => {
+    const r = InputProfileSchema.safeParse(p);
+    if (r.success) return null;
+    const i = r.error.issues[0]!;
+    return `${i.path.join(".")}: ${i.message}`;
+  }, [p]);
+  const saveQuietly = (next: InputProfile) =>
+    save(next).catch((e) => useStore.getState().toast("error", t("editor.notSaved", { issue: errorText(e) })));
   useEffect(() => {
     pRef.current = p;
     dirtyRef.current = true;
+    if (invalid) return;
     const id = setTimeout(() => {
       dirtyRef.current = false;
-      void save(p);
+      void saveQuietly(p);
     }, 500);
     return () => clearTimeout(id);
-  }, [p, save]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p, save, invalid]);
   useEffect(
     () => () => {
-      if (dirtyRef.current && !deletedRef.current) void save(pRef.current);
+      if (dirtyRef.current && !deletedRef.current && InputProfileSchema.safeParse(pRef.current).success) void saveQuietly(pRef.current);
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [save],
   );
 
@@ -170,7 +184,8 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
       actions={
         <div className="row">
           {conflicts.length > 0 && <span className="badge warn">{t("keyforge.conflictsN", { n: conflicts.length })}</span>}
-          {hasNativeBridge && <button className="btn sm primary" onClick={onApply}><Icon name="Zap" size={15} /> {t("keyforge.apply")}</button>}
+          {invalid && <span className="badge err" title={invalid}>{t("editor.notSaved", { issue: invalid })}</span>}
+          {hasNativeBridge && <button className="btn sm primary" disabled={!!invalid} onClick={onApply}><Icon name="Zap" size={15} /> {t("keyforge.apply")}</button>}
           <button className="btn sm ghost" onClick={async () => { if (await confirmDialog({ title: t("keyforge.deleteTitle"), tone: "danger", confirmLabel: t("common.delete") })) { deletedRef.current = true; await del(p.id); navigate("/keyforge"); } }}><Icon name="Trash2" size={15} /></button>
         </div>
       }

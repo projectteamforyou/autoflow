@@ -7,9 +7,11 @@
     "allowMixedContent": false,
     "captureInput": false,
     "webContentsDebuggingEnabled": false,
-    "backgroundColor": "#0B0B1A"
+    "backgroundColor": "#0B0B1A",
+    "minWebViewVersion": 94
   },
   "server": {
-    "androidScheme": "https"
+    "androidScheme": "https",
+    "errorPath": "webview-update.html"
   }
 }
