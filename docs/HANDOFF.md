@@ -219,6 +219,17 @@ scripts/        release/publish-r2.mjs, play/publish.mjs, play/demo-video.mjs, w
 - **1.2.4 릴리스(2026-12-02)**: PR #55 병합(main d263fca) · Windows run 46805782479(집 PC `부산집업무용`, 서명·검증 통과, 04:13 UTC) · Android run 46805785516(track none, APK만 릴리스 첨부, release-apk 04:00:09 UTC) · R2 `--from-public --published-at 2026-12-02T04:00:09Z`, `latest.json` 1.2.4·고정 주소 5개 실제 다운로드 SHA-256 일치 · 사이트 /ko/changelog 1.2.4 확인 · R2 첫 실행은 깨진 npx 캐시(`rollup-plugin-node-polyfills` 없음)로 실패 → `~/.npm/_npx/<해시>` 삭제 후 재실행 성공
 - **병합 후 rust 워크플로 실패 → 수정**: Windows 러너(`부산집업무용-2`)에서 `pauses_and_resumes`가 10 ms 고정 대기 후 pause를 불러, 실행 스레드가 아직 `Idle`이라 pause가 무시됨(엔진 의도대로 "실행 중일 때만"). 테스트에 `wait_until`(최대 2초 상태 폴링)을 두고 pause·countdown 테스트 3곳을 바꿈. 엔진 코드는 그대로. 부하(yes×2·nproc) 중 40회·일반 30회 반복 통과
 
+## 7-15. 사용자 관점 오류·불편 전수 점검 → 1.2.5 (2026-12-03)
+- **Web 공통**: API·네트워크 오류를 코드 대신 상황별 안내 문구로 표시(`apps/web/src/lib/errorText.ts`, 새 키 31개 × 12개 언어). `(e as Error).message` 직접 노출을 전 페이지에서 `errorText(e)`로 교체, Tauri `invoke`의 문자열 거부도 Error로 감쌈
+- **결제**: 결제 확정 전에 usageType을 business로 바꾸던 것 제거(정산 `settle()`에서 전환), 취소·실패한 주문은 `POST /v1/billing/orders/:id/cancel`로 정리, 주문 목록에 취소 버튼, `payment_not_completed`는 최대 5회 재확인(`confirmWithRetry`), 개인 계정도 결제 가능(409 제거)
+- **계정**: 인증 메일 재발송(설정 → 계정), 인증 링크를 두 번 열어도 성공, 재설정 링크는 실제로 바뀔 때까지 유효(다른 링크 무효화는 성공 후), 잘못된 새 비밀번호는 같은 창에서 다시 입력, 오프라인이면 저장된 계정 표시, 서버에 세션이 없으면 동기화 상태 정리
+- **입력·데이터**: `NumberInput`(범위 밖·반쯤 입력한 값 저장 안 함)을 편집기·설정 전체에 적용, Keyforge 잘못된 프로필 자동 저장 안 함, 공유 링크 → 온보딩 → 원래 페이지, 백업 복원 시 건너뛴 항목 경고, IndexedDB 쓰기는 트랜잭션 완료 후 resolve, 언어 파일 로드 실패 시 현재 언어 유지 + 안내, 복사본·충돌 이름 번역
+- **Windows**: 시작 실패 시 WebView2 안내 MessageBox(en/ko), 트레이 아이콘 생성 실패해도 앱 계속(닫기=종료로 대체), `autostart_get`으로 실제 시작 프로그램 등록 상태 표시, 업데이트 확인 실패 시 30분 뒤·온라인 복귀 시 재시도, 실행 중 12시간마다 재확인
+- **Android**: 뒤로 버튼(열린 대화상자 닫기 → 이전 화면 → 종료, `window.__afBack`), `file_save`(백업·내보내기·로그를 공유 시트로, FileProvider `cache/shared`), WebView 렌더러 종료 시 화면 재생성(1분 안에 반복되면 종료), `minWebViewVersion 94` + `webview-update.html`(오래된 WebView·로드 실패 시 업데이트 안내), 상태 표시줄 safe-area(`#root` 상단 여백 등), 정확 알람 권한 변경 후 같은 예약 2회 실행 방지, `autostart_get`(기본값은 켜짐인데 화면은 꺼짐으로 보이던 불일치)
+- 검증: core 156, web 147, api 125, `i18n:check`, web/site 타입 검사, PR #57 CI·API·Site·rust(Windows `FELIXLEE` clippy) 통과, Android 에뮬레이터 smoke(run 47024075994, API 35 시작·FATAL 없음·접근성 안내 화면 확인)
+- **1.2.5 릴리스(2026-12-03)**: PR #57 병합(main 3436bfc) · Windows run 47025427938(회사 PC `FELIXLEE`, 서명·검증 통과, 03:14 UTC) · Android run 47025431229(track none, release-apk 03:16:53 UTC) · R2 `--from-public --published-at 2026-12-03T03:16:53Z`, `latest.json` 1.2.5·고정 주소 5개 실제 다운로드 SHA-256 일치 · 사이트 /ko/changelog 1.2.5 확인 · `/v1/stats`의 `windowsVersion`은 API의 latest.json 캐시(5분 TTL)가 갱신되면 1.2.5(1.2.4 사용자에게 업데이트 알림)
+- 남은 후보: Play production 트랙 업로드(이번에는 track none), 실기기에서 뒤로 버튼·공유 시트 저장·자동 시작 표시 확인, share.ts 가져오기 오류 문구 번역(낮음), Windows `--autostart` 시 창 깜박임(`visible:false`는 창이 안 뜰 위험이 있어 보류)
+
 ## 8. 러너 메모
 - 회사 PC 러너(FELIXLEE*)는 2026-11-25 현재 **`ghrunner` 계정**으로 동작(예전엔 LocalSystem). WiX ICE 검사는 LocalSystem에서만 되므로 `windows.yml`이 그 외 계정에서는 `-sval`로 MSI를 만듦(7-10). 전체 ICE 검사를 되살리려면 러너 서비스를 LocalSystem으로 바꾸면 됨. Rust는 `CARGO_HOME=C:\Rust\cargo`
 - 집 PC 러너는 C 드라이브가 가득 참 → 정리 전까지 Windows 릴리스는 `runner_label: OFFICE`
