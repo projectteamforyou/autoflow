@@ -222,7 +222,7 @@ pub fn analyze_risk(flow: &Flow) -> RiskReport {
         findings.push(global("risk.notificationRead", 10));
         perms.insert("perm.notificationAccess".into());
     }
-    if !matches!(flow.trigger, Trigger::Manual | Trigger::Hotkey { .. }) {
+    if !matches!(flow.trigger, Trigger::Manual | Trigger::Hotkey { .. } | Trigger::Gesture { .. }) {
         findings.push(global("risk.unattended", 8));
     }
     if flow.limits.max_duration_ms > 3_600_000 {

@@ -62,6 +62,7 @@ export const TRIGGER_CAPABILITIES: Record<Trigger["type"], Record<Platform, Capa
   deviceEvent: { windows: L("cap.deviceEvent.windows"), android: S, web: U("cap.native") },
   location: { windows: U("cap.location.windows"), android: L("cap.location.android"), web: U("cap.native") },
   notification: { windows: U("cap.notification.windows"), android: L("cap.notification.android"), web: U("cap.native") },
+  gesture: { windows: S, android: U("cap.gesture.android"), web: U("cap.native") },
 };
 
 /**

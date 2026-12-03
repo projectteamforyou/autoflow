@@ -251,6 +251,15 @@ export const TEMPLATES: Template[] = [
     ],
     limits: { countdownMs: 0 },
   }),
+  t("gesture-close-tab", "office", "easy", "Close tab with a mouse gesture", "Hold the right mouse button and draw down, then right (↓→) to close the current tab or document (Ctrl+W). A plain right-click still opens the menu.", {
+    icon: "hand",
+    color: "#2563EB",
+    targets: ["windows", "web"],
+    mode: "pro",
+    trigger: { type: "gesture", button: "right", modifiers: [], directions: ["down", "right"], diagonals: false, scope: "global" },
+    steps: [{ id: "k", type: "key", key: "w", modifiers: ["ctrl"], action: "press", repeat: 1 }],
+    limits: { countdownMs: 0 },
+  }),
   t("countdown-timer", "wellbeing", "easy", "Focus timer", "A 25-minute focus session that ends with a notification — Pomodoro without another app.", {
     icon: "timer",
     color: "#F43F5E",

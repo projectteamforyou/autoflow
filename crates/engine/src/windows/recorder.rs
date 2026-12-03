@@ -29,6 +29,8 @@ impl HookSink for Sink {
     fn on_event(&self, e: &RawEvent) -> bool {
         let ours = match e {
             RawEvent::Key { ours, .. } | RawEvent::Button { ours, .. } | RawEvent::Wheel { ours, .. } => *ours,
+            // Moves are only dispatched while a gesture is drawn; recordings capture clicks, not paths.
+            RawEvent::Move { .. } => return false,
         };
         if !ours {
             let _sent = self.tx.send((ms_since(self.start), e.clone()));
@@ -118,6 +120,8 @@ impl Recorder {
                                 RecordedEvent::Wheel { t, dx: 0, dy: -delta, x, y, display_id }
                             }
                         }
+                        // Never sent by the sink (moves are dropped there).
+                        RawEvent::Move { .. } => continue,
                     };
                     let _ignored = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| on_event(&ev)));
                     out.push(ev);

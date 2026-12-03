@@ -21,3 +21,4 @@ export * from "./ai-providers.js";
 export * from "./promo.js";
 export * from "./plans.js";
 export * from "./license.js";
+export * from "./gesture.js";

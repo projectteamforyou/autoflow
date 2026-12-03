@@ -559,3 +559,19 @@ button.badge { cursor: pointer; font-family: inherit; max-width: 100%; }
   .topbar-actions { flex: 1 1 100%; margin-left: 0; }
   .topbar-actions > .row { justify-content: flex-start; }
 }
+
+/* ---------- mouse gestures: trigger editor pad, settings log ---------- */
+.ok-text { color: var(--af-success, #22c55e); }
+.err-text { color: var(--af-danger); }
+.gesture-pad { position: relative; height: 180px; border-radius: 14px; border: 1.5px dashed var(--af-border-strong); background: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--af-muted) 22%, transparent) 1px, transparent 0) 0 0 / 18px 18px, var(--af-bg-2); touch-action: none; user-select: none; cursor: crosshair; display: grid; place-items: center; overflow: hidden; }
+.gesture-pad:focus-visible, .gesture-pad:active { border-color: var(--af-primary); }
+.gesture-pad svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.gesture-pad polyline { fill: none; stroke: var(--af-primary); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.gesture-pad-hint { display: inline-flex; align-items: center; gap: 8px; color: var(--af-subtle); font-size: 13px; padding: 0 16px; text-align: center; }
+.gesture-seq { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--af-border); background: var(--af-surface-2); }
+.gesture-arrows { font-size: 22px; font-weight: 700; letter-spacing: .08em; color: var(--af-primary); min-width: 2ch; }
+.gesture-key { font-size: 16px; min-width: 32px; padding: 0 6px; }
+.gesture-log { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.gesture-log li { display: flex; align-items: center; gap: 8px; font-size: 12.5px; min-width: 0; }
+.gesture-log li .gesture-arrows { font-size: 15px; }
+.gesture-log li .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

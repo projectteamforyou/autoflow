@@ -18,6 +18,10 @@ pub trait AppHooks: Send + Sync {
     fn profile_activated(&self, profile_id: Option<&str>);
     /// A Keyforge mapping asked to start a flow.
     fn start_flow(&self, flow_id: &str);
+    /// A mouse gesture matched a flow.
+    fn gesture_fired(&self, flow_id: &str);
+    /// Mouse gesture diagnostics.
+    fn gesture_report(&self, report: &autoflow_engine::gesture::Report);
 }
 
 /// `CON`, `NUL`, `COM1`, `LPT9`, … (with or without an extension) name devices on Windows, not files.
@@ -54,11 +58,12 @@ mod imp {
     use autoflow_engine::bridge::{DeviceInfo, SceneCaptured, WindowEntry};
     use autoflow_engine::display::DisplayInfo;
     use autoflow_engine::engine::{BackendError, ErrorCategory};
+    use autoflow_engine::gesture::{Binding as GestureBinding, GestureSettings, Report};
     use autoflow_engine::input_profile::InputProfile;
     use autoflow_engine::record::RecordedEvent;
     use autoflow_engine::schema::Rect;
     use autoflow_engine::schema::{Hotkey, Platform};
-    use autoflow_engine::windows::{self as win, keyforge, recorder};
+    use autoflow_engine::windows::{self as win, gestures, keyforge, recorder};
     use autoflow_engine::{InputBackend, RunControl, ScreenInfo};
     use std::path::PathBuf;
     use std::sync::Arc;
@@ -86,6 +91,17 @@ mod imp {
         }
         fn start_flow(&self, flow_id: &str) {
             self.0.start_flow(flow_id);
+        }
+    }
+
+    struct GestureHost(Arc<dyn AppHooks>);
+
+    impl gestures::GestureHost for GestureHost {
+        fn fire(&self, flow_id: &str) {
+            self.0.gesture_fired(flow_id);
+        }
+        fn report(&self, report: &Report) {
+            self.0.gesture_report(report);
         }
     }
 
@@ -248,6 +264,20 @@ mod imp {
             self.0.stop_repeats();
         }
     }
+
+    /// Mouse gesture service.
+    pub struct Gestures(gestures::GestureService);
+
+    impl Gestures {
+        /// Starts the service (no hook until a flow uses a gesture).
+        pub fn start(hooks: Arc<dyn AppHooks>) -> Result<Self, String> {
+            gestures::GestureService::start(Arc::new(GestureHost(hooks))).map(Gestures)
+        }
+        /// Applies bindings and settings.
+        pub fn configure(&self, bindings: Vec<GestureBinding>, settings: GestureSettings) -> Result<(), String> {
+            self.0.configure(bindings, settings)
+        }
+    }
 }
 
 #[cfg(not(windows))]
@@ -387,6 +417,23 @@ mod imp {
         /// Nothing recorded.
         pub fn stop(self) -> (Vec<RecordedEvent>, ScreenInfo) {
             (Vec::new(), screen_info())
+        }
+    }
+
+    /// Mouse gestures are unavailable.
+    pub struct Gestures;
+    impl Gestures {
+        /// Unsupported.
+        pub fn start(_hooks: Arc<dyn AppHooks>) -> Result<Self, String> {
+            Err(ONLY_WINDOWS.into())
+        }
+        /// Unsupported.
+        pub fn configure(
+            &self,
+            _b: Vec<autoflow_engine::gesture::Binding>,
+            _s: autoflow_engine::gesture::GestureSettings,
+        ) -> Result<(), String> {
+            Err(ONLY_WINDOWS.into())
         }
     }
 

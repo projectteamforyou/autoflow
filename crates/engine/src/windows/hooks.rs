@@ -1,5 +1,6 @@
 //! Low-level keyboard and mouse hooks (`WH_KEYBOARD_LL`, `WH_MOUSE_LL`) on a dedicated
-//! message-loop thread, fanned out to registered [`HookSink`]s (the recorder and Keyforge).
+//! message-loop thread, fanned out to registered [`HookSink`]s (the recorder, Keyforge and mouse
+//! gestures).
 //!
 //! The hook thread runs only while at least one sink is registered. Callbacks must stay fast
 //! (Windows silently unhooks slow hooks), so sinks hand work to their own threads.
@@ -14,8 +15,8 @@ use ::windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, GetKeyStat
 use ::windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId, PeekMessageW, PostThreadMessageW, SetWindowsHookExW,
     UnhookWindowsHookEx, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_INJECTED, LLMHF_INJECTED, MSG, MSLLHOOKSTRUCT, PM_NOREMOVE, WH_KEYBOARD_LL,
-    WH_MOUSE_LL, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEHWHEEL, WM_MOUSEWHEEL, WM_QUIT,
-    WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_USER, WM_XBUTTONDOWN, WM_XBUTTONUP,
+    WH_MOUSE_LL, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEHWHEEL, WM_MOUSEMOVE,
+    WM_MOUSEWHEEL, WM_QUIT, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_USER, WM_XBUTTONDOWN, WM_XBUTTONUP,
 };
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex, RwLock};
@@ -72,6 +73,26 @@ pub enum RawEvent {
         /// Injected by AutoFlow itself.
         ours: bool,
     },
+    /// Pointer position, sent only while a sink asked for moves ([`want_moves`]).
+    Move {
+        /// X (physical).
+        x: i32,
+        /// Y (physical).
+        y: i32,
+        /// Injected by any software.
+        injected: bool,
+        /// Injected by AutoFlow itself.
+        ours: bool,
+    },
+}
+
+/// Pointer moves are dispatched only while this is set (a gesture being drawn): every mouse move
+/// of the whole system passes through the hook, so it stays a single atomic load otherwise.
+static WANT_MOVES: AtomicBool = AtomicBool::new(false);
+
+/// Starts or stops dispatching [`RawEvent::Move`].
+pub fn want_moves(on: bool) {
+    WANT_MOVES.store(on, Ordering::SeqCst);
 }
 
 /// Receives hook events; returning `true` swallows the event.
@@ -100,7 +121,7 @@ fn down(vk: i32) -> bool {
     state < 0
 }
 
-fn held_modifiers(except_vk: u32) -> Vec<Modifier> {
+pub(crate) fn held_modifiers(except_vk: u32) -> Vec<Modifier> {
     let mut m = Vec::new();
     let is = |group: &[u32]| group.contains(&except_vk);
     if !is(&[0x11, 0xA2, 0xA3]) && down(0x11) {
@@ -182,6 +203,10 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
 unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if code == HC_ACTION as i32 {
         let msg = u32::try_from(wparam.0).unwrap_or(0);
+        if msg == WM_MOUSEMOVE && !WANT_MOVES.load(Ordering::Relaxed) {
+            // SAFETY: forwards to the next hook as required.
+            return unsafe { CallNextHookEx(None, code, wparam, lparam) };
+        }
         // SAFETY: for HC_ACTION, lparam points to an MSLLHOOKSTRUCT owned by the system.
         let m = unsafe { &*(lparam.0 as *const MSLLHOOKSTRUCT) };
         let injected = m.flags & LLMHF_INJECTED != 0;
@@ -200,6 +225,7 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
                 let b = if hi == 2 { MouseButton::X2 } else { MouseButton::X1 };
                 button(b, msg == WM_XBUTTONDOWN)
             }
+            WM_MOUSEMOVE => Some(RawEvent::Move { x, y, injected, ours }),
             WM_MOUSEWHEEL | WM_MOUSEHWHEEL => {
                 Some(RawEvent::Wheel { horizontal: msg == WM_MOUSEHWHEEL, delta: i32::from(hi), x, y, injected, ours })
             }

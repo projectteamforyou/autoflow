@@ -4,7 +4,7 @@ use crate::approvals::{self, Approved};
 use crate::platform::{self, AppHooks};
 use crate::triggers::TriggerTable;
 use crate::window_prefs::{self, WindowPrefs};
-use autoflow_engine::bridge::{BridgeEvent, BRIDGE_EVENT};
+use autoflow_engine::bridge::{BridgeEvent, TriggerSource, BRIDGE_EVENT};
 use autoflow_engine::schema::{default_stop_hotkey, Flow, Hotkey};
 use autoflow_engine::RunHandle;
 use std::collections::HashMap;
@@ -41,6 +41,8 @@ pub struct AppState {
     pub hotkeys: Mutex<Option<platform::Hotkeys>>,
     /// Keyforge service.
     pub keyforge: Mutex<Option<platform::Keyforge>>,
+    /// Mouse gesture service.
+    pub gestures: Mutex<Option<platform::Gestures>>,
     /// Active recording.
     pub recorder: Mutex<Option<platform::Recorder>>,
     /// Emergency stop combination.
@@ -82,6 +84,7 @@ impl AppState {
             last_trigger: Mutex::new(HashMap::new()),
             hotkeys: Mutex::new(None),
             keyforge: Mutex::new(None),
+            gestures: Mutex::new(None),
             recorder: Mutex::new(None),
             emergency: Mutex::new(default_stop_hotkey()),
             flow_hotkeys: Mutex::new(Vec::new()),
@@ -164,6 +167,22 @@ impl AppHooks for Hooks {
     }
 
     fn start_flow(&self, flow_id: &str) {
-        crate::runs::start_known(&self.app, flow_id, crate::runs::Origin::Attended);
+        crate::runs::start_triggered(&self.app, flow_id, crate::runs::Origin::Attended, TriggerSource::Keyforge);
+    }
+
+    fn gesture_fired(&self, flow_id: &str) {
+        // Drawing a gesture is a person acting, like pressing a hotkey: risky flows ask first. The
+        // approval dialog may wait for the user, so the gesture thread never blocks on it.
+        let (app, flow) = (self.app.clone(), flow_id.to_owned());
+        let spawned = std::thread::Builder::new().name("autoflow-gesture-start".into()).spawn(move || {
+            crate::runs::start_triggered(&app, &flow, crate::runs::Origin::Attended, TriggerSource::Gesture);
+        });
+        if let Err(e) = spawned {
+            eprintln!("autoflow: cannot start a gesture's flow: {e}");
+        }
+    }
+
+    fn gesture_report(&self, report: &autoflow_engine::gesture::Report) {
+        emit(&self.app, &BridgeEvent::Gesture { report: report.clone() });
     }
 }

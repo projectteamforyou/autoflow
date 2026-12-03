@@ -77,6 +77,29 @@ pub enum BridgeEvent {
     Displays {
         displays: Vec<DisplayInfo>,
     },
+    /// A trigger (not the app) started a run: the UI follows and records it like its own.
+    TriggerRun {
+        run_id: String,
+        flow_id: String,
+        source: TriggerSource,
+    },
+    /// Mouse gesture diagnostics (strokes only, never the drawn path).
+    Gesture {
+        report: crate::gesture::Report,
+    },
+}
+
+/// What started a run on its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[allow(missing_docs)]
+pub enum TriggerSource {
+    Hotkey,
+    Gesture,
+    Schedule,
+    AppEvent,
+    DeviceEvent,
+    Keyforge,
 }
 
 /// Status of one permission.
@@ -184,11 +207,15 @@ pub struct TriggerFailure {
 
 /// `triggers_sync` result.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TriggersSynced {
     /// Flow ids now watched.
     pub registered: Vec<String>,
     /// Failures.
     pub failed: Vec<TriggerFailure>,
+    /// Mouse gestures are being watched (the hook is on and at least one flow uses a gesture).
+    #[serde(default)]
+    pub gestures_active: bool,
 }
 
 /// `record_stop` result.

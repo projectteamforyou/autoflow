@@ -14,6 +14,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.3.0",
+    date: "2026-12-03",
+    platforms: ["windows", "web"],
+    items: [
+      "New trigger — mouse gestures (Windows): hold the right mouse button (or middle, X1, X2), draw a shape such as ↓→ and the flow bound to it runs. 4 or 8 directions, up to 8 strokes, optional Ctrl/Alt/Shift/Win, global or per app (an app gesture wins over a global one).",
+      "Record a gesture by drawing it in the flow editor with the same recognizer the Windows app uses, or compose it with arrow buttons. Conflicting gestures are flagged while you edit and again when triggers are armed.",
+      "A press that does not move is still a normal click, so the context menu opens as before; it is only held back when a gesture is recognized. Unmatched strokes, Esc while drawing and a long still press all give the click back.",
+      "Settings → Mouse gestures: a master switch, an optional on-screen trail with the recognized gesture, skipping full-screen apps, an excluded-apps list (games, remote desktops and virtual machines by default) and the latest recognitions for troubleshooting. Raw mouse paths are never stored.",
+      "Apps running as administrator cannot receive gestures from a normal AutoFlow; AutoFlow explains this instead of asking for elevation. The mouse hook is removed when AutoFlow quits.",
+      "New Atlas template: “Close tab with a mouse gesture”. Runs started by a hotkey, schedule, app event or gesture now appear in the run history on Windows too.",
+    ],
+  },
+  {
     version: "1.2.5",
     date: "2026-12-03",
     platforms: ["windows", "android", "web"],

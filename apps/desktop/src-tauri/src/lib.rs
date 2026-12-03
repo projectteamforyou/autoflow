@@ -54,6 +54,10 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         Ok(k) => *lock(&app.state::<AppState>().keyforge) = Some(k),
         Err(e) => eprintln!("autoflow: Keyforge unavailable: {e}"),
     }
+    match platform::Gestures::start(Arc::new(Hooks { app: handle.clone() })) {
+        Ok(g) => *lock(&app.state::<AppState>().gestures) = Some(g),
+        Err(e) => eprintln!("autoflow: mouse gestures unavailable: {e}"),
+    }
     triggers::spawn_watcher(handle.clone());
     commands::spawn_display_watcher(handle.clone());
     // Without a tray icon (Explorer not ready at sign-in, shell extension trouble) the app still works:
@@ -92,6 +96,8 @@ fn shutdown(app: &tauri::AppHandle) {
         runs::wait_idle(app, QUIT_GRACE);
         // Dropping Keyforge restores pointer settings and removes hooks.
         lock(&state.keyforge).take();
+        // Dropping the gesture service unhooks the mouse and hides the trail.
+        lock(&state.gestures).take();
         lock(&state.recorder).take();
         lock(&state.hotkeys).take();
     }

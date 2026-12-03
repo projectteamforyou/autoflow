@@ -3,12 +3,15 @@
  */
 import { create } from "zustand";
 import {
+  DEFAULT_GESTURE_SETTINGS,
   InputProfileSchema,
   TEMPLATES,
   instantiateTemplate,
   newId,
   parseFlow,
   type Flow,
+  type GestureReport,
+  type GestureSettings,
   type Hotkey,
   type InputProfile,
   type RunEvent,
@@ -54,6 +57,8 @@ export interface Settings {
   ledgerRetentionDays: number;
   /** Flow ids whose trigger / start hotkey is switched off: the flow is unchanged, it is just not registered natively. */
   pausedTriggers: string[];
+  /** Windows: mouse gestures (master switch, trail, full-screen apps, excluded apps). */
+  gestures: GestureSettings;
 }
 
 export const DEFAULT_API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? "https://api.autoflowmacro.com";
@@ -73,7 +78,19 @@ export const DEFAULT_SETTINGS: Settings = {
   ai: { provider: "none", presetId: "openai", baseUrl: "https://api.openai.com/v1", model: "gpt-4.1-mini", imageModel: "gpt-image-1", localOnly: false, useRelay: false },
   ledgerRetentionDays: 30,
   pausedTriggers: [],
+  gestures: DEFAULT_GESTURE_SETTINGS,
 };
+
+/** Stored gesture settings from older or hand-edited data: every field checked, defaults for the rest. */
+export function normalizeGestureSettings(raw: unknown): GestureSettings {
+  const d = DEFAULT_GESTURE_SETTINGS;
+  const o = raw && typeof raw === "object" ? (raw as Partial<Record<keyof GestureSettings, unknown>>) : {};
+  const bool = (v: unknown, fallback: boolean) => (typeof v === "boolean" ? v : fallback);
+  const apps = Array.isArray(o.excludedApps)
+    ? [...new Set(o.excludedApps.filter((a): a is string => typeof a === "string").map((a) => a.trim()).filter((a) => a && a.length <= 260))].slice(0, 100)
+    : [...d.excludedApps];
+  return { enabled: bool(o.enabled, d.enabled), trail: bool(o.trail, d.trail), skipFullscreen: bool(o.skipFullscreen, d.skipFullscreen), excludedApps: apps };
+}
 
 export interface RunRecord {
   id: string;
@@ -159,6 +176,10 @@ interface State {
   toasts: Toast[];
   /** flow id → reason from the last `triggers_sync` (native apps): why that trigger could not be registered. */
   triggerFailures: Record<string, string>;
+  /** Windows: the gesture hook is watching (gestures on and at least one armed flow uses one). */
+  gesturesActive: boolean;
+  /** Windows: recent gesture recognitions, newest first (diagnostics; never saved). */
+  gestureLog: Array<GestureReport & { at: number }>;
   init(): Promise<void>;
   saveFlow(flow: Flow, opts?: { snapshot?: boolean; note?: string }): Promise<Flow>;
   /** `remote: false` skips the server tombstone (used when applying a deletion that came from the server). */
@@ -176,6 +197,8 @@ interface State {
   toast(kind: Toast["kind"], text: string, action?: Toast["action"], onDismiss?: () => void): void;
   dismissToast(id: number): void;
   setTriggerFailures(failed: { flowId: string; reason: string }[]): void;
+  setGesturesActive(active: boolean): void;
+  logGesture(report: GestureReport): void;
   /** Switches a flow's trigger off (paused) or back on without editing the flow. */
   setTriggerPaused(flowIds: string[], paused: boolean): Promise<void>;
   /**
@@ -202,6 +225,8 @@ export const useStore = create<State>((set, get) => ({
   active: null,
   toasts: [],
   triggerFailures: {},
+  gesturesActive: false,
+  gestureLog: [],
 
   async init() {
     const [rawFlows, rawProfiles, runs, storedSettings] = await Promise.all([db.all<unknown>("flows"), db.all<unknown>("profiles"), db.all<RunRecord>("runs"), kv.get<Partial<Settings>>("settings")]);
@@ -229,6 +254,7 @@ export const useStore = create<State>((set, get) => ({
     // Flows that could not be loaded still exist: their "paused" switch must survive until they are repaired.
     const known = new Set([...flows.map((f) => f.id), ...unreadable.map((u) => u.id)]);
     settings.pausedTriggers = (Array.isArray(settings.pausedTriggers) ? settings.pausedTriggers : []).filter((id) => known.has(id));
+    settings.gestures = normalizeGestureSettings(storedSettings?.gestures);
     const cutoff = Date.now() - settings.ledgerRetentionDays * 86_400_000;
     const kept = runs.filter((r) => r.startedAt >= cutoff).sort((a, b) => b.startedAt - a.startedAt);
     for (const r of runs) if (r.startedAt < cutoff) void db.delete("runs", r.id);
@@ -341,6 +367,12 @@ export const useStore = create<State>((set, get) => ({
     gone?.onDismiss?.();
   },
 
+  setGesturesActive(active) {
+    if (get().gesturesActive !== active) set({ gesturesActive: active });
+  },
+  logGesture(report) {
+    set({ gestureLog: [{ ...report, at: Date.now() }, ...get().gestureLog].slice(0, 20) });
+  },
   setTriggerFailures(failed) {
     set({ triggerFailures: Object.fromEntries(failed.map((f) => [f.flowId, f.reason])) });
   },

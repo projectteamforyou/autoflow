@@ -98,6 +98,7 @@ impl HookSink for Sink {
             RawEvent::Key { injected, ours, .. } | RawEvent::Button { injected, ours, .. } | RawEvent::Wheel { injected, ours, .. } => {
                 (*injected, *ours)
             }
+            RawEvent::Move { .. } => return false,
         };
         if ours {
             return false;
@@ -144,6 +145,7 @@ impl HookSink for Sink {
                 }
                 return false;
             }
+            RawEvent::Move { .. } => return false,
         };
         let d = st.remapper.handle(&input, now);
         drop(st);

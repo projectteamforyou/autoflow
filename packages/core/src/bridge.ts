@@ -13,6 +13,21 @@ import type { RunEvent, RunResult, ScreenInfo } from "./engine.js";
 import type { InputProfile } from "./input-profile.js";
 import type { RecordedEvent } from "./record.js";
 import type { DisplayInfo, Rect } from "./displays.js";
+import type { GestureSettings } from "./gesture.js";
+
+/** What started a run on its own (the UI follows and records it like its own runs). */
+export type TriggerSource = "hotkey" | "gesture" | "schedule" | "appEvent" | "deviceEvent" | "keyforge";
+
+/** One mouse gesture recognition (Windows). Only the strokes, never the drawn path. */
+export interface GestureReport {
+  outcome: "fired" | "unmatched" | "cancelled" | "skipped";
+  flowId?: string;
+  /** Arrows of the drawn strokes ("↓→"); empty when nothing was drawn. */
+  gesture: string;
+  /** Executable under the pointer. */
+  app?: string;
+  reason?: "excluded" | "fullscreen" | "elevated";
+}
 
 export const BRIDGE_EVENT = "autoflow://event" as const;
 
@@ -27,7 +42,11 @@ export type BridgeEvent =
   /** Monitors were added, removed, moved or rescaled (Stage panel, display chips). */
   | { kind: "displays"; displays: DisplayInfo[] }
   /** Windows: the window preferences changed (also from the tray's "Always on top"). */
-  | { kind: "windowPrefs"; prefs: WindowPrefs };
+  | { kind: "windowPrefs"; prefs: WindowPrefs }
+  /** A trigger (hotkey, gesture, schedule, app/device event, Keyforge) started a run. */
+  | { kind: "triggerRun"; runId: string; flowId: string; source: TriggerSource }
+  /** Windows: a mouse gesture was recognized, missed, cancelled or skipped (Settings → Mouse gestures). */
+  | { kind: "gesture"; report: GestureReport };
 
 /** Windows: what the close button does, minimize to tray, always on top (stored by the app). */
 export interface WindowPrefs {
@@ -88,7 +107,8 @@ export interface BridgeCommands {
   halt_all: [Record<string, never>, void];
   /** Flows with hotkey/schedule/app/device triggers that the native side must watch. */
   /** `library`: flows that those call through "run flow" and that have no trigger of their own. */
-  triggers_sync: [{ flows: Flow[]; emergencyStop: Hotkey; library?: Flow[] }, { registered: string[]; failed: { flowId: string; reason: string }[] }];
+  /** `gestures` (Windows): mouse gesture settings; `gesturesActive` says whether the gesture hook is watching. */
+  triggers_sync: [{ flows: Flow[]; emergencyStop: Hotkey; library?: Flow[]; gestures?: GestureSettings }, { registered: string[]; failed: { flowId: string; reason: string }[]; gesturesActive?: boolean }];
   record_start: [{ maskSensitive: boolean }, void];
   record_stop: [Record<string, never>, { events: RecordedEvent[]; screen: ScreenInfo }];
   /** Shows a full-screen crosshair; resolves with the picked point (also emitted as pointPicked). */

@@ -1042,6 +1042,24 @@ pub enum Trigger {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         contains: Option<String>,
     },
+    /// Mouse gesture (Windows): strokes drawn while `button` is held.
+    Gesture {
+        #[serde(default = "default_gesture_button")]
+        button: MouseButton,
+        #[serde(default)]
+        modifiers: Vec<Modifier>,
+        directions: Vec<crate::gesture::Direction>,
+        #[serde(default)]
+        diagonals: bool,
+        #[serde(default)]
+        scope: HotkeyScope,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        app: Option<String>,
+    },
+}
+
+fn default_gesture_button() -> MouseButton {
+    MouseButton::Right
 }
 
 impl Trigger {
@@ -1055,6 +1073,7 @@ impl Trigger {
             Trigger::DeviceEvent { .. } => "deviceEvent",
             Trigger::Location { .. } => "location",
             Trigger::Notification { .. } => "notification",
+            Trigger::Gesture { .. } => "gesture",
         }
     }
 }
@@ -1991,6 +2010,22 @@ impl Validator {
             Trigger::Notification { app, contains } => {
                 self.max("trigger.app", app, 260);
                 self.opt_max("trigger.contains", contains.as_ref(), 200);
+            }
+            Trigger::Gesture { button, modifiers, directions, diagonals, app, .. } => {
+                if *button == MouseButton::Left {
+                    self.issue("trigger.button", "the left button cannot draw gestures");
+                }
+                self.arr_max("trigger.modifiers", modifiers.len(), 4);
+                if directions.is_empty() || directions.len() > crate::gesture::MAX_STROKES {
+                    self.issue("trigger.directions", format!("a gesture has 1 to {} strokes", crate::gesture::MAX_STROKES));
+                }
+                if directions.windows(2).any(|w| w[0] == w[1]) {
+                    self.issue("trigger.directions", "gesture directions must not repeat in a row");
+                }
+                if !*diagonals && directions.iter().any(|d| d.is_diagonal()) {
+                    self.issue("trigger.directions", "diagonal directions need diagonals: true");
+                }
+                self.opt_max("trigger.app", app.as_ref(), 260);
             }
         }
     }
