@@ -1603,7 +1603,7 @@
   "triggerType.gesture": "鼠标手势",
   "trigger.gesture": "按住{mods}{button}鼠标键画出 {gesture} 时",
   "trigger.gestureApp": "在 {app} 中按住{mods}{button}鼠标键画出 {gesture} 时",
-  "cap.gesture.android": "鼠标手势仅在 Windows 应用中可用。",
+  "cap.gesture": "鼠标手势仅在 Windows 应用中可用。",
   "lint.gestureNoApp": "请选择此手势生效的应用。",
   "tpl.gesture-close-tab.name": "用鼠标手势关闭标签页",
   "tpl.gesture-close-tab.desc": "按住右键先向下再向右(↓→)即可关闭当前标签页或文档(Ctrl+W)。普通右键单击仍会打开菜单。",

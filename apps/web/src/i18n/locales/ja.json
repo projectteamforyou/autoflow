@@ -1603,7 +1603,7 @@
   "triggerType.gesture": "マウスジェスチャー",
   "trigger.gesture": "{mods}{button}マウスボタンを押したまま {gesture} を描いたとき",
   "trigger.gestureApp": "{app} で{mods}{button}マウスボタンを押したまま {gesture} を描いたとき",
-  "cap.gesture.android": "マウスジェスチャーは Windows アプリで動作します。",
+  "cap.gesture": "マウスジェスチャーは Windows アプリで動作します。",
   "lint.gestureNoApp": "このジェスチャーを使うアプリを選んでください。",
   "tpl.gesture-close-tab.name": "マウスジェスチャーでタブを閉じる",
   "tpl.gesture-close-tab.desc": "右ボタンを押したまま下→右(↓→)に描くと、今のタブや文書を閉じます(Ctrl+W)。普通の右クリックではメニューがそのまま開きます。",

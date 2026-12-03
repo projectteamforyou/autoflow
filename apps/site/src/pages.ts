@@ -166,6 +166,9 @@ function tplIcon(tpl: Template): string {
   return map[tpl.flow.icon ?? ""] ?? byCat[tpl.category];
 }
 
+/** Stable anchor for a release on the changelog page (dots are not valid in a bare #id selector). */
+const releaseId = (v: string) => `v${v.replace(/\./g, "-")}`;
+
 /** One of the two core pillars on the home page: what it is, three proofs and where to read more. */
 function pillar(p: { tag: string; h3: string; p: string; bullets: string[]; link: string; badge?: string }, ic: string, visual: string, href: string, glow = false) {
   return html`<article class="pillar card${glow ? " card-glow" : ""}">
@@ -192,6 +195,7 @@ function gestureMini(d: { app: string; label: string; click: string }) {
 function home(ctx: Ctx): PageOut {
   const { t, lang } = ctx;
   const h = t.home;
+  const latest = CHANGELOG[0]!;
   const visuals: Record<string, string> = {
     modes: `<div class="frame ui">${easyMini(t)}</div>`,
     canvas: `<div class="frame">${img("practice-canvas")}</div>`,
@@ -215,7 +219,7 @@ function home(ctx: Ctx): PageOut {
 <section class="hero">
 <div class="hero-art">${img("hero-universe", true, "100vw")}</div>
 <div class="wrap">
-<a class="eyebrow" href="${LINKS.app}"><b>NEW</b><span>${esc(h.eyebrow)}</span>${icon("arrow", 14)}</a>
+<a class="eyebrow" href="${pagePath(lang, "changelog")}#${releaseId(latest.version)}"><b>NEW</b><span>${esc(h.eyebrow)}</span>${icon("arrow", 14)}</a>
 <h1 class="display"><span class="line">${esc(h.h1a)}</span> <span class="line grad">${esc(h.h1b)}</span></h1>
 <p class="hero-slogan">${esc(h.slogan)}</p>
 <p class="lead">${brk(h.lead)}</p>
@@ -231,6 +235,7 @@ ${pillar(h.pillars.flows, "flow", `<div class="frame ui pillar-visual">${easyMin
 ${pillar(h.pillars.gestures, "cursor", gestureMini(h.pillars.gestures.demo), pagePath(lang, "windows"), true)}
 </div>
 </div></section>
+<section class="wrap" aria-label="${esc(t.nav.changelog)}"><a class="news" href="${pagePath(lang, "changelog")}#${releaseId(latest.version)}"><span class="news-tag">${icon("bell", 16)}${esc(t.nav.changelog)}</span><b class="news-ver">v${esc(latest.version)}</b><time datetime="${latest.date}">${esc(latest.date)}</time><span class="news-text">${esc(h.eyebrow)}</span>${icon("arrow", 16)}</a></section>
 <section class="wrap" aria-label="AutoFlow"><div class="stats">${h.stats.map((s) => `<div class="stat"><b>${esc(s.v)}</b><span>${esc(s.l)}</span></div>`)}</div></section>
 <section class="section"><div class="wrap rows">
 ${h.rows.map(
@@ -438,7 +443,7 @@ function changelog(ctx: Ctx): PageOut {
   const { t } = ctx;
   const c = t.changelog;
   const entries = CHANGELOG.map(
-    (e) => html`<article class="card release"><div class="release-head"><h2 class="h2">${esc(e.version)}</h2><time datetime="${e.date}">${esc(e.date)}</time><span class="release-plat">${e.platforms.map((p) => `<span class="chip">${esc(t.labels.platforms[p])}</span>`).join(" ")}</span></div>${list(e.items)}</article>`,
+    (e) => html`<article class="card release" id="${releaseId(e.version)}"><div class="release-head"><h2 class="h2">${esc(e.version)}</h2><time datetime="${e.date}">${esc(e.date)}</time><span class="release-plat">${e.platforms.map((p) => `<span class="chip">${esc(t.labels.platforms[p])}</span>`).join(" ")}</span></div>${list(e.items)}</article>`,
   );
   const main = html`${pageHero(ctx, "changelog", c.h1, c.lead, `<div class="cta-row">${ext(t, LINKS.windows, `${brand("windows", 18)}<span>${esc(t.cta.windows)}</span>`, "btn btn-primary")}${ext(t, LINKS.android, `${brand("android", 18)}<span>${esc(t.cta.android)}</span>`, "btn btn-secondary")}</div>`)}
 <section class="section-tight"><div class="wrap releases">${entries.join("")}</div></section>

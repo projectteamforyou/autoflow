@@ -1603,7 +1603,7 @@
   "triggerType.gesture": "Gesto del ratón",
   "trigger.gesture": "Al dibujar {gesture} con el botón {mods}{button} del ratón pulsado",
   "trigger.gestureApp": "Al dibujar {gesture} en {app} con el botón {mods}{button} del ratón pulsado",
-  "cap.gesture.android": "Los gestos del ratón funcionan en la app de Windows.",
+  "cap.gesture": "Los gestos del ratón funcionan en la app de Windows.",
   "lint.gestureNoApp": "Elige la app en la que funciona este gesto.",
   "tpl.gesture-close-tab.name": "Cerrar pestaña con un gesto del ratón",
   "tpl.gesture-close-tab.desc": "Mantén el botón derecho y dibuja abajo y luego a la derecha (↓→) para cerrar la pestaña o el documento actual (Ctrl+W). Un clic derecho normal sigue abriendo el menú.",

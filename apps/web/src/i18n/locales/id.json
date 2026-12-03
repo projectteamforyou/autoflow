@@ -1603,7 +1603,7 @@
   "triggerType.gesture": "Gestur mouse",
   "trigger.gesture": "Saat Anda menggambar {gesture} sambil menahan tombol mouse {mods}{button}",
   "trigger.gestureApp": "Saat Anda menggambar {gesture} di {app} sambil menahan tombol mouse {mods}{button}",
-  "cap.gesture.android": "Gestur mouse berfungsi di aplikasi Windows.",
+  "cap.gesture": "Gestur mouse berfungsi di aplikasi Windows.",
   "lint.gestureNoApp": "Pilih aplikasi tempat gestur ini berlaku.",
   "tpl.gesture-close-tab.name": "Tutup tab dengan gestur mouse",
   "tpl.gesture-close-tab.desc": "Tahan tombol kanan lalu gambar ke bawah kemudian ke kanan (↓→) untuk menutup tab atau dokumen saat ini (Ctrl+W). Klik kanan biasa tetap membuka menu.",

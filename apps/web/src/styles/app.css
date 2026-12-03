@@ -565,7 +565,7 @@ button.badge { cursor: pointer; font-family: inherit; max-width: 100%; }
 .err-text { color: var(--af-danger); }
 .gesture-pad { position: relative; height: 180px; border-radius: 14px; border: 1.5px dashed var(--af-border-strong); background: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--af-muted) 22%, transparent) 1px, transparent 0) 0 0 / 18px 18px, var(--af-bg-2); touch-action: none; user-select: none; cursor: crosshair; display: grid; place-items: center; overflow: hidden; }
 .gesture-pad:focus-visible, .gesture-pad:active { border-color: var(--af-primary); }
-.gesture-pad svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.gesture-pad > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .gesture-pad polyline { fill: none; stroke: var(--af-primary); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .gesture-pad-hint { display: inline-flex; align-items: center; gap: 8px; color: var(--af-subtle); font-size: 13px; padding: 0 16px; text-align: center; }
 .gesture-seq { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--af-border); background: var(--af-surface-2); }

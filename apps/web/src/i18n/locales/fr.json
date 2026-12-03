@@ -1603,7 +1603,7 @@
   "triggerType.gesture": "Geste de souris",
   "trigger.gesture": "Quand vous tracez {gesture} en maintenant le bouton {mods}{button} de la souris",
   "trigger.gestureApp": "Quand vous tracez {gesture} dans {app} en maintenant le bouton {mods}{button} de la souris",
-  "cap.gesture.android": "Les gestes de souris fonctionnent dans l’app Windows.",
+  "cap.gesture": "Les gestes de souris fonctionnent dans l’app Windows.",
   "lint.gestureNoApp": "Choisissez l’app dans laquelle ce geste fonctionne.",
   "tpl.gesture-close-tab.name": "Fermer l’onglet par un geste de souris",
   "tpl.gesture-close-tab.desc": "Maintenez le bouton droit et tracez vers le bas puis vers la droite (↓→) pour fermer l’onglet ou le document actuel (Ctrl+W). Un simple clic droit ouvre toujours le menu.",

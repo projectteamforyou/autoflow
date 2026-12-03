@@ -1603,7 +1603,7 @@
   "triggerType.gesture": "Gesto do mouse",
   "trigger.gesture": "Ao desenhar {gesture} segurando o botão {mods}{button} do mouse",
   "trigger.gestureApp": "Ao desenhar {gesture} no {app} segurando o botão {mods}{button} do mouse",
-  "cap.gesture.android": "Gestos do mouse funcionam no app para Windows.",
+  "cap.gesture": "Gestos do mouse funcionam no app para Windows.",
   "lint.gestureNoApp": "Escolha o app em que este gesto funciona.",
   "tpl.gesture-close-tab.name": "Fechar aba com um gesto do mouse",
   "tpl.gesture-close-tab.desc": "Segure o botão direito e desenhe para baixo e depois para a direita (↓→) para fechar a aba ou o documento atual (Ctrl+W). Um clique direito normal ainda abre o menu.",

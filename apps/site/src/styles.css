@@ -460,6 +460,14 @@ ul { margin: 0; padding: 0; }
 .mt-l { margin-top: clamp(40px, 6vw, 72px); }
 .muted { color: var(--af-muted); }
 
+.news { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; margin-bottom: clamp(28px, 4vw, 44px); padding: 14px 18px; border-radius: 16px; border: 1px solid var(--af-border); background: var(--af-surface); color: var(--af-text); text-decoration: none; transition: border-color .2s, background .2s; }
+.news:hover { border-color: var(--link); background: var(--card-hover); }
+.news-tag { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--teal); }
+.news-ver { font-weight: 750; }
+.news time { color: var(--af-muted); font-size: 14px; }
+.news-text { flex: 1 1 260px; min-width: 0; color: var(--af-muted); }
+.release { scroll-margin-top: 90px; }
+
 /* ------------------------------------------------------------------ two core pillars */
 .pillars { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(16px, 2.4vw, 28px); align-items: stretch; }
 .pillar { display: flex; flex-direction: column; padding: clamp(22px, 3vw, 34px); min-width: 0; }

@@ -1537,7 +1537,7 @@ export const en = {
   "flow.copyName": "{name} (copy)",
   "sync.conflictName": "{name} (conflict)",
   "triggerType.gesture": "Mouse gesture",
-  "cap.gesture.android": "Mouse gestures work in the Windows app.",
+  "cap.gesture": "Mouse gestures work in the Windows app.",
   "lint.gestureNoApp": "Choose the app this gesture works in.",
   "tpl.gesture-close-tab.name": "Close tab with a mouse gesture",
   "tpl.gesture-close-tab.desc": "Hold the right mouse button and draw down, then right (↓→) to close the current tab or document (Ctrl+W). A plain right-click still opens the menu.",

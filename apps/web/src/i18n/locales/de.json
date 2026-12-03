@@ -1603,7 +1603,7 @@
   "triggerType.gesture": "Mausgeste",
   "trigger.gesture": "Wenn du {gesture} mit gedrückter {mods}{button} Maustaste zeichnest",
   "trigger.gestureApp": "Wenn du in {app} {gesture} mit gedrückter {mods}{button} Maustaste zeichnest",
-  "cap.gesture.android": "Mausgesten funktionieren in der Windows-App.",
+  "cap.gesture": "Mausgesten funktionieren in der Windows-App.",
   "lint.gestureNoApp": "Wähle die App, in der diese Geste gilt.",
   "tpl.gesture-close-tab.name": "Tab per Mausgeste schließen",
   "tpl.gesture-close-tab.desc": "Rechte Maustaste halten und nach unten, dann nach rechts (↓→) ziehen, um den aktuellen Tab oder das Dokument zu schließen (Strg+W). Ein normaler Rechtsklick öffnet weiterhin das Menü.",

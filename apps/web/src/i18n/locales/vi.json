@@ -1603,7 +1603,7 @@
   "triggerType.gesture": "Cử chỉ chuột",
   "trigger.gesture": "Khi bạn vẽ {gesture} trong lúc giữ nút chuột {mods}{button}",
   "trigger.gestureApp": "Khi bạn vẽ {gesture} trong {app} lúc giữ nút chuột {mods}{button}",
-  "cap.gesture.android": "Cử chỉ chuột hoạt động trong ứng dụng Windows.",
+  "cap.gesture": "Cử chỉ chuột hoạt động trong ứng dụng Windows.",
   "lint.gestureNoApp": "Chọn ứng dụng mà cử chỉ này hoạt động.",
   "tpl.gesture-close-tab.name": "Đóng tab bằng cử chỉ chuột",
   "tpl.gesture-close-tab.desc": "Giữ nút phải rồi vẽ xuống, sau đó sang phải (↓→) để đóng tab hoặc tài liệu hiện tại (Ctrl+W). Nhấp chuột phải bình thường vẫn mở menu.",

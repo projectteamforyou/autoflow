@@ -1603,7 +1603,7 @@
   "triggerType.gesture": "滑鼠手勢",
   "trigger.gesture": "按住{mods}{button}滑鼠鍵畫出 {gesture} 時",
   "trigger.gestureApp": "在 {app} 中按住{mods}{button}滑鼠鍵畫出 {gesture} 時",
-  "cap.gesture.android": "滑鼠手勢僅在 Windows 應用程式中可用。",
+  "cap.gesture": "滑鼠手勢僅在 Windows 應用程式中可用。",
   "lint.gestureNoApp": "請選擇此手勢生效的應用程式。",
   "tpl.gesture-close-tab.name": "用滑鼠手勢關閉分頁",
   "tpl.gesture-close-tab.desc": "按住右鍵先向下再向右(↓→)即可關閉目前分頁或文件(Ctrl+W)。一般右鍵點擊仍會開啟選單。",
