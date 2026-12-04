@@ -229,7 +229,7 @@ ${ctaRow(ctx)}
 </div>
 </section>
 <section class="section-tight" id="pillars"><div class="wrap">
-<div class="section-head"><span class="kicker">${esc(h.pillars.kicker)}</span><h2 class="h2">${esc(h.pillars.h2)}</h2><p class="lead">${esc(h.pillars.lead)}</p></div>
+<div class="section-head"><span class="kicker">${esc(h.pillars.kicker)}</span><h2 class="h2${oneLine(ctx)}">${esc(h.pillars.h2)}</h2><p class="lead${h.pillars.lead.includes("\n") ? oneLine(ctx) : ""}">${brk(h.pillars.lead)}</p></div>
 <div class="pillars">
 ${pillar(h.pillars.flows, "flow", `<div class="frame ui pillar-visual">${easyMini(t)}</div>`, pagePath(lang, "features"))}
 ${pillar(h.pillars.gestures, "cursor", gestureMini(h.pillars.gestures.demo), pagePath(lang, "windows"), true)}
