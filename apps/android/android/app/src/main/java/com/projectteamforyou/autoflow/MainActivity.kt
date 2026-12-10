@@ -29,6 +29,12 @@ class MainActivity : BridgeActivity() {
         if (savedInstanceState == null) window.decorView.postDelayed({ AccessibilityDisclosure.maybeShowOnFirstRun(this) }, 700)
     }
 
+    override fun onDestroy() {
+        // A disclosure still on screen would otherwise stay "showing" forever and block every later request.
+        AccessibilityDisclosure.onActivityDestroyed(this)
+        super.onDestroy()
+    }
+
     /**
      * Back goes to the previous screen (the web app's routes are history entries); only on the first screen does it
      * leave the app. Without this, Back from any screen closed AutoFlow.
@@ -37,8 +43,21 @@ class MainActivity : BridgeActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val webView = bridge?.webView ?: return leave()
+                // Main thread only: whichever of the script's answer and the timeout comes first decides, once.
+                var settled = false
+                // A busy or hung page may answer late or never: after BACK_TIMEOUT_MS Back works as if unhandled.
+                val fallback = Runnable {
+                    if (!settled) {
+                        settled = true
+                        if (webView.canGoBack()) webView.goBack() else leave()
+                    }
+                }
+                webView.postDelayed(fallback, BACK_TIMEOUT_MS)
                 // The web app closes an open dialog first (window.__afBack in apps/web/src/main.tsx).
                 webView.evaluateJavascript("(typeof window.__afBack === 'function' && window.__afBack()) === true") { handled ->
+                    if (settled) return@evaluateJavascript
+                    settled = true
+                    webView.removeCallbacks(fallback)
                     if (handled == "true") return@evaluateJavascript
                     if (webView.canGoBack()) webView.goBack() else leave()
                 }
@@ -94,5 +113,7 @@ class MainActivity : BridgeActivity() {
         const val TAG = "AutoFlow"
         /** Survives recreate(): the activity instance is new, the process is not. */
         var lastRendererGone = 0L
+        /** How long Back waits for the web app's answer before falling back to history / leaving. */
+        const val BACK_TIMEOUT_MS = 300L
     }
 }

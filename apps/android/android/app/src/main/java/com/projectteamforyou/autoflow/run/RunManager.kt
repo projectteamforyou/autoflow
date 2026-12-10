@@ -107,6 +107,10 @@ object RunManager {
         val a = Active(req.flow, run, req.origin)
         active = a
         runs[run.id] = a
+        // A trigger-started run: the web app learns its id before any of its events (it buffers early ones anyway).
+        if (req.origin != "manual") {
+            BridgeEvents.triggerRun(run.id, req.flow.id, triggerSource(req.origin))
+        }
         RunService.update(app)
         a.job = scope.launch {
             val result = try {
@@ -147,6 +151,12 @@ object RunManager {
         lastTriggerStart[flow.id] = now
         val approved = Approvals.isApproved(ApprovalStore.all(context), flow.id, Approvals.stepsHash(flow) { id -> if (id == flow.id) flow else library[id] })
         return start(context, StartRequest(flow, approvedRisk = approved, approvedScreenChange = false, origin = origin))
+    }
+
+    /** The bridge's TriggerSource for a start origin; origins are already those names ("schedule", "hotkey", …). */
+    private fun triggerSource(origin: String): String = when (origin) {
+        "hotkey", "gesture", "schedule", "appEvent", "deviceEvent", "keyforge", "notification" -> origin
+        else -> "deviceEvent"
     }
 
     private fun onEvent(context: Context, a: Active, e: RunEvent) {

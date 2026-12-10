@@ -210,9 +210,13 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
                 setBackgroundColor(Color.parseColor("#66000000"))
                 addView(card, FrameLayout.LayoutParams(dp(320), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
             }
-            add(frame, params(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-            confirmView = frame
-            pendingConfirm = answer
+            if (add(frame, params(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))) {
+                confirmView = frame
+                pendingConfirm = answer
+            } else {
+                // The window could not be shown: answer "no" instead of waiting for a dialog nobody can see.
+                answer.complete(false)
+            }
             frame
         }
         try {
@@ -272,10 +276,10 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
                 if (e.actionMasked == MotionEvent.ACTION_UP) result.complete(e.rawX.toInt() to e.rawY.toInt())
                 true
             }
-            add(v, params(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
+            val shown = add(v, params(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
                 if (android.os.Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             })
-            picker = v
+            if (shown) picker = v else result.cancel() // no crosshair on screen: cancelled rather than waiting forever
         }
         try {
             return result.await()

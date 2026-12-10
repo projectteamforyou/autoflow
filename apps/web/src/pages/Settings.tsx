@@ -63,7 +63,15 @@ export function SettingsPage() {
         <section className="card stack">
           <h3><Icon name="Shield" size={16} /> {t("settings.safety")}</h3>
           <Field label={t("settings.halt")} hint={t("settings.haltHint")}>
-            <HotkeyInput value={s.haltHotkey} onChange={(h) => h && void update({ haltHotkey: h })} />
+            <HotkeyInput
+              value={s.haltHotkey}
+              onChange={(h) => {
+                if (!h) return;
+                // A bare letter, Space or Enter would stop every flow that types it (and be taken from every app): require a modifier or an F-key.
+                if (!h.modifiers.length && !/^F([1-9]|1[0-9]|2[0-4])$/i.test(h.key)) return useStore.getState().toast("error", t("settings.haltNeedsModifier"));
+                void update({ haltHotkey: h });
+              }}
+            />
           </Field>
           <div className="grid cols-2">
             <Field label={t("editor.countdown")}>
@@ -221,7 +229,7 @@ function WindowSection() {
   const t = useT();
   const prefs = useWindowPrefs();
   if (!hasWindowPrefs || !prefs) return null;
-  const set = (patch: Partial<WindowPrefs>) => void setWindowPrefs(patch).catch((e: Error) => useStore.getState().toast("error", e.message));
+  const set = (patch: Partial<WindowPrefs>) => void setWindowPrefs(patch).catch((e: unknown) => useStore.getState().toast("error", errorText(e)));
   return (
     <section className="card stack">
       <h3><Icon name="AppWindow" size={16} /> {t("settings.window")}</h3>

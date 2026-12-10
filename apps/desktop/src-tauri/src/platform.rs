@@ -221,6 +221,10 @@ mod imp {
         pub fn set(&self, bindings: Vec<(i32, Hotkey)>) -> Vec<(i32, Result<(), String>)> {
             self.0.set(bindings)
         }
+        /// Registers some bindings and unregisters others; the rest stay registered.
+        pub fn update(&self, register: Vec<(i32, Hotkey)>, unregister: Vec<i32>) -> Vec<(i32, Result<(), String>)> {
+            self.0.update(register, unregister)
+        }
     }
 
     /// Recording session.
@@ -258,6 +262,10 @@ mod imp {
         /// Forces a profile.
         pub fn force(&self, id: Option<String>) -> Result<(), String> {
             self.0.force(id)
+        }
+        /// The emergency stop changed: remaps must never capture the new one.
+        pub fn set_emergency(&self, emergency: Hotkey) {
+            self.0.set_emergency(emergency);
         }
         /// Stops every Keyforge auto-repeat (Halt).
         pub fn stop_repeats(&self) {
@@ -405,6 +413,10 @@ mod imp {
         pub fn set(&self, bindings: Vec<(i32, Hotkey)>) -> Vec<(i32, Result<(), String>)> {
             bindings.into_iter().map(|(id, _)| (id, Err(ONLY_WINDOWS.to_owned()))).collect()
         }
+        /// Unsupported.
+        pub fn update(&self, register: Vec<(i32, Hotkey)>, _unregister: Vec<i32>) -> Vec<(i32, Result<(), String>)> {
+            self.set(register)
+        }
     }
 
     /// Recording is unavailable.
@@ -452,6 +464,8 @@ mod imp {
         pub fn force(&self, _id: Option<String>) -> Result<(), String> {
             Err(ONLY_WINDOWS.into())
         }
+        /// No-op.
+        pub fn set_emergency(&self, _emergency: Hotkey) {}
         /// No-op.
         pub fn stop_repeats(&self) {}
     }

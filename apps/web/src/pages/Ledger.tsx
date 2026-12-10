@@ -73,10 +73,22 @@ export function LedgerPage() {
                 {list.map((r) => {
                   const flow = flows.find((f) => f.id === r.flowId);
                   return (
-                    <tr key={r.id} onClick={() => navigate(`/ledger/${r.id}`)} style={{ cursor: "pointer" }}>
+                    <tr
+                      key={r.id}
+                      onClick={() => navigate(`/ledger/${r.id}`)}
+                      // Keyboard users open a run with Enter / Space like any link.
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                          e.preventDefault();
+                          navigate(`/ledger/${r.id}`);
+                        }
+                      }}
+                      style={{ cursor: "pointer" }}
+                    >
                       <td><RunStatus status={r.status} />{r.partial && <span className="badge" style={{ marginLeft: 6 }} title={t("ledger.partialHint")}>{t("ledger.partial")}</span>}</td>
                       <td className="truncate" style={{ maxWidth: 280 }}>{r.flowName}{r.error && <div className="small" style={{ color: "#f87171" }}>{r.error.message.slice(0, 80)}</div>}</td>
-                      <td className="small muted">{formatRelative(r.startedAt)}</td>
+                      <td className="small muted" title={new Date(r.startedAt).toLocaleString()}>{formatRelative(r.startedAt)}</td>
                       <td className="small">{formatDuration(r.durationMs)}</td>
                       <td className="small">{r.actions}</td>
                       <td><span className="badge">{r.where === "canvas" ? t("pulse.canvas") : t(`platform.${r.platform}`)}</span></td>

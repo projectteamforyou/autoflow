@@ -79,6 +79,13 @@ fn permission_text(key: &str) -> &str {
     }
 }
 
+/// A screen as people read it: `1920×1080 @ 125%`.
+fn screen_text(s: &autoflow_engine::ScreenInfo) -> String {
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let percent = (s.scale * 100.0).round().clamp(0.0, 10_000.0) as u32;
+    format!("{}×{} @ {percent}%", s.width, s.height)
+}
+
 fn risk_question(name: &str, report: &RiskReport) -> String {
     let perms: Vec<&str> = report.permissions.iter().map(|p| permission_text(p)).collect();
     format!(
@@ -162,8 +169,9 @@ fn try_start(app: &AppHandle, flow: Flow, inputs: IndexMap<String, Value>, origi
                 Box::new(move |r| remembered || ask(&risk_question(&name, r), &h1)),
                 Box::new(move |rec, live| {
                     let q = format!(
-                        "\u{201c}{n2}\u{201d} was recorded on a {}×{} screen but this screen is {}×{}. Clicks may land in the wrong place.\n\nRun anyway?",
-                        rec.width, rec.height, live.width, live.height
+                        "\u{201c}{n2}\u{201d} was recorded on a {} screen but this screen is {}. Clicks may land in the wrong place.\n\nRun anyway?",
+                        screen_text(rec),
+                        screen_text(live)
                     );
                     ask(&q, &h2)
                 }),
@@ -193,12 +201,20 @@ fn try_start(app: &AppHandle, flow: Flow, inputs: IndexMap<String, Value>, origi
     } else {
         platform::real_backend(Arc::new(Hooks { app: app.clone() })).map_err(StartError::Failed)?
     };
-    let (flow_id, flow_name) = (flow.id.clone(), flow.name.clone());
+    let (flow_id, flow_name, prevent_overlap) = (flow.id.clone(), flow.name.clone(), flow.limits.prevent_overlap);
     let run = FlowRun::new(flow, backend, opts);
     let id = run.id().to_owned();
     let _set = run_id.set(id.clone());
     let _set_handle = run_handle.set(run.handle());
-    lock(&state.runs).insert(id.clone(), RunEntry { handle: run.handle(), flow_id: flow_id.clone() });
+    {
+        // Checked again under the same lock as the insert: two triggers firing at once both passed
+        // the early check above, and only one of them may start.
+        let mut runs = lock(&state.runs);
+        if !matches!(origin, Origin::Ui { .. }) && prevent_overlap && runs.values().any(|r| r.flow_id == flow_id) {
+            return Err(StartError::Skipped(format!("\u{201c}{flow_name}\u{201d} is already running")));
+        }
+        runs.insert(id.clone(), RunEntry { handle: run.handle(), flow_id: flow_id.clone() });
+    }
     let (app2, id2) = (app.clone(), id.clone());
     let spawned = std::thread::Builder::new().name(format!("autoflow-{id}")).stack_size(8 * 1024 * 1024).spawn(move || {
         // A panic inside the engine must not leave a zombie entry in the run map: the web app would
@@ -254,7 +270,17 @@ fn panicked(payload: &(dyn std::any::Any + Send)) -> RunResult {
 /// runs must not raise a notification every time). A run that could not start has no run events
 /// to report it, so it is shown as a notification.
 pub fn start_known(app: &AppHandle, flow_id: &str, origin: Origin) -> Option<String> {
-    let flow = lock(&app.state::<AppState>().library).get(flow_id).cloned()?;
+    let known = lock(&app.state::<AppState>().library).get(flow_id).cloned();
+    let Some(flow) = known else {
+        // E.g. a Keyforge mapping that starts a manual flow the app never handed over.
+        notify_flow_problem(
+            app,
+            flow_id,
+            "A flow could not start",
+            &format!("flow \u{201c}{flow_id}\u{201d} was not found — open AutoFlow so it can update its flows"),
+        );
+        return None;
+    };
     let name = flow.name.clone();
     match try_start(app, flow, IndexMap::new(), origin, false) {
         Ok(run_id) => Some(run_id),

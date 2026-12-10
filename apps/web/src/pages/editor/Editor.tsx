@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { FlowRun, countSteps, explainFlow, lintFlow, parseFlow, toEasy, type Flow } from "@autoflow/core";
+import { FlowRun, applyEasy, countSteps, defaultEasyModel, explainFlow, lintFlow, parseFlow, toEasy, type Flow } from "@autoflow/core";
 import { Shell } from "../../components/Shell";
 import { Icon, FLOW_ICON_CHOICES } from "../../components/Icon";
 import { Modal, SafetyBadge, Seg } from "../../components/ui";
@@ -151,6 +151,22 @@ function EditorInner() {
     commit(r.value);
   }, [commit, setHistory]);
 
+  // Closing the tab/window or reloading inside the 700 ms debounce would drop the last edit: flush it now.
+  useEffect(() => {
+    const flush = () => {
+      if (!dirtyRef.current || !flowRef.current) return;
+      clearTimeout(timer.current);
+      void persist(flowRef.current);
+    };
+    const onHidden = () => document.visibilityState === "hidden" && flush();
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onHidden);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onHidden);
+    };
+  }, [persist]);
+
   useEffect(
     () => () => {
       clearTimeout(timer.current);
@@ -258,11 +274,16 @@ function EditorInner() {
       flush
       title={
         <div className="editor-bar grow">
-          <button className="btn ghost icon sm" onClick={() => void mayLeave().then((ok) => ok && navigate(-1))} aria-label={t("common.back")}><Icon name="ArrowLeft" size={16} /></button>
+          <button className="btn ghost icon sm" onClick={() => void mayLeave().then((ok) => {
+            if (!ok) return;
+            // Opened directly (new tab, shared link, app restart): there is no in-app page to go back to.
+            if (((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0) navigate(-1);
+            else navigate("/flows");
+          })} aria-label={t("common.back")}><Icon name="ArrowLeft" size={16} /></button>
           <button className="tile-icon" style={{ width: 32, height: 32, border: 0, cursor: "pointer", background: `linear-gradient(135deg, ${flow.color}, ${flow.color}99)` }} onClick={() => setPanel("icon")} aria-label={t("editor.icon")}>
             <Icon name={flow.icon} size={16} />
           </button>
-          <input className="name" value={flow.name === " " ? "" : flow.name} onChange={(e) => update({ ...flow, name: e.target.value.slice(0, 120) || " " })} aria-label={t("editor.name")} />
+          <input className="name" value={flow.name === " " ? "" : flow.name} onChange={(e) => update({ ...flow, name: e.target.value.slice(0, 120) || " " })} onBlur={() => { if (!flow.name.trim()) update({ ...flow, name: t("flows.new") }); }} aria-label={t("editor.name")} />
           {saveError ? (
             <span className="small truncate save-error" role="status" title={t("editor.notSaved", { issue: saveError })}>{t("editor.notSaved", { issue: saveError })}</span>
           ) : (
@@ -272,6 +293,10 @@ function EditorInner() {
             value={flow.mode}
             label={t("editor.mode")}
             onChange={async (m) => {
+              if (m === "easy" && !easyOk && flow.steps.length === 0) {
+                update(applyEasy({ ...flow, mode: "easy" }, defaultEasyModel()));
+                return;
+              }
               if (m === "easy" && !easyOk) {
                 const ok = await confirmDialog({ title: t("editor.easyBlockedTitle"), body: t("editor.easyBlockedBody"), confirmLabel: t("editor.keepPro") });
                 void ok;
@@ -281,7 +306,7 @@ function EditorInner() {
             }}
             options={[{ value: "easy", label: t("mode.easy"), icon: "Sparkles" }, { value: "pro", label: t("mode.pro"), icon: "Workflow" }]}
           />
-          {!easyOk && flow.mode === "pro" && <span className="badge primary" title={t("editor.advancedHint")}>{t("editor.advanced")}</span>}
+          {!easyOk && flow.mode === "pro" && flow.steps.length > 0 && <span className="badge primary" title={t("editor.advancedHint")}>{t("editor.advanced")}</span>}
         </div>
       }
       actions={

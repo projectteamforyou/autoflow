@@ -14,6 +14,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.3.1",
+    date: "2026-12-10",
+    platforms: ["windows", "android", "web"],
+    items: [
+      "Mouse gestures: a sensitivity setting (Low, Normal, High) in Settings → Mouse gestures; the drawing pad in the flow editor uses the same sensitivity.",
+      "Android: the app starts faster and can no longer freeze at launch while it restores triggers; hotkey start and pause actions now work, trigger-started runs appear in the run history, fast loops no longer slow the screen down, and swiping away a “Continue?” notification counts as No. Text recognition (OCR) now finds Google Play services correctly.",
+      "Android: after you allow exact alarms or notification access in Settings, triggers are registered again right away; a notification permission denied twice opens the app’s notification settings instead of doing nothing.",
+      "WINDOWS_ITEM",
+      "Editor: changes made just before closing the window are saved; an empty name falls back to “New flow”; Back returns to the library when the editor was opened directly. Deleting a flow lists the flows that run it.",
+      "Phones and narrow windows: segmented controls, the run status bar, badges and the flow canvas fit the screen; the + between steps is always visible on touch screens.",
+      "Import: clear, translated reasons when a file is too large, not valid or a share code is wrong. Atlas: trying or adding the same template twice no longer creates duplicates, and community search waits until you stop typing.",
+      "Payments: when the connection drops on the return page you get Retry instead of being signed out. The Halt hotkey must include a modifier (or be F1–F24) so it cannot block normal typing. Undo notices are no longer pushed away by other messages.",
+    ],
+  },
+  {
     version: "1.3.0",
     date: "2026-12-03",
     platforms: ["windows", "web"],

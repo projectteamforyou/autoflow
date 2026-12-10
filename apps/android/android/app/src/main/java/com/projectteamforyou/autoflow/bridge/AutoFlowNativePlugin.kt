@@ -6,7 +6,11 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.util.Base64
+import android.util.Log
 import androidx.core.content.FileProvider
 import java.io.File
 import androidx.activity.result.ActivityResult
@@ -37,6 +41,7 @@ import com.projectteamforyou.autoflow.system.Intents
 import com.projectteamforyou.autoflow.system.ScreenCapture
 import com.projectteamforyou.autoflow.triggers.TriggerEngine
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -71,29 +76,110 @@ import kotlin.math.roundToInt
     permissions = [Permission(alias = "notifications", strings = [Manifest.permission.POST_NOTIFICATIONS])],
 )
 class AutoFlowNativePlugin : Plugin() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    /** Last line of defence: a launch body that throws is logged instead of crashing the app (bodies reject their call). */
+    private val crashGuard = CoroutineExceptionHandler { _, e -> Log.w(TAG, "plugin task failed: ${e.javaClass.simpleName}: ${e.message}") }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + crashGuard)
     private var unsubscribe: (() -> Unit)? = null
     private val lastPermissions = HashMap<String, Boolean>()
+    /** Trigger-relevant access last seen ([handleOnResume] re-registers the triggers when one changes). */
+    private var lastExactAlarm: Boolean? = null
+    private var lastNotificationListener: Boolean? = null
+
+    /*
+     * Bridge events are queued and handed to the WebView in one main-thread task at most every [EVENT_FLUSH_MS]: a fast
+     * loop emits hundreds of run events a second, and one main-thread post per event starved the UI. Order is kept;
+     * anything but a plain run event (runEnded, triggerRun, hotkey, permission…) flushes the queue right away.
+     */
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val outbox = ArrayList<JSObject>()
+    /** Guarded by [outbox]. */
+    private var flushPosted = false
+    /** Guarded by [outbox]; uptimeMillis of the last flush. */
+    private var lastFlush = 0L
+    private val flushTask = Runnable { flushEvents() }
 
     override fun load() {
-        TriggerEngine.init(context)
+        // Never blocks: the stored triggers are restored on the trigger thread (usually already by AutoFlowApp).
+        TriggerEngine.initAsync(context)
         unsubscribe = BridgeEvents.subscribe { event ->
             val js = JSObject(event.toString())
-            bridge?.executeOnMainThread { notifyListeners(BridgeEvents.EVENT_NAME, js) }
+            val kind = (event["kind"] as? JsonPrimitive)?.content
+            enqueueEvent(js, urgent = kind != "run")
         }
         snapshotPermissions(emit = false)
+        snapshotTriggerAccess()
     }
 
     override fun handleOnDestroy() {
         unsubscribe?.invoke()
+        synchronized(outbox) {
+            mainHandler.removeCallbacks(flushTask)
+            outbox.clear()
+            flushPosted = false
+        }
         scope.cancel()
         super.handleOnDestroy()
+    }
+
+    private fun enqueueEvent(js: JSObject, urgent: Boolean) {
+        synchronized(outbox) {
+            outbox.add(js)
+            if (urgent) {
+                mainHandler.removeCallbacks(flushTask)
+                mainHandler.post(flushTask)
+                flushPosted = true
+            } else if (!flushPosted) {
+                val wait = (EVENT_FLUSH_MS - (SystemClock.uptimeMillis() - lastFlush)).coerceIn(0L, EVENT_FLUSH_MS)
+                mainHandler.postDelayed(flushTask, wait)
+                flushPosted = true
+            }
+        }
+    }
+
+    /** Main thread: delivers every queued event, in order, as one "autoflow://event" notification each. */
+    private fun flushEvents() {
+        val batch = synchronized(outbox) {
+            flushPosted = false
+            lastFlush = SystemClock.uptimeMillis()
+            val copy = ArrayList(outbox)
+            outbox.clear()
+            copy
+        }
+        if (bridge == null) return
+        for (js in batch) {
+            try {
+                notifyListeners(BridgeEvents.EVENT_NAME, js)
+            } catch (e: Exception) {
+                Log.w(TAG, "event not delivered: ${e.javaClass.simpleName}")
+            }
+        }
     }
 
     /** Returning from Settings: report every permission whose state changed. */
     override fun handleOnResume() {
         super.handleOnResume()
         snapshotPermissions(emit = true)
+        if (snapshotTriggerAccess()) {
+            // Exact alarms or notification access changed in Settings: register the current triggers again so
+            // schedules move to (or off) exact alarms and failure reasons are up to date. Off the main thread.
+            scope.launch(Dispatchers.Default) {
+                try {
+                    TriggerEngine.reload(context)
+                } catch (e: Exception) {
+                    Log.w(TAG, "triggers not reloaded: ${e.javaClass.simpleName}: ${e.message}")
+                }
+            }
+        }
+    }
+
+    /** Records the trigger-relevant access; true when it changed since the previous snapshot (not on the first). */
+    private fun snapshotTriggerAccess(): Boolean {
+        val exact = runCatching { DeviceState.canScheduleExactAlarms(context) }.getOrDefault(false)
+        val listener = runCatching { DeviceState.notificationListenerEnabled(context) }.getOrDefault(false)
+        val changed = (lastExactAlarm != null && lastExactAlarm != exact) || (lastNotificationListener != null && lastNotificationListener != listener)
+        lastExactAlarm = exact
+        lastNotificationListener = listener
+        return changed
     }
 
     private fun snapshotPermissions(emit: Boolean) {
@@ -184,7 +270,19 @@ class AutoFlowNativePlugin : Plugin() {
     @PermissionCallback
     private fun onNotificationPermission(call: PluginCall) {
         val status = DeviceState.permissionStatus(context, "notifications")
-        BridgeEvents.permission("notifications", status["granted"] == JsonPrimitive(true))
+        val granted = status["granted"] == JsonPrimitive(true)
+        BridgeEvents.permission("notifications", granted)
+        // Android 13+: after two denials the request returns "denied" without showing anything (and no rationale is
+        // due). Then the only way left is the app's notification settings, so the button is never a dead end.
+        if (!granted && Build.VERSION.SDK_INT >= 33) {
+            val act = activity
+            val silent = try {
+                act != null && !act.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+            } catch (_: Exception) {
+                false
+            }
+            if (silent) Intents.start(context, Intents.settings(context, "notifications"))
+        }
         ok(call, status)
     }
 
@@ -205,15 +303,26 @@ class AutoFlowNativePlugin : Plugin() {
             if (call != null) ok(call, JsonObject(DeviceState.permissionStatus(context, "screenCapture") + ("declined" to JsonPrimitive(true))))
             return
         }
-        val started = CaptureService.start(context, result.resultCode, data)
+        val started = try {
+            CaptureService.start(context, result.resultCode, data)
+        } catch (e: Exception) {
+            if (call != null) fail(call, "screen capture could not start: ${e.message ?: e.javaClass.simpleName}", "internal")
+            return
+        }
         scope.launch {
-            // getMediaProjection runs inside the foreground service (Android 10+ rule); give it a moment to attach.
-            var waited = 0
-            while (started && !ScreenCapture.isActive && waited < 4000) {
-                delay(50)
-                waited += 50
+            try {
+                // getMediaProjection runs inside the foreground service (Android 10+ rule); give it a moment to attach.
+                var waited = 0
+                while (started && !ScreenCapture.isActive && waited < 4000) {
+                    delay(50)
+                    waited += 50
+                }
+                if (call != null) ok(call, DeviceState.permissionStatus(context, "screenCapture"))
+            } catch (e: CancellationException) {
+                if (call != null) fail(call, "cancelled", "user")
+            } catch (e: Exception) {
+                if (call != null) fail(call, e.message ?: e.javaClass.simpleName, "internal")
             }
-            if (call != null) ok(call, DeviceState.permissionStatus(context, "screenCapture"))
         }
     }
 
@@ -267,8 +376,14 @@ class AutoFlowNativePlugin : Plugin() {
         val svc = a11yOrReject(call) ?: return
         val mask = (args(call)["maskSensitive"] as? JsonPrimitive)?.booleanOrNull ?: true
         scope.launch {
-            svc.overlays.recorder.start(mask)
-            ok(call)
+            try {
+                svc.overlays.recorder.start(mask)
+                ok(call)
+            } catch (e: CancellationException) {
+                fail(call, "cancelled", "user")
+            } catch (e: Exception) {
+                fail(call, "recording could not start: ${e.message ?: e.javaClass.simpleName}", "internal")
+            }
         }
     }
 
@@ -276,8 +391,14 @@ class AutoFlowNativePlugin : Plugin() {
     fun record_stop(call: PluginCall) {
         val svc = AutoFlowAccessibilityService.instance
         scope.launch {
-            val events = svc?.overlays?.recorder?.stop() ?: emptyList()
-            ok(call, buildJsonObject { put("events", JsonArray(events)); put("screen", DeviceState.screen(context).toJson()) })
+            try {
+                val events = svc?.overlays?.recorder?.stop() ?: emptyList()
+                ok(call, buildJsonObject { put("events", JsonArray(events)); put("screen", DeviceState.screen(context).toJson()) })
+            } catch (e: CancellationException) {
+                fail(call, "cancelled", "user")
+            } catch (e: Exception) {
+                fail(call, "recording could not stop: ${e.message ?: e.javaClass.simpleName}", "internal")
+            }
         }
     }
 
@@ -293,6 +414,8 @@ class AutoFlowNativePlugin : Plugin() {
                 ok(call, buildJsonObject { put("x", x); put("y", y); put("screen", screen) })
             } catch (e: CancellationException) {
                 fail(call, "point picking was cancelled", "user")
+            } catch (e: Exception) {
+                fail(call, "point picking failed: ${e.message ?: e.javaClass.simpleName}", "internal")
             }
         }
     }
@@ -472,6 +595,10 @@ class AutoFlowNativePlugin : Plugin() {
         ok(call, JsonPrimitive(TriggerEngine.autostart(context)))
     }
 }
+
+private const val TAG = "AutoFlowPlugin"
+/** Longest wait before queued run events reach the WebView. */
+private const val EVENT_FLUSH_MS = 50L
 
 /** Bridge pages and permissions that lead to Android's Accessibility settings. */
 private val A11Y_PAGES = setOf("accessibility", "inputMonitoring")

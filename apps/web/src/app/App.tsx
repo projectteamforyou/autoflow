@@ -7,6 +7,7 @@ import { keyFromEvent } from "../components/ui";
 import { attachRunBridge, haltAll } from "../lib/runner";
 import { invoke, hasNativeBridge } from "../platform";
 import { armedFlows } from "../lib/triggers";
+import { errorText } from "../lib/errorText";
 import { Home } from "../pages/Home";
 import { Library } from "../pages/Library";
 import { Onboarding } from "../pages/Onboarding";
@@ -44,6 +45,9 @@ function Guard({ children }: { children: JSX.Element }) {
   if (!onboarded && !/^\/(import|admin|billing|business)/.test(loc.pathname)) return <Navigate to="/welcome" replace state={{ next: loc.pathname + loc.search }} />;
   return children;
 }
+
+/** The last `triggers_sync` failure shown as a toast: the sync runs after every library edit, so the same error is shown once. */
+let lastSyncError: string | null = null;
 
 function Effects() {
   const settings = useStore((s) => s.settings);
@@ -106,8 +110,16 @@ function Effects() {
           for (const f of r.failed) if (before[f.flowId] !== f.reason) st.toast("warning", `${flows.find((x) => x.id === f.flowId)?.name ?? f.flowId}: ${f.reason}`);
           st.setTriggerFailures(r.failed);
           st.setGesturesActive(r.gesturesActive ?? false);
+          lastSyncError = null;
         })
-        .catch(() => undefined);
+        .catch((e: unknown) => {
+          // Triggers did not register: say so (once per distinct error) instead of leaving them silently dead.
+          console.warn("triggers_sync failed", e);
+          const msg = errorText(e);
+          if (msg === lastSyncError) return;
+          lastSyncError = msg;
+          useStore.getState().toast("error", msg);
+        });
     }, 800);
     return () => clearTimeout(id);
   }, [flows, paused, settings.haltHotkey, settings.gestures, ready]);

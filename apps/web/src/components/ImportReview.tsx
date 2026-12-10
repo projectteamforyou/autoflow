@@ -50,7 +50,7 @@ export function ImportReview({ result, onClose }: { result: ImportResult; onClos
     saving.current = true;
     try {
       const saved = await saveImportedFlow(flow);
-      navigate(`/flows/${saved.id}`);
+      navigate(`/flows/${saved.id}`, { replace: true });
     } catch (e) {
       saving.current = false;
       useStore.getState().toast("error", errorText(e));

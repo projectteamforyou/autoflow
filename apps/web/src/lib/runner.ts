@@ -6,6 +6,7 @@
  */
 import { createElement } from "react";
 import {
+  usesScreenCoordinates,
   FlowRun,
   SandboxBackend,
   type DisplayInfo,
@@ -230,11 +231,18 @@ export async function runNative(flow: Flow, inputs?: Record<string, unknown>, op
   if (risk.needsConfirm) approvedRisk = await askRisk(risk);
   if (!approvedRisk) return null;
   let approvedScreenChange = false;
-  if (flow.screen) {
+  // Like the engines: only flows that click or look at screen coordinates care about the screen they were made on.
+  if (flow.screen && usesScreenCoordinates(flow.steps)) {
     try {
       const info = await invoke("device_info", {});
       const live0 = info.screens.find((s) => s.primary) ?? info.screens[0];
-      if (live0 && (live0.width !== flow.screen.width || live0.height !== flow.screen.height)) {
+      if (
+        live0 &&
+        (live0.width !== flow.screen.width ||
+          live0.height !== flow.screen.height ||
+          // Same resolution, different Windows scaling (e.g. 100% → 150%): coordinates no longer line up either.
+          Math.abs((live0.scale ?? 1) - (flow.screen.scale ?? 1)) > 0.01)
+      ) {
         approvedScreenChange = await askScreenChange({ ...flow.screen, scale: flow.screen.scale ?? 1 }, live0);
         if (!approvedScreenChange) return null;
       }

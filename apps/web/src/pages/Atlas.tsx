@@ -47,12 +47,21 @@ export function AtlasPage() {
     if (cat !== "all") params.set("category", cat);
     if (plat !== "all") params.set("platform", plat);
     setCommunityError(null);
-    api<{ templates: CommunityTemplate[] }>(`/v1/atlas/templates?${params}`, { auth: false })
-      .then((r) => setCommunity(r.templates))
-      .catch((e: ApiError) => {
-        setCommunity([]);
-        setCommunityError(e.status === 0 ? t("atlas.offline") : e.message);
-      });
+    // Typing waits a moment before asking the server, and an older (slower) answer never replaces a newer one.
+    let stale = false;
+    const timer = setTimeout(() => {
+      api<{ templates: CommunityTemplate[] }>(`/v1/atlas/templates?${params}`, { auth: false })
+        .then((r) => !stale && setCommunity(r.templates))
+        .catch((e: ApiError) => {
+          if (stale) return;
+          setCommunity([]);
+          setCommunityError(e.status === 0 ? t("atlas.offline") : errorText(e));
+        });
+    }, q ? 300 : 0);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
   }, [tab, q, cat, plat, t]);
 
   const tplDetail = id ? TEMPLATES.find((x) => x.id === id) : undefined;
@@ -78,9 +87,9 @@ export function AtlasPage() {
           </select>
         </div>
         <div className="row wrap">
-          <button className={`badge${cat === "all" ? " primary" : ""}`} style={{ cursor: "pointer" }} onClick={() => setCat("all")}>{t("flows.all")}</button>
+          <button className={`badge${cat === "all" ? " primary" : ""}`} style={{ cursor: "pointer" }} aria-pressed={cat === "all"} onClick={() => setCat("all")}>{t("flows.all")}</button>
           {TEMPLATE_CATEGORIES.map((c) => (
-            <button key={c} className={`badge${cat === c ? " primary" : ""}`} style={{ cursor: "pointer" }} onClick={() => setCat(c)}>{t(`atlas.cat.${c}`)}</button>
+            <button key={c} className={`badge${cat === c ? " primary" : ""}`} style={{ cursor: "pointer" }} aria-pressed={cat === c} onClick={() => setCat(c)}>{t(`atlas.cat.${c}`)}</button>
           ))}
         </div>
 
@@ -120,12 +129,35 @@ export function AtlasPage() {
   );
 }
 
+/** Template id → the copy made from it in this session (Atlas "Try" / "Add"). */
+const triedCopies = new Map<string, string>();
+
 function TemplateDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const t = useT();
   const navigate = useNavigate();
   const install = useStore((s) => s.installTemplate);
   const tpl = TEMPLATES.find((x) => x.id === id)!;
   const risk = analyzeRisk(tpl.flow);
+  const [busy, setBusy] = useState(false);
+  /** One action at a time: a double click must not save two copies. */
+  const once = async (fn: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await fn();
+    } finally {
+      setBusy(false);
+    }
+  };
+  /** "Try" and "Add" reuse the copy made earlier in this session (if it still exists) instead of piling up duplicates. */
+  const tryCopy = async () => {
+    const prev = triedCopies.get(tpl.id);
+    const existing = prev ? useStore.getState().flows.find((f) => f.id === prev) : undefined;
+    if (existing) return existing;
+    const f = await install(tpl.id);
+    if (f) triedCopies.set(tpl.id, f.id);
+    return f;
+  };
   return (
     <Modal
       wide
@@ -134,8 +166,8 @@ function TemplateDetail({ id, onClose }: { id: string; onClose: () => void }) {
       onClose={onClose}
       footer={
         <>
-          <button className="btn" onClick={async () => { const f = await install(tpl.id); if (f) navigate(tpl.flow.stage ? `/stage?flow=${f.id}` : `/canvas?flow=${f.id}&autorun=1`); }}><Icon name={tpl.flow.stage ? "MonitorPlay" : "Target"} size={15} /> {tpl.flow.stage ? t("atlas.tryOnStage") : t("atlas.tryInCanvas")}</button>
-          <button className="btn primary" onClick={async () => { const f = await install(tpl.id); if (f) navigate(`/flows/${f.id}`); }}><Icon name="Download" size={15} /> {t("atlas.install")}</button>
+          <button className="btn" disabled={busy} onClick={() => void once(async () => { const f = await tryCopy(); if (f) navigate(tpl.flow.stage ? `/stage?flow=${f.id}` : `/canvas?flow=${f.id}&autorun=1`); })}><Icon name={tpl.flow.stage ? "MonitorPlay" : "Target"} size={15} /> {tpl.flow.stage ? t("atlas.tryOnStage") : t("atlas.tryInCanvas")}</button>
+          <button className="btn primary" disabled={busy} onClick={() => void once(async () => { const f = (await tryCopy()) ?? undefined; if (f) navigate(`/flows/${f.id}`); })}><Icon name="Download" size={15} /> {t("atlas.install")}</button>
         </>
       }
     >
@@ -167,7 +199,10 @@ function CommunityCard({ item }: { item: CommunityTemplate }) {
   const navigate = useNavigate();
   const save = useStore((s) => s.saveFlow);
   const toast = useStore((s) => s.toast);
+  const [installing, setInstalling] = useState(false);
   const installIt = async () => {
+    if (installing) return;
+    setInstalling(true);
     try {
       const r = await api<{ template: CommunityTemplate & { flow: Flow } }>(`/v1/atlas/templates/${item.id}`, { auth: false });
       const parsed = parseFlow(r.template.flow);
@@ -178,6 +213,8 @@ function CommunityCard({ item }: { item: CommunityTemplate }) {
       navigate(`/flows/${f.id}`);
     } catch (e) {
       toast("error", errorText(e));
+    } finally {
+      setInstalling(false);
     }
   };
   const report = async () => {
@@ -206,7 +243,7 @@ function CommunityCard({ item }: { item: CommunityTemplate }) {
       </div>
       <div className="row end">
         <button className="btn sm ghost" onClick={report}><Icon name="ShieldAlert" size={14} /> {t("atlas.report")}</button>
-        <button className="btn sm primary" onClick={installIt}><Icon name="Download" size={14} /> {t("atlas.install")}</button>
+        <button className="btn sm primary" disabled={installing} onClick={() => void installIt()}><Icon name="Download" size={14} /> {t("atlas.install")}</button>
       </div>
     </div>
   );

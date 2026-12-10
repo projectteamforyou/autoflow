@@ -54,7 +54,7 @@ pub fn refresh(app: &AppHandle) {
     refresh_halt_label(app);
 }
 
-/// Shows the window when it is hidden or minimized, otherwise hides it.
+/// Shows the window when it is hidden or minimized, otherwise hides it (the menu's Show/Hide).
 fn toggle_main(app: &AppHandle) {
     if main_visible(app) {
         if let Some(w) = app.get_webview_window("main") {
@@ -102,7 +102,12 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             _ => {}
         })
         .on_tray_icon_event(|tray, event| match event {
-            TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } => toggle_main(tray.app_handle()),
+            // Left click only ever brings the window up (restored, shown, focused): a double click
+            // sends two clicks, and toggling would show the window and hide it again. Hiding stays
+            // in the menu and on the close button.
+            TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } => {
+                crate::show_main(tray.app_handle())
+            }
             // The menu is about to open: make Show/Hide match the window right now.
             TrayIconEvent::Click { button: MouseButton::Right, button_state: MouseButtonState::Down, .. } => refresh(tray.app_handle()),
             _ => {}

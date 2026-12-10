@@ -900,7 +900,10 @@ mod tests {
 
     #[test]
     fn sensitivity_scales_the_thresholds() {
-        assert_eq!(serde_json::from_str::<GestureSettings>("{\"sensitivity\":\"high\"}").map(|g| g.sensitivity).ok(), Some(Sensitivity::High));
+        assert_eq!(
+            serde_json::from_str::<GestureSettings>("{\"sensitivity\":\"high\"}").map(|g| g.sensitivity).ok(),
+            Some(Sensitivity::High)
+        );
         assert_eq!(serde_json::from_str::<GestureSettings>("{}").map(|g| g.sensitivity).ok(), Some(Sensitivity::Normal));
         // 14 px: below the normal start distance (16), above the high-sensitivity one (11.2).
         let started = |sensitivity: Sensitivity| {

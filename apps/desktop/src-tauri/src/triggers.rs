@@ -54,6 +54,11 @@ pub struct TriggerTable {
     pub device_events: Vec<(String, DeviceEventKind)>,
     /// Mouse gesture bindings (applied to the gesture service).
     pub gestures: Vec<gesture::Binding>,
+    /// App-scoped start hotkeys `(id, hotkey, app)`: registered only while their app is in the
+    /// foreground, so the combination reaches every other app untouched.
+    app_hotkeys: Vec<(i32, Hotkey, String)>,
+    /// Ids of `app_hotkeys` registered right now.
+    app_hotkeys_live: HashSet<i32>,
     prev_processes: Option<HashSet<String>>,
     prev_foreground: Option<String>,
     prev_power: Option<(bool, Option<u8>)>,
@@ -212,6 +217,7 @@ pub fn sync(app: &AppHandle, flows: &[serde_json::Value], emergency: Hotkey, ges
     table.bindings.insert(HALT_ID, Binding::Halt);
     let mut next_id = 100;
     let mut flow_hotkeys = Vec::new();
+    let mut app_hotkeys: Vec<(i32, Hotkey, String)> = Vec::new();
     let mut watched: HashSet<String> = HashSet::new();
 
     for f in &ok_flows {
@@ -229,6 +235,9 @@ pub fn sync(app: &AppHandle, flows: &[serde_json::Value], emergency: Hotkey, ges
             }
             owner.insert(c, (f.id.clone(), next_id));
             hotkeys.push((next_id, h.clone()));
+            if let Binding::Start(_, Some(app)) = &b {
+                app_hotkeys.push((next_id, h.clone(), app.clone()));
+            }
             table.bindings.insert(next_id, b);
             flow_hotkeys.push((f.id.clone(), h.clone()));
             next_id += 1;
@@ -236,9 +245,13 @@ pub fn sync(app: &AppHandle, flows: &[serde_json::Value], emergency: Hotkey, ges
         match &f.trigger {
             Trigger::Manual => {}
             Trigger::Hotkey { hotkey, scope, app } => {
-                let only = if *scope == HotkeyScope::App { app.clone() } else { None };
-                bind(hotkey, Binding::Start(f.id.clone(), only), &mut failed, &mut table);
-                watched.insert(f.id.clone());
+                let only = if *scope == HotkeyScope::App { app.as_deref().map(str::trim).filter(|a| !a.is_empty()) } else { None };
+                if *scope == HotkeyScope::App && only.is_none() {
+                    fail(&mut failed, &f.id, "choose the app this hotkey works in".into());
+                } else {
+                    bind(hotkey, Binding::Start(f.id.clone(), only.map(str::to_owned)), &mut failed, &mut table);
+                    watched.insert(f.id.clone());
+                }
             }
             Trigger::Schedule { .. } => match Schedule::from_trigger(&f.trigger, now_ms()) {
                 Ok(s) => {
@@ -301,7 +314,10 @@ pub fn sync(app: &AppHandle, flows: &[serde_json::Value], emergency: Hotkey, ges
     let gestures_active = apply_gestures(app, &mut table.gestures, gestures, &mut failed);
 
     // Try the requested emergency stop first; if Windows refuses it, fall back to the previous
-    // one (then the default) so Halt is never lost.
+    // one (then the default) so Halt is never lost. The hotkey service stays locked until the new
+    // table is in place: app-scoped hotkeys are (un)registered under the same lock
+    // (`refresh_app_hotkeys`), never against a table that is being replaced.
+    let hk_guard = lock(&state.hotkeys);
     let mut results = Vec::new();
     let mut effective = emergency.clone();
     let mut halt_error: Option<String> = None;
@@ -314,13 +330,13 @@ pub fn sync(app: &AppHandle, flows: &[serde_json::Value], emergency: Hotkey, ges
             table.bindings.insert(*id, Binding::Halt);
         }
         let all: Vec<(i32, Hotkey)> = halts.into_iter().chain(hotkeys.iter().cloned()).collect();
-        results = match lock(&state.hotkeys).as_ref() {
+        results = match hk_guard.as_ref() {
             Some(hk) => hk.set(all),
             None => all.iter().map(|(id, _)| (*id, Err("global hotkeys are unavailable".to_owned()))).collect(),
         };
         effective = candidate.clone();
         match results.iter().find(|(id, _)| *id == HALT_ID) {
-            Some((_, Err(reason))) if n + 1 < candidates.len() && lock(&state.hotkeys).is_some() => {
+            Some((_, Err(reason))) if n + 1 < candidates.len() && hk_guard.is_some() => {
                 halt_error.get_or_insert_with(|| format!("{}: {reason}", candidate.to_display_string()));
                 table.bindings.retain(|id, _| !is_halt_variant(*id));
             }
@@ -332,7 +348,7 @@ pub fn sync(app: &AppHandle, flows: &[serde_json::Value], emergency: Hotkey, ges
         let note = if kept { format!("; {} stays the emergency stop", effective.to_display_string()) } else { String::new() };
         fail(&mut failed, "emergency", format!("{reason}{note}"));
     }
-    *lock(&state.emergency) = effective;
+    *lock(&state.emergency) = effective.clone();
     for (id, r) in results {
         if is_halt_variant(id) {
             // Extra-modifier variants are best effort.
@@ -354,11 +370,18 @@ pub fn sync(app: &AppHandle, flows: &[serde_json::Value], emergency: Hotkey, ges
             failed.push(TriggerFailure { flow_id: flow, reason });
         }
     }
+    // App-scoped hotkeys were registered with the rest (so a taken combination is reported now);
+    // `refresh_app_hotkeys` below keeps only those whose app is in the foreground.
+    table.app_hotkeys = app_hotkeys.into_iter().filter(|(id, _, _)| table.bindings.contains_key(id)).collect();
+    table.app_hotkeys_live = table.app_hotkeys.iter().map(|(id, _, _)| *id).collect();
     {
         let mut t = lock(&state.triggers);
-        table.prev_processes = t.prev_processes.take();
-        table.prev_foreground = t.prev_foreground.take();
-        table.prev_power = t.prev_power.take();
+        // Snapshots of triggers that no longer exist would make the first observation after one is
+        // added look like an event (an app "launched" that was running all along).
+        let (keep_app, keep_power) = (!table.app_events.is_empty(), !table.device_events.is_empty());
+        table.prev_processes = t.prev_processes.take().filter(|_| keep_app);
+        table.prev_foreground = t.prev_foreground.take().filter(|_| keep_app);
+        table.prev_power = t.prev_power.take().filter(|_| keep_power);
         // The web app re-syncs after every edit; a flow whose schedule trigger is byte-identical
         // carries its live schedule over (an `everyMs` schedule must not restart on every sync).
         for (flow, s) in &mut table.schedules {
@@ -368,6 +391,14 @@ pub fn sync(app: &AppHandle, flows: &[serde_json::Value], emergency: Hotkey, ges
             }
         }
         *t = table;
+    }
+    if let Some(hk) = hk_guard.as_ref() {
+        refresh_app_hotkeys(&state, hk, platform::foreground().map(|(fg, _)| fg).as_deref());
+    }
+    drop(hk_guard);
+    // Keyforge must never remap the emergency stop that is actually registered now.
+    if let Some(kf) = lock(&state.keyforge).as_ref() {
+        kf.set_emergency(effective);
     }
     *lock(&state.flow_hotkeys) = flow_hotkeys;
     crate::tray::refresh_halt_label(app);
@@ -444,8 +475,52 @@ pub fn on_hotkey(app: &AppHandle, id: i32) {
     }
 }
 
+/// Registers the app-scoped hotkeys whose app is in the foreground and unregisters the others.
+/// Called with the hotkey service locked (`hk`), which serializes it with `sync`.
+fn refresh_app_hotkeys(state: &AppState, hk: &platform::Hotkeys, foreground: Option<&str>) {
+    let (register, unregister) = {
+        let t = lock(&state.triggers);
+        let mut register = Vec::new();
+        let mut unregister = Vec::new();
+        for (id, h, app) in &t.app_hotkeys {
+            let wanted = foreground.is_some_and(|fg| platform::same_app(fg, app));
+            let live = t.app_hotkeys_live.contains(id);
+            if wanted && !live {
+                register.push((*id, h.clone()));
+            } else if !wanted && live {
+                unregister.push(*id);
+            }
+        }
+        (register, unregister)
+    };
+    if register.is_empty() && unregister.is_empty() {
+        return;
+    }
+    // Outside the table lock: the hotkey thread takes it in `on_hotkey`.
+    let results = hk.update(register, unregister.clone());
+    let mut t = lock(&state.triggers);
+    for id in unregister {
+        t.app_hotkeys_live.remove(&id);
+    }
+    for (id, r) in results {
+        match r {
+            Ok(()) => {
+                t.app_hotkeys_live.insert(id);
+            }
+            Err(e) => eprintln!("autoflow: app hotkey unavailable: {e}"),
+        }
+    }
+}
+
+/// What the watcher looked up outside the table lock (`None`: not needed this tick).
+struct Observed {
+    processes: Option<HashSet<String>>,
+    foreground: Option<Option<String>>,
+    power: Option<Option<(bool, Option<u8>)>>,
+}
+
 /// Collects flows whose schedule / app / device trigger fired since the last tick.
-fn due_flows(table: &mut TriggerTable) -> Vec<(String, TriggerSource)> {
+fn due_flows(table: &mut TriggerTable, observed: Observed) -> Vec<(String, TriggerSource)> {
     let mut due = Vec::new();
     let now = now_ms();
     let local = chrono::Local::now().naive_local();
@@ -454,9 +529,12 @@ fn due_flows(table: &mut TriggerTable) -> Vec<(String, TriggerSource)> {
             due.push((flow.clone(), TriggerSource::Schedule));
         }
     }
-    if !table.app_events.is_empty() {
-        let procs = platform::running_processes();
-        let fg = platform::foreground().map(|(a, _)| a.to_lowercase());
+    if table.app_events.is_empty() {
+        // The next app trigger starts from a fresh baseline.
+        table.prev_processes = None;
+        table.prev_foreground = None;
+    } else if let (Some(procs), Some(fg)) = (observed.processes, observed.foreground) {
+        let fg = fg.map(|a| a.to_lowercase());
         if let Some(prev) = &table.prev_processes {
             for (flow, ev, app) in &table.app_events {
                 let has = |set: &HashSet<String>| set.iter().any(|p| platform::same_app(p, app));
@@ -476,8 +554,9 @@ fn due_flows(table: &mut TriggerTable) -> Vec<(String, TriggerSource)> {
         table.prev_processes = Some(procs);
         table.prev_foreground = fg;
     }
-    if !table.device_events.is_empty() {
-        let power = platform::power_status();
+    if table.device_events.is_empty() {
+        table.prev_power = None;
+    } else if let Some(power) = observed.power {
         if let (Some((ac, pct)), Some((prev_ac, prev_pct))) = (power, table.prev_power) {
             for (flow, ev) in &table.device_events {
                 let fired = match ev {
@@ -499,7 +578,26 @@ fn due_flows(table: &mut TriggerTable) -> Vec<(String, TriggerSource)> {
 pub fn spawn_watcher(app: AppHandle) {
     let spawned = std::thread::Builder::new().name("autoflow-triggers".into()).spawn(move || loop {
         std::thread::sleep(Duration::from_secs(1));
-        let due = due_flows(&mut lock(&app.state::<AppState>().triggers));
+        let state = app.state::<AppState>();
+        // Process snapshots and window queries can take a while: they run without the table lock,
+        // which `on_hotkey` (the emergency stop included) needs.
+        let (apps, hotkeys, devices) = {
+            let t = lock(&state.triggers);
+            (!t.app_events.is_empty(), !t.app_hotkeys.is_empty(), !t.device_events.is_empty())
+        };
+        let foreground = (apps || hotkeys).then(|| platform::foreground().map(|(a, _)| a));
+        if hotkeys {
+            let hk = lock(&state.hotkeys);
+            if let Some(hk) = hk.as_ref() {
+                refresh_app_hotkeys(&state, hk, foreground.as_ref().and_then(|f| f.as_deref()));
+            }
+        }
+        let observed = Observed {
+            processes: apps.then(platform::running_processes),
+            foreground: foreground.filter(|_| apps),
+            power: devices.then(platform::power_status),
+        };
+        let due = due_flows(&mut lock(&state.triggers), observed);
         for (flow, source) in due {
             runs::start_triggered(&app, &flow, Origin::Unattended, source);
         }
