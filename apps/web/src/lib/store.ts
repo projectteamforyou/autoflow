@@ -89,7 +89,7 @@ export function normalizeGestureSettings(raw: unknown): GestureSettings {
   const apps = Array.isArray(o.excludedApps)
     ? [...new Set(o.excludedApps.filter((a): a is string => typeof a === "string").map((a) => a.trim()).filter((a) => a && a.length <= 260))].slice(0, 100)
     : [...d.excludedApps];
-  return { enabled: bool(o.enabled, d.enabled), trail: bool(o.trail, d.trail), skipFullscreen: bool(o.skipFullscreen, d.skipFullscreen), excludedApps: apps };
+  return { enabled: bool(o.enabled, d.enabled), trail: bool(o.trail, d.trail), skipFullscreen: bool(o.skipFullscreen, d.skipFullscreen), excludedApps: apps, sensitivity: o.sensitivity === "low" || o.sensitivity === "high" ? o.sensitivity : "normal" };
 }
 
 export interface RunRecord {

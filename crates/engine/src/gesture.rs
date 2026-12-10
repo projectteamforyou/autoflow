@@ -345,6 +345,32 @@ pub struct GestureSettings {
     pub skip_fullscreen: bool,
     /// Executables where gestures never start.
     pub excluded_apps: Vec<String>,
+    /// How far the pointer has to travel before a press becomes a gesture.
+    pub sensitivity: Sensitivity,
+}
+
+/// Settings → Mouse gestures → Sensitivity: scales every distance threshold.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Sensitivity {
+    /// Longer strokes (fewer accidental gestures while right-dragging).
+    Low,
+    /// The defaults.
+    #[default]
+    Normal,
+    /// Shorter strokes (small mouse pads, high pointer speed).
+    High,
+}
+
+impl Sensitivity {
+    /// Multiplier for the distance thresholds.
+    pub fn factor(self) -> f64 {
+        match self {
+            Sensitivity::Low => 1.4,
+            Sensitivity::Normal => 1.0,
+            Sensitivity::High => 0.7,
+        }
+    }
 }
 
 /// Remote desktops and virtual machines: their own input must go through untouched.
@@ -368,6 +394,7 @@ impl Default for GestureSettings {
             trail: true,
             skip_fullscreen: true,
             excluded_apps: DEFAULT_EXCLUDED_APPS.iter().map(|s| (*s).to_owned()).collect(),
+            sensitivity: Sensitivity::Normal,
         }
     }
 }
@@ -604,7 +631,7 @@ impl Machine {
         if candidates.is_empty() {
             return (false, Vec::new());
         }
-        let tracker = Box::new(Tracker::new(x, y, scale));
+        let tracker = Box::new(Tracker::new(x, y, scale * self.settings.sensitivity.factor()));
         self.phase = Phase::Tracking { button, tracker, candidates, app: target.app.clone(), since: now };
         (true, Vec::new())
     }
@@ -841,6 +868,21 @@ mod tests {
         assert!(recognize(&path((0.0, 0.0), &[(24.0, 0.0)]), 1.0).started);
         assert!(!recognize(&path((0.0, 0.0), &[(24.0, 0.0)]), 2.0).started);
         assert_eq!(recognize(&path((0.0, 0.0), &[(240.0, 0.0)]), 2.0).four, vec![Right]);
+    }
+
+    #[test]
+    fn sensitivity_scales_the_thresholds() {
+        assert_eq!(serde_json::from_str::<GestureSettings>("{\"sensitivity\":\"high\"}").map(|g| g.sensitivity).ok(), Some(Sensitivity::High));
+        assert_eq!(serde_json::from_str::<GestureSettings>("{}").map(|g| g.sensitivity).ok(), Some(Sensitivity::Normal));
+        // 14 px: below the normal start distance (16), above the high-sensitivity one (11.2).
+        let started = |sensitivity: Sensitivity| {
+            let mut m = Machine::new(vec![bind("a", &[Right], None)], GestureSettings { sensitivity, ..GestureSettings::default() });
+            let _ = m.down(MouseButton::Right, &[], 0, 0, 1.0, &Target::default(), 0);
+            !m.moved(14, 0).is_empty()
+        };
+        assert!(!started(Sensitivity::Normal));
+        assert!(started(Sensitivity::High));
+        assert!(!started(Sensitivity::Low));
     }
 
     #[test]

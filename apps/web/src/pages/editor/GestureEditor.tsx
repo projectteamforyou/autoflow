@@ -10,6 +10,7 @@ import {
   GESTURE_BUTTONS,
   GESTURE_MAX_STROKES,
   GestureTracker,
+  gestureSensitivityFactor,
   gestureArrows,
   gestureConflicts,
   recordedDirections,
@@ -41,6 +42,7 @@ function toCardinal(dirs: GestureDirection[]): GestureDirection[] {
 export function GestureEditor({ flow, trigger: tr, onChange }: { flow: Flow; trigger: GestureTrigger; onChange: (t: GestureTrigger) => void }) {
   const t = useT();
   const library = useStore((s) => s.flows);
+  const sensitivity = useStore((s) => s.settings.gestures.sensitivity);
   const paused = useStore((s) => s.settings.pausedTriggers);
   const enabled = useStore((s) => s.settings.gestures.enabled);
   const pad = useRef<HTMLDivElement>(null);
@@ -69,7 +71,7 @@ export function GestureEditor({ flow, trigger: tr, onChange }: { flow: Flow; tri
     e.preventDefault();
     pad.current?.setPointerCapture?.(e.pointerId);
     const [x, y] = local(e);
-    tracker.current = new GestureTracker(x, y, 1);
+    tracker.current = new GestureTracker(x, y, gestureSensitivityFactor(sensitivity));
     setPath([[x, y]]);
     setStatus(null);
   };

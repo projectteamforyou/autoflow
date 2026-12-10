@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { DEFAULT_GESTURE_EXCLUDED_APPS } from "@autoflow/core";
+import { DEFAULT_GESTURE_EXCLUDED_APPS, GESTURE_SENSITIVITIES, type GestureSensitivity } from "@autoflow/core";
 import { Icon } from "../components/Icon";
 import { Switch } from "../components/ui";
 import { formatRelative, useT } from "../i18n";
@@ -63,6 +63,16 @@ export function GestureSettingsCard() {
         </span>
         <Switch checked={g.skipFullscreen} onChange={(skipFullscreen) => set({ skipFullscreen })} label={t("settings.gestures.fullscreen")} />
       </div>
+
+      <label className="field">
+        <span>{t("settings.gestures.sensitivity")}</span>
+        <select className="select" value={g.sensitivity} onChange={(e) => set({ sensitivity: e.target.value as GestureSensitivity })}>
+          {GESTURE_SENSITIVITIES.map((s) => (
+            <option key={s} value={s}>{t(`settings.gestures.sensitivity.${s}`)}</option>
+          ))}
+        </select>
+        <small className="hint">{t("settings.gestures.sensitivityHint")}</small>
+      </label>
 
       <div className="field">
         <span>{t("settings.gestures.excluded")}</span>
