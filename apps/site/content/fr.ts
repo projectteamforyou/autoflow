@@ -121,10 +121,12 @@ export const fr: Content = {
   },
   home: {
     seo: {
-      title: "AutoFlow — Autoclicker, macros et remappage gratuits",
+      title: "AutoFlow — Macros, autoclicker et gestes de souris gratuits",
       description: "Auto clicker, macros, raccourcis et remappage de touches pour Windows, Android et le web. Gratuit pour usage personnel, avec touche Halt.",
     },
-    eyebrow: "Nouveau — Gestes de souris : maintenez le bouton droit, tracez ↓→ et un flux s’exécute",
+    eyebrow: "Nouveau dans 1.3 · Gestes de souris sous Windows",
+    newTag: "NOUVEAU",
+    news: "1.3.1 : sensibilité des gestes, erreurs d’importation plus claires et de nombreuses petites améliorations",
     h1a: "Automatisez tout ce que vous répétez.",
     h1b: "En toute sécurité.",
     slogan: "Un nouveau monde : ce que vous imaginez, vous le construisez, et ça tourne.",
@@ -150,6 +152,7 @@ export const fr: Content = {
         badge: "Nouveau en 1.3",
         demo: { app: "chrome.exe — 3 onglets", label: "Fermer l’onglet", click: "Clic droit sans bouger → le menu habituel" },
       },
+      steps: { h3: "Les gestes en trois étapes", items: ["Tracez la forme dans l’éditeur de flux, ou composez-la avec des flèches.", "Associez-la à n’importe quel flux, partout ou dans une seule appli.", "Maintenez le bouton droit et tracez : le flux s’exécute. Un clic droit immobile reste un clic droit."] },
     },
     stats: [
       { v: "34", l: "types d’étapes, du clic à l’OCR" },
@@ -228,7 +231,7 @@ export const fr: Content = {
     platforms: {
       kicker: "Partout où vous travaillez",
       h2: "Une bibliothèque sur chaque écran.",
-      windows: "Entrées réelles, raccourcis globaux, Keyforge et disposition des fenêtres.",
+      windows: "Saisie réelle, raccourcis globaux, gestes de souris, Keyforge et dispositions de fenêtres.",
       android: "Appuis, balayages et routines avec bouton d’arrêt flottant.",
       web: "Practice Canvas, Atlas et l’éditeur complet — installable comme une app.",
     },
@@ -328,7 +331,7 @@ export const fr: Content = {
       h2: "Configuration requise",
       items: ["Windows 10 ou 11, 64 bits", "Runtime Microsoft Edge WebView2 (intégré à Windows 11)", "Ni compte ni connexion internet nécessaires"],
     },
-    install: { h2: "Installation", steps: ["Téléchargez AutoFlow-Setup-x64.exe et lancez-le. L’installateur est signé par PROJECTTEAMFORYOU.", "Si Windows affiche un avertissement SmartScreen, choisissez « Informations complémentaires » › « Exécuter quand même » : il apparaît pour tout nouvel éditeur tant que peu de personnes l’ont installé.", "AutoFlow démarre dans la zone de notification. Appuyez sur Ctrl+Alt+S pour l’ouvrir, ou double-cliquez sur son icône."], smartscreen: "SmartScreen de Windows juge un installateur au nombre de personnes qui l’ont déjà exécuté, pas seulement à sa signature. Ce que vous téléchargez ici est la version officielle signée ; l’éditeur est visible dans Propriétés › Signatures numériques du fichier." },
+    install: { h2: "Installation", steps: ["Téléchargez AutoFlow-Setup-x64.exe et lancez-le. L’installateur est signé par PROJECTTEAMFORYOU.", "Si Windows affiche un avertissement SmartScreen, choisissez « Informations complémentaires » › « Exécuter quand même » : il apparaît pour tout nouvel éditeur tant que peu de personnes l’ont installé.", "À la fin de l’installation, AutoFlow s’ouvre. Fermer la fenêtre le laisse tourner dans la zone de notification : double-cliquez sur son icône pour le rouvrir."], smartscreen: "SmartScreen de Windows juge un installateur au nombre de personnes qui l’ont déjà exécuté, pas seulement à sa signature. Ce que vous téléchargez ici est la version officielle signée ; l’éditeur est visible dans Propriétés › Signatures numériques du fichier." },
     note: "Les versions officielles sont publiées uniquement sur autoflowmacro.com (dl.autoflowmacro.com). Ne téléchargez pas AutoFlow depuis des miroirs.",
   },
   android: {
@@ -454,7 +457,7 @@ export const fr: Content = {
       price: "0 €",
       period: "pour toujours",
       desc: "Toutes les fonctions sur toutes les plateformes, pour un usage individuel non commercial.",
-      items: ["Modes facile et Pro avec les 34 types d’étapes", "Enregistreur, raccourcis et déclencheurs", "Remappage, couches et extraits Keyforge", "Practice Canvas et Ledger", "Modèles Atlas et liens de partage", "Copilot avec votre clé ou un modèle local", "Guardrails, score de sécurité et Halt", "Synchro chiffrée, gratuite pour usage personnel"],
+      items: ["Modes facile et Pro avec les 34 types d’étapes", "Enregistreur, raccourcis, déclencheurs et gestes de souris (Windows)", "Remappage, couches et extraits Keyforge", "Practice Canvas et Ledger", "Modèles Atlas et liens de partage", "Copilot avec votre clé ou un modèle local", "Guardrails, score de sécurité et Halt", "Synchro chiffrée, gratuite pour usage personnel"],
     },
     sync: {
       name: "Business",
@@ -497,7 +500,9 @@ export const fr: Content = {
       { q: "Existe-t-il une version Mac ou iPhone ?", a: "Pas encore. L’app web fonctionne dans tout navigateur récent sur macOS et iOS — Atlas et Practice Canvas compris — mais le contrôle des vraies entrées nécessite l’app Windows ou Android." },
       { q: "Quelles langues sont disponibles ?", a: "AutoFlow, ce site et nos documents juridiques existent en 12 langues : anglais, coréen, japonais, chinois simplifié et traditionnel, espagnol, français, allemand, portugais du Brésil, russe, vietnamien et indonésien." },
       { q: "Windows affiche un avertissement SmartScreen : l’installateur est-il sûr ?", a: "Oui, s’il vient d’autoflowmacro.com. SmartScreen avertit pour tout installateur encore peu exécuté, signé ou non. Choisissez « Informations complémentaires » › « Exécuter quand même » ; l’éditeur indiqué dans Propriétés › Signatures numériques du fichier est PROJECTTEAMFORYOU." },
-      { q: "Comment mettre à jour AutoFlow ?", a: "Windows et l’app web vous préviennent quand une nouvelle version est prête ; vous pouvez aussi télécharger le dernier installateur depuis la page Téléchargement à tout moment : il s’installe par-dessus l’ancien et conserve vos flux. Sur Android, installez le nouvel APK par-dessus l’ancien (même signature) ou mettez à jour via Google Play une fois l’app publiée. La page Nouveautés liste toutes les versions." },
+      { q: "Comment mettre à jour AutoFlow ?", a: "Windows et l’app web vous préviennent quand une nouvelle version est prête ; vous pouvez aussi télécharger le dernier installateur depuis la page Téléchargement à tout moment : il s’installe par-dessus l’ancien et conserve vos flux. Sur Android, mettez à jour via Google Play, ou installez le nouvel APK par-dessus l’ancien (même signature). La page Nouveautés liste toutes les versions." },
+      { q: "Les gestes de souris vont-ils casser mon clic droit ?", a: "Non. Un appui sans mouvement est un clic droit normal et le menu s’ouvre comme d’habitude. Le clic n’est retenu que si le tracé correspond à un geste configuré ; sinon, il est rendu." },
+      { q: "Les gestes fonctionnent-ils dans les jeux, bureaux à distance ou applis administrateur ?", a: "Les applis plein écran (jeux, vidéos, présentations) sont ignorées par défaut, et les bureaux à distance et machines virtuelles figurent dans la liste d’exclusion pour que leur propre saisie passe. Windows n’autorise pas une appli normale à envoyer des gestes aux applis lancées en administrateur ; AutoFlow vous le signale au lieu de demander une élévation. Tout se règle dans Paramètres › Gestes de souris, y compris la sensibilité." },
       { q: "Comment désinstaller AutoFlow ou désactiver le service d’accessibilité ?", a: "Windows : Paramètres › Applications › AutoFlow › Désinstaller ; vos flux restent dans le dossier de données de l’app sauf si vous le supprimez. Android : Paramètres › Accessibilité › AutoFlow automations › désactiver pour le mettre en pause, ou désinstallez l’app comme n’importe quelle autre. Rien ne reste sur un serveur : les flux sont sur votre appareil." },
     ],
   },
@@ -512,7 +517,7 @@ export const fr: Content = {
     lead: "La page que vous cherchez n’existe pas ou a été déplacée.",
     back: "Retour à l’accueil",
   },
-  legalUi: { contents: "Sommaire", effective: "Date d’entrée en vigueur : 20 octobre 2026", updated: "Dernière mise à jour : 29 novembre 2026", other: "À lire aussi" },
+  legalUi: { contents: "Sommaire", effective: "Date d’entrée en vigueur : 20 octobre 2026", updated: "Dernière mise à jour : 10 décembre 2026", other: "À lire aussi" },
   templates: {
     "auto-clicker": { n: "Autoclicker classique", d: "Clique 100 fois au centre de l’écran, quatre fois par seconde. Ctrl+Alt+Échap l’arrête." },
     "multi-point": { n: "Cycle de clics sur trois points", d: "Clique sur trois positions dans l’ordre, puis recommence jusqu’à ce que vous l’arrêtiez." },

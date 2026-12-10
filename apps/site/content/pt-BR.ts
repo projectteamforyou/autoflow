@@ -121,10 +121,12 @@ export const ptBR: Content = {
   },
   home: {
     seo: {
-      title: "AutoFlow — Auto clicker, macros e remapeamento grátis",
+      title: "AutoFlow — Macros, auto clicker e gestos do mouse grátis",
       description: "Auto clicker, macros, atalhos e remapeamento de teclas para Windows, Android e web. Teste fluxos no navegador. Grátis para uso pessoal, com tecla Halt.",
     },
-    eyebrow: "Novidade — Gestos do mouse: segure o botão direito, desenhe ↓→ e um fluxo é executado",
+    eyebrow: "Novo na 1.3 · Gestos do mouse no Windows",
+    newTag: "NOVO",
+    news: "1.3.1: sensibilidade dos gestos, erros de importação mais claros e muitas pequenas melhorias",
     h1a: "Automatize tudo o que você repete.",
     h1b: "Com segurança.",
     slogan: "Um novo mundo: o que você imagina, você constrói — e funciona.",
@@ -150,6 +152,7 @@ export const ptBR: Content = {
         badge: "Novo na 1.3",
         demo: { app: "chrome.exe — 3 abas", label: "Fechar aba", click: "Clique direito sem mover → o menu de sempre" },
       },
+      steps: { h3: "Gestos em três passos", items: ["Desenhe a forma no editor de fluxos, ou monte-a com setas.", "Vincule-a a qualquer fluxo, em todo lugar ou só em um app.", "Segure o botão direito e desenhe: o fluxo é executado. Um clique direito parado continua sendo um clique direito."] },
     },
     stats: [
       { v: "34", l: "tipos de passo, do clique ao OCR" },
@@ -228,7 +231,7 @@ export const ptBR: Content = {
     platforms: {
       kicker: "Onde você trabalhar",
       h2: "Uma biblioteca em cada tela.",
-      windows: "Entrada real, atalhos globais, Keyforge e organização de janelas.",
+      windows: "Entrada real, atalhos globais, gestos do mouse, Keyforge e layouts de janelas.",
       android: "Toques, deslizes e rotinas com botão flutuante de parada.",
       web: "Practice Canvas, Atlas e o editor completo — instale como app.",
     },
@@ -328,7 +331,7 @@ export const ptBR: Content = {
       h2: "Requisitos do sistema",
       items: ["Windows 10 ou 11, 64 bits", "Runtime do Microsoft Edge WebView2 (já vem no Windows 11)", "Sem conta e sem conexão com a internet"],
     },
-    install: { h2: "Como instalar", steps: ["Baixe o AutoFlow-Setup-x64.exe e execute. O instalador é assinado por PROJECTTEAMFORYOU.", "Se o Windows mostrar um aviso do SmartScreen, escolha “Mais informações” › “Executar assim mesmo” — ele aparece para qualquer editor novo até que bastante gente tenha instalado.", "O AutoFlow inicia na bandeja. Pressione Ctrl+Alt+S para abrir ou clique duas vezes no ícone da bandeja."], smartscreen: "O SmartScreen do Windows avalia instaladores por quantas pessoas já os executaram, não só pela assinatura. O que você baixa aqui é a versão oficial assinada; confira o editor em Propriedades › Assinaturas digitais do arquivo." },
+    install: { h2: "Como instalar", steps: ["Baixe o AutoFlow-Setup-x64.exe e execute. O instalador é assinado por PROJECTTEAMFORYOU.", "Se o Windows mostrar um aviso do SmartScreen, escolha “Mais informações” › “Executar assim mesmo” — ele aparece para qualquer editor novo até que bastante gente tenha instalado.", "Ao terminar a instalação, o AutoFlow abre. Fechar a janela o mantém na bandeja — clique duas vezes no ícone para abri-lo de novo."], smartscreen: "O SmartScreen do Windows avalia instaladores por quantas pessoas já os executaram, não só pela assinatura. O que você baixa aqui é a versão oficial assinada; confira o editor em Propriedades › Assinaturas digitais do arquivo." },
     note: "Versões oficiais são publicadas apenas em autoflowmacro.com (dl.autoflowmacro.com). Não baixe o AutoFlow de espelhos.",
   },
   android: {
@@ -454,7 +457,7 @@ export const ptBR: Content = {
       price: "R$ 0",
       period: "para sempre",
       desc: "Todos os recursos em todas as plataformas, para uso individual e não comercial.",
-      items: ["Modos fácil e Pro com os 34 tipos de passo", "Gravador, atalhos e gatilhos", "Remapeamento, camadas e trechos do Keyforge", "Practice Canvas e Ledger", "Modelos do Atlas e links de compartilhamento", "Copilot com sua chave ou um modelo local", "Guardrails, pontuação de segurança e Halt", "Sincronização criptografada, grátis para uso pessoal"],
+      items: ["Modos fácil e Pro com os 34 tipos de passo", "Gravador, atalhos, gatilhos e gestos do mouse (Windows)", "Remapeamento, camadas e trechos do Keyforge", "Practice Canvas e Ledger", "Modelos do Atlas e links de compartilhamento", "Copilot com sua chave ou um modelo local", "Guardrails, pontuação de segurança e Halt", "Sincronização criptografada, grátis para uso pessoal"],
     },
     sync: {
       name: "Business",
@@ -497,7 +500,9 @@ export const ptBR: Content = {
       { q: "Tem versão para Mac ou iPhone?", a: "Ainda não. O app web roda em qualquer navegador moderno no macOS e no iOS — inclusive o Atlas e o Practice Canvas —, mas controlar a entrada de verdade exige o app de Windows ou de Android." },
       { q: "Quais idiomas são suportados?", a: "O AutoFlow, este site e nossos documentos jurídicos estão em 12 idiomas: inglês, coreano, japonês, chinês simplificado e tradicional, espanhol, francês, alemão, português do Brasil, russo, vietnamita e indonésio." },
       { q: "O Windows mostra um aviso do SmartScreen — o instalador é seguro?", a: "Sim, se você baixou de autoflowmacro.com. O SmartScreen avisa sobre qualquer instalador que poucas pessoas executaram até agora, com ou sem assinatura. Escolha “Mais informações” › “Executar assim mesmo”; o editor mostrado em Propriedades › Assinaturas digitais do arquivo é PROJECTTEAMFORYOU." },
-      { q: "Como atualizo o AutoFlow?", a: "O Windows e o app web avisam quando há uma versão nova; você também pode baixar o instalador mais recente na página de Download quando quiser — ele instala por cima do antigo e mantém seus fluxos. No Android, instale o APK novo sobre o antigo (mesma assinatura) ou atualize pelo Google Play quando estiver publicado. A página Novidades lista todas as versões." },
+      { q: "Como atualizo o AutoFlow?", a: "O Windows e o app web avisam quando há uma versão nova; você também pode baixar o instalador mais recente na página de Download quando quiser — ele instala por cima do antigo e mantém seus fluxos. No Android, atualize pelo Google Play ou instale o APK novo por cima do antigo (mesma assinatura). A página Novidades lista todas as versões." },
+      { q: "Os gestos do mouse atrapalham o clique direito?", a: "Não. Um clique sem movimento é um clique direito normal e o menu abre como sempre. O clique só é segurado quando o traço corresponde a um gesto configurado — se não corresponder, ele é devolvido." },
+      { q: "Os gestos funcionam em jogos, área de trabalho remota ou apps de administrador?", a: "Apps em tela cheia (jogos, vídeos, apresentações) são ignorados por padrão, e áreas de trabalho remotas e máquinas virtuais estão na lista de exclusão para que a entrada delas passe direto. O Windows não permite que um app comum envie gestos a apps executados como administrador; o AutoFlow avisa em vez de pedir elevação. Tudo, inclusive a sensibilidade, pode ser alterado em Configurações › Gestos do mouse." },
       { q: "Como desinstalo o AutoFlow ou desligo o serviço de acessibilidade?", a: "Windows: Configurações › Aplicativos › AutoFlow › Desinstalar; seus fluxos ficam na pasta de dados do app, a menos que você a apague. Android: Configurações › Acessibilidade › AutoFlow automations › desligar para pausar, ou desinstale o app como qualquer outro. Nada fica em servidor, porque os fluxos ficam no seu dispositivo." },
     ],
   },
@@ -512,7 +517,7 @@ export const ptBR: Content = {
     lead: "A página que você procura não existe ou mudou de lugar.",
     back: "Voltar ao início",
   },
-  legalUi: { contents: "Sumário", effective: "Vigência: 20 de outubro de 2026", updated: "Última atualização: 29 de novembro de 2026", other: "Leia também" },
+  legalUi: { contents: "Sumário", effective: "Vigência: 20 de outubro de 2026", updated: "Última atualização: 10 de dezembro de 2026", other: "Leia também" },
   templates: {
     "auto-clicker": { n: "Auto clicker clássico", d: "Clica com o botão esquerdo no centro da tela 100 vezes, quatro por segundo. Ctrl+Alt+Esc para." },
     "multi-point": { n: "Ciclo de cliques em três pontos", d: "Clica em três posições em ordem e repete até você parar." },

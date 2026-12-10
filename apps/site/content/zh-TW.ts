@@ -121,10 +121,12 @@ export const zhTW: Content = {
   },
   home: {
     seo: {
-      title: "AutoFlow——免費連點器、巨集與按鍵對應",
+      title: "AutoFlow——免費巨集、連點器與滑鼠手勢",
       description: "適用於 Windows、Android 與網頁的自動連點器、巨集、快捷鍵與按鍵對應。先在瀏覽器試跑，隨時用 Halt 鍵一鍵停止。個人使用免費。",
     },
-    eyebrow: "新功能——滑鼠手勢：按住右鍵畫 ↓→，流程就會執行",
+    eyebrow: "1.3 新功能 · Windows 滑鼠手勢",
+    newTag: "新",
+    news: "1.3.1：手勢靈敏度、更清楚的匯入錯誤提示，以及許多細節改進",
     h1a: "重複的事，全部自動化。",
     h1b: "而且安全。",
     slogan: "所想即所得、所建即所行的新世界。",
@@ -150,6 +152,7 @@ export const zhTW: Content = {
         badge: "1.3 新功能",
         demo: { app: "chrome.exe — 3 個分頁", label: "關閉分頁", click: "不移動直接按右鍵 → 一般選單" },
       },
+      steps: { h3: "三步用上手勢", items: ["在流程編輯器中畫出形狀，也可以用箭頭組合。", "綁定到任何流程，全域生效或只在某個應用程式中生效。", "按住右鍵畫出來，流程就會執行。不移動的右鍵仍是一般右鍵。"] },
     },
     stats: [
       { v: "34", l: "種步驟，從點擊到 OCR" },
@@ -228,7 +231,7 @@ export const zhTW: Content = {
     platforms: {
       kicker: "不論在哪裡工作",
       h2: "每個螢幕，同一個流程庫。",
-      windows: "真實輸入、全域快捷鍵、Keyforge 與視窗配置。",
+      windows: "真實輸入、全域快捷鍵、滑鼠手勢、Keyforge 與視窗配置。",
       android: "輕觸、滑動、例行工作，還有浮動停止按鈕。",
       web: "Practice Canvas、Atlas 與完整編輯器——也能安裝成 App。",
     },
@@ -328,7 +331,7 @@ export const zhTW: Content = {
       h2: "系統需求",
       items: ["Windows 10 或 11，64 位元", "Microsoft Edge WebView2 執行階段（Windows 11 已內建）", "不需帳號，也不需網路連線"],
     },
-    install: { h2: "安裝方式", steps: ["下載並執行 AutoFlow-Setup-x64.exe。安裝程式由 PROJECTTEAMFORYOU 簽署。", "若 Windows 顯示 SmartScreen 提示，請選擇「其他資訊」›「仍要執行」。新發行者的程式在安裝人數足夠之前都會出現此提示。", "AutoFlow 會在系統匣啟動。按 Ctrl+Alt+S 或按兩下系統匣圖示即可開啟。"], smartscreen: "Windows SmartScreen 判斷安裝程式的依據不只是簽章，還包括已經有多少人執行過。你在此下載的是已簽署的官方版本，可在檔案的「內容」›「數位簽章」中查看發行者。" },
+    install: { h2: "安裝方式", steps: ["下載並執行 AutoFlow-Setup-x64.exe。安裝程式由 PROJECTTEAMFORYOU 簽署。", "若 Windows 顯示 SmartScreen 提示，請選擇「其他資訊」›「仍要執行」。新發行者的程式在安裝人數足夠之前都會出現此提示。", "安裝完成後 AutoFlow 會開啟。關閉視窗後它仍在系統匣執行，按兩下系統匣圖示即可再次開啟。"], smartscreen: "Windows SmartScreen 判斷安裝程式的依據不只是簽章，還包括已經有多少人執行過。你在此下載的是已簽署的官方版本，可在檔案的「內容」›「數位簽章」中查看發行者。" },
     note: "官方版本僅在 autoflowmacro.com（dl.autoflowmacro.com）發布，請勿從鏡像站下載 AutoFlow。",
   },
   android: {
@@ -454,7 +457,7 @@ export const zhTW: Content = {
       price: "NT$0",
       period: "永久",
       desc: "所有平台、所有功能，僅限個人非商業用途。",
-      items: ["簡單與進階模式，34 種步驟全部可用", "錄製、快捷鍵與觸發條件", "Keyforge 對應、圖層與文字展開", "Practice Canvas 與 Ledger", "Atlas 範本與分享連結", "使用自有金鑰或本機模型的 Copilot", "Guardrails、安全評分與 Halt", "加密同步（個人免費）"],
+      items: ["簡單與進階模式，34 種步驟全部可用", "錄製、快捷鍵、觸發條件與滑鼠手勢（Windows）", "Keyforge 對應、圖層與文字展開", "Practice Canvas 與 Ledger", "Atlas 範本與分享連結", "使用自有金鑰或本機模型的 Copilot", "Guardrails、安全評分與 Halt", "加密同步（個人免費）"],
     },
     sync: {
       name: "Business",
@@ -497,7 +500,9 @@ export const zhTW: Content = {
       { q: "有 Mac 或 iPhone 版嗎？", a: "目前還沒有。網頁版可在 macOS 與 iOS 的新版瀏覽器中執行，包括 Atlas 與 Practice Canvas，但要控制真實輸入，需要 Windows 或 Android App。" },
       { q: "支援哪些語言？", a: "AutoFlow、本網站與法律文件提供 12 種語言：英文、韓文、日文、簡體中文、繁體中文、西班牙文、法文、德文、巴西葡萄牙文、俄文、越南文與印尼文。" },
       { q: "Windows 顯示 SmartScreen 警告，安裝程式安全嗎？", a: "若是從 autoflowmacro.com 下載，就是安全的。不論有無簽章，SmartScreen 都會對執行人數還很少的安裝程式發出警告。請選擇「其他資訊」›「仍要執行」。檔案「內容」›「數位簽章」中顯示的發行者是 PROJECTTEAMFORYOU。" },
-      { q: "如何更新 AutoFlow？", a: "Windows 與網頁應用程式會在新版本就緒時通知你；也可以隨時從下載頁面取得最新安裝程式覆蓋安裝，流程會保留。Android 上，將新 APK 覆蓋安裝到舊版本（簽章相同），或在上架 Google Play 後透過 Play 更新。更新資訊頁面列出每個版本。" },
+      { q: "如何更新 AutoFlow？", a: "Windows 與網頁應用程式會在新版本就緒時通知你；也可以隨時從下載頁面取得最新安裝程式覆蓋安裝，流程會保留。在 Android 上，可透過 Google Play 更新，或直接覆蓋安裝新版 APK（簽章相同）。更新資訊頁面列出每個版本。" },
+      { q: "開啟滑鼠手勢後右鍵還能用嗎？", a: "可以。不移動直接按下就是一般右鍵，選單照常開啟。只有當筆畫與你設定的手勢一致時才會代為處理點擊，不一致時會把點擊原樣還給應用程式。" },
+      { q: "在遊戲、遠端桌面或系統管理員權限的應用程式裡能用手勢嗎？", a: "遊戲、影片、簡報等全螢幕應用程式預設略過，遠端桌面與虛擬機器在排除清單中，它們自己的輸入不受影響。Windows 不允許一般應用程式向以系統管理員身分執行的應用程式傳送手勢，AutoFlow 會說明這點而不是要求提權。包含靈敏度在內的一切都可在 設定 › 滑鼠手勢 中修改。" },
       { q: "如何解除安裝 AutoFlow 或關閉無障礙服務？", a: "Windows：設定 › 應用程式 › AutoFlow › 解除安裝；除非你刪除應用程式資料夾，否則流程會保留。Android：在 設定 › 無障礙 › AutoFlow automations 中關閉即可暫停，也可以像其他應用程式一樣解除安裝。流程只存在於你的裝置上，伺服器不會留下任何內容。" },
     ],
   },
@@ -512,7 +517,7 @@ export const zhTW: Content = {
     lead: "你要找的頁面不存在，或已經移動了。",
     back: "回到首頁",
   },
-  legalUi: { contents: "目錄", effective: "生效日期：2026 年 10 月 20 日", updated: "最後更新：2026 年 11 月 29 日", other: "延伸閱讀" },
+  legalUi: { contents: "目錄", effective: "生效日期：2026 年 10 月 20 日", updated: "最後更新：2026 年 12 月 10 日", other: "延伸閱讀" },
   templates: {
     "auto-clicker": { n: "經典連點器", d: "以每秒 4 次的速度左鍵點擊螢幕中央，共 100 次。按 Ctrl+Alt+Esc 停止。" },
     "multi-point": { n: "三點循環點擊", d: "依序點擊三個位置，然後循環，直到你停止。" },

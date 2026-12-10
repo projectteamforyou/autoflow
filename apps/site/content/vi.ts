@@ -121,10 +121,12 @@ export const vi: Content = {
   },
   home: {
     seo: {
-      title: "AutoFlow — Auto click, macro và đổi phím miễn phí",
+      title: "AutoFlow — Macro, auto click và cử chỉ chuột miễn phí",
       description: "Auto clicker, macro, phím tắt và đổi phím cho Windows, Android, web. Thử luồng trước trên trình duyệt. Miễn phí cá nhân, có phím Halt.",
     },
-    eyebrow: "Mới — Cử chỉ chuột: giữ nút phải, vẽ ↓→ là một luồng chạy",
+    eyebrow: "Mới trong 1.3 · Cử chỉ chuột trên Windows",
+    newTag: "MỚI",
+    news: "1.3.1: độ nhạy cử chỉ, lỗi nhập rõ ràng hơn và nhiều cải tiến nhỏ",
     h1a: "Tự động hóa mọi việc bạn lặp lại.",
     h1b: "Một cách an toàn.",
     slogan: "Một thế giới mới: tưởng tượng gì, tạo nấy — và chạy ngay.",
@@ -150,6 +152,7 @@ export const vi: Content = {
         badge: "Mới trong 1.3",
         demo: { app: "chrome.exe — 3 tab", label: "Đóng tab", click: "Nhấp phải không di chuyển → menu như thường" },
       },
+      steps: { h3: "Cử chỉ trong ba bước", items: ["Vẽ hình trong trình chỉnh sửa luồng, hoặc ghép bằng các mũi tên.", "Gán cho bất kỳ luồng nào, ở mọi nơi hoặc chỉ trong một ứng dụng.", "Giữ nút phải và vẽ: luồng sẽ chạy. Nhấp phải mà không di chuyển vẫn là nhấp phải bình thường."] },
     },
     stats: [
       { v: "34", l: "loại bước, từ nhấp chuột đến OCR" },
@@ -228,7 +231,7 @@ export const vi: Content = {
     platforms: {
       kicker: "Làm việc ở đâu cũng được",
       h2: "Một thư viện trên mọi màn hình.",
-      windows: "Nhập liệu thật, phím tắt toàn cục, Keyforge và sắp xếp cửa sổ.",
+      windows: "Nhập liệu thật, phím tắt toàn cục, cử chỉ chuột, Keyforge và bố cục cửa sổ.",
       android: "Chạm, vuốt và thói quen với nút dừng nổi.",
       web: "Practice Canvas, Atlas và trình chỉnh sửa đầy đủ — cài được như ứng dụng.",
     },
@@ -328,7 +331,7 @@ export const vi: Content = {
       h2: "Yêu cầu hệ thống",
       items: ["Windows 10 hoặc 11, 64-bit", "Microsoft Edge WebView2 Runtime (có sẵn trên Windows 11)", "Không cần tài khoản, không cần Internet"],
     },
-    install: { h2: "Cách cài đặt", steps: ["Tải AutoFlow-Setup-x64.exe và chạy. Trình cài đặt được ký bởi PROJECTTEAMFORYOU.", "Nếu Windows hiện thông báo SmartScreen, chọn “Thông tin thêm” › “Vẫn chạy” — thông báo này xuất hiện với mọi nhà phát hành mới cho đến khi đủ nhiều người đã cài.", "AutoFlow khởi động ở khay hệ thống. Nhấn Ctrl+Alt+S hoặc nhấp đúp biểu tượng khay để mở."], smartscreen: "SmartScreen của Windows đánh giá trình cài đặt theo số người đã chạy nó, không chỉ theo chữ ký. Bản bạn tải ở đây là bản chính thức đã ký; bạn có thể kiểm tra nhà phát hành trong Thuộc tính › Chữ ký số của tệp." },
+    install: { h2: "Cách cài đặt", steps: ["Tải AutoFlow-Setup-x64.exe và chạy. Trình cài đặt được ký bởi PROJECTTEAMFORYOU.", "Nếu Windows hiện thông báo SmartScreen, chọn “Thông tin thêm” › “Vẫn chạy” — thông báo này xuất hiện với mọi nhà phát hành mới cho đến khi đủ nhiều người đã cài.", "Khi cài đặt xong, AutoFlow sẽ mở. Đóng cửa sổ thì ứng dụng vẫn chạy ở khay hệ thống — nhấp đúp biểu tượng để mở lại."], smartscreen: "SmartScreen của Windows đánh giá trình cài đặt theo số người đã chạy nó, không chỉ theo chữ ký. Bản bạn tải ở đây là bản chính thức đã ký; bạn có thể kiểm tra nhà phát hành trong Thuộc tính › Chữ ký số của tệp." },
     note: "Bản chính thức chỉ được phát hành trên autoflowmacro.com (dl.autoflowmacro.com). Đừng tải AutoFlow từ trang nhân bản.",
   },
   android: {
@@ -454,7 +457,7 @@ export const vi: Content = {
       price: "0 ₫",
       period: "mãi mãi",
       desc: "Mọi tính năng trên mọi nền tảng cho cá nhân phi thương mại.",
-      items: ["Chế độ Dễ và Pro với đủ 34 loại bước", "Ghi thao tác, phím tắt và kích hoạt", "Đổi phím, lớp và đoạn văn bản Keyforge", "Practice Canvas và Ledger", "Mẫu Atlas và liên kết chia sẻ", "Copilot dùng khóa riêng hoặc mô hình cục bộ", "Guardrails, điểm an toàn và Halt", "Đồng bộ mã hóa, miễn phí cá nhân"],
+      items: ["Chế độ Dễ và Pro với đủ 34 loại bước", "Ghi thao tác, phím tắt, kích hoạt và cử chỉ chuột (Windows)", "Đổi phím, lớp và đoạn văn bản Keyforge", "Practice Canvas và Ledger", "Mẫu Atlas và liên kết chia sẻ", "Copilot dùng khóa riêng hoặc mô hình cục bộ", "Guardrails, điểm an toàn và Halt", "Đồng bộ mã hóa, miễn phí cá nhân"],
     },
     sync: {
       name: "Business",
@@ -497,7 +500,9 @@ export const vi: Content = {
       { q: "Có bản cho Mac hoặc iPhone không?", a: "Chưa có. Ứng dụng web chạy trên mọi trình duyệt hiện đại trên macOS và iOS — kể cả Atlas và Practice Canvas — nhưng để điều khiển thao tác thật thì cần ứng dụng Windows hoặc Android." },
       { q: "Hỗ trợ những ngôn ngữ nào?", a: "AutoFlow, trang web này và các văn bản pháp lý có 12 ngôn ngữ: tiếng Anh, Hàn, Nhật, Trung giản thể và phồn thể, Tây Ban Nha, Pháp, Đức, Bồ Đào Nha (Brazil), Nga, Việt và Indonesia." },
       { q: "Windows hiện cảnh báo SmartScreen — trình cài đặt có an toàn không?", a: "Có, nếu bạn tải từ autoflowmacro.com. SmartScreen cảnh báo mọi trình cài đặt còn ít người chạy, bất kể chữ ký. Chọn “Thông tin thêm” › “Vẫn chạy”; nhà phát hành hiển thị trong Thuộc tính › Chữ ký số của tệp là PROJECTTEAMFORYOU." },
-      { q: "Làm sao cập nhật AutoFlow?", a: "Windows và ứng dụng web sẽ báo khi có phiên bản mới; bạn cũng có thể tải trình cài đặt mới nhất từ trang Tải xuống bất cứ lúc nào — nó cài đè lên bản cũ và giữ nguyên các luồng. Trên Android, cài APK mới đè lên bản cũ (cùng chữ ký) hoặc cập nhật qua Google Play khi ứng dụng đã lên kệ. Trang Có gì mới liệt kê mọi bản phát hành." },
+      { q: "Làm sao cập nhật AutoFlow?", a: "Windows và ứng dụng web sẽ báo khi có phiên bản mới; bạn cũng có thể tải trình cài đặt mới nhất từ trang Tải xuống bất cứ lúc nào — nó cài đè lên bản cũ và giữ nguyên các luồng. Trên Android, cập nhật qua Google Play hoặc cài APK mới đè lên bản cũ (cùng chữ ký). Trang Có gì mới liệt kê mọi bản phát hành." },
+      { q: "Bật cử chỉ chuột có làm hỏng chuột phải không?", a: "Không. Nhấn mà không di chuyển là một lần nhấp chuột phải bình thường và menu vẫn mở như cũ. Chỉ khi nét vẽ khớp với cử chỉ bạn đã cài thì cú nhấp mới được giữ lại; nếu không khớp, nó được trả lại." },
+      { q: "Cử chỉ có hoạt động trong game, máy tính từ xa hoặc ứng dụng quyền quản trị không?", a: "Ứng dụng toàn màn hình (game, video, trình chiếu) được bỏ qua theo mặc định, còn máy tính từ xa và máy ảo nằm trong danh sách loại trừ để thao tác của chúng đi qua nguyên vẹn. Windows không cho ứng dụng thường gửi cử chỉ tới ứng dụng chạy với quyền quản trị; AutoFlow sẽ báo cho bạn thay vì đòi nâng quyền. Mọi thứ, kể cả độ nhạy, đều chỉnh được trong Cài đặt › Cử chỉ chuột." },
       { q: "Làm sao gỡ AutoFlow hoặc tắt dịch vụ hỗ trợ tiếp cận?", a: "Windows: Cài đặt › Ứng dụng › AutoFlow › Gỡ cài đặt; các luồng vẫn ở thư mục dữ liệu ứng dụng trừ khi bạn xóa. Android: Cài đặt › Hỗ trợ tiếp cận › AutoFlow automations › tắt để tạm dừng, hoặc gỡ ứng dụng như bình thường. Không có gì lưu trên máy chủ vì luồng nằm trên thiết bị của bạn." },
     ],
   },
@@ -512,7 +517,7 @@ export const vi: Content = {
     lead: "Trang bạn tìm không tồn tại hoặc đã được chuyển đi.",
     back: "Về trang chủ",
   },
-  legalUi: { contents: "Mục lục", effective: "Ngày hiệu lực: 20 tháng 10 năm 2026", updated: "Cập nhật lần cuối: 29 tháng 11 năm 2026", other: "Xem thêm" },
+  legalUi: { contents: "Mục lục", effective: "Ngày hiệu lực: 20 tháng 10 năm 2026", updated: "Cập nhật lần cuối: 10 tháng 12 năm 2026", other: "Xem thêm" },
   templates: {
     "auto-clicker": { n: "Auto click cơ bản", d: "Nhấp chuột trái vào giữa màn hình 100 lần, bốn lần mỗi giây. Ctrl+Alt+Esc để dừng." },
     "multi-point": { n: "Chu kỳ nhấp ba điểm", d: "Nhấp lần lượt ba vị trí rồi lặp lại cho đến khi bạn dừng." },

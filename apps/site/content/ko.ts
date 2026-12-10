@@ -121,10 +121,12 @@ export const ko: Content = {
   },
   home: {
     seo: {
-      title: "AutoFlow — 무료 오토 클릭커·매크로·키 매핑",
+      title: "AutoFlow — 무료 매크로·오토 클릭커·마우스 제스처",
       description: "Windows·Android·웹에서 쓰는 오토 클릭커, 매크로, 단축키, 키 매핑. 브라우저에서 먼저 시험해 보세요. 개인 사용은 무료이며 Halt 키로 언제든 멈춥니다.",
     },
-    eyebrow: "새 기능 — 마우스 제스처: 오른쪽 버튼을 누른 채 ↓→ 그리면 플로우가 실행됩니다",
+    eyebrow: "1.3 새 기능 · Windows 마우스 제스처",
+    newTag: "NEW",
+    news: "1.3.1: 제스처 민감도, 더 친절한 가져오기 오류, 그리고 여러 작은 개선",
     h1a: "반복하는 일은 모두 자동으로.",
     h1b: "안전하게.",
     slogan: "상상한 그대로 만들고, 만든 그대로 실행되는 새로운 세계",
@@ -150,6 +152,7 @@ export const ko: Content = {
         badge: "1.3 새 기능",
         demo: { app: "chrome.exe — 탭 3개", label: "탭 닫기", click: "움직이지 않고 우클릭 → 평소 메뉴" },
       },
+      steps: { h3: "제스처는 세 단계면 끝", items: ["플로우 편집기에서 모양을 그려 등록합니다. 화살표로 조합해도 됩니다.", "어떤 플로우든 연결합니다. 모든 곳에서, 또는 특정 앱에서만.", "오른쪽 버튼을 누른 채 그리면 플로우가 실행됩니다. 움직이지 않은 우클릭은 그대로 우클릭입니다."] },
     },
     stats: [
       { v: "34", l: "가지 단계 — 클릭부터 OCR까지" },
@@ -228,7 +231,7 @@ export const ko: Content = {
     platforms: {
       kicker: "어디서 일하든",
       h2: "모든 화면에 하나의 라이브러리.",
-      windows: "실제 입력, 전역 단축키, Keyforge, 창 배치.",
+      windows: "실제 입력, 전역 단축키, 마우스 제스처, Keyforge, 창 배치.",
       android: "탭, 스와이프, 루틴, 그리고 떠 있는 정지 버튼.",
       web: "Practice Canvas, Atlas, 전체 편집기 — 앱처럼 설치도 가능.",
     },
@@ -328,7 +331,7 @@ export const ko: Content = {
       h2: "시스템 요구 사항",
       items: ["Windows 10 또는 11, 64비트", "Microsoft Edge WebView2 런타임(Windows 11에 기본 포함)", "계정도 인터넷 연결도 필요 없음"],
     },
-    install: { h2: "설치 방법", steps: ["AutoFlow-Setup-x64.exe를 내려받아 실행합니다. 설치 파일은 PROJECTTEAMFORYOU 이름으로 서명되어 있습니다.", "Windows SmartScreen 안내가 뜨면 “추가 정보” › “실행”을 누르세요. 새 게시자의 프로그램은 설치한 사람이 충분히 많아질 때까지 이 안내가 나타납니다.", "AutoFlow는 트레이에서 시작합니다. Ctrl+Alt+S를 누르거나 트레이 아이콘을 두 번 눌러 여세요."], smartscreen: "Windows SmartScreen은 서명만이 아니라 ‘얼마나 많은 사람이 이미 실행했는지’로 설치 파일을 판단합니다. 여기서 받는 파일은 서명된 공식 빌드이며, 파일의 속성 › 디지털 서명에서 게시자를 확인할 수 있습니다." },
+    install: { h2: "설치 방법", steps: ["AutoFlow-Setup-x64.exe를 내려받아 실행합니다. 설치 파일은 PROJECTTEAMFORYOU 이름으로 서명되어 있습니다.", "Windows SmartScreen 안내가 뜨면 “추가 정보” › “실행”을 누르세요. 새 게시자의 프로그램은 설치한 사람이 충분히 많아질 때까지 이 안내가 나타납니다.", "설치가 끝나면 AutoFlow가 열립니다. 창을 닫아도 트레이에서 계속 실행되며, 트레이 아이콘을 두 번 누르면 다시 열립니다."], smartscreen: "Windows SmartScreen은 서명만이 아니라 ‘얼마나 많은 사람이 이미 실행했는지’로 설치 파일을 판단합니다. 여기서 받는 파일은 서명된 공식 빌드이며, 파일의 속성 › 디지털 서명에서 게시자를 확인할 수 있습니다." },
     note: "공식 빌드는 autoflowmacro.com(dl.autoflowmacro.com)에서만 배포합니다. 미러 사이트에서 받지 마세요.",
   },
   android: {
@@ -454,7 +457,7 @@ export const ko: Content = {
       price: "₩0",
       period: "평생",
       desc: "개인의 비영리 사용이라면 모든 플랫폼의 모든 기능을 무료로.",
-      items: ["34가지 단계를 모두 쓰는 쉬운·프로 모드", "녹화, 단축키, 트리거", "Keyforge 재매핑, 레이어, 문자열 확장", "Practice Canvas와 Ledger", "Atlas 템플릿과 공유 링크", "내 키나 로컬 모델로 쓰는 Copilot", "Guardrails, 안전 점수, Halt", "암호화 동기화(개인 사용 무료)"],
+      items: ["34가지 단계를 모두 쓰는 쉬운·프로 모드", "녹화, 단축키, 트리거, 마우스 제스처(Windows)", "Keyforge 재매핑, 레이어, 문자열 확장", "Practice Canvas와 Ledger", "Atlas 템플릿과 공유 링크", "내 키나 로컬 모델로 쓰는 Copilot", "Guardrails, 안전 점수, Halt", "암호화 동기화(개인 사용 무료)"],
     },
     sync: {
       name: "Business",
@@ -497,7 +500,9 @@ export const ko: Content = {
       { q: "Mac이나 iPhone 버전도 있나요?", a: "아직은 없습니다. 웹 앱은 macOS와 iOS의 최신 브라우저에서 Atlas와 Practice Canvas까지 모두 실행되지만, 실제 입력을 제어하려면 Windows 또는 Android 앱이 필요합니다." },
       { q: "어떤 언어를 지원하나요?", a: "AutoFlow 앱, 이 사이트, 법적 문서는 12개 언어로 제공됩니다: 영어, 한국어, 일본어, 중국어 간체·번체, 스페인어, 프랑스어, 독일어, 브라질 포르투갈어, 러시아어, 베트남어, 인도네시아어." },
       { q: "Windows에서 SmartScreen 경고가 뜨는데 설치 파일이 안전한가요?", a: "autoflowmacro.com에서 받았다면 안전합니다. SmartScreen은 서명과 상관없이 아직 실행한 사람이 적은 설치 파일에 경고를 띄웁니다. “추가 정보” › “실행”을 누르세요. 파일의 속성 › 디지털 서명에 표시되는 게시자는 PROJECTTEAMFORYOU입니다." },
-      { q: "AutoFlow는 어떻게 업데이트하나요?", a: "Windows와 웹 앱은 새 버전이 준비되면 알려 줍니다. 다운로드 페이지에서 언제든 최신 설치 파일을 받아 덮어 설치해도 되고, 플로우는 그대로 유지됩니다. Android는 새 APK를 기존 앱 위에 설치하거나(같은 서명), Google Play에 등록된 뒤에는 Play에서 업데이트하세요. 새 소식 페이지에 모든 릴리스가 정리되어 있습니다." },
+      { q: "AutoFlow는 어떻게 업데이트하나요?", a: "Windows와 웹 앱은 새 버전이 준비되면 알려 줍니다. 다운로드 페이지에서 언제든 최신 설치 파일을 받아 덮어 설치해도 되고, 플로우는 그대로 유지됩니다. Android는 Google Play에서 업데이트하거나, 새 APK를 기존 앱 위에 설치하세요(같은 서명). 새 소식 페이지에 모든 릴리스가 정리되어 있습니다." },
+      { q: "마우스 제스처를 켜면 우클릭이 안 되나요?", a: "아니요. 움직이지 않고 누르면 평소처럼 우클릭 메뉴가 열립니다. 설정한 제스처와 일치하는 획일 때만 클릭을 대신 처리하고, 일치하지 않으면 클릭을 그대로 돌려줍니다." },
+      { q: "게임, 원격 데스크톱, 관리자 권한 앱에서도 제스처가 되나요?", a: "게임·동영상·프레젠테이션 같은 전체 화면 앱은 기본으로 건너뛰고, 원격 데스크톱과 가상 머신은 제외 목록에 있어 그쪽 입력이 그대로 전달됩니다. 관리자 권한으로 실행 중인 앱에는 Windows가 일반 앱의 제스처를 허용하지 않으므로, AutoFlow는 권한 상승을 요구하는 대신 그 사실을 알려 줍니다. 민감도를 포함한 모든 설정은 설정 › 마우스 제스처에서 바꿀 수 있습니다." },
       { q: "AutoFlow를 삭제하거나 접근성 서비스를 끄려면?", a: "Windows: 설정 › 앱 › AutoFlow › 제거. 플로우는 직접 지우지 않는 한 앱 데이터 폴더에 남습니다. Android: 설정 › 접근성 › AutoFlow automations를 끄면 멈추고, 다른 앱처럼 삭제해도 됩니다. 플로우는 기기 안에만 있어서 서버에 남는 것이 없습니다." },
     ],
   },
@@ -512,7 +517,7 @@ export const ko: Content = {
     lead: "찾으시는 페이지가 없거나 옮겨졌습니다.",
     back: "홈으로 돌아가기",
   },
-  legalUi: { contents: "목차", effective: "시행일: 2026년 10월 20일", updated: "최종 수정: 2026년 11월 29일", other: "함께 읽기" },
+  legalUi: { contents: "목차", effective: "시행일: 2026년 10월 20일", updated: "최종 수정: 2026년 12월 10일", other: "함께 읽기" },
   templates: {
     "auto-clicker": { n: "기본 오토 클릭커", d: "화면 중앙을 1초에 4번씩, 총 100번 왼쪽 클릭합니다. Ctrl+Alt+Esc로 멈춥니다." },
     "multi-point": { n: "세 지점 순환 클릭", d: "세 위치를 순서대로 클릭하고, 멈출 때까지 반복합니다." },

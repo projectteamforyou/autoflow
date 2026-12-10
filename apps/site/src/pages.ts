@@ -29,6 +29,9 @@ function img(name: string, eager = false, sizes = "(max-width: 880px) 100vw, 560
   return `<img src="/img/${name}.webp" width="${w}" height="${h}" alt="" sizes="${sizes}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
 }
 
+/** Direct downloads stay in the same tab (a new tab would be left blank once the file starts). */
+const dlLink = (href: string, inner: string, cls: string, os: string) => `<a class="${cls}" href="${href}" data-os="${os}">${inner}</a>`;
+
 const ext = (t: Content, href: string, inner: string, cls: string) =>
   `<a class="${cls}" href="${href}" rel="noopener noreferrer" target="_blank">${inner}<span class="sr-only"> ${esc(t.a11y.newTab)}</span></a>`;
 
@@ -46,8 +49,8 @@ export function editionLine(ctx: Ctx) {
 export function ctaRow(ctx: Ctx, withWeb = true) {
   const { t } = ctx;
   return html`<div class="cta-row">
-${ext(t, LINKS.windows, `${brand("windows", 18)}<span>${esc(t.cta.windows)}</span>`, "btn btn-primary")}
-${ext(t, LINKS.android, `${brand("android", 18)}<span>${esc(t.cta.android)}</span>`, "btn btn-secondary")}
+${dlLink(LINKS.windows, `${brand("windows", 18)}<span>${esc(t.cta.windows)}</span>`, "btn btn-primary", "windows")}
+${dlLink(LINKS.android, `${brand("android", 18)}<span>${esc(t.cta.android)}</span>`, "btn btn-secondary", "android")}
 </div>
 ${editionLine(ctx)}
 ${withWeb ? `<div class="hero-sub"><a class="text-link" href="${LINKS.app}">${esc(t.cta.webLong)}${icon("arrow", 16)}</a><span>${esc(t.cta.note)}</span></div>` : ""}
@@ -219,7 +222,7 @@ function home(ctx: Ctx): PageOut {
 <section class="hero">
 <div class="hero-art">${img("hero-universe", true, "100vw")}</div>
 <div class="wrap">
-<a class="eyebrow" href="${pagePath(lang, "changelog")}#${releaseId(latest.version)}"><b>NEW</b><span>${esc(h.eyebrow)}</span>${icon("arrow", 14)}</a>
+<a class="eyebrow" href="${pagePath(lang, "changelog")}#${releaseId(latest.version)}"><b>${esc(h.newTag)}</b><span>${esc(h.eyebrow)}</span>${icon("arrow", 14)}</a>
 <h1 class="display"><span class="line">${esc(h.h1a)}</span> <span class="line grad">${esc(h.h1b)}</span></h1>
 <p class="hero-slogan">${esc(h.slogan)}</p>
 <p class="lead">${brk(h.lead)}</p>
@@ -234,8 +237,9 @@ ${ctaRow(ctx)}
 ${pillar(h.pillars.flows, "flow", `<div class="frame ui pillar-visual">${easyMini(t)}</div>`, pagePath(lang, "features"))}
 ${pillar(h.pillars.gestures, "cursor", gestureMini(h.pillars.gestures.demo), pagePath(lang, "windows"), true)}
 </div>
+<div class="gesture-steps"><h3 class="h3">${esc(h.pillars.steps.h3)}</h3><ol>${h.pillars.steps.items.map((s, i) => `<li><b aria-hidden="true">${i + 1}</b><span>${esc(s)}</span></li>`)}</ol></div>
 </div></section>
-<section class="wrap" aria-label="${esc(t.nav.changelog)}"><a class="news" href="${pagePath(lang, "changelog")}#${releaseId(latest.version)}"><span class="news-tag">${icon("bell", 16)}${esc(t.nav.changelog)}</span><b class="news-ver">v${esc(latest.version)}</b><time datetime="${latest.date}">${esc(latest.date)}</time><span class="news-text">${esc(h.eyebrow)}</span>${icon("arrow", 16)}</a></section>
+<section class="wrap" aria-label="${esc(t.nav.changelog)}"><a class="news" href="${pagePath(lang, "changelog")}#${releaseId(latest.version)}"><span class="news-tag">${icon("bell", 16)}${esc(t.nav.changelog)}</span><b class="news-ver">v${esc(latest.version)}</b><time datetime="${latest.date}">${esc(latest.date)}</time><span class="news-text">${esc(h.news)}</span>${icon("arrow", 16)}</a></section>
 <section class="wrap" aria-label="AutoFlow"><div class="stats">${h.stats.map((s) => `<div class="stat"><b>${esc(s.v)}</b><span>${esc(s.l)}</span></div>`)}</div></section>
 <section class="section"><div class="wrap rows">
 ${h.rows.map(
@@ -285,7 +289,7 @@ ${shareSection(ctx, f.seo.title)}`;
 function windows(ctx: Ctx): PageOut {
   const { t } = ctx;
   const w = t.windows;
-  const main = html`${pageHero(ctx, "windows", w.h1, w.lead, `<div class="cta-row">${ext(t, LINKS.windows, `${brand("windows", 18)}<span>${esc(t.cta.windows)}</span>`, "btn btn-primary")}<a class="btn btn-secondary" href="${LINKS.app}">${icon("browser", 18)}<span>${esc(t.cta.web)}</span></a></div>`)}
+  const main = html`${pageHero(ctx, "windows", w.h1, w.lead, `<div class="cta-row">${dlLink(LINKS.windows, `${brand("windows", 18)}<span>${esc(t.cta.windows)}</span>`, "btn btn-primary", "windows")}<a class="btn btn-secondary" href="${LINKS.app}">${icon("browser", 18)}<span>${esc(t.cta.web)}</span></a></div>`)}
 <section class="section-tight"><div class="wrap">
 <div class="hero-visual">${editorMock(t)}</div>
 ${cards(w.items)}
@@ -301,7 +305,7 @@ ${shareSection(ctx, w.seo.title)}`;
 function android(ctx: Ctx): PageOut {
   const { t } = ctx;
   const a = t.android;
-  const main = html`${pageHero(ctx, "android", a.h1, a.lead, `<div class="cta-row cta-row-android">${playBadge(ctx, "play-badge play-badge-lg")}${ext(t, LINKS.android, `${brand("android", 18)}<span>${esc(t.cta.android)}</span>`, "btn btn-secondary")}<a class="btn btn-secondary" href="${LINKS.app}">${icon("browser", 18)}<span>${esc(t.cta.web)}</span></a></div>`)}
+  const main = html`${pageHero(ctx, "android", a.h1, a.lead, `<div class="cta-row cta-row-android">${playBadge(ctx, "play-badge play-badge-lg")}${dlLink(LINKS.android, `${brand("android", 18)}<span>${esc(t.cta.android)}</span>`, "btn btn-secondary", "android")}<a class="btn btn-secondary" href="${LINKS.app}">${icon("browser", 18)}<span>${esc(t.cta.web)}</span></a></div>`)}
 <section class="section-tight"><div class="wrap">
 <div class="split"><div>${cards(a.items)}</div><div class="frame square">${img("android-automation")}</div></div>
 <div class="card mt-l"><h2 class="h2">${esc(a.req.h2)}</h2>${steps(a.req.items)}</div>
@@ -339,7 +343,7 @@ function atlas(ctx: Ctx): PageOut {
 </article>`;
   };
   const nav = `<nav class="cat-nav" aria-label="${esc(t.nav.atlas)}">${cats.map((c) => `<a href="#${c}">${esc(t.labels.categories[c])}<span>${TEMPLATES.filter((x) => x.category === c).length}</span></a>`).join("")}</nav>`;
-  const main = html`${pageHero(ctx, "atlas", a.h1, a.lead, `<p class="muted mt-l">${TEMPLATES.length} ${esc(a.count)} · ${esc(a.verified)} 2026-10-19</p>${nav}`)}
+  const main = html`${pageHero(ctx, "atlas", a.h1, a.lead, `<p class="muted mt-l">${TEMPLATES.length} ${esc(a.count)} · ${esc(a.verified)} ${CHANGELOG[0]!.date}</p>${nav}`)}
 <section class="section-tight"><div class="wrap groups">
 ${cats.map((c) => `<div class="cat" id="${c}"><h2 class="group-title">${esc(t.labels.categories[c])}</h2><div class="grid">${TEMPLATES.filter((x) => x.category === c).map(card).join("")}</div></div>`)}
 <div class="note">${icon("shield", 18)}<span>${md(a.community)}</span></div>
@@ -378,8 +382,8 @@ function download(ctx: Ctx): PageOut {
 </div></section>
 <section class="section-tight" id="downloads"><div class="wrap">
 <div class="grid-3">
-<article class="card feature card-glow"><span class="tile">${brand("windows", 18)}</span><h2 class="h2">${esc(d.windows.h2)}</h2><p>${esc(d.windows.p)}</p><p class="muted">${esc(d.windows.meta)}<span class="dl-ver" data-version hidden> · ${esc(d.latest)} <b></b></span></p><div class="cta-row">${ext(t, LINKS.windows, `${icon("download", 18)}<span>${esc(t.cta.windows)}</span>`, "btn btn-primary")}</div></article>
-<article class="card feature"><span class="tile">${brand("android", 18)}</span><h2 class="h2">${esc(d.android.h2)}</h2><p>${esc(d.android.p)}</p><p class="muted">${esc(d.android.meta)}</p><div class="cta-row cta-row-android">${playBadge(ctx)}${ext(t, LINKS.android, `${brand("android", 18)}<span>${esc(t.cta.android)}</span>`, "btn btn-secondary")}</div></article>
+<article class="card feature card-glow"><span class="tile">${brand("windows", 18)}</span><h2 class="h2">${esc(d.windows.h2)}</h2><p>${esc(d.windows.p)}</p><p class="muted">${esc(d.windows.meta)}<span class="dl-ver" data-version hidden> · ${esc(d.latest)} <b></b></span></p><div class="cta-row">${dlLink(LINKS.windows, `${icon("download", 18)}<span>${esc(t.cta.windows)}</span>`, "btn btn-primary", "windows")}</div></article>
+<article class="card feature"><span class="tile">${brand("android", 18)}</span><h2 class="h2">${esc(d.android.h2)}</h2><p>${esc(d.android.p)}</p><p class="muted">${esc(d.android.meta)}</p><div class="cta-row cta-row-android">${playBadge(ctx)}${dlLink(LINKS.android, `${brand("android", 18)}<span>${esc(t.cta.android)}</span>`, "btn btn-secondary", "android")}</div></article>
 <article class="card feature"><span class="tile">${icon("browser", 20)}</span><h2 class="h2">${esc(d.web.h2)}</h2><p>${esc(d.web.p)}</p><p class="muted">${esc(d.web.meta)}</p><div class="cta-row"><a class="btn btn-secondary" href="${LINKS.app}">${icon("arrow", 18)}<span>${esc(t.cta.web)}</span></a></div></article>
 </div>
 <div class="note mt-l">${icon("shield", 18)}<span>${md(d.verify)} <a href="${pagePath(ctx.lang, "changelog")}">${esc(d.releases)}</a></span></div>
@@ -445,7 +449,7 @@ function changelog(ctx: Ctx): PageOut {
   const entries = CHANGELOG.map(
     (e) => html`<article class="card release" id="${releaseId(e.version)}"><div class="release-head"><h2 class="h2">${esc(e.version)}</h2><time datetime="${e.date}">${esc(e.date)}</time><span class="release-plat">${e.platforms.map((p) => `<span class="chip">${esc(t.labels.platforms[p])}</span>`).join(" ")}</span></div>${list(e.items)}</article>`,
   );
-  const main = html`${pageHero(ctx, "changelog", c.h1, c.lead, `<div class="cta-row">${ext(t, LINKS.windows, `${brand("windows", 18)}<span>${esc(t.cta.windows)}</span>`, "btn btn-primary")}${ext(t, LINKS.android, `${brand("android", 18)}<span>${esc(t.cta.android)}</span>`, "btn btn-secondary")}</div>`)}
+  const main = html`${pageHero(ctx, "changelog", c.h1, c.lead, `<div class="cta-row">${dlLink(LINKS.windows, `${brand("windows", 18)}<span>${esc(t.cta.windows)}</span>`, "btn btn-primary", "windows")}${dlLink(LINKS.android, `${brand("android", 18)}<span>${esc(t.cta.android)}</span>`, "btn btn-secondary", "android")}</div>`)}
 <section class="section-tight"><div class="wrap releases">${entries.join("")}</div></section>
 ${shareSection(ctx, c.seo.title)}`;
   return { title: c.seo.title, description: c.seo.description, og: { kicker: t.nav.changelog, headline: c.h1, sub: c.lead }, main };

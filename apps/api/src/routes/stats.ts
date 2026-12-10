@@ -63,7 +63,8 @@ async function latestVersion(now: number): Promise<string | null> {
 }
 
 export async function downloadTarget(platform: stats.DownloadPlatform, now = Date.now()): Promise<string> {
-  const v = platform === "windows" ? await latestVersion(now) : null;
+  // Both fixed addresses are overwritten on release: the version query keeps browsers and caches from serving the old file.
+  const v = await latestVersion(now);
   return v ? `${DOWNLOAD_TARGETS[platform]}?v=${v}` : DOWNLOAD_TARGETS[platform];
 }
 

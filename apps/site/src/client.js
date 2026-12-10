@@ -67,6 +67,21 @@
     });
   });
 
+  /* Phones: Android visitors get Google Play first (no "unknown sources" step) and the Windows download second. */
+  if (/Android/i.test(navigator.userAgent)) {
+    d.querySelectorAll(".cta-row").forEach(function (row) {
+      var win = row.querySelector('[data-os="windows"]');
+      var and = row.querySelector('[data-os="android"]');
+      if (win && and) {
+        row.insertBefore(and, win);
+        and.className = and.className.replace("btn-secondary", "btn-primary");
+        win.className = win.className.replace("btn-primary", "btn-secondary");
+      }
+      var band = row.parentNode && row.parentNode.querySelector(".play-band");
+      if (band) row.parentNode.insertBefore(band, row);
+    });
+  }
+
   /* Download buttons: ask "personal or work?" first (personal is free; work needs a Business license). */
   var dl = d.getElementById("dl-choice");
   if (dl && typeof dl.showModal === "function") {
@@ -77,6 +92,7 @@
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       var a = e.target.closest && e.target.closest('a[href*="/v1/stats/download/"]');
       if (!a || dl.contains(a)) return;
+      if (store.get("af-dl-personal") === "1") return; // answered "personal" before: download right away
       e.preventDefault();
       dlFrom = a;
       dlPersonal.href = a.href;
@@ -86,6 +102,7 @@
     });
     // Choosing an option closes the layer; the link itself does the download / navigation.
     dl.querySelectorAll("a").forEach(function (o) { o.addEventListener("click", function () { setTimeout(function () { dl.close(); }, 0); }); });
+    dlPersonal.addEventListener("click", function () { store.set("af-dl-personal", "1"); });
     dl.querySelector("[data-dl-close]").addEventListener("click", function () { dl.close(); });
     dl.addEventListener("click", function (e) { // backdrop only: the dialog's own padding is part of the dialog
       if (e.target !== dl) return;

@@ -121,10 +121,12 @@ export const de: Content = {
   },
   home: {
     seo: {
-      title: "AutoFlow — Kostenloser Autoklicker, Makros & Tasten",
+      title: "AutoFlow — Kostenlose Makros, Autoklicker & Mausgesten",
       description: "Auto-Klicker, Makros, Hotkeys und Tastenbelegung für Windows, Android und Web. Flows erst im Browser testen. Privat kostenlos, mit Halt-Taste.",
     },
-    eyebrow: "Neu – Mausgesten: rechte Taste halten, ↓→ zeichnen und ein Flow startet",
+    eyebrow: "Neu in 1.3 · Mausgesten unter Windows",
+    newTag: "NEU",
+    news: "1.3.1: Gestenempfindlichkeit, verständlichere Importfehler und viele kleine Verbesserungen",
     h1a: "Automatisiere alles, was du wiederholst.",
     h1b: "Sicher.",
     slogan: "Eine neue Welt: Was du dir vorstellst, baust du – und es läuft.",
@@ -150,6 +152,7 @@ export const de: Content = {
         badge: "Neu in 1.3",
         demo: { app: "chrome.exe – 3 Tabs", label: "Tab schließen", click: "Rechtsklick ohne Bewegung → das gewohnte Menü" },
       },
+      steps: { h3: "Gesten in drei Schritten", items: ["Zeichne die Form im Flow-Editor – oder setze sie aus Pfeilen zusammen.", "Verknüpfe sie mit einem beliebigen Flow, überall oder nur in einer App.", "Rechte Taste halten und zeichnen: Der Flow startet. Ein Rechtsklick ohne Bewegung bleibt ein Rechtsklick."] },
     },
     stats: [
       { v: "34", l: "Schritttypen, vom Klick bis OCR" },
@@ -228,7 +231,7 @@ export const de: Content = {
     platforms: {
       kicker: "Wo immer du arbeitest",
       h2: "Eine Bibliothek auf jedem Bildschirm.",
-      windows: "Echte Eingaben, globale Hotkeys, Keyforge und Fensterlayouts.",
+      windows: "Echte Eingaben, globale Hotkeys, Mausgesten, Keyforge und Fensterlayouts.",
       android: "Tippen, Wischen und Routinen mit schwebendem Stopp-Button.",
       web: "Practice Canvas, Atlas und der volle Editor – als App installierbar.",
     },
@@ -328,7 +331,7 @@ export const de: Content = {
       h2: "Systemvoraussetzungen",
       items: ["Windows 10 oder 11, 64 Bit", "Microsoft Edge WebView2 Runtime (in Windows 11 enthalten)", "Kein Konto und keine Internetverbindung nötig"],
     },
-    install: { h2: "Installation", steps: ["Lade AutoFlow-Setup-x64.exe herunter und starte die Datei. Der Installer ist von PROJECTTEAMFORYOU signiert.", "Zeigt Windows einen SmartScreen-Hinweis, wähle „Weitere Informationen“ › „Trotzdem ausführen“ – er erscheint bei jedem neuen Herausgeber, bis genug Leute das Programm installiert haben.", "AutoFlow startet im Infobereich. Drücke Strg+Alt+S oder doppelklicke das Tray-Symbol, um es zu öffnen."], smartscreen: "Windows SmartScreen bewertet Installer danach, wie viele Leute sie bereits ausgeführt haben, nicht nur nach der Signatur. Was du hier lädst, ist der signierte offizielle Build; den Herausgeber siehst du unter Eigenschaften › Digitale Signaturen der Datei." },
+    install: { h2: "Installation", steps: ["Lade AutoFlow-Setup-x64.exe herunter und starte die Datei. Der Installer ist von PROJECTTEAMFORYOU signiert.", "Zeigt Windows einen SmartScreen-Hinweis, wähle „Weitere Informationen“ › „Trotzdem ausführen“ – er erscheint bei jedem neuen Herausgeber, bis genug Leute das Programm installiert haben.", "Nach der Installation öffnet sich AutoFlow. Wird das Fenster geschlossen, läuft es im Infobereich weiter – ein Doppelklick auf das Symbol öffnet es wieder."], smartscreen: "Windows SmartScreen bewertet Installer danach, wie viele Leute sie bereits ausgeführt haben, nicht nur nach der Signatur. Was du hier lädst, ist der signierte offizielle Build; den Herausgeber siehst du unter Eigenschaften › Digitale Signaturen der Datei." },
     note: "Offizielle Builds gibt es nur auf autoflowmacro.com (dl.autoflowmacro.com). Bitte lade AutoFlow nicht von Spiegelseiten.",
   },
   android: {
@@ -454,7 +457,7 @@ export const de: Content = {
       price: "0 €",
       period: "für immer",
       desc: "Alle Funktionen auf allen Plattformen für individuelle, nicht-kommerzielle Nutzung.",
-      items: ["Einfach- und Pro-Modus mit allen 34 Schritttypen", "Recorder, Hotkeys und Auslöser", "Keyforge-Belegung, Ebenen und Textbausteine", "Practice Canvas und Ledger", "Atlas-Vorlagen und Teilen per Link", "Copilot mit eigenem Schlüssel oder lokalem Modell", "Guardrails, Sicherheitsbewertung und Halt", "Verschlüsselter Sync, privat kostenlos"],
+      items: ["Einfach- und Pro-Modus mit allen 34 Schritttypen", "Recorder, Hotkeys, Auslöser und Mausgesten (Windows)", "Keyforge-Belegung, Ebenen und Textbausteine", "Practice Canvas und Ledger", "Atlas-Vorlagen und Teilen per Link", "Copilot mit eigenem Schlüssel oder lokalem Modell", "Guardrails, Sicherheitsbewertung und Halt", "Verschlüsselter Sync, privat kostenlos"],
     },
     sync: {
       name: "Business",
@@ -497,7 +500,9 @@ export const de: Content = {
       { q: "Gibt es eine Mac- oder iPhone-Version?", a: "Noch nicht. Die Web-App läuft in jedem aktuellen Browser auf macOS und iOS – inklusive Atlas und Practice Canvas –, aber echte Eingaben steuern nur die Windows- und Android-App." },
       { q: "Welche Sprachen werden unterstützt?", a: "AutoFlow, diese Website und unsere Rechtstexte gibt es in 12 Sprachen: Englisch, Koreanisch, Japanisch, vereinfachtes und traditionelles Chinesisch, Spanisch, Französisch, Deutsch, brasilianisches Portugiesisch, Russisch, Vietnamesisch und Indonesisch." },
       { q: "Windows zeigt eine SmartScreen-Warnung – ist der Installer sicher?", a: "Ja, wenn du ihn von autoflowmacro.com geladen hast. SmartScreen warnt bei jedem Installer, den erst wenige Leute ausgeführt haben, unabhängig von der Signatur. Wähle „Weitere Informationen“ › „Trotzdem ausführen“; der unter Eigenschaften › Digitale Signaturen angezeigte Herausgeber ist PROJECTTEAMFORYOU." },
-      { q: "Wie aktualisiere ich AutoFlow?", a: "Windows und die Web-App melden sich, wenn eine neue Version bereitsteht; du kannst auch jederzeit den neuesten Installer von der Download-Seite laden – er installiert sich über die alte Version und behält deine Abläufe. Unter Android installierst du die neue APK über die alte (gleiche Signatur) oder aktualisierst über Google Play, sobald die App dort gelistet ist. Die Seite „Neuigkeiten“ listet jede Version." },
+      { q: "Wie aktualisiere ich AutoFlow?", a: "Windows und die Web-App melden sich, wenn eine neue Version bereitsteht; du kannst auch jederzeit den neuesten Installer von der Download-Seite laden – er installiert sich über die alte Version und behält deine Abläufe. Unter Android über Google Play aktualisieren oder die neue APK über die alte installieren (gleiche Signatur). Die Seite „Neuigkeiten“ listet jede Version." },
+      { q: "Funktioniert mein Rechtsklick mit Mausgesten noch?", a: "Ja. Ein Klick ohne Bewegung ist ein normaler Rechtsklick und das Menü öffnet sich wie gewohnt. Der Klick wird nur zurückgehalten, wenn der Strich zu einer eingerichteten Geste passt – sonst wird er weitergegeben." },
+      { q: "Gehen Gesten in Spielen, Remotedesktops oder Admin-Apps?", a: "Vollbild-Apps wie Spiele, Videos und Präsentationen werden standardmäßig übersprungen, und Remotedesktops sowie virtuelle Maschinen stehen auf der Ausnahmeliste, damit ihre eigenen Eingaben durchgehen. Windows erlaubt einer normalen App keine Gesten an Apps, die als Administrator laufen; AutoFlow weist darauf hin, statt Adminrechte zu verlangen. Alles, auch die Empfindlichkeit, lässt sich unter Einstellungen › Mausgesten ändern." },
       { q: "Wie deinstalliere ich AutoFlow oder schalte den Bedienungshilfen-Dienst aus?", a: "Windows: Einstellungen › Apps › AutoFlow › Deinstallieren; deine Abläufe bleiben im App-Datenordner, solange du ihn nicht löschst. Android: Einstellungen › Bedienungshilfen › AutoFlow automations › aus, um zu pausieren, oder die App wie jede andere deinstallieren. Auf keinem Server bleibt etwas zurück, weil Abläufe auf deinem Gerät liegen." },
     ],
   },
@@ -512,7 +517,7 @@ export const de: Content = {
     lead: "Die gesuchte Seite gibt es nicht oder sie wurde verschoben.",
     back: "Zur Startseite",
   },
-  legalUi: { contents: "Inhalt", effective: "Gültig ab: 20. Oktober 2026", updated: "Zuletzt aktualisiert: 29. November 2026", other: "Siehe auch" },
+  legalUi: { contents: "Inhalt", effective: "Gültig ab: 20. Oktober 2026", updated: "Zuletzt aktualisiert: 10. Dezember 2026", other: "Siehe auch" },
   templates: {
     "auto-clicker": { n: "Klassischer Autoklicker", d: "Klickt 100-mal links in die Bildschirmmitte, viermal pro Sekunde. Strg+Alt+Esc stoppt ihn." },
     "multi-point": { n: "Drei-Punkt-Klickzyklus", d: "Klickt drei Positionen nacheinander und wiederholt, bis du stoppst." },

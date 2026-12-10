@@ -60,6 +60,7 @@ export const privacy: Privacy = {
       "10. Windows: pengungkapan hook input",
       "Untuk menyediakan pintasan global, remap Keyforge, dan perekam, AutoFlow untuk Windows memasang hook keyboard dan mouse tingkat rendah selama fitur tersebut aktif. Peristiwa input diproses di memori PC Anda untuk mengenali pintasan dan remap; tidak dicatat dan tidak pernah dikirim.",
       "Perekam hanya merekam input saat perekaman aktif dan indikatornya terlihat. Teks yang diketik di kolom kata sandi disamarkan dalam rekaman.",
+      "Gestur mouse: selama diaktifkan, hook mouse tingkat rendah hanya memantau tombol yang Anda pilih dan mengenali arah goresan di memori. Jalur penunjuk mentah tidak pernah disimpan atau dikirim; hanya nama beberapa gestur yang terakhir dikenali yang disimpan di PC Anda untuk pemecahan masalah, dan hook dilepas saat AutoFlow ditutup atau gestur dimatikan.",
     ),
     website: sec(
       "11. Situs ini dan aplikasi web",

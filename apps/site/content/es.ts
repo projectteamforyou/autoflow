@@ -121,10 +121,12 @@ export const es: Content = {
   },
   home: {
     seo: {
-      title: "AutoFlow — Autoclicker, macros y reasignación gratis",
+      title: "AutoFlow — Macros, autoclicker y gestos del ratón gratis",
       description: "Autoclicker, macros, atajos y reasignación de teclas para Windows, Android y la web. Prueba en el navegador. Gratis para uso personal, con tecla Halt.",
     },
-    eyebrow: "Novedad — Gestos del ratón: mantén el botón derecho, dibuja ↓→ y se ejecuta un flujo",
+    eyebrow: "Novedad en 1.3 · Gestos del ratón en Windows",
+    newTag: "NUEVO",
+    news: "1.3.1: sensibilidad de gestos, errores de importación más claros y muchas mejoras pequeñas",
     h1a: "Automatiza todo lo que repites.",
     h1b: "Con seguridad.",
     slogan: "Un mundo nuevo: lo que imaginas, lo construyes, y funciona.",
@@ -150,6 +152,7 @@ export const es: Content = {
         badge: "Nuevo en 1.3",
         demo: { app: "chrome.exe — 3 pestañas", label: "Cerrar pestaña", click: "Clic derecho sin mover → el menú de siempre" },
       },
+      steps: { h3: "Gestos en tres pasos", items: ["Dibuja la forma en el editor de flujos, o compónla con flechas.", "Asígnala a cualquier flujo, en todas partes o solo en una app.", "Mantén el botón derecho y dibuja: el flujo se ejecuta. Un clic derecho sin mover sigue siendo un clic derecho."] },
     },
     stats: [
       { v: "34", l: "tipos de pasos, de clics a OCR" },
@@ -228,7 +231,7 @@ export const es: Content = {
     platforms: {
       kicker: "Donde sea que trabajes",
       h2: "Una biblioteca en cada pantalla.",
-      windows: "Entrada real, atajos globales, Keyforge y distribución de ventanas.",
+      windows: "Entrada real, atajos globales, gestos del ratón, Keyforge y diseños de ventanas.",
       android: "Toques, deslizamientos y rutinas con botón flotante de parada.",
       web: "Practice Canvas, Atlas y el editor completo; instálala como app.",
     },
@@ -328,7 +331,7 @@ export const es: Content = {
       h2: "Requisitos del sistema",
       items: ["Windows 10 u 11 de 64 bits", "Runtime de Microsoft Edge WebView2 (incluido en Windows 11)", "Sin cuenta y sin conexión a internet"],
     },
-    install: { h2: "Cómo instalar", steps: ["Descarga AutoFlow-Setup-x64.exe y ejecútalo. El instalador está firmado por PROJECTTEAMFORYOU.", "Si Windows muestra un aviso de SmartScreen, elige «Más información» › «Ejecutar de todas formas»; aparece con cualquier editor nuevo hasta que suficiente gente lo haya instalado.", "AutoFlow arranca en la bandeja. Pulsa Ctrl+Alt+S para abrirlo o haz doble clic en el icono de la bandeja."], smartscreen: "SmartScreen de Windows juzga los instaladores por cuánta gente ya los ha ejecutado, no solo por la firma. Lo que descargas aquí es la versión oficial firmada; puedes comprobar el editor en Propiedades › Firmas digitales del archivo." },
+    install: { h2: "Cómo instalar", steps: ["Descarga AutoFlow-Setup-x64.exe y ejecútalo. El instalador está firmado por PROJECTTEAMFORYOU.", "Si Windows muestra un aviso de SmartScreen, elige «Más información» › «Ejecutar de todas formas»; aparece con cualquier editor nuevo hasta que suficiente gente lo haya instalado.", "Al terminar la instalación, AutoFlow se abre. Si cierras la ventana sigue en la bandeja: haz doble clic en el icono para volver a abrirlo."], smartscreen: "SmartScreen de Windows juzga los instaladores por cuánta gente ya los ha ejecutado, no solo por la firma. Lo que descargas aquí es la versión oficial firmada; puedes comprobar el editor en Propiedades › Firmas digitales del archivo." },
     note: "Las versiones oficiales solo se publican en autoflowmacro.com (dl.autoflowmacro.com). No descargues AutoFlow desde espejos.",
   },
   android: {
@@ -454,7 +457,7 @@ export const es: Content = {
       price: "0 €",
       period: "para siempre",
       desc: "Todas las funciones en todas las plataformas, para uso individual y no comercial.",
-      items: ["Modos fácil y Pro con los 34 tipos de pasos", "Grabadora, atajos y disparadores", "Reasignación, capas y fragmentos con Keyforge", "Practice Canvas y Ledger", "Plantillas de Atlas y enlaces para compartir", "Copilot con tu clave o un modelo local", "Guardrails, puntuación de seguridad y Halt", "Sincronización cifrada, gratis para uso personal"],
+      items: ["Modos fácil y Pro con los 34 tipos de pasos", "Grabadora, atajos, disparadores y gestos del ratón (Windows)", "Reasignación, capas y fragmentos con Keyforge", "Practice Canvas y Ledger", "Plantillas de Atlas y enlaces para compartir", "Copilot con tu clave o un modelo local", "Guardrails, puntuación de seguridad y Halt", "Sincronización cifrada, gratis para uso personal"],
     },
     sync: {
       name: "Business",
@@ -497,7 +500,9 @@ export const es: Content = {
       { q: "¿Hay versión para Mac o iPhone?", a: "Todavía no. La app web funciona en cualquier navegador moderno de macOS e iOS, incluidos Atlas y Practice Canvas, pero para controlar la entrada real necesitas la app de Windows o de Android." },
       { q: "¿En qué idiomas está?", a: "AutoFlow, este sitio y nuestros documentos legales están en 12 idiomas: inglés, coreano, japonés, chino simplificado y tradicional, español, francés, alemán, portugués de Brasil, ruso, vietnamita e indonesio." },
       { q: "Windows muestra un aviso de SmartScreen: ¿es seguro el instalador?", a: "Sí, si lo descargaste de autoflowmacro.com. SmartScreen avisa de cualquier instalador que poca gente haya ejecutado todavía, tenga o no firma. Elige «Más información» › «Ejecutar de todas formas»; el editor que aparece en Propiedades › Firmas digitales del archivo es PROJECTTEAMFORYOU." },
-      { q: "¿Cómo actualizo AutoFlow?", a: "Windows y la app web avisan cuando hay una versión nueva; también puedes descargar el instalador más reciente desde la página de descarga cuando quieras: se instala encima del anterior y conserva tus flujos. En Android, instala el APK nuevo sobre el antiguo (misma firma) o actualiza desde Google Play cuando esté publicado. La página Novedades lista todas las versiones." },
+      { q: "¿Cómo actualizo AutoFlow?", a: "Windows y la app web avisan cuando hay una versión nueva; también puedes descargar el instalador más reciente desde la página de descarga cuando quieras: se instala encima del anterior y conserva tus flujos. En Android, actualiza desde Google Play o instala el APK nuevo encima del anterior (misma firma). La página Novedades lista todas las versiones." },
+      { q: "¿Los gestos del ratón estropean el clic derecho?", a: "No. Una pulsación sin movimiento es un clic derecho normal y el menú se abre como siempre. El clic solo se retiene cuando el trazo coincide con un gesto que configuraste; si no coincide, se devuelve." },
+      { q: "¿Funcionan los gestos en juegos, escritorios remotos o apps de administrador?", a: "Las apps a pantalla completa (juegos, vídeos, presentaciones) se omiten por defecto, y los escritorios remotos y máquinas virtuales están en la lista de exclusión para que su entrada pase tal cual. Windows no permite que una app normal envíe gestos a apps ejecutadas como administrador; AutoFlow te lo indica en lugar de pedir elevación. Todo, incluida la sensibilidad, se cambia en Ajustes › Gestos del ratón." },
       { q: "¿Cómo desinstalo AutoFlow o desactivo el servicio de accesibilidad?", a: "Windows: Configuración › Aplicaciones › AutoFlow › Desinstalar; tus flujos siguen en la carpeta de datos de la app salvo que la borres. Android: Ajustes › Accesibilidad › AutoFlow automations › desactivar para pausarlo, o desinstala la app como cualquier otra. No queda nada en ningún servidor, porque los flujos viven en tu dispositivo." },
     ],
   },
@@ -512,7 +517,7 @@ export const es: Content = {
     lead: "La página que buscabas no existe o se ha movido.",
     back: "Volver al inicio",
   },
-  legalUi: { contents: "Índice", effective: "Fecha de entrada en vigor: 20 de octubre de 2026", updated: "Última actualización: 29 de noviembre de 2026", other: "Lee también" },
+  legalUi: { contents: "Índice", effective: "Fecha de entrada en vigor: 20 de octubre de 2026", updated: "Última actualización: 10 de diciembre de 2026", other: "Lee también" },
   templates: {
     "auto-clicker": { n: "Autoclicker clásico", d: "Hace clic izquierdo en el centro de la pantalla 100 veces, cuatro por segundo. Ctrl+Alt+Esc lo detiene." },
     "multi-point": { n: "Ciclo de clics en tres puntos", d: "Hace clic en tres posiciones por orden y repite hasta que lo detengas." },

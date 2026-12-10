@@ -96,7 +96,7 @@ export const DEFAULT_LIMITS: Limits = {
     shareIp: { capacity: 30, refillPerMinute: 5 },
     relay: { capacity: 30, refillPerMinute: 30 },
     install: { capacity: 60, refillPerMinute: 30 },
-    stats: { capacity: 30, refillPerMinute: 20 },
+    stats: { capacity: 120, refillPerMinute: 90 },
     billing: { capacity: 20, refillPerMinute: 10 },
     admin: { capacity: 60, refillPerMinute: 30 },
   },

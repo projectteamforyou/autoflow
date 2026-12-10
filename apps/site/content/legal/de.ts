@@ -60,6 +60,7 @@ export const privacy: Privacy = {
       "10. Windows: Hinweis zu Eingabe-Hooks",
       "Für globale Hotkeys, die Keyforge-Tastenbelegung und den Recorder installiert AutoFlow für Windows Low-Level-Tastatur- und Maus-Hooks, solange diese Funktionen aktiv sind. Eingabeereignisse werden im Arbeitsspeicher Ihres PCs verarbeitet, um Ihre Kürzel und Belegungen zu erkennen; sie werden weder protokolliert noch übertragen.",
       "Der Recorder erfasst Eingaben nur, während die Aufnahme läuft und die Aufnahmeanzeige sichtbar ist. In Passwortfelder eingegebener Text wird in Aufnahmen maskiert.",
+      "Mausgesten: Solange sie aktiviert sind, beobachtet ein Low-Level-Maus-Hook nur die gewählte Taste und erkennt die Strichrichtung im Arbeitsspeicher. Rohe Zeigerbahnen werden nie gespeichert oder übertragen; nur die Namen der zuletzt erkannten Gesten bleiben zur Fehlersuche auf deinem PC, und der Hook wird entfernt, wenn AutoFlow beendet oder die Gesten ausgeschaltet werden.",
     ),
     website: sec(
       "11. Diese Website und die Web-App",

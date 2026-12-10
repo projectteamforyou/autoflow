@@ -20,7 +20,12 @@ function render(v: unknown): string {
 
 /** Inline copy formatting: **bold**, [label](href) and {email}. Everything else is escaped. */
 /** Escapes text; "\n" becomes a line break shown on wide screens only (mobile wraps naturally). */
-export const brk = (s: string) => esc(s).replace(/\n/g, '<br class="br-pc">');
+export const brk = (s: string) =>
+  esc(s)
+    // Languages written with spaces keep one on narrow screens (where the break is hidden): "플로우,\n그리고" must not read "플로우,그리고".
+    // Japanese and Chinese have no spaces between sentences, so they get the bare break.
+    .replace(/([^\u3000-\u30ff\u3400-\u9fff\uff00-\uffef])\n/g, '$1<span class="br-sp"> </span><br class="br-pc">')
+    .replace(/\n/g, '<br class="br-pc">');
 
 export function md(s: string): string {
   let out = brk(s);
