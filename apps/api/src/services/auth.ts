@@ -168,7 +168,9 @@ export async function requestPasswordReset(deps: AppDeps, email: string): Promis
   const ttl = deps.config.limits.tokens.resetTtlMs;
   await users.insertEmailToken(deps.sql, { userId: user.id, purpose: "password_reset", tokenHash: sha256(token), expiresAt: new Date(deps.now().getTime() + ttl) });
   const link = `${deps.config.publicAppUrl}/reset-password#token=${encodeURIComponent(token)}`;
-  await deps.mailer.send(passwordResetMessage(user.email, link, Math.round(ttl / 60_000)));
+  // Not awaited: waiting for the mail provider only for registered addresses would let response
+  // timing reveal which emails have an account.
+  void Promise.resolve(deps.mailer.send(passwordResetMessage(user.email, link, Math.round(ttl / 60_000)))).catch(() => undefined);
 }
 
 export async function resetPassword(deps: AppDeps, token: string, newPassword: string): Promise<void> {

@@ -60,6 +60,7 @@ export const privacy: Privacy = {
       "10. Windows: công bố về hook nhập liệu",
       "Để cung cấp phím tắt toàn cục, đổi phím Keyforge và ghi thao tác, AutoFlow cho Windows cài hook bàn phím và chuột cấp thấp khi các tính năng này đang bật. Sự kiện nhập liệu chỉ được xử lý trong bộ nhớ máy tính để nhận diện phím tắt và phím đã đổi; chúng không được ghi lại và không bao giờ được truyền đi.",
       "Trình ghi chỉ ghi khi đang bật ghi và đèn báo ghi hiển thị. Nội dung gõ vào ô mật khẩu được che trong bản ghi.",
+      "Cử chỉ chuột: khi được bật, một hook chuột cấp thấp chỉ theo dõi nút bạn chọn và nhận dạng hướng nét vẽ trong bộ nhớ. Đường di chuyển thô của con trỏ không bao giờ được lưu hay gửi đi; chỉ tên vài cử chỉ được nhận dạng gần nhất được giữ trên PC để khắc phục sự cố, và hook được gỡ khi thoát AutoFlow hoặc tắt cử chỉ.",
     ),
     website: sec(
       "11. Trang web này và ứng dụng web",

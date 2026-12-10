@@ -102,6 +102,17 @@ function NativeRecorder() {
   };
   const stopRef = useRef(stop);
   stopRef.current = stop;
+  const recordingRef = useRef(recording);
+  recordingRef.current = recording;
+
+  // Leaving the page mid-recording: stop the native recorder (what it caught is dropped), or every
+  // later recording would fail with "a recording is already in progress".
+  useEffect(
+    () => () => {
+      if (recordingRef.current && !stopping.current) void invoke("record_stop", {}).catch(() => undefined);
+    },
+    [],
+  );
 
   // While recording: count the events, and let the emergency-stop hotkey (bridge event "hotkey" / "halt",
   // also sent by the tray's Halt item) end the recording — it used to do nothing here.

@@ -46,5 +46,5 @@ test("gesture reports are kept newest first, at most 20", () => {
 test("stored gesture settings are repaired field by field", () => {
   expect(normalizeGestureSettings(undefined).excludedApps).toContain("mstsc.exe");
   const s = normalizeGestureSettings({ enabled: false, trail: "yes", excludedApps: ["a.exe", " a.exe ", 7, "", "b.exe"] });
-  expect(s).toEqual({ enabled: false, trail: true, skipFullscreen: true, excludedApps: ["a.exe", "b.exe"] });
+  expect(s).toEqual({ enabled: false, trail: true, skipFullscreen: true, excludedApps: ["a.exe", "b.exe"], sensitivity: "normal" });
 });

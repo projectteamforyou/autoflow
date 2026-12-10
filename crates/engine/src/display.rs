@@ -93,6 +93,17 @@ pub fn round_px(v: f64) -> f64 {
     (v + 0.5).floor()
 }
 
+/// `SendInput` absolute coordinate (0..=65535) for pixel `offset` of a `size`-pixel span (the virtual
+/// desktop with `MOUSEEVENTF_VIRTUALDESK`). Windows maps an absolute value `n` back to the pixel
+/// `(n * size) >> 16`; the smallest `n` that maps to `offset` is `ceil(offset * 65536 / size)`, so
+/// every pixel is hit exactly (rounding `offset * 65535 / (size - 1)` lands one pixel short on wide
+/// desktops).
+pub fn absolute_input_coord(offset: i64, size: i64) -> i32 {
+    let size = size.max(1);
+    let n = if offset <= 0 { 0 } else { offset.saturating_mul(65536).saturating_add(size - 1) / size };
+    i32::try_from(n.clamp(0, 65535)).unwrap_or(65535)
+}
+
 /// True when pixel (x, y) lies on bounds `b`.
 pub fn on_display(b: &Rect, x: f64, y: f64) -> bool {
     x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h
@@ -274,6 +285,20 @@ pub fn thumbnail_data_url(w: usize, h: usize, rgb: impl Fn(usize, usize) -> [u8;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn absolute_input_coordinates_hit_every_pixel() {
+        for size in [1920i64, 2560, 3840, 7680] {
+            for k in 0..size {
+                let n = i64::from(absolute_input_coord(k, size));
+                assert!((0..=65535).contains(&n));
+                assert_eq!((n * size) >> 16, k, "size {size}, pixel {k}");
+            }
+        }
+        // Off the span: clamped to its ends.
+        assert_eq!(absolute_input_coord(-5, 1920), 0);
+        assert_eq!(absolute_input_coord(5000, 1920), 65535);
+    }
 
     #[test]
     fn rounding_is_half_up_for_negative_coordinates() {

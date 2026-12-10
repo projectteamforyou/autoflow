@@ -249,7 +249,8 @@ impl HookSink for Sink {
                 }
                 false
             }
-            RawEvent::Key { vk: VK_ESCAPE, down: true, .. } => {
+            // Esc with a modifier held (Ctrl+Alt+Esc is the default emergency stop) is never ours.
+            RawEvent::Key { vk: VK_ESCAPE, down: true, modifiers, .. } if modifiers.is_empty() => {
                 let (swallow, effects) = s.machine().escape();
                 if swallow {
                     hooks::want_moves(false);
@@ -305,10 +306,8 @@ fn run_effects(shared: &Arc<Shared>, list: Vec<Effect>) {
             Effect::ReplayUp(b) => {
                 let _sent = input::button(b, true);
             }
-            Effect::ReplayClick(b) => {
-                if input::button(b, false).is_ok() {
-                    let _sent = input::button(b, true);
-                }
+            Effect::ReplayClick { button, x, y } => {
+                let _sent = input::click_at(button, x, y);
             }
             Effect::Fire(flow_id) => shared.host.fire(&flow_id),
             Effect::Report(r) => shared.host.report(&r),
@@ -352,11 +351,14 @@ impl GestureService {
         let trail = settings.trail;
         let leftover = {
             let mut m = self.shared.machine();
-            m.configure(bindings, settings);
             if active {
-                Vec::new()
+                m.configure(bindings, settings)
             } else {
-                m.reset()
+                // The hook goes away: a held-back press is given back as a whole click now (its
+                // release will not be seen any more).
+                let out = m.reset();
+                let _none = m.configure(bindings, settings);
+                out
             }
         };
         if !leftover.is_empty() {

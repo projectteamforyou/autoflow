@@ -28,6 +28,8 @@ type Reply = mpsc::Sender<Vec<(i32, Result<(), String>)>>;
 
 enum Command {
     Set(Vec<(i32, Hotkey)>, Reply),
+    /// Registers some ids and unregisters others, leaving every other binding untouched.
+    Update(Vec<(i32, Hotkey)>, Vec<i32>, Reply),
 }
 
 /// Owns the hotkey thread; unregisters everything when dropped.
@@ -88,9 +90,21 @@ impl HotkeyService {
                             let _ignored = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| cb(id)));
                         }
                         WM_APP_COMMAND => {
-                            while let Ok(Command::Set(bindings, reply)) = rx.try_recv() {
-                                for id in registered.drain(..) {
-                                    // SAFETY: ids were registered on this thread.
+                            while let Ok(command) = rx.try_recv() {
+                                let (bindings, remove, reply) = match command {
+                                    Command::Set(bindings, reply) => (bindings, std::mem::take(&mut registered), reply),
+                                    Command::Update(bindings, mut remove, reply) => {
+                                        // An id registered again is replaced, never doubled.
+                                        remove.extend(bindings.iter().map(|(id, _)| *id));
+                                        (bindings, remove, reply)
+                                    }
+                                };
+                                for id in remove {
+                                    if let Some(i) = registered.iter().position(|r| *r == id) {
+                                        registered.swap_remove(i);
+                                    }
+                                    // SAFETY: unregisters a thread-level hotkey of this thread (fails harmlessly
+                                    // when the id is not registered).
                                     let _ignored = unsafe { UnregisterHotKey(None, id) };
                                 }
                                 let mut results = Vec::with_capacity(bindings.len());
@@ -119,10 +133,24 @@ impl HotkeyService {
 
     /// Replaces every registered hotkey; returns per-binding results.
     pub fn set(&self, bindings: Vec<(i32, Hotkey)>) -> Vec<(i32, Result<(), String>)> {
+        self.send(bindings, Command::Set)
+    }
+
+    /// Registers `register` (replacing those ids) and unregisters `unregister`; every other
+    /// hotkey stays registered throughout. Returns the results of `register`.
+    pub fn update(&self, register: Vec<(i32, Hotkey)>, unregister: Vec<i32>) -> Vec<(i32, Result<(), String>)> {
+        self.send(register, move |b, reply| Command::Update(b, unregister, reply))
+    }
+
+    fn send(
+        &self,
+        bindings: Vec<(i32, Hotkey)>,
+        command: impl FnOnce(Vec<(i32, Hotkey)>, Reply) -> Command,
+    ) -> Vec<(i32, Result<(), String>)> {
         let ids: Vec<i32> = bindings.iter().map(|(id, _)| *id).collect();
         let (reply_tx, reply_rx) = mpsc::channel();
         let fail_all = |why: &str| ids.iter().map(|id| (*id, Err(why.to_owned()))).collect();
-        if self.tx.send(Command::Set(bindings, reply_tx)).is_err() {
+        if self.tx.send(command(bindings, reply_tx)).is_err() {
             return fail_all("hotkey thread stopped");
         }
         // SAFETY: wakes the message loop of the hotkey thread.

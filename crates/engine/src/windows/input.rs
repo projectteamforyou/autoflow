@@ -7,7 +7,7 @@ use super::keymap::{modifier_vk, KeySpec};
 use super::{from_wide, screen, INJECTED_MARKER};
 use crate::engine::{BackendError, ErrorCategory, RunControl};
 use crate::schema::{Modifier, MouseButton};
-use ::windows::Win32::Foundation::HANDLE;
+use ::windows::Win32::Foundation::{HANDLE, POINT};
 use ::windows::Win32::System::StationsAndDesktops::{
     CloseDesktop, GetUserObjectInformationW, OpenInputDesktop, DESKTOP_CONTROL_FLAGS, DESKTOP_READOBJECTS, UOI_NAME,
 };
@@ -17,6 +17,7 @@ use ::windows::Win32::UI::Input::KeyboardAndMouse::{
     MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP,
     MOUSEEVENTF_VIRTUALDESK, MOUSEEVENTF_WHEEL, MOUSEEVENTF_XDOWN, MOUSEEVENTF_XUP, MOUSEINPUT, MOUSE_EVENT_FLAGS, VIRTUAL_KEY,
 };
+use ::windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
 use std::time::Duration;
 
 /// Refuses to inject while the secure desktop (UAC consent, lock screen, Ctrl+Alt+Del) or any
@@ -241,6 +242,24 @@ fn button_flags(button: MouseButton, up: bool) -> (MOUSE_EVENT_FLAGS, i32) {
 pub fn button(button: MouseButton, up: bool) -> Result<(), BackendError> {
     let (flags, data) = button_flags(button, up);
     send(&[mouse(0, 0, data, flags)])
+}
+
+/// Clicks `button` at the physical point `(x, y)` and puts the pointer back where it is now, in one
+/// `SendInput` batch (nothing physical can slip in between).
+pub fn click_at(button: MouseButton, x: i32, y: i32) -> Result<(), BackendError> {
+    let mut here = POINT::default();
+    // SAFETY: `here` is a valid out-param.
+    let back = unsafe { GetCursorPos(&mut here) }.is_ok();
+    let flags = MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK;
+    let (ax, ay) = screen::to_absolute(x, y);
+    let (down, down_data) = button_flags(button, false);
+    let (up, up_data) = button_flags(button, true);
+    let mut batch = vec![mouse(ax, ay, 0, flags), mouse(0, 0, down_data, down), mouse(0, 0, up_data, up)];
+    if back && (here.x, here.y) != (x, y) {
+        let (bx, by) = screen::to_absolute(here.x, here.y);
+        batch.push(mouse(bx, by, 0, flags));
+    }
+    send(&batch)
 }
 
 /// Releases a button (and modifiers) when dropped unless disarmed.

@@ -243,6 +243,15 @@ scripts/        release/publish-r2.mjs, play/publish.mjs, play/demo-video.mjs, w
 - 검증: core 166, web 152, api 125, engine(제스처 21 포함)·desktop 테스트, clippy(Linux·`x86_64-pc-windows-msvc`), fmt, `pnpm -r lint`, i18n, 사이트 verify-seo 722페이지, 브라우저 smoke 전체 통과, CI(Windows self-hosted 포함)·Android 에뮬레이터 smoke(시작 정상) 통과
 - 남은 후보: 실제 Windows PC에서 제스처 체감 확인(브라우저·탐색기에서 ↓→, 우클릭 메뉴 정상, 게임 전체 화면 건너뜀, 관리자 앱 안내), Play production 업로드(이번에도 track none), 제스처 획 길이·임계값 사용자 조절 옵션, Android 제스처(엣지 스와이프 등) 검토
 
+## 7-17. 전역 전수 재감사 + 보완 → 1.3.1 (2026-12-10)
+- **감사 방식**: 웹(27건)·Windows(22건)·Android(15건)·사이트/API(22건)를 영역별로 나눠 실제 코드 근거로 찾고, 오탐을 빼고 모두 고침. Windows 수정은 `cargo clippy --target x86_64-pc-windows-msvc`까지 통과(링크·실행은 CI/실기기에서만 가능), Android 앱 모듈은 컨테이너에 SDK가 없어 CI(android.yml)에서 컴파일 확인
+- **새 기능**: 제스처 민감도(낮음·보통·높음, `GestureSettings.sensitivity`, 임계값 ×1.4/1.0/0.7, Rust·TS 동일, 편집기 그리기 패드도 같은 값), 가져오기 오류 번역(`import.err.*`, 2MB 제한), Keyforge 프로필이 재시작 후 자동 재적용(`lib/keyforgeApply.ts`, 이 기기에서 한 번이라도 적용했을 때만 — kv `keyforgeApplied`, 편집·삭제·끄기도 즉시 반영, "플로우 실행" 매핑의 플로우를 `library`로 함께 전달)
+- **Android**: 시작 시 트리거 복원을 전용 스레드로(`TriggerEngine.initAsync`, 메인 스레드 멈춤 제거), BootReceiver `goAsync`, 실행 이벤트 50ms 묶음 전달(빠른 반복에서 화면 버벅임 제거), 코루틴·콜백 예외 가드, Scheduler `replace` 전달, `triggerRun` 이벤트(트리거 실행이 Ledger에 남음, `TriggerSource`에 notification 추가), 단축키 start/pause 동작, 정확한 알람·알림 접근 변경 시 트리거 재등록, 알림 권한 2회 거부 시 설정 열기, 확인 알림 스와이프=아니요, 오버레이 표시 실패 시 대기 없이 응답, 공개 안내 대화상자 상태 정리, RunService startForeground 재시도, Back 300ms 폴백, `<queries>`에 com.google.android.gms(OCR이 Play 서비스를 못 찾던 버그)
+- **Windows**: 앱 전용 단축키는 그 앱이 앞에 있을 때만 등록(다른 앱에서 키를 먹던 문제, 1초 감시로 증분 등록), 앱 없는 앱 전용 단축키는 오류 보고, Keyforge 해제 시 마우스 설정 복원·비상 정지 키 동기화, 인식 안 된 제스처는 누른 위치에서 클릭 재생, 설정 변경·리셋 중 누름이 사라지지 않음, 그리는 중에도 Ctrl+Alt+Esc는 Halt로, 녹화 중 페이지 이탈 시 녹화 정지, 포인트 선택이 아래 창에 클릭을 흘리지 않음(SetCapture), 절대 좌표 픽셀 정확(4K·다중 모니터), 겹침 방지 경합 제거, 감시 스레드가 잠금을 오래 잡지 않음, 트레이 아이콘 클릭으로 창 표시, 화면 변경 질문에 배율 표시
+- **웹**: 좁은 화면 레이아웃(세그먼트·실행 바·배지·캔버스), 편집기 닫기 직전 저장(pagehide), 빈 이름 복원, 직접 연 편집기의 뒤로가기, 삭제 시 이 플로우를 실행하는 플로우 목록, Atlas 중복 생성 방지·커뮤니티 검색 디바운스, 결제 복귀 페이지 네트워크 오류 시 재시도, Halt 키는 수정키 또는 F1–F24만, 실행 취소 토스트가 밀려나지 않음, 화면 변경 확인이 엔진과 같은 규칙(해상도+배율, 좌표 단계가 있을 때만), Keyforge 잘못된 프로필에서 나갈 때 확인
+- **사이트/API**: 다운로드 링크 같은 탭, Android 접속 시 Android 버튼·Play 띠 먼저, 첫 화면 문구·새 소식 띠(1.3.1), 제스처 3단계 섹션, Windows 설치 3단계의 잘못된 "Ctrl+Alt+S" 수정, 제스처 FAQ 2개, 개인정보처리방침에 마우스 후크 고지(12개 언어), JSON-LD `softwareVersion`·날짜를 changelog에서 자동, 비밀번호 재설정 메일 비동기(계정 존재 여부가 응답 시간으로 드러나지 않음), `/v1/stats` 다운로드에 `?v=`, billing `/config` 중복 제한 제거, stats 제한 완화
+- **릴리스**: (아래 결과 참고)
+
 ## 8. 러너 메모
 - 회사 PC 러너(FELIXLEE*)는 2026-11-25 현재 **`ghrunner` 계정**으로 동작(예전엔 LocalSystem). WiX ICE 검사는 LocalSystem에서만 되므로 `windows.yml`이 그 외 계정에서는 `-sval`로 MSI를 만듦(7-10). 전체 ICE 검사를 되살리려면 러너 서비스를 LocalSystem으로 바꾸면 됨. Rust는 `CARGO_HOME=C:\Rust\cargo`
 - 집 PC 러너는 C 드라이브가 가득 참 → 정리 전까지 Windows 릴리스는 `runner_label: OFFICE`

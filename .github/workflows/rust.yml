@@ -21,6 +21,11 @@ on:
       - "Cargo.lock"
       - ".github/workflows/rust.yml"
   workflow_dispatch:
+    inputs:
+      runner_label:
+        description: "Extra runner label for the Windows job (e.g. OFFICE when the home PC is short on memory). Empty = any self-hosted Windows runner."
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -56,7 +61,7 @@ jobs:
     name: Engine tests + desktop check on Windows
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     # Organization runners (home: 부산집업무용, 부산집업무용-2 / office: FELIXLEE, FELIXLEE-2), Windows service, no desktop.
-    runs-on: [self-hosted, Windows]
+    runs-on: ${{ fromJSON(inputs.runner_label != '' && format('["self-hosted","Windows","{0}"]', inputs.runner_label) || '["self-hosted","Windows"]') }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4

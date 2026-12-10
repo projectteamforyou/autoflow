@@ -395,7 +395,7 @@ function Orders({ orders, busy, onRecheck, onCancel }: { orders: OrderDto[]; bus
 export function BillingReturnPage() {
   const t = useT();
   const [params] = useSearchParams();
-  const [state, setState] = useState<{ kind: "working" | "ok" | "pending" | "error" | "signin"; text: string; licenseKey?: string | null }>({ kind: "working", text: "" });
+  const [state, setState] = useState<{ kind: "working" | "ok" | "pending" | "error" | "signin"; text: string; licenseKey?: string | null; retry?: boolean }>({ kind: "working", text: "" });
 
   const provider: PaymentProvider = params.get("provider") === "paypal" || (params.has("token") && !params.has("paymentId")) ? "paypal" : "portone";
   const paymentId = provider === "paypal" ? params.get("token") : params.get("paymentId");
@@ -411,7 +411,15 @@ export function BillingReturnPage() {
     const code = params.get("code");
     if (code) return setState({ kind: "error", text: code === "FAILURE_TYPE_PG" ? t("billing.failedPg") : /CANCEL/i.test(code) ? t("billing.cancelled") : t("billing.failedGeneric") });
     if (!paymentId) return setState({ kind: "error", text: t("billing.missingPaymentId") });
-    if (!(await auth.me().catch(() => null))) return setState({ kind: "signin", text: t("billing.signInFirst") });
+    // Only a real "not signed in" asks to sign in; being offline is a network error with Retry.
+    let me: Awaited<ReturnType<typeof auth.me>> | null;
+    try {
+      me = await auth.me();
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 0) return setState({ kind: "error", text: errorText(e), retry: true });
+      me = null;
+    }
+    if (!me) return setState({ kind: "signin", text: t("billing.signInFirst") });
     setState({ kind: "working", text: t("billing.verifying") });
     // A card payment can take a moment to settle at the PG; ask a few times before giving up.
     try {
@@ -419,7 +427,7 @@ export function BillingReturnPage() {
       return setState((prev) => ({ kind: "ok", text: t("billing.paid", { date: formatDate(r.billing.entitlement!.validUntil) }), licenseKey: r.licenseKey ?? prev.licenseKey ?? null }));
     } catch (e) {
       if (e instanceof ApiError && e.code === "payment_not_completed") return setState({ kind: "pending", text: t("billing.pendingCheck") });
-      return setState({ kind: "error", text: errorText(e) });
+      return setState({ kind: "error", text: errorText(e), retry: true });
     }
   }, [params, paymentId, provider, t]);
 
@@ -437,7 +445,7 @@ export function BillingReturnPage() {
           {/* Signed out on return (expired session, other browser): sign in here and confirm the same payment. */}
           {state.kind === "signin" && <SignInCard onSignedIn={() => void run()} />}
           <div className="row wrap">
-            {state.kind === "pending" && <button className="btn" onClick={() => void run()}><Icon name="RotateCcw" size={15} /> {t("billing.retry")}</button>}
+            {(state.kind === "pending" || (state.kind === "error" && state.retry)) && <button className="btn" onClick={() => void run()}><Icon name="RotateCcw" size={15} /> {t("billing.retry")}</button>}
             <Link className="btn primary" to="/settings">{t("billing.backToSettings")}</Link>
           </div>
         </section>

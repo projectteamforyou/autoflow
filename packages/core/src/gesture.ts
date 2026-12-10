@@ -220,6 +220,15 @@ export interface GestureSettings {
   skipFullscreen: boolean;
   /** Executables where gestures never start. */
   excludedApps: string[];
+  /** How far the pointer travels before a press becomes a gesture (`low` = longer strokes). */
+  sensitivity: GestureSensitivity;
+}
+
+export type GestureSensitivity = "low" | "normal" | "high";
+export const GESTURE_SENSITIVITIES: readonly GestureSensitivity[] = ["low", "normal", "high"];
+/** Multiplier for every distance threshold (same as the Windows engine). */
+export function gestureSensitivityFactor(s: GestureSensitivity | undefined): number {
+  return s === "low" ? 1.4 : s === "high" ? 0.7 : 1;
 }
 
 export const DEFAULT_GESTURE_SETTINGS: GestureSettings = {
@@ -227,4 +236,5 @@ export const DEFAULT_GESTURE_SETTINGS: GestureSettings = {
   trail: true,
   skipFullscreen: true,
   excludedApps: [...DEFAULT_GESTURE_EXCLUDED_APPS],
+  sensitivity: "normal",
 };

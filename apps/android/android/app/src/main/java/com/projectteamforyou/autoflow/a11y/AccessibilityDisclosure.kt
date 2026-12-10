@@ -21,6 +21,9 @@ object AccessibilityDisclosure {
     private const val KEY_FIRST_RUN_SHOWN = "disclosure_first_run_shown_v1"
 
     @Volatile private var showing = false
+    /** The visible dialog and its activity (UI thread only); cleared when it is dismissed or the activity goes. */
+    private var dialog: AlertDialog? = null
+    private var dialogActivity: Activity? = null
 
     /** Callbacks waiting for the visible dialog's answer (a second request while it is showing joins the first). */
     private val pending = ArrayList<(Boolean) -> Unit>()
@@ -44,10 +47,14 @@ object AccessibilityDisclosure {
     fun request(activity: Activity, onResult: (agreed: Boolean) -> Unit) {
         activity.runOnUiThread {
             if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread onResult(false)
+            // A dialog whose activity went away without onActivityDestroyed (should not happen) no longer blocks.
+            val owner = dialogActivity
+            if (showing && (dialog == null || owner == null || owner.isFinishing || owner.isDestroyed)) reset()
             synchronized(pending) { pending.add(onResult) }
             if (showing) return@runOnUiThread
             showing = true
-            AlertDialog.Builder(activity)
+            dialogActivity = activity
+            dialog = AlertDialog.Builder(activity)
                 .setTitle(R.string.a11y_disclosure_title)
                 .setMessage(R.string.a11y_disclosure_body)
                 .setCancelable(false)
@@ -57,12 +64,37 @@ object AccessibilityDisclosure {
                     deliver(true)
                 }
                 .setNegativeButton(R.string.a11y_disclosure_decline) { _, _ -> deliver(false) }
-                .setOnDismissListener {
-                    showing = false
-                    deliver(false) // dismissed without a button (activity going away): nobody is left waiting
+                .setOnDismissListener { d ->
+                    // Delivered asynchronously: after [reset] (activity destroyed) a newer dialog may already show.
+                    if (dialog === d) {
+                        showing = false
+                        dialog = null
+                        dialogActivity = null
+                        deliver(false) // dismissed without a button (activity going away): nobody is left waiting
+                    }
                 }
                 .show()
         }
+    }
+
+    /**
+     * MainActivity.onDestroy: a dialog still showing in [activity] is closed (its dismiss listener answers "no"), and
+     * the state is reset even if dismissing fails, so the next request shows the disclosure again.
+     */
+    fun onActivityDestroyed(activity: Activity) {
+        if (dialogActivity !== activity) return
+        try {
+            dialog?.dismiss()
+        } catch (_: Exception) {
+        }
+        reset()
+    }
+
+    private fun reset() {
+        showing = false
+        dialog = null
+        dialogActivity = null
+        deliver(false)
     }
 
     /** First launch: explain the service once, up front, if it is not on yet. Later requests come from the app's UI. */

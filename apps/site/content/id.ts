@@ -121,10 +121,12 @@ export const id: Content = {
   },
   home: {
     seo: {
-      title: "AutoFlow — Auto clicker, makro & remap tombol gratis",
+      title: "AutoFlow — Makro, auto clicker & gestur mouse gratis",
       description: "Auto clicker, makro, pintasan, dan remap tombol untuk Windows, Android, dan web. Coba alur di browser dulu. Gratis untuk pribadi, dengan tombol Halt.",
     },
-    eyebrow: "Baru — Gestur mouse: tahan tombol kanan, gambar ↓→, dan sebuah alur berjalan",
+    eyebrow: "Baru di 1.3 · Gestur mouse di Windows",
+    newTag: "BARU",
+    news: "1.3.1: sensitivitas gestur, pesan galat impor yang lebih jelas, dan banyak perbaikan kecil",
     h1a: "Otomatiskan semua yang Anda ulang.",
     h1b: "Dengan aman.",
     slogan: "Dunia baru: apa yang Anda bayangkan, Anda bangun — dan langsung berjalan.",
@@ -150,6 +152,7 @@ export const id: Content = {
         badge: "Baru di 1.3",
         demo: { app: "chrome.exe — 3 tab", label: "Tutup tab", click: "Klik kanan tanpa bergerak → menu biasa" },
       },
+      steps: { h3: "Gestur dalam tiga langkah", items: ["Gambar bentuknya di editor alur, atau susun dengan panah.", "Hubungkan ke alur mana pun, di semua tempat atau hanya di satu aplikasi.", "Tahan tombol kanan lalu gambar: alur berjalan. Klik kanan tanpa bergerak tetap klik kanan biasa."] },
     },
     stats: [
       { v: "34", l: "jenis langkah, dari klik sampai OCR" },
@@ -228,7 +231,7 @@ export const id: Content = {
     platforms: {
       kicker: "Di mana pun Anda bekerja",
       h2: "Satu pustaka di setiap layar.",
-      windows: "Input asli, pintasan global, Keyforge, dan tata letak jendela.",
+      windows: "Input nyata, pintasan global, gestur mouse, Keyforge, dan tata letak jendela.",
       android: "Ketuk, geser, dan rutinitas dengan tombol berhenti melayang.",
       web: "Practice Canvas, Atlas, dan editor lengkap — bisa dipasang sebagai aplikasi.",
     },
@@ -328,7 +331,7 @@ export const id: Content = {
       h2: "Persyaratan sistem",
       items: ["Windows 10 atau 11, 64-bit", "Microsoft Edge WebView2 Runtime (sudah ada di Windows 11)", "Tanpa akun dan tanpa koneksi internet"],
     },
-    install: { h2: "Cara memasang", steps: ["Unduh AutoFlow-Setup-x64.exe lalu jalankan. Penginstalnya ditandatangani oleh PROJECTTEAMFORYOU.", "Jika Windows menampilkan peringatan SmartScreen, pilih “Info selengkapnya” › “Tetap jalankan” — ini muncul untuk penerbit baru mana pun sampai cukup banyak orang memasangnya.", "AutoFlow berjalan di baki sistem. Tekan Ctrl+Alt+S atau klik dua kali ikon baki untuk membukanya."], smartscreen: "SmartScreen Windows menilai penginstal dari berapa banyak orang yang sudah menjalankannya, bukan hanya dari tanda tangannya. Yang Anda unduh di sini adalah build resmi yang ditandatangani; cek penerbitnya di Properti › Tanda Tangan Digital pada berkas." },
+    install: { h2: "Cara memasang", steps: ["Unduh AutoFlow-Setup-x64.exe lalu jalankan. Penginstalnya ditandatangani oleh PROJECTTEAMFORYOU.", "Jika Windows menampilkan peringatan SmartScreen, pilih “Info selengkapnya” › “Tetap jalankan” — ini muncul untuk penerbit baru mana pun sampai cukup banyak orang memasangnya.", "Setelah instalasi selesai, AutoFlow terbuka. Menutup jendela membuatnya tetap berjalan di baki sistem — klik dua kali ikon baki untuk membukanya lagi."], smartscreen: "SmartScreen Windows menilai penginstal dari berapa banyak orang yang sudah menjalankannya, bukan hanya dari tanda tangannya. Yang Anda unduh di sini adalah build resmi yang ditandatangani; cek penerbitnya di Properti › Tanda Tangan Digital pada berkas." },
     note: "Build resmi hanya dipublikasikan di autoflowmacro.com (dl.autoflowmacro.com). Jangan unduh AutoFlow dari situs mirror.",
   },
   android: {
@@ -454,7 +457,7 @@ export const id: Content = {
       price: "Rp0",
       period: "selamanya",
       desc: "Semua fitur di semua platform, untuk penggunaan individu non-komersial.",
-      items: ["Mode Mudah dan Pro dengan ke-34 jenis langkah", "Perekam, pintasan, dan pemicu", "Remap, layer, dan potongan teks Keyforge", "Practice Canvas dan Ledger", "Templat Atlas dan tautan berbagi", "Copilot dengan kunci sendiri atau model lokal", "Guardrails, nilai keamanan, dan Halt", "Sinkronisasi terenkripsi, gratis untuk pribadi"],
+      items: ["Mode Mudah dan Pro dengan ke-34 jenis langkah", "Perekam, pintasan, pemicu, dan gestur mouse (Windows)", "Remap, layer, dan potongan teks Keyforge", "Practice Canvas dan Ledger", "Templat Atlas dan tautan berbagi", "Copilot dengan kunci sendiri atau model lokal", "Guardrails, nilai keamanan, dan Halt", "Sinkronisasi terenkripsi, gratis untuk pribadi"],
     },
     sync: {
       name: "Business",
@@ -497,7 +500,9 @@ export const id: Content = {
       { q: "Apakah ada versi Mac atau iPhone?", a: "Belum. Aplikasi web berjalan di browser modern mana pun di macOS dan iOS — termasuk Atlas dan Practice Canvas — tetapi mengendalikan input sungguhan memerlukan aplikasi Windows atau Android." },
       { q: "Bahasa apa saja yang didukung?", a: "AutoFlow, situs ini, dan dokumen hukum kami tersedia dalam 12 bahasa: Inggris, Korea, Jepang, Tionghoa Sederhana dan Tradisional, Spanyol, Prancis, Jerman, Portugis Brasil, Rusia, Vietnam, dan Indonesia." },
       { q: "Windows menampilkan peringatan SmartScreen — apakah penginstalnya aman?", a: "Ya, jika Anda mengunduhnya dari autoflowmacro.com. SmartScreen memperingatkan penginstal apa pun yang masih sedikit dijalankan orang, terlepas dari tanda tangannya. Pilih “Info selengkapnya” › “Tetap jalankan”; penerbit yang tampil di Properti › Tanda Tangan Digital berkas adalah PROJECTTEAMFORYOU." },
-      { q: "Bagaimana cara memperbarui AutoFlow?", a: "Windows dan aplikasi web memberi tahu saat versi baru siap; Anda juga bisa mengunduh penginstal terbaru dari halaman Unduh kapan saja — ia terpasang di atas versi lama dan menjaga alur Anda. Di Android, pasang APK baru di atas yang lama (tanda tangan sama) atau perbarui lewat Google Play setelah tersedia di sana. Halaman Yang baru mencantumkan setiap rilis." },
+      { q: "Bagaimana cara memperbarui AutoFlow?", a: "Windows dan aplikasi web memberi tahu saat versi baru siap; Anda juga bisa mengunduh penginstal terbaru dari halaman Unduh kapan saja — ia terpasang di atas versi lama dan menjaga alur Anda. Di Android, perbarui lewat Google Play, atau pasang APK baru di atas yang lama (tanda tangan sama). Halaman Yang baru mencantumkan setiap rilis." },
+      { q: "Apakah gestur mouse merusak klik kanan saya?", a: "Tidak. Tekanan tanpa gerakan adalah klik kanan biasa dan menu terbuka seperti biasa. Klik hanya ditahan bila goresan cocok dengan gestur yang Anda atur — jika tidak cocok, klik dikembalikan." },
+      { q: "Apakah gestur berfungsi di game, desktop jarak jauh, atau aplikasi administrator?", a: "Aplikasi layar penuh (game, video, presentasi) dilewati secara bawaan, dan desktop jarak jauh serta mesin virtual ada di daftar pengecualian agar input mereka sendiri tetap lewat. Windows tidak mengizinkan aplikasi biasa mengirim gestur ke aplikasi yang berjalan sebagai administrator; AutoFlow memberi tahu Anda alih-alih meminta elevasi. Semuanya, termasuk sensitivitas, bisa diubah di Pengaturan › Gestur mouse." },
       { q: "Bagaimana cara mencopot AutoFlow atau mematikan layanan aksesibilitas?", a: "Windows: Setelan › Aplikasi › AutoFlow › Copot; alur Anda tetap ada di folder data aplikasi kecuali Anda menghapusnya. Android: Setelan › Aksesibilitas › AutoFlow automations › nonaktifkan untuk menjeda, atau copot aplikasi seperti biasa. Tidak ada yang tertinggal di server, karena alur ada di perangkat Anda." },
     ],
   },
@@ -512,7 +517,7 @@ export const id: Content = {
     lead: "Halaman yang Anda cari tidak ada atau sudah dipindahkan.",
     back: "Kembali ke beranda",
   },
-  legalUi: { contents: "Daftar isi", effective: "Tanggal berlaku: 20 Oktober 2026", updated: "Terakhir diperbarui: 29 November 2026", other: "Baca juga" },
+  legalUi: { contents: "Daftar isi", effective: "Tanggal berlaku: 20 Oktober 2026", updated: "Terakhir diperbarui: 10 Desember 2026", other: "Baca juga" },
   templates: {
     "auto-clicker": { n: "Auto clicker klasik", d: "Klik kiri di tengah layar 100 kali, empat kali per detik. Ctrl+Alt+Esc untuk berhenti." },
     "multi-point": { n: "Siklus klik tiga titik", d: "Klik tiga posisi secara berurutan, lalu ulangi sampai Anda menghentikannya." },

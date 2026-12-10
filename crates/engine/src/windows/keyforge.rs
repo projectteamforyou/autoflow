@@ -53,6 +53,9 @@ struct State {
     invert_wheel: bool,
     emergency: Option<Hotkey>,
     remap_foreign_injected: bool,
+    /// `apply` cleared a profile that was active: the next evaluation must deactivate it (restore
+    /// the pointer settings, tell the host) even when it finds no profile again.
+    refresh: bool,
 }
 
 struct Shared {
@@ -386,7 +389,8 @@ fn reevaluate(shared: &Shared) {
         resolve_active_profile(&st.profiles, &ctx).cloned()
     };
     let next_id = next.as_ref().map(|p| p.id.clone());
-    if next_id == st.active {
+    let refresh = std::mem::take(&mut st.refresh);
+    if next_id == st.active && !refresh {
         return;
     }
     let releases = st.remapper.set_profile(next.clone());
@@ -465,7 +469,11 @@ impl Keyforge {
             st.profiles = profiles;
             st.enabled = enabled;
             st.emergency = Some(emergency);
-            st.active = None;
+            // Re-apply below even when the same profile (or none) comes out again: the previous
+            // profile's pointer settings must be restored and the host told when nothing is active.
+            if st.active.take().is_some() {
+                st.refresh = true;
+            }
             let releases = st.remapper.set_profile(None);
             drop(st);
             if !releases.is_empty() {
@@ -510,6 +518,12 @@ impl Keyforge {
     /// remapped either way.
     pub fn set_remap_foreign_injected(&self, on: bool) {
         self.shared.lock().remap_foreign_injected = on;
+    }
+
+    /// Updates the emergency stop combination remaps must never capture (the emergency stop can
+    /// change without the profiles being re-applied).
+    pub fn set_emergency(&self, emergency: Hotkey) {
+        self.shared.lock().emergency = Some(emergency);
     }
 
     /// Currently active profile id.

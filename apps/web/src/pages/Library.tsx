@@ -147,7 +147,19 @@ export function Library() {
   const removeMany = async (list: Flow[]) => {
     if (!list.length) return;
     const one = list.length === 1 ? list[0]! : null;
-    if (!(await confirmDialog({ title: one ? t("flows.deleteTitle") : t("flows.bulk.deleteTitle", { n: list.length }), body: one ? t("flows.deleteBody", { name: one.name }) : t("flows.bulk.deleteBody"), tone: "danger", confirmLabel: t("common.delete") }))) return;
+    // Flows that call a deleted flow through a "Run flow" step would fail later without saying why: name them now.
+    const gone = new Set(list.map((f) => f.id));
+    const callers = useStore.getState().flows.filter((f) => {
+      if (gone.has(f.id)) return false;
+      let calls = false;
+      walkSteps(f.steps, (st) => {
+        if (st.type === "runFlow" && gone.has(st.flowId)) calls = true;
+      });
+      return calls;
+    });
+    const base = one ? t("flows.deleteBody", { name: one.name }) : t("flows.bulk.deleteBody");
+    const body = callers.length ? `${base} ${t("flows.deleteCallers", { names: callers.slice(0, 5).map((f) => `“${f.name.trim() || t("flows.new")}”`).join(", ") + (callers.length > 5 ? " …" : "") })}` : base;
+    if (!(await confirmDialog({ title: one ? t("flows.deleteTitle") : t("flows.bulk.deleteTitle", { n: list.length }), body, tone: "danger", confirmLabel: t("common.delete") }))) return;
     for (const f of list) await del(f.id);
     setSelected((s) => (s ? new Set([...s].filter((id) => !list.some((f) => f.id === id))) : s));
     // Undo re-saves the flows as they were (their version history is gone, as with a single delete).
@@ -217,7 +229,7 @@ export function Library() {
           <div className="row wrap">
             <Seg value={filter} onChange={setFilter} label={t("flows.filter")} options={[{ value: "all", label: t("flows.all") }, { value: "favorites", label: t("flows.favorites"), icon: "Star" }, { value: "easy", label: t("mode.easy") }, { value: "pro", label: t("mode.pro") }]} />
             <Seg value={sort} onChange={(v) => { setSort(v); writePref("af.libSort", v); }} label={t("flows.sort")} options={[{ value: "updated", label: t("flows.sort.updated") }, { value: "name", label: t("flows.sort.name") }, { value: "created", label: t("flows.sort.created") }, { value: "lastRun", label: t("flows.sort.lastRun") }]} />
-            <Seg value={view} onChange={(v) => { setView(v); writePref("af.libView", v); }} label={t("flows.view")} options={[{ value: "grid", label: "", icon: "LayoutGrid" }, { value: "list", label: "", icon: "ListOrdered" }]} />
+            <Seg value={view} onChange={(v) => { setView(v); writePref("af.libView", v); }} label={t("flows.view")} options={[{ value: "grid", label: "", icon: "LayoutGrid", name: t("flows.view.grid") }, { value: "list", label: "", icon: "ListOrdered", name: t("flows.view.list") }]} />
             <button className="btn sm ghost" aria-pressed={!!selected} onClick={() => setSelected(selected ? null : new Set())} disabled={!flows.length}><Icon name="ListChecks" size={15} /> {t("flows.select")}</button>
             <button className="btn sm ghost" onClick={() => downloadBackup()} disabled={!flows.length}><Icon name="Download" size={15} /> {t("flows.backup")}</button>
           </div>

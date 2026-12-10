@@ -126,10 +126,12 @@ export const en = {
   },
   home: {
     seo: {
-      title: "AutoFlow — Free auto clicker, macros & key remapping",
+      title: "AutoFlow — Free macros, auto clicker & mouse gestures",
       description: "Auto clicker, macros, hotkeys and key remapping for Windows, Android and the web. Try flows in your browser first. Free for personal use, with a Halt key.",
     },
-    eyebrow: "New — Mouse gestures: hold the right button, draw ↓→, and a flow runs",
+    eyebrow: "New in 1.3 · Mouse gestures on Windows",
+    newTag: "NEW",
+    news: "1.3.1: gesture sensitivity, clearer import errors and many small fixes",
     h1a: "Automate anything you repeat.",
     h1b: "Safely.",
     slogan: "A new world where what you imagine is what you build — and it runs.",
@@ -155,6 +157,7 @@ export const en = {
         badge: "New in 1.3",
         demo: { app: "chrome.exe — 3 tabs", label: "Close tab", click: "Right-click without moving → the normal menu" },
       },
+      steps: { h3: "Gestures in three steps", items: ["Draw the shape in the flow editor — or compose it with arrows.", "Bind it to any flow, everywhere or only in one app.", "Hold the right button and draw: the flow runs. A still right-click stays a right-click."] },
     },
     stats: [
       { v: "34", l: "step types, from clicks to OCR" },
@@ -233,7 +236,7 @@ export const en = {
     platforms: {
       kicker: "Everywhere you work",
       h2: "One library on every screen.",
-      windows: "Real input, global hotkeys, Keyforge and window layouts.",
+      windows: "Real input, global hotkeys, mouse gestures, Keyforge and window layouts.",
       android: "Taps, swipes and routines with a floating stop button.",
       web: "Practice Canvas, Atlas and the full editor — install as an app.",
     },
@@ -333,7 +336,7 @@ export const en = {
       h2: "System requirements",
       items: ["Windows 10 or 11, 64-bit", "Microsoft Edge WebView2 runtime (built into Windows 11)", "No account and no internet connection required"],
     },
-    install: { h2: "How to install", steps: ["Download AutoFlow-Setup-x64.exe and run it. The installer is signed by PROJECTTEAMFORYOU.", "If Windows shows a SmartScreen notice, choose “More info” › “Run anyway” — this appears for any new publisher until enough people have installed it.", "AutoFlow starts in the tray. Press Ctrl+Alt+S to open it, or double-click the tray icon."], smartscreen: "Windows SmartScreen judges installers by how many people have already run them, not by the signature alone. The build you download here is the signed official one — you can check the publisher under the file’s Properties › Digital Signatures." },
+    install: { h2: "How to install", steps: ["Download AutoFlow-Setup-x64.exe and run it. The installer is signed by PROJECTTEAMFORYOU.", "If Windows shows a SmartScreen notice, choose “More info” › “Run anyway” — this appears for any new publisher until enough people have installed it.", "When setup finishes, AutoFlow opens. Closing the window keeps it running in the tray — double-click the tray icon to bring it back."], smartscreen: "Windows SmartScreen judges installers by how many people have already run them, not by the signature alone. The build you download here is the signed official one — you can check the publisher under the file’s Properties › Digital Signatures." },
     note: "Official builds are published only on autoflowmacro.com (dl.autoflowmacro.com). Please do not download AutoFlow from mirrors.",
   },
   android: {
@@ -459,7 +462,7 @@ export const en = {
       price: "$0",
       period: "forever",
       desc: "Every feature on every platform, for individual non-commercial use.",
-      items: ["Easy and Pro modes with all 34 step types", "Recorder, hotkeys and triggers", "Keyforge remapping, layers and snippets", "Practice Canvas and Ledger", "Atlas templates and share links", "Copilot with your own key or a local model", "Guardrails, Safety Score and Halt", "Encrypted sync, free for personal use"],
+      items: ["Easy and Pro modes with all 34 step types", "Recorder, hotkeys, triggers and mouse gestures (Windows)", "Keyforge remapping, layers and snippets", "Practice Canvas and Ledger", "Atlas templates and share links", "Copilot with your own key or a local model", "Guardrails, Safety Score and Halt", "Encrypted sync, free for personal use"],
     },
     sync: {
       name: "Business",
@@ -502,7 +505,9 @@ export const en = {
       { q: "Is there a Mac or iPhone version?", a: "Not yet. The web app runs in any modern browser on macOS and iOS — including Atlas and Practice Canvas — but controlling real input requires the Windows or Android app." },
       { q: "Which languages are supported?", a: "AutoFlow, this site and our legal documents are available in 12 languages: English, Korean, Japanese, Simplified and Traditional Chinese, Spanish, French, German, Brazilian Portuguese, Russian, Vietnamese and Indonesian." },
       { q: "Windows shows a SmartScreen warning — is the installer safe?", a: "Yes, if you downloaded it from autoflowmacro.com. SmartScreen warns about any installer that few people have run yet, regardless of its signature. Choose “More info” › “Run anyway”; the publisher shown under the file’s Properties › Digital Signatures is PROJECTTEAMFORYOU." },
-      { q: "How do I update AutoFlow?", a: "Windows and the web app check for updates and tell you when a new version is ready; you can also download the latest installer from the Download page at any time — it installs over the old one and keeps your flows. On Android, install the new APK over the old one (same signature) or update through Google Play once it is listed. The What’s new page lists every release." },
+      { q: "How do I update AutoFlow?", a: "Windows and the web app check for updates and tell you when a new version is ready; you can also download the latest installer from the Download page at any time — it installs over the old one and keeps your flows. On Android, update in Google Play, or install the newer APK over the old one (same signature). The What’s new page lists every release." },
+      { q: "Will mouse gestures break my right-click?", a: "No. A press that doesn’t move is a normal right-click and the menu opens as usual. The click is only held back when a stroke matches a gesture you set up — and an unmatched stroke gives it back." },
+      { q: "Do mouse gestures work in games, remote desktops or admin apps?", a: "Full-screen apps such as games, videos and presentations are skipped by default, and remote desktops and virtual machines are on the excluded list so their own input goes through. Windows does not let a normal app send gestures to apps running as administrator; AutoFlow tells you when that happens instead of asking for elevation. You can change all of this in Settings › Mouse gestures, including the sensitivity." },
       { q: "How do I uninstall AutoFlow or turn the Accessibility service off?", a: "Windows: Settings › Apps › AutoFlow › Uninstall; your flows stay in the app data folder unless you delete it. Android: Settings › Accessibility › AutoFlow automations › off to pause it, or uninstall the app like any other. Nothing stays behind on a server, because flows live on your device." },
     ],
   },
@@ -517,7 +522,7 @@ export const en = {
     lead: "The page you were looking for doesn’t exist or has moved.",
     back: "Back to home",
   },
-  legalUi: { contents: "Contents", effective: "Effective date: 20 October 2026", updated: "Last updated: 29 November 2026", other: "Also read" },
+  legalUi: { contents: "Contents", effective: "Effective date: 20 October 2026", updated: "Last updated: 10 December 2026", other: "Also read" },
   templates: {
     "auto-clicker": { n: "Classic auto clicker", d: "Left-clicks the centre of the screen 100 times, four times a second. Ctrl+Alt+Esc stops it." },
     "multi-point": { n: "Three-point click cycle", d: "Clicks three positions in order, then repeats until you stop it." },

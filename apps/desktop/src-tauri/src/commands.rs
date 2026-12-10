@@ -146,12 +146,13 @@ pub fn triggers_sync(
     triggers::sync(&app, &flows, emergency_stop, gestures.unwrap_or_default())
 }
 
-/// `record_start`
+/// `record_start` — a recording left running (the page that started it went away without
+/// `record_stop`) is stopped and replaced; its events are dropped.
 #[tauri::command]
 pub fn record_start(app: AppHandle, state: State<'_, AppState>, mask_sensitive: bool) -> Result<(), String> {
     let mut slot = lock(&state.recorder);
-    if slot.is_some() {
-        return Err("a recording is already in progress".into());
+    if let Some(stale) = slot.take() {
+        let _dropped = stale.stop();
     }
     let emitter = app.clone();
     let cb = Arc::new(move |e: &RecordedEvent| emit(&emitter, &BridgeEvent::Recording { event: e.clone() }));
@@ -327,9 +328,17 @@ pub fn spawn_display_watcher(app: AppHandle) {
     }
 }
 
-/// `profiles_apply`
+/// `profiles_apply` — `library` carries the flows mappings start ("run flow"), which may be manual
+/// flows the app never synced as triggers.
 #[tauri::command]
-pub fn profiles_apply(state: State<'_, AppState>, profiles: Vec<serde_json::Value>, enabled: bool) -> Result<ProfilesApplied, String> {
+pub fn profiles_apply(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    profiles: Vec<serde_json::Value>,
+    enabled: bool,
+    library: Option<Vec<serde_json::Value>>,
+) -> Result<ProfilesApplied, String> {
+    remember_called_flows(&app, library);
     let mut warnings = Vec::new();
     let mut valid: Vec<InputProfile> = Vec::new();
     for raw in &profiles {

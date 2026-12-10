@@ -61,6 +61,9 @@ object ConfirmBroker {
             .setOngoing(true)
             .addAction(0, context.getString(R.string.confirm_yes), action(true))
             .addAction(0, context.getString(R.string.confirm_no), action(false))
+            // Android 14+ lets the user swipe away even an ongoing notification: that counts as "No", otherwise the
+            // run would wait for an answer that can no longer come.
+            .setDeleteIntent(action(false))
             .build()
         try {
             NotificationManagerCompat.from(context).notify(id, n)

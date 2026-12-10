@@ -14,7 +14,9 @@ export function Modal({ title, icon, onClose, children, footer, wide }: { title:
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     const el = ref.current;
-    el?.querySelector<HTMLElement>("input, textarea, select, button.primary, button")?.focus();
+    // First a field to type in, then the main action, and only then any button (the header's Close comes first in the DOM).
+    const pick = (sel: string) => el?.querySelector<HTMLElement>(sel);
+    (pick("input:not([type=hidden]):not([disabled]), textarea, select") ?? pick("button.primary") ?? pick("button"))?.focus();
     // Every open modal listens on window; only the top-most one reacts (lib/modalStack.ts).
     const id = pushModal();
     const onKey = (e: KeyboardEvent) => {
@@ -84,11 +86,11 @@ export function Field({ label, hint, children, error }: { label: ReactNode; hint
   );
 }
 
-export function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: ReactNode; icon?: string }[]; onChange: (v: T) => void; label?: string }) {
+export function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: ReactNode; icon?: string; name?: string }[]; onChange: (v: T) => void; label?: string }) {
   return (
     <div className="seg" role="group" aria-label={label}>
       {options.map((o) => (
-        <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)}>
+        <button key={o.value} type="button" aria-pressed={value === o.value} aria-label={o.name} title={o.name} onClick={() => onChange(o.value)}>
           {o.icon && <Icon name={o.icon} size={15} />}
           {o.label}
         </button>

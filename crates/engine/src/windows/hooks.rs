@@ -280,13 +280,16 @@ fn start_thread() -> Result<HookThread, String> {
 }
 
 /// Registers (or replaces) a sink and makes sure the hooks are running.
+///
+/// Lock order: `THREAD`, then `SINKS` (never the other way round). Holding `THREAD` for the whole
+/// call keeps a concurrent [`remove_sink`] from stopping the thread right after this sink was added.
 pub fn add_sink(name: &'static str, sink: Arc<dyn HookSink>) -> Result<(), String> {
+    let mut t = THREAD.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     {
         let mut sinks = SINKS.write().unwrap_or_else(std::sync::PoisonError::into_inner);
         sinks.retain(|(n, _)| *n != name);
         sinks.push((name, sink));
     }
-    let mut t = THREAD.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if t.is_none() {
         match start_thread() {
             Ok(h) => *t = Some(h),
@@ -300,16 +303,20 @@ pub fn add_sink(name: &'static str, sink: Arc<dyn HookSink>) -> Result<(), Strin
 }
 
 /// Removes a sink; the hooks stop when none remain.
+///
+/// Lock order: `THREAD`, then `SINKS` (see [`add_sink`]). The emptiness check and the stop happen
+/// under `THREAD`, so a sink added meanwhile always finds the thread running.
 pub fn remove_sink(name: &'static str) {
+    let mut t = THREAD.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let empty = {
         let mut sinks = SINKS.write().unwrap_or_else(std::sync::PoisonError::into_inner);
         sinks.retain(|(n, _)| *n != name);
         sinks.is_empty()
     };
     if empty {
-        let handle = THREAD.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();
-        if let Some(h) = handle {
-            // SAFETY: asks the hook thread's loop to exit; it unhooks itself.
+        if let Some(h) = t.take() {
+            // SAFETY: asks the hook thread's loop to exit; it unhooks itself. The hook thread never
+            // takes `THREAD`, so joining while holding it cannot deadlock (`SINKS` is released).
             let _ignored = unsafe { PostThreadMessageW(h.thread_id, WM_QUIT, WPARAM(0), LPARAM(0)) };
             let _joined = h.join.join();
         }

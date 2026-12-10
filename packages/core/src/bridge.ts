@@ -15,8 +15,8 @@ import type { RecordedEvent } from "./record.js";
 import type { DisplayInfo, Rect } from "./displays.js";
 import type { GestureSettings } from "./gesture.js";
 
-/** What started a run on its own (the UI follows and records it like its own runs). */
-export type TriggerSource = "hotkey" | "gesture" | "schedule" | "appEvent" | "deviceEvent" | "keyforge";
+/** What started a run on its own (the UI follows and records it like its own runs). "notification": Android only. */
+export type TriggerSource = "hotkey" | "gesture" | "schedule" | "appEvent" | "deviceEvent" | "keyforge" | "notification";
 
 /** One mouse gesture recognition (Windows). Only the strokes, never the drawn path. */
 export interface GestureReport {
@@ -43,7 +43,7 @@ export type BridgeEvent =
   | { kind: "displays"; displays: DisplayInfo[] }
   /** Windows: the window preferences changed (also from the tray's "Always on top"). */
   | { kind: "windowPrefs"; prefs: WindowPrefs }
-  /** A trigger (hotkey, gesture, schedule, app/device event, Keyforge) started a run. */
+  /** A trigger (hotkey, gesture, schedule, app/device event, Keyforge, notification) started a run. */
   | { kind: "triggerRun"; runId: string; flowId: string; source: TriggerSource }
   /** Windows: a mouse gesture was recognized, missed, cancelled or skipped (Settings → Mouse gestures). */
   | { kind: "gesture"; report: GestureReport };
@@ -124,7 +124,8 @@ export interface BridgeCommands {
    * (data URL ≤ MAX_SCENE_THUMB_CHARS). Android rejects it (no screen-capture integration).
    */
   scene_capture: [{ displayId: string; region: Rect }, { hash: string; thumb: string; width: number; height: number }];
-  profiles_apply: [{ profiles: InputProfile[]; enabled: boolean }, { active: string | null; warnings: string[] }];
+  /** `library`: flows that mappings start ("run flow"), e.g. manual flows never synced as triggers (Windows). */
+  profiles_apply: [{ profiles: InputProfile[]; enabled: boolean; library?: Flow[] }, { active: string | null; warnings: string[] }];
   secret_set: [{ name: string; value: string }, void];
   secret_delete: [{ name: string }, void];
   secret_list: [Record<string, never>, string[]];

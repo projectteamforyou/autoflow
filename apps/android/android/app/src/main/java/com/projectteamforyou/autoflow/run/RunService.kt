@@ -160,6 +160,20 @@ class RunService : Service() {
             running = true
         } catch (e: Exception) {
             Log.w(TAG, "startForeground failed: ${e.javaClass.simpleName}")
+            // Started with startForegroundService: without a startForeground call the system kills the app (API 28+)
+            // even when the service stops itself. Try once more with a minimal notification and the manifest's type.
+            try {
+                startForeground(
+                    Notifications.ID_RUN_SERVICE,
+                    NotificationCompat.Builder(this, Notifications.CHANNEL_RUNS)
+                        .setSmallIcon(R.drawable.ic_stat_autoflow)
+                        .setContentTitle(getString(R.string.app_name))
+                        .setOngoing(true)
+                        .build(),
+                )
+            } catch (e2: Exception) {
+                Log.w(TAG, "minimal startForeground failed: ${e2.javaClass.simpleName}")
+            }
             stopSelf()
             return START_NOT_STICKY
         }

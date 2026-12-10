@@ -60,6 +60,7 @@ export const privacy: Privacy = {
       "10. Windows: información sobre los hooks de entrada",
       "Para ofrecer atajos globales, la reasignación de Keyforge y la grabadora, AutoFlow para Windows instala hooks de teclado y ratón de bajo nivel mientras esas funciones están activas. Los eventos de entrada se procesan en la memoria de tu PC para detectar tus atajos y reasignaciones; no se registran y nunca se transmiten.",
       "La grabadora solo captura entradas mientras está activa y su indicador es visible. El texto escrito en campos de contraseña se oculta en las grabaciones.",
+      "Gestos del ratón: mientras están activados, un hook de ratón de bajo nivel vigila solo el botón que elegiste y reconoce la dirección del trazo en memoria. Las trayectorias del puntero nunca se guardan ni se envían; solo se conservan en tu PC los nombres de los últimos gestos reconocidos para resolver problemas, y el hook se elimina al cerrar AutoFlow o desactivar los gestos.",
     ),
     website: sec(
       "11. Este sitio y la app web",

@@ -60,6 +60,7 @@ export const privacy: Privacy = {
       "10. Windows: input hooks disclosure",
       "To provide global hotkeys, Keyforge remapping and the recorder, AutoFlow for Windows installs low-level keyboard and mouse hooks while those features are enabled. Input events are processed in memory on your PC to detect your shortcuts and remaps; they are not logged and are never transmitted.",
       "The recorder captures input only while recording is on and the recording indicator is visible. Text entered into password fields is masked in recordings.",
+      "Mouse gestures: while they are enabled, a low-level mouse hook watches only for the button you chose and recognizes the stroke direction in memory. Raw pointer paths are never stored or sent; only the last few recognized gesture names are kept on your PC for troubleshooting, and the hook is removed when AutoFlow quits or gestures are turned off.",
     ),
     website: sec(
       "11. This website and the web app",

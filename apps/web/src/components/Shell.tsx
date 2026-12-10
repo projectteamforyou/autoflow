@@ -14,6 +14,7 @@ import { setLocale, useLocale, useT } from "../i18n";
 import { downloadBackup, startFlow } from "../lib/actions";
 import { platform, shell } from "../platform";
 import { hasWindowPrefs, setWindowPrefs, useWindowPrefs } from "../lib/windowPrefs";
+import { errorText } from "../lib/errorText";
 
 const NAV = [
   { to: "/", icon: "Home", key: "nav.home", end: true },
@@ -193,7 +194,7 @@ function PinToggle() {
   return (
     <button
       className={`btn ghost icon sm${on ? " active" : ""}`}
-      onClick={() => void setWindowPrefs({ alwaysOnTop: !on }).catch((e: Error) => useStore.getState().toast("error", e.message))}
+      onClick={() => void setWindowPrefs({ alwaysOnTop: !on }).catch((e: unknown) => useStore.getState().toast("error", errorText(e)))}
       title={on ? t("window.unpin") : t("window.pin")}
       aria-label={t("settings.alwaysOnTop")}
       aria-pressed={on}

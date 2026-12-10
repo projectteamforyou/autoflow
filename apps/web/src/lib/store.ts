@@ -89,7 +89,7 @@ export function normalizeGestureSettings(raw: unknown): GestureSettings {
   const apps = Array.isArray(o.excludedApps)
     ? [...new Set(o.excludedApps.filter((a): a is string => typeof a === "string").map((a) => a.trim()).filter((a) => a && a.length <= 260))].slice(0, 100)
     : [...d.excludedApps];
-  return { enabled: bool(o.enabled, d.enabled), trail: bool(o.trail, d.trail), skipFullscreen: bool(o.skipFullscreen, d.skipFullscreen), excludedApps: apps };
+  return { enabled: bool(o.enabled, d.enabled), trail: bool(o.trail, d.trail), skipFullscreen: bool(o.skipFullscreen, d.skipFullscreen), excludedApps: apps, sensitivity: o.sensitivity === "low" || o.sensitivity === "high" ? o.sensitivity : "normal" };
 }
 
 export interface RunRecord {
@@ -356,7 +356,15 @@ export const useStore = create<State>((set, get) => ({
 
   toast(kind, text, action, onDismiss) {
     const id = ++toastSeq;
-    set({ toasts: [...get().toasts, { id, kind, text, action, onDismiss }].slice(-4) });
+    // At most 4 on screen; plain notices make room first so an "Undo" / "Reload" toast is not pushed out silently.
+    let list = [...get().toasts, { id, kind, text, action, onDismiss }];
+    while (list.length > 4) {
+      const i = list.findIndex((x) => !x.action && x.id !== id);
+      const drop = list[i >= 0 ? i : 0]!;
+      list = list.filter((x) => x !== drop);
+      drop.onDismiss?.();
+    }
+    set({ toasts: list });
     // Toasts with an action (e.g. "update ready → Reload") stay until used or dismissed.
     if (!action) setTimeout(() => get().dismissToast(id), kind === "error" ? 7000 : 4000);
   },

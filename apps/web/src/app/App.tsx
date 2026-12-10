@@ -7,6 +7,8 @@ import { keyFromEvent } from "../components/ui";
 import { attachRunBridge, haltAll } from "../lib/runner";
 import { invoke, hasNativeBridge } from "../platform";
 import { armedFlows } from "../lib/triggers";
+import { errorText } from "../lib/errorText";
+import { applyProfiles, wasApplied } from "../lib/keyforgeApply";
 import { Home } from "../pages/Home";
 import { Library } from "../pages/Library";
 import { Onboarding } from "../pages/Onboarding";
@@ -44,6 +46,9 @@ function Guard({ children }: { children: JSX.Element }) {
   if (!onboarded && !/^\/(import|admin|billing|business)/.test(loc.pathname)) return <Navigate to="/welcome" replace state={{ next: loc.pathname + loc.search }} />;
   return children;
 }
+
+/** The last `triggers_sync` failure shown as a toast: the sync runs after every library edit, so the same error is shown once. */
+let lastSyncError: string | null = null;
 
 function Effects() {
   const settings = useStore((s) => s.settings);
@@ -106,11 +111,40 @@ function Effects() {
           for (const f of r.failed) if (before[f.flowId] !== f.reason) st.toast("warning", `${flows.find((x) => x.id === f.flowId)?.name ?? f.flowId}: ${f.reason}`);
           st.setTriggerFailures(r.failed);
           st.setGesturesActive(r.gesturesActive ?? false);
+          lastSyncError = null;
         })
-        .catch(() => undefined);
+        .catch((e: unknown) => {
+          // Triggers did not register: say so (once per distinct error) instead of leaving them silently dead.
+          console.warn("triggers_sync failed", e);
+          const msg = errorText(e);
+          if (msg === lastSyncError) return;
+          lastSyncError = msg;
+          useStore.getState().toast("error", msg);
+        });
     }, 800);
     return () => clearTimeout(id);
   }, [flows, paused, settings.haltHotkey, settings.gestures, ready]);
+  // Keyforge: profiles the user applied on this device come back after a restart and follow every edit
+  // (a deleted or disabled profile is switched off natively). Never applied here → nothing is sent.
+  const profiles = useStore((s) => s.profiles);
+  useEffect(() => {
+    if (!hasNativeBridge || !ready) return;
+    let stale = false;
+    const id = setTimeout(() => {
+      void wasApplied().then((yes) => {
+        if (!yes || stale) return;
+        applyProfiles(profiles, useStore.getState().flows)
+          .then((r) => {
+            for (const w of r.warnings) console.warn("keyforge:", w);
+          })
+          .catch((e: unknown) => console.warn("profiles_apply failed", e));
+      });
+    }, 900);
+    return () => {
+      stale = true;
+      clearTimeout(id);
+    };
+  }, [profiles, ready]);
   return null;
 }
 

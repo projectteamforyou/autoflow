@@ -8,6 +8,14 @@ import { useStore } from "../lib/store";
 import { tp, useT } from "../i18n";
 import { errorText } from "../lib/errorText";
 
+/** Whole-file problems reported by @autoflow/core in English, shown in the user's language. */
+const KNOWN_ISSUES: Record<string, string> = {
+  "file too large": "import.err.tooLarge",
+  "not valid JSON": "import.err.json",
+  "share code too large": "import.err.tooLarge",
+  "invalid share code": "import.err.code",
+};
+
 // Lives here (not in pages/ImportFlow) because the Library — part of the start-up bundle — shows it
 // too: importing it from the page module pulled the whole lazy ImportFlow chunk into start-up.
 /** Review sheet shown before any imported/shared flow is saved: validation, Safety Score, permissions, lint and a plain-language explanation. */
@@ -18,12 +26,16 @@ export function ImportReview({ result, onClose }: { result: ImportResult; onClos
   if (!result.ok || !result.flow) {
     return (
       <Modal title={t("import.invalid")} icon="ShieldAlert" onClose={onClose} footer={<button className="btn" onClick={onClose}>{t("common.close")}</button>}>
+        <p className="small">{t("import.invalidLead")}</p>
         <ul className="bullets small">
-          {result.issues.slice(0, 8).map((i, n) => (
-            <li key={n}>
-              <code>{i.path || "/"}</code> {i.message}
-            </li>
-          ))}
+          {result.issues.slice(0, 8).map((i, n) => {
+            const known = KNOWN_ISSUES[i.message];
+            return (
+              <li key={n}>
+                {known ? t(known) : <><code>{i.path || "/"}</code> {i.message}</>}
+              </li>
+            );
+          })}
         </ul>
       </Modal>
     );
@@ -38,7 +50,7 @@ export function ImportReview({ result, onClose }: { result: ImportResult; onClos
     saving.current = true;
     try {
       const saved = await saveImportedFlow(flow);
-      navigate(`/flows/${saved.id}`);
+      navigate(`/flows/${saved.id}`, { replace: true });
     } catch (e) {
       saving.current = false;
       useStore.getState().toast("error", errorText(e));

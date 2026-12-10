@@ -60,6 +60,7 @@ export const privacy: Privacy = {
       "10. Windows : information sur les hooks de saisie",
       "Pour offrir les raccourcis globaux, le remappage Keyforge et l’enregistreur, AutoFlow pour Windows installe des hooks clavier et souris de bas niveau tant que ces fonctions sont actives. Les événements de saisie sont traités en mémoire sur votre PC pour détecter vos raccourcis et remappages ; ils ne sont ni journalisés ni transmis.",
       "L’enregistreur ne capture les saisies que pendant l’enregistrement, tant que son indicateur est visible. Le texte saisi dans les champs de mot de passe est masqué dans les enregistrements.",
+      "Gestes de souris : lorsqu’ils sont activés, un hook souris de bas niveau surveille uniquement le bouton choisi et reconnaît la direction du tracé en mémoire. Les trajectoires brutes du pointeur ne sont jamais enregistrées ni envoyées ; seuls les noms des derniers gestes reconnus restent sur votre PC pour le dépannage, et le hook est retiré quand AutoFlow se ferme ou que les gestes sont désactivés.",
     ),
     website: sec(
       "11. Ce site et l’app web",

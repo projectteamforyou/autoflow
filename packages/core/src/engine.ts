@@ -1087,7 +1087,7 @@ function toRunError(e: unknown, stepId?: string, path?: string): RunError {
   return { stepId, path, message: err?.message ?? String(e), category: err?.category ?? "action" };
 }
 
-function usesScreenCoordinates(steps: Step[]): boolean {
+export function usesScreenCoordinates(steps: Step[]): boolean {
   let uses = false;
   walkSteps(steps, (s) => {
     const ts: Target[] = [];

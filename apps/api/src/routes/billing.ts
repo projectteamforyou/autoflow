@@ -43,7 +43,7 @@ export function billingRoutes() {
 
   r.get("/config", async (c) => {
     const deps = c.get("deps");
-    await enforce(deps.limiters.billing, `billing:ip:${c.get("clientIp")}`);
+    // Public, cacheable config: only the app-wide per-IP limit applies (an office behind one IP opens this often).
     c.header("Cache-Control", "public, max-age=60");
     return c.json(await billing.publicConfig(deps));
   });

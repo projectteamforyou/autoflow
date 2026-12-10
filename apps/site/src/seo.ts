@@ -1,3 +1,4 @@
+import { CHANGELOG } from "../content/changelog.js";
 import { BUSINESS_PRICES, LOCALES } from "@autoflow/core";
 import { BRAND, DIRECT, LINKS, LOCALE_BY_CODE, SITE_URL, abs, pagePath, type PageId } from "./config.js";
 import type { Ctx } from "./layout.js";
@@ -44,6 +45,9 @@ export function baseGraph(ctx: Ctx, title: string, description: string, crumbs: 
       downloadUrl: [DIRECT.windows, LINKS.play, DIRECT.android],
       installUrl: abs(LINKS.app),
       inLanguage: LOCALES.map((l) => l.hreflang),
+      softwareVersion: CHANGELOG[0]!.version,
+      datePublished: CHANGELOG[CHANGELOG.length - 1]!.date,
+      dateModified: CHANGELOG[0]!.date,
       isAccessibleForFree: true,
       offers: [
         { "@type": "Offer", name: "Personal", price: "0", priceCurrency: "USD", availability: "https://schema.org/InStock" },

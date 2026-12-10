@@ -124,12 +124,12 @@ export function StagePage() {
   const identify = async () => {
     setFlash(true);
     setTimeout(() => setFlash(false), 2500);
-    if (hasNativeBridge) await invoke("displays_identify", { durationMs: 2500 }).catch((e: Error) => toast("warning", e.message));
+    if (hasNativeBridge) await invoke("displays_identify", { durationMs: 2500 }).catch((e: unknown) => toast("warning", errorText(e)));
   };
 
   const pinDeck = async () => {
     const d = displays[deck];
-    if (d) await invoke("deck_pin", { displayId: d.id }).then(() => toast("success", t("stage.deckPinned", { n: deck + 1 })), (e: Error) => toast("error", e.message));
+    if (d) await invoke("deck_pin", { displayId: d.id }).then(() => toast("success", t("stage.deckPinned", { n: deck + 1 })), (e: unknown) => toast("error", errorText(e)));
   };
 
   const applyStage = async () => {
