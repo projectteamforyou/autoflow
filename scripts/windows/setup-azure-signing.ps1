@@ -31,7 +31,7 @@ param(
     [string]$Account = 'ultarineosigning',
     [string]$Profile = '',
     [string]$Location = 'koreacentral',
-    [string]$Repo = 'work517/autoflow',
+    [string]$Repo = 'projectteamforyou/autoflow',
     [string]$ServicePrincipal = 'sp-autoflow-signing-ci',
     [string]$Subscription = '',
     # 확인 질문 없이 진행 (일부 터미널에서 Read-Host 프롬프트가 보이지 않는 문제 대응)
