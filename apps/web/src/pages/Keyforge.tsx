@@ -1,3 +1,4 @@
+import { applyProfiles } from "../lib/keyforgeApply";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { InputProfileSchema, createProfile, findConflicts, hotkeyToString, newId, sourceKey, type InputOutput, type InputProfile, type InputSource, type Mapping, type ProfileRule } from "@autoflow/core";
@@ -7,7 +8,7 @@ import { Empty, Field, HotkeyInput, Seg, Switch, keyFromEvent } from "../compone
 import { useStore } from "../lib/store";
 import { confirmDialog } from "../lib/dialog";
 import { useT } from "../i18n";
-import { hasNativeBridge, invoke } from "../platform";
+import { hasNativeBridge } from "../platform";
 import { errorText } from "../lib/errorText";
 
 export function KeyforgePage() {
@@ -27,7 +28,7 @@ export function KeyforgePage() {
 
   const apply = async () => {
     try {
-      const r = await invoke("profiles_apply", { profiles, enabled: true });
+      const r = await applyProfiles(profiles, useStore.getState().flows);
       useStore.getState().toast("success", t("keyforge.applied", { name: profiles.find((p) => p.id === r.active)?.name ?? "—" }));
       for (const w of r.warnings) useStore.getState().toast("warning", w);
     } catch (e) {
@@ -176,7 +177,11 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
     <Shell
       title={
         <div className="row grow">
-          <button className="btn ghost icon sm" onClick={() => navigate("/keyforge")} aria-label={t("common.back")}><Icon name="ArrowLeft" size={16} /></button>
+          <button className="btn ghost icon sm" onClick={async () => {
+            // An invalid profile is not saved: say so before the edits are lost.
+            if (invalid && dirtyRef.current && !(await confirmDialog({ title: t("editor.leaveUnsaved.title"), body: t("editor.leaveUnsaved.body", { name: p.name }), confirmLabel: t("editor.leaveUnsaved.leave"), cancelLabel: t("editor.leaveUnsaved.stay"), tone: "danger" }))) return;
+            navigate("/keyforge");
+          }} aria-label={t("common.back")}><Icon name="ArrowLeft" size={16} /></button>
           <input className="input" style={{ maxWidth: 280, height: 32 }} value={p.name} onChange={(e) => setP({ ...p, name: e.target.value.slice(0, 80) || " " })} aria-label={t("editor.name")} />
           <Switch checked={p.enabled} onChange={(v) => setP({ ...p, enabled: v })} label={t("common.on")} />
         </div>

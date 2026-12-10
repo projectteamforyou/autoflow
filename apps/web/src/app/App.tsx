@@ -8,6 +8,7 @@ import { attachRunBridge, haltAll } from "../lib/runner";
 import { invoke, hasNativeBridge } from "../platform";
 import { armedFlows } from "../lib/triggers";
 import { errorText } from "../lib/errorText";
+import { applyProfiles, wasApplied } from "../lib/keyforgeApply";
 import { Home } from "../pages/Home";
 import { Library } from "../pages/Library";
 import { Onboarding } from "../pages/Onboarding";
@@ -123,6 +124,27 @@ function Effects() {
     }, 800);
     return () => clearTimeout(id);
   }, [flows, paused, settings.haltHotkey, settings.gestures, ready]);
+  // Keyforge: profiles the user applied on this device come back after a restart and follow every edit
+  // (a deleted or disabled profile is switched off natively). Never applied here → nothing is sent.
+  const profiles = useStore((s) => s.profiles);
+  useEffect(() => {
+    if (!hasNativeBridge || !ready) return;
+    let stale = false;
+    const id = setTimeout(() => {
+      void wasApplied().then((yes) => {
+        if (!yes || stale) return;
+        applyProfiles(profiles, useStore.getState().flows)
+          .then((r) => {
+            for (const w of r.warnings) console.warn("keyforge:", w);
+          })
+          .catch((e: unknown) => console.warn("profiles_apply failed", e));
+      });
+    }, 900);
+    return () => {
+      stale = true;
+      clearTimeout(id);
+    };
+  }, [profiles, ready]);
   return null;
 }
 
