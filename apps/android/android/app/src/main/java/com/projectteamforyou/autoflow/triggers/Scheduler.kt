@@ -96,7 +96,7 @@ object Scheduler {
                 val at = runCatching { Cron.parse(cron).next(from) }.getOrNull()?.toInstant()?.toEpochMilli() ?: return
                 if (end != null && at > end) return
                 noteNext(context, flow.id, at)
-                if (exact) setAlarm(context, flow.id, at) else oneShot(context, flow.id, at - now)
+                if (exact) setAlarm(context, flow.id, at, replace) else oneShot(context, flow.id, at - now, replace)
             }
             everyMs != null && everyMs >= MIN_PERIODIC_MS -> {
                 val req = PeriodicWorkRequestBuilder<ScheduleWorker>(everyMs, TimeUnit.MILLISECONDS)
@@ -113,24 +113,28 @@ object Scheduler {
                 val noted = prefs(context).getLong(flow.id, 0L)
                 val at = if (!replace && noted > now) noted else maxOf(start, now + everyMs)
                 noteNext(context, flow.id, at)
-                setAlarm(context, flow.id, at)
+                setAlarm(context, flow.id, at, replace)
             }
             else -> Log.w(TAG, "${flow.id}: interval under 15 minutes without exact-alarm permission — not scheduled")
         }
     }
 
-    private fun oneShot(context: Context, flowId: String, delayMs: Long) {
+    /**
+     * [replace] false (a restore at process start, a reboot, an unchanged sync): a pending one-shot is kept, so an
+     * occurrence that is due or about to be (deferred by Doze) is not cancelled and pushed to the next cron time.
+     */
+    private fun oneShot(context: Context, flowId: String, delayMs: Long, replace: Boolean = true) {
         val req = OneTimeWorkRequestBuilder<ScheduleWorker>()
             .setInitialDelay(maxOf(0, delayMs), TimeUnit.MILLISECONDS)
             .setInputData(workDataOf(KEY_FLOW to flowId, "oneShot" to true, KEY_DELAYED to true))
             .addTag("autoflow-schedule")
             .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(workName(flowId), ExistingWorkPolicy.REPLACE, req)
+        WorkManager.getInstance(context).enqueueUniqueWork(workName(flowId), if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, req)
         // Exact-alarm permission revoked since the last schedule: an alarm left behind would fire the same occurrence twice.
         context.getSystemService(AlarmManager::class.java)?.cancel(alarmIntent(context, flowId))
     }
 
-    private fun setAlarm(context: Context, flowId: String, at: Long) {
+    private fun setAlarm(context: Context, flowId: String, at: Long, replace: Boolean = true) {
         val am = context.getSystemService(AlarmManager::class.java) ?: return
         try {
             am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarmIntent(context, flowId))
@@ -139,7 +143,7 @@ object Scheduler {
             WorkManager.getInstance(context).cancelUniqueWork(workName(flowId))
         } catch (e: SecurityException) {
             // Permission revoked between the check and the call: fall back to inexact work.
-            oneShot(context, flowId, at - System.currentTimeMillis())
+            oneShot(context, flowId, at - System.currentTimeMillis(), replace)
         }
     }
 

@@ -118,26 +118,51 @@ class AutoFlowAccessibilityService : AccessibilityService() {
             RunManager.failAll("AutoFlow stopped because $reason. Flows never act on lock, permission or Settings screens.")
         }
         if (previous != pkg) {
-            TriggerEngine.onForegroundApp(this, previous, pkg)
-            ProfileManager.onForegroundApp(pkg)
+            // A failing trigger or profile switch must not take the accessibility service (and the process) down.
+            try {
+                TriggerEngine.onForegroundApp(this, previous, pkg)
+            } catch (e: Exception) {
+                Log.w(TAG, "app-event triggers failed: ${e.javaClass.simpleName}: ${e.message}")
+            }
+            try {
+                ProfileManager.onForegroundApp(pkg)
+            } catch (e: Exception) {
+                Log.w(TAG, "profile switch failed: ${e.javaClass.simpleName}: ${e.message}")
+            }
         }
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean = HotkeyRouter.onKeyEvent(this, event)
 
-    /** Key filtering is requested only while hotkeys or Keyforge mappings exist (least privilege). */
+    /**
+     * Key filtering is requested only while hotkeys or Keyforge mappings exist, or a run is active (its stop/pause
+     * hotkeys and the emergency stop) — least privilege. Applied on the main thread; callable from any thread.
+     */
     fun updateKeyFiltering() {
-        val info = serviceInfo ?: return
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            main.post { updateKeyFiltering() }
+            return
+        }
+        if (instance !== this) return
+        val info: AccessibilityServiceInfo = runCatching { serviceInfo }.getOrNull() ?: return
         val want = HotkeyRouter.needsKeyEvents()
         val has = info.flags and AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS != 0
         if (want != has) {
             info.flags = if (want) info.flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS else info.flags and AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS.inv()
-            serviceInfo = info
+            try {
+                serviceInfo = info
+            } catch (e: Exception) {
+                Log.w(TAG, "key filtering not changed: ${e.javaClass.simpleName}")
+            }
         }
     }
 
     fun onRunsChanged() {
-        main.post { if (::overlays.isInitialized) overlays.setHaltVisible(RunManager.hasActiveRuns()) }
+        main.post {
+            if (::overlays.isInitialized) overlays.setHaltVisible(RunManager.hasActiveRuns())
+            // Running flows' stop/pause hotkeys and the emergency stop need key events only while something runs.
+            updateKeyFiltering()
+        }
     }
 
     /* ------------------------------------------------------------- guards */

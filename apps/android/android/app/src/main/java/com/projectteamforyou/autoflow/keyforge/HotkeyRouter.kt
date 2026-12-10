@@ -1,5 +1,6 @@
 package com.projectteamforyou.autoflow.keyforge
 
+import android.util.Log
 import android.view.KeyEvent
 import com.projectteamforyou.autoflow.a11y.AutoFlowAccessibilityService
 import com.projectteamforyou.autoflow.bridge.BridgeEvents
@@ -22,7 +23,12 @@ object HotkeyRouter {
         emergency = h?.let { Keyforge.comboKey(it.key, it.modifiers) }
     }
 
-    fun needsKeyEvents(): Boolean = TriggerEngine.hasHotkeyTriggers() || ProfileManager.hasMappings()
+    /**
+     * Hotkey triggers / start hotkeys and Keyforge mappings always; while a run is active also for the emergency stop
+     * (Halt) and the running flows' own stop and pause hotkeys (every flow has a stop hotkey).
+     */
+    fun needsKeyEvents(): Boolean =
+        TriggerEngine.hasHotkeyTriggers() || ProfileManager.hasMappings() || RunManager.hasActiveRuns()
 
     /** W3C KeyboardEvent.key-style name for an Android key code. */
     fun keyName(e: KeyEvent): String? = when (e.keyCode) {
@@ -61,7 +67,15 @@ object HotkeyRouter {
         if (e.isMetaPressed) add("meta")
     }
 
-    fun onKeyEvent(service: AutoFlowAccessibilityService, e: KeyEvent): Boolean {
+    /** Never throws: an exception here would reach the system's key dispatch and kill the process. */
+    fun onKeyEvent(service: AutoFlowAccessibilityService, e: KeyEvent): Boolean = try {
+        handleKey(service, e)
+    } catch (ex: Exception) {
+        Log.w("AutoFlowHotkeys", "key not handled: ${ex.javaClass.simpleName}: ${ex.message}")
+        false
+    }
+
+    private fun handleKey(service: AutoFlowAccessibilityService, e: KeyEvent): Boolean {
         if (e.action == KeyEvent.ACTION_UP) return consumedDown.remove(e.keyCode)
         if (e.action != KeyEvent.ACTION_DOWN) return false
         val name = keyName(e) ?: return false

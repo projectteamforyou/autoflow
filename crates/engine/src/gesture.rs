@@ -464,8 +464,16 @@ pub enum Effect {
     ReplayDown(MouseButton),
     /// Send the release that followed a replayed press.
     ReplayUp(MouseButton),
-    /// Send a whole click (press + release): the press was not a gesture after all.
-    ReplayClick(MouseButton),
+    /// Send a whole click (press + release) at the press point `(x, y)`, then put the pointer back
+    /// where it is now: the press was not a gesture after all.
+    ReplayClick {
+        /// The held button.
+        button: MouseButton,
+        /// Where it was pressed (physical px).
+        x: i32,
+        /// Where it was pressed (physical px).
+        y: i32,
+    },
     /// Start a flow.
     Fire(String),
     /// Diagnostics.
@@ -489,6 +497,8 @@ enum Phase {
     /// Button held, not yet a gesture (the press is held back).
     Tracking {
         button: MouseButton,
+        /// Where the button went down (a click given back lands there).
+        origin: (i32, i32),
         tracker: Box<Tracker>,
         candidates: Vec<usize>,
         app: Option<String>,
@@ -536,15 +546,30 @@ impl Machine {
         Machine { bindings, settings, excluded, phase: Phase::Idle, last_skip: None }
     }
 
-    /// Replaces bindings and settings; a press in progress finishes under the old rules.
-    pub fn configure(&mut self, bindings: Vec<Binding>, settings: GestureSettings) {
+    /// Replaces bindings and settings; a press in progress finishes under the old rules. Returns
+    /// the work to do for a press that was being tracked.
+    pub fn configure(&mut self, bindings: Vec<Binding>, settings: GestureSettings) -> Vec<Effect> {
         let phase = std::mem::replace(&mut self.phase, Phase::Idle);
+        let trail = self.settings.trail;
         *self = Machine::new(bindings, settings);
-        // Indices into the old bindings are meaningless now: a tracked press is handed back.
-        self.phase = match phase {
-            Phase::Tracking { button, .. } => Phase::Cancelled { button },
-            other => other,
+        // Indices into the old bindings are meaningless now: a tracked press is handed back. A press
+        // that is not a gesture yet becomes an ordinary press (its release follows it); a gesture
+        // being drawn ends and the app gets its click (the release is then swallowed).
+        let (phase, out) = match phase {
+            Phase::Tracking { button, tracker, .. } if !tracker.started() => {
+                (Phase::Replaying { button, up_pending: false }, vec![Effect::ReplayDown(button)])
+            }
+            Phase::Tracking { button, origin: (x, y), .. } => {
+                let mut out = vec![Effect::ReplayClick { button, x, y }];
+                if trail {
+                    out.push(Effect::TrailEnd { label: String::new(), ok: false });
+                }
+                (Phase::Cancelled { button }, out)
+            }
+            other => (other, Vec::new()),
         };
+        self.phase = phase;
+        out
     }
 
     /// Current bindings.
@@ -632,7 +657,7 @@ impl Machine {
             return (false, Vec::new());
         }
         let tracker = Box::new(Tracker::new(x, y, scale * self.settings.sensitivity.factor()));
-        self.phase = Phase::Tracking { button, tracker, candidates, app: target.app.clone(), since: now };
+        self.phase = Phase::Tracking { button, origin: (x, y), tracker, candidates, app: target.app.clone(), since: now };
         (true, Vec::new())
     }
 
@@ -679,9 +704,9 @@ impl Machine {
     pub fn up(&mut self, button: MouseButton) -> Step {
         match std::mem::replace(&mut self.phase, Phase::Idle) {
             Phase::Idle => (false, Vec::new()),
-            Phase::Tracking { button: held, tracker, candidates, app, .. } if held == button => {
+            Phase::Tracking { button: held, origin: (x, y), tracker, candidates, app, .. } if held == button => {
                 if !tracker.started() {
-                    return (true, vec![Effect::ReplayClick(button)]);
+                    return (true, vec![Effect::ReplayClick { button, x, y }]);
                 }
                 let r = tracker.finish();
                 let hit = candidates
@@ -707,8 +732,9 @@ impl Machine {
                         }
                     }
                     None => {
-                        // Nothing uses this path: the app gets its click (e.g. the context menu) after all.
-                        out.push(Effect::ReplayClick(button));
+                        // Nothing uses this path: the app gets its click (e.g. the context menu) after all,
+                        // where the button was pressed.
+                        out.push(Effect::ReplayClick { button, x, y });
                         out.push(Effect::Report(Report {
                             outcome: Outcome::Unmatched,
                             flow_id: None,
@@ -771,12 +797,14 @@ impl Machine {
     /// Drops whatever is in progress (gestures turned off, app exiting). Returns the work to
     /// leave the app consistent: a held-back press is released as a click.
     pub fn reset(&mut self) -> Vec<Effect> {
-        let out = match &self.phase {
-            Phase::Tracking { tracker, .. } if tracker.started() && self.settings.trail => {
-                vec![Effect::TrailEnd { label: String::new(), ok: false }]
+        let mut out = Vec::new();
+        if let Phase::Tracking { button, origin: (x, y), tracker, .. } = &self.phase {
+            // The release will not be tracked any more: give the whole click back now.
+            out.push(Effect::ReplayClick { button: *button, x: *x, y: *y });
+            if tracker.started() && self.settings.trail {
+                out.push(Effect::TrailEnd { label: String::new(), ok: false });
             }
-            _ => Vec::new(),
-        };
+        }
         self.phase = Phase::Idle;
         out
     }
@@ -917,7 +945,7 @@ mod tests {
     fn a_click_is_replayed_and_a_gesture_fires() {
         let mut m = Machine::new(vec![bind("down-right", &[Down, Right], None)], GestureSettings::default());
         assert_eq!(m.down(MouseButton::Right, &[], 0, 0, 1.0, &target("notepad.exe"), 0), (true, vec![]));
-        assert_eq!(m.up(MouseButton::Right), (true, vec![Effect::ReplayClick(MouseButton::Right)]));
+        assert_eq!(m.up(MouseButton::Right), (true, vec![Effect::ReplayClick { button: MouseButton::Right, x: 0, y: 0 }]));
 
         assert!(m.down(MouseButton::Right, &[], 0, 0, 1.0, &target("notepad.exe"), 10).0);
         feed(&mut m, &path((0.0, 0.0), &[(0.0, 100.0), (100.0, 0.0)]));
@@ -953,11 +981,12 @@ mod tests {
     #[test]
     fn unmatched_gestures_give_the_click_back() {
         let mut m = Machine::new(vec![bind("a", &[Up], None)], GestureSettings::default());
-        assert!(m.down(MouseButton::Right, &[], 0, 0, 1.0, &Target::default(), 0).0);
-        feed(&mut m, &path((0.0, 0.0), &[(100.0, 0.0)]));
+        assert!(m.down(MouseButton::Right, &[], 20, 30, 1.0, &Target::default(), 0).0);
+        feed(&mut m, &path((20.0, 30.0), &[(100.0, 0.0)]));
         let (swallow, fx) = m.up(MouseButton::Right);
         assert!(swallow);
-        assert_eq!(fx[0], Effect::ReplayClick(MouseButton::Right));
+        // At the press point, not where the stroke ended.
+        assert_eq!(fx[0], Effect::ReplayClick { button: MouseButton::Right, x: 20, y: 30 });
         assert!(matches!(&fx[1], Effect::Report(r) if r.outcome == Outcome::Unmatched && r.gesture == "→"));
     }
 
@@ -1038,7 +1067,7 @@ mod tests {
         assert!(m.busy());
         // The right release was lost (e.g. a secure desktop took it): the next press starts afresh.
         assert!(m.down(MouseButton::Right, &[], 0, 0, 1.0, &Target::default(), 9000).0);
-        assert_eq!(m.up(MouseButton::Right), (true, vec![Effect::ReplayClick(MouseButton::Right)]));
+        assert_eq!(m.up(MouseButton::Right), (true, vec![Effect::ReplayClick { button: MouseButton::Right, x: 0, y: 0 }]));
     }
 
     #[test]
@@ -1057,11 +1086,39 @@ mod tests {
 
     #[test]
     fn reconfiguring_mid_press_never_fires_a_stale_binding() {
+        // A press that is not a gesture yet becomes an ordinary press; its release follows it.
         let mut m = Machine::new(vec![bind("a", &[Up], None)], GestureSettings::default());
         assert!(m.down(MouseButton::Right, &[], 0, 0, 1.0, &Target::default(), 0).0);
-        m.configure(vec![], GestureSettings::default());
+        assert_eq!(m.configure(vec![], GestureSettings::default()), vec![Effect::ReplayDown(MouseButton::Right)]);
+        assert!(m.down_replayed().is_empty());
+        assert_eq!(m.up(MouseButton::Right), (false, vec![]));
+        assert!(!m.busy());
+
+        // A gesture being drawn ends: the click goes back at the press point, the release is swallowed.
+        let mut m = Machine::new(vec![bind("a", &[Up], None)], GestureSettings::default());
+        assert!(m.down(MouseButton::Right, &[], 5, 300, 1.0, &Target::default(), 0).0);
+        feed(&mut m, &path((5.0, 300.0), &[(0.0, -100.0)]));
+        let fx = m.configure(vec![bind("a", &[Up], None)], GestureSettings::default());
+        assert_eq!(fx[0], Effect::ReplayClick { button: MouseButton::Right, x: 5, y: 300 });
+        assert!(matches!(&fx[1], Effect::TrailEnd { ok: false, .. }));
         assert_eq!(m.up(MouseButton::Right), (true, vec![]));
         assert!(!m.busy());
+    }
+
+    #[test]
+    fn reset_gives_a_held_back_press_back_as_a_click() {
+        let mut m = Machine::new(vec![bind("a", &[Up], None)], GestureSettings::default());
+        assert!(m.down(MouseButton::Right, &[], 7, 8, 1.0, &Target::default(), 0).0);
+        assert_eq!(m.reset(), vec![Effect::ReplayClick { button: MouseButton::Right, x: 7, y: 8 }]);
+        assert!(!m.busy());
+
+        assert!(m.down(MouseButton::Right, &[], 7, 8, 1.0, &Target::default(), 0).0);
+        feed(&mut m, &path((7.0, 8.0), &[(0.0, 100.0)]));
+        let fx = m.reset();
+        assert_eq!(fx[0], Effect::ReplayClick { button: MouseButton::Right, x: 7, y: 8 });
+        assert!(matches!(&fx[1], Effect::TrailEnd { ok: false, .. }));
+        assert!(!m.busy());
+        assert!(m.reset().is_empty());
     }
 
     #[test]

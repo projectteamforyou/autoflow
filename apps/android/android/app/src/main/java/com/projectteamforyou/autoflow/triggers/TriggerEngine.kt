@@ -9,6 +9,7 @@ import com.projectteamforyou.autoflow.engine.FlowParser
 import com.projectteamforyou.autoflow.engine.Hotkey
 import com.projectteamforyou.autoflow.engine.Keyforge
 import com.projectteamforyou.autoflow.engine.Platform
+import com.projectteamforyou.autoflow.engine.RunState
 import com.projectteamforyou.autoflow.engine.Trigger
 import com.projectteamforyou.autoflow.engine.isRunnableOn
 import com.projectteamforyou.autoflow.keyforge.HotkeyRouter
@@ -24,6 +25,9 @@ import kotlinx.serialization.json.put
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Native trigger registry (`triggers_sync`). Flows are persisted to app-private storage so schedules, device events and
@@ -50,27 +54,75 @@ object TriggerEngine {
     private const val PREFS = "autoflow.triggers"
 
     @Volatile private var flows: Map<String, Flow> = emptyMap()
+    /** Set once the stored set has been read (or a sync replaced it); read without the lock as a fast path. */
     @Volatile private var initialized = false
+    /** Guards against re-entering [initLocked] on the thread that holds the lock. */
+    private var initializing = false
+    private val initQueued = AtomicBoolean(false)
+    /** The emergency stop of the current set, kept for [reload]. */
+    @Volatile private var emergencyHotkey: Hotkey? = null
+
+    /** One background thread for trigger work that must stay off the main thread (startup restore, notifications). */
+    private val worker: ExecutorService by lazy {
+        Executors.newSingleThreadExecutor { r -> Thread(r, "AutoFlowTriggers").apply { isDaemon = true } }
+    }
 
     fun all(): Collection<Flow> = flows.values
 
-    @Synchronized
+    /** Runs [block] on the trigger thread; an exception is logged, never thrown (it must not kill the process). */
+    fun background(block: () -> Unit) {
+        try {
+            worker.execute {
+                try {
+                    block()
+                } catch (t: Throwable) {
+                    Log.w(TAG, "background trigger work failed: ${t.javaClass.simpleName}: ${t.message}")
+                }
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "background trigger work not started: ${t.javaClass.simpleName}")
+        }
+    }
+
+    /**
+     * Restores the stored set on the trigger thread and returns at once: for the main thread (Application.onCreate,
+     * the plugin's load), where reading a large triggers.json and scheduling work must not delay the first frame.
+     */
+    fun initAsync(context: Context) {
+        if (initialized || !initQueued.compareAndSet(false, true)) return
+        val app = context.applicationContext ?: context
+        background { init(app) }
+    }
+
+    /** Restores the stored set; blocks until it is in place. Call off the main thread ([initAsync] there). */
     fun init(context: Context) {
         if (initialized) return
-        initialized = true
-        val f = File(context.filesDir, FILE)
-        // Left behind when the process died in the middle of a sync: possibly half-written, and FILE still holds the
-        // last complete set.
-        runCatching { File(context.filesDir, TEMP_FILE).delete() }
-        if (f.isFile) {
-            try {
-                val o = FlowParser.json.parseToJsonElement(f.readText()).jsonObject
-                (o["library"] as? JsonArray)?.let { rememberLibrary(it) }
-                // Restoring after a process start: pending schedules keep their next occurrence.
-                load(context, o["flows"] as? JsonArray ?: JsonArray(emptyList()), o["emergencyStop"]?.let { hotkeyOf(it) }, restoring = true)
-            } catch (e: Exception) {
-                Log.w(TAG, "stored triggers unreadable: ${e.message}")
+        initLocked(context.applicationContext ?: context)
+    }
+
+    @Synchronized
+    private fun initLocked(context: Context) {
+        if (initialized || initializing) return
+        initializing = true
+        try {
+            val f = File(context.filesDir, FILE)
+            // Left behind when the process died in the middle of a sync: possibly half-written, and FILE still holds the
+            // last complete set.
+            runCatching { File(context.filesDir, TEMP_FILE).delete() }
+            if (f.isFile) {
+                try {
+                    val o = FlowParser.json.parseToJsonElement(f.readText()).jsonObject
+                    (o["library"] as? JsonArray)?.let { rememberLibrary(it) }
+                    // Restoring after a process start: pending schedules keep their next occurrence.
+                    load(context, o["flows"] as? JsonArray ?: JsonArray(emptyList()), o["emergencyStop"]?.let { hotkeyOf(it) }, restoring = true)
+                } catch (e: Exception) {
+                    Log.w(TAG, "stored triggers unreadable: ${e.message}")
+                }
             }
+        } finally {
+            initializing = false
+            // Set last: callers on other threads take the fast path only once the restored set is in place.
+            initialized = true
         }
     }
 
@@ -102,6 +154,9 @@ object TriggerEngine {
     /** `triggers_sync`: replaces the registered set. `library`: the flows those call (see [rememberLibrary]). */
     @Synchronized
     fun sync(context: Context, flowsJson: JsonArray, emergencyStop: JsonElement?, library: JsonArray? = null): SyncResult {
+        // The stored set first (normally already restored by initAsync): schedules compare against it, so unchanged
+        // ones keep their pending occurrence. Then a restore that comes later can never replace this newer set.
+        if (!initialized) initLocked(context.applicationContext ?: context)
         library?.let { rememberLibrary(it) }
         val result = load(context, flowsJson, emergencyStop?.let { hotkeyOf(it) })
         val store = buildJsonObject {
@@ -111,6 +166,18 @@ object TriggerEngine {
         }
         writeStore(context, store.toString())
         return result
+    }
+
+    /**
+     * Registers the current set again without changing it: after the user granted (or revoked) exact alarms or
+     * notification access in Settings, schedules move between exact alarms and inexact work and the failure reasons
+     * are recomputed. Pending occurrences are kept (nothing counts as changed).
+     */
+    @Synchronized
+    fun reload(context: Context): SyncResult? {
+        if (!initialized) return null
+        val current = JsonArray(flows.values.mapNotNull { it.source })
+        return load(context, current, emergencyHotkey)
     }
 
     /**
@@ -155,11 +222,26 @@ object TriggerEngine {
         }
         val previous = flows
         flows = next
+        emergencyHotkey = emergency
         RunManager.rememberFlows(next.values)
         HotkeyRouter.setEmergencyStop(emergency)
-        Scheduler.reconcile(context, previous.values, next.values, restoring)
-        DeviceEventMonitor.reconcile(context, next.values.any { it.trigger is Trigger.DeviceEvent })
-        AutoFlowAccessibilityService.instance?.updateKeyFiltering()
+        // Each part on its own: a system service refusing one (WorkManager, a receiver) must neither abort the others
+        // nor keep sync from saving the set.
+        try {
+            Scheduler.reconcile(context, previous.values, next.values, restoring)
+        } catch (e: Exception) {
+            Log.w(TAG, "schedules not updated: ${e.javaClass.simpleName}: ${e.message}")
+        }
+        try {
+            DeviceEventMonitor.reconcile(context, next.values.any { it.trigger is Trigger.DeviceEvent })
+        } catch (e: Exception) {
+            Log.w(TAG, "device events not updated: ${e.javaClass.simpleName}: ${e.message}")
+        }
+        try {
+            AutoFlowAccessibilityService.instance?.updateKeyFiltering()
+        } catch (e: Exception) {
+            Log.w(TAG, "key filtering not updated: ${e.javaClass.simpleName}")
+        }
         return SyncResult(registered.filter { flows[it]?.trigger !is Trigger.Manual }, failed)
     }
 
@@ -183,7 +265,8 @@ object TriggerEngine {
         }
     }
 
-    fun hasHotkeyTriggers() = flows.values.any { it.trigger is Trigger.HotkeyTrigger }
+    /** Hotkey triggers and flows' own start hotkeys (the web arms a manual flow that has one). */
+    fun hasHotkeyTriggers() = flows.values.any { it.trigger is Trigger.HotkeyTrigger || it.hotkeys.start != null }
 
     /* ------------------------------------------------------------- firing */
 
@@ -192,21 +275,44 @@ object TriggerEngine {
         return fire(context, flow, origin)
     }
 
-    fun fire(context: Context, flow: Flow, origin: String): Boolean {
-        val id = RunManager.startFromTrigger(context, flow, origin) ?: return false
-        Log.i(TAG, "${flow.id} started by $origin as $id")
-        return true
+    /** Never throws: callers are system callbacks (key events, receivers, the accessibility service). */
+    fun fire(context: Context, flow: Flow, origin: String): Boolean = try {
+        val id = RunManager.startFromTrigger(context, flow, origin)
+        if (id != null) Log.i(TAG, "${flow.id} started by $origin as $id")
+        id != null
+    } catch (e: Exception) {
+        Log.w(TAG, "${flow.id} not started by $origin: ${e.javaClass.simpleName}: ${e.message}")
+        false
     }
 
     fun onHotkey(context: Context, combo: String): Boolean {
         var hit = false
+        val started = HashSet<String>()
         for (f in flows.values) {
             val t = f.trigger as? Trigger.HotkeyTrigger ?: continue
             if (Keyforge.comboKey(t.hotkey.key, t.hotkey.modifiers) != combo) continue
             if (t.scope == "app" && t.app != null && !t.app.equals(AutoFlowAccessibilityService.instance?.foregroundPackage, ignoreCase = true)) continue
             hit = true
+            started.add(f.id)
             BridgeEvents.hotkey("start", f.id)
             fire(context, f, "hotkey")
+        }
+        // Flows' own start hotkeys (hotkeys.start), whatever their trigger; once per flow even if both match.
+        for (f in flows.values) {
+            val h = f.hotkeys.start ?: continue
+            if (Keyforge.comboKey(h.key, h.modifiers) != combo || f.id in started) continue
+            hit = true
+            started.add(f.id)
+            BridgeEvents.hotkey("start", f.id)
+            fire(context, f, "hotkey")
+        }
+        // Running flows' own pause hotkeys: pause, or resume when already paused.
+        for (a in RunManager.active()) {
+            val h = a.flow.hotkeys.pause ?: continue
+            if (Keyforge.comboKey(h.key, h.modifiers) != combo) continue
+            if (a.state == RunState.PAUSED) RunManager.resume(a.run.id) else RunManager.pause(a.run.id)
+            BridgeEvents.hotkey("pause", a.flow.id)
+            hit = true
         }
         // Running flows' own stop hotkeys.
         for (a in RunManager.active()) {
