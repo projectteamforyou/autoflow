@@ -252,6 +252,14 @@ scripts/        release/publish-r2.mjs, play/publish.mjs, play/demo-video.mjs, w
 - **사이트/API**: 다운로드 링크 같은 탭, Android 접속 시 Android 버튼·Play 띠 먼저, 첫 화면 문구·새 소식 띠(1.3.1), 제스처 3단계 섹션, Windows 설치 3단계의 잘못된 "Ctrl+Alt+S" 수정, 제스처 FAQ 2개, 개인정보처리방침에 마우스 후크 고지(12개 언어), JSON-LD `softwareVersion`·날짜를 changelog에서 자동, 비밀번호 재설정 메일 비동기(계정 존재 여부가 응답 시간으로 드러나지 않음), `/v1/stats` 다운로드에 `?v=`, billing `/config` 중복 제한 제거, stats 제한 완화
 - **릴리스**: (아래 결과 참고)
 
+## 7-18. 시간 입력 초/ms 전환 + 다중 모니터 실검증 → 1.3.2 (2026-12-14)
+- **요청**: "ms라 헷갈림 — ms 유지 + 초 단위로도 쉽게 입력, 단순 매크로 다중 모니터 문제 없는지 실제 테스트"
+- **시간 입력**: `components/DurationInput.tsx`(+`OptionalDurationInput`), `lib/duration.ts`(파싱·표시, 테스트 7개). 값은 그대로 ms 저장, 칸 옆 `ms | 초` 전환(기기에 기억, 모든 시간 칸 공통, localStorage `af.durationUnit`), 아래에 다른 단위 힌트(= 1.5초 / = 2500 ms). 어느 모드든 "1.5s", "2초", "250ms", "1m 30s", "1분 30초", "1분 30", "1,5"(쉼표 소수) 입력 가능, 위/아래 화살표 증감. 적용: 단계 편집기(대기·랜덤 대기·누름·드래그·타이핑 간격·폴링·제한 시간·단계 제한 시간·재시도 지연·최대 지연·반복 쿨다운), Easy 간격·누름, 다중 모니터 픽셀 대기, 사람처럼 지연, Keyforge 반복. Easy 요약 "1.5초마다"
+- **다중 모니터(에이전트 검토)**: 좌표 경로(VIRTUALDESK 절대 좌표, PMv2 DPI, 녹화=모니터 id+정규화 4자리)는 원래 정확함을 증명. 고친 버그 3개 — ① 사람처럼(humanize) 흔들림이 모니터 가장자리 클릭을 옆 모니터로 넘김 → 세 엔진 모두 원래 모니터 안으로 제한(`keep_on_display`/`keepOnDisplay`) ② Easy 모드에서 보조 모니터 점이 주 모니터 기준(x=-1.33)으로 저장 → `EasyPoint.display` ③ `windows_smoke.rs` 마지막 픽셀 기대값 오류. 화면 좌표 영역 x/y 음수 허용. 테스트: Rust `tests/multimonitor.rs` 8개(5가지 배치·모든 가장자리 픽셀), TS `test/multimonitor.test.ts` 10개(녹화→재생 전 과정), Kotlin 2개
+- **실기기에서만 확인 가능**: 150% 보조 모니터에서 후크 좌표, 도킹/해제 시 `\\.\DISPLAYn` id 유지, 실제 절대 좌표 변환. 수동 점검 10분: 150% 모니터를 왼쪽/위에 두고 네 모서리+경계 넘는 드래그 녹화·재생 → 배치 바꿔 재생 → 분리 후 "확인" 질문 확인
+- **기타**: `/new/easy` 같은 알 수 없는 링크가 "new.name.easy" 이름 플로우를 만들던 버그 수정(smoke가 찾음). smoke 섹션 15(시간 입력) 추가
+- **릴리스**: 1.3.1 Windows는 서명 비밀번호(AADSTS7000215) 때문에 미배포 → 갱신 후 1.3.2로 Windows·Android·R2 함께 배포
+
 ## 8. 러너 메모
 - 회사 PC 러너(FELIXLEE*)는 2026-11-25 현재 **`ghrunner` 계정**으로 동작(예전엔 LocalSystem). WiX ICE 검사는 LocalSystem에서만 되므로 `windows.yml`이 그 외 계정에서는 `-sval`로 MSI를 만듦(7-10). 전체 ICE 검사를 되살리려면 러너 서비스를 LocalSystem으로 바꾸면 됨. Rust는 `CARGO_HOME=C:\Rust\cargo`
 - 집 PC 러너는 C 드라이브가 가득 참 → 정리 전까지 Windows 릴리스는 `runner_label: OFFICE`

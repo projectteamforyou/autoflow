@@ -11,8 +11,14 @@ import { newId } from "./schema.js";
 export type EasyKind = "click" | "multiClick" | "keys" | "text";
 
 export interface EasyPoint {
+  /** Normalized (0..1) on the primary display, or on `display` when set. */
   x: number;
   y: number;
+  /**
+   * Id of the monitor the point was picked on, when it is not the primary one: the click then
+   * follows that monitor wherever it is arranged (a primary-relative x of -1.33 would not).
+   */
+  display?: string;
   button: "left" | "right" | "middle";
   clicks: 1 | 2;
   holdMs: number;
@@ -57,7 +63,7 @@ export function easyToSteps(m: EasyModel): Step[] {
   const body: Step[] = [];
   if (m.kind === "click" || m.kind === "multiClick") {
     for (const p of m.points) {
-      body.push({ id: newId(), type: "click", target: { kind: "point", x: p.x, y: p.y, space: "normalized" }, button: p.button, clicks: p.clicks, holdMs: p.holdMs, modifiers: [] });
+      body.push({ id: newId(), type: "click", target: { kind: "point", x: p.x, y: p.y, space: "normalized", ...(p.display !== undefined ? { display: p.display } : {}) }, button: p.button, clicks: p.clicks, holdMs: p.holdMs, modifiers: [] });
       body.push({ id: newId(), type: "wait", ms: m.intervalMs, jitterMs: 0 });
     }
   } else if (m.kind === "keys") {
@@ -134,12 +140,12 @@ export function toEasy(flow: Flow): EasyModel | null {
     if (interval === undefined) interval = w.ms;
     else if (interval !== w.ms) return null;
     if (a.type === "click") {
-      if (a.target.kind !== "point" || a.target.space !== "normalized" || a.target.display !== undefined || a.modifiers.length) return null;
+      if (a.target.kind !== "point" || a.target.space !== "normalized" || (a.target.display !== undefined && typeof a.target.display !== "string") || a.modifiers.length) return null;
       if (a.button !== "left" && a.button !== "right" && a.button !== "middle") return null;
       if (a.clicks !== 1 && a.clicks !== 2) return null;
       if (kind && kind !== "click" && kind !== "multiClick") return null;
       kind = "click";
-      points.push({ x: a.target.x, y: a.target.y, button: a.button, clicks: a.clicks, holdMs: a.holdMs });
+      points.push({ x: a.target.x, y: a.target.y, button: a.button, clicks: a.clicks, holdMs: a.holdMs, ...(a.target.display !== undefined ? { display: a.target.display } : {}) });
     } else if (a.type === "key") {
       if (a.action !== "press" || a.repeat !== 1 || (kind && kind !== "keys")) return null;
       kind = "keys";

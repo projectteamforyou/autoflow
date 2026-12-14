@@ -126,7 +126,7 @@ export const id: Content = {
     },
     eyebrow: "Baru di 1.3 · Gestur mouse di Windows",
     newTag: "BARU",
-    news: "1.3.1: sensitivitas gestur, pesan galat impor yang lebih jelas, dan banyak perbaikan kecil",
+    news: "1.3.2: ketik waktu dalam detik atau milidetik, klik lebih tepat di banyak monitor",
     h1a: "Otomatiskan semua yang Anda ulang.",
     h1b: "Dengan aman.",
     slogan: "Dunia baru: apa yang Anda bayangkan, Anda bangun — dan langsung berjalan.",

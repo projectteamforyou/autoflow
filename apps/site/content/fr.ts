@@ -126,7 +126,7 @@ export const fr: Content = {
     },
     eyebrow: "Nouveau dans 1.3 · Gestes de souris sous Windows",
     newTag: "NOUVEAU",
-    news: "1.3.1 : sensibilité des gestes, erreurs d’importation plus claires et de nombreuses petites améliorations",
+    news: "1.3.2 : saisissez les durées en secondes ou millisecondes, clics plus précis sur plusieurs écrans",
     h1a: "Automatisez tout ce que vous répétez.",
     h1b: "En toute sécurité.",
     slogan: "Un nouveau monde : ce que vous imaginez, vous le construisez, et ça tourne.",

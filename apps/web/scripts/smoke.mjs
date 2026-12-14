@@ -348,7 +348,7 @@ try {
     await select(beta);
     const timeout = inspector().locator('input[aria-label="Step timeout"]');
     const strategy = field("If this step fails").locator("select").first();
-    await timeout.fill("2.5");
+    await timeout.fill("2.5s"); // duration fields take typed units in either ms or seconds mode
     await strategy.selectOption("retry");
     await field("Delay growth").locator("select").selectOption("exponential");
     await node(beta).locator(".badge", { hasText: "Retry" }).waitFor();
@@ -363,7 +363,7 @@ try {
 
     await page.reload();
     await select(beta);
-    assert((await timeout.inputValue()) === "2.5", `step timeout after reload: "${await timeout.inputValue()}"`);
+    assert((await timeout.inputValue()) === "2500", `step timeout after reload (ms field): "${await timeout.inputValue()}"`);
     assert((await strategy.inputValue()) === "goto", `on-error strategy after reload: "${await strategy.inputValue()}"`);
     assert((await target.inputValue()) === gamma, "jump target after reload");
     const b = (await storedFlow(id)).steps[1];
@@ -1000,6 +1000,75 @@ try {
     await page.setViewportSize(DESKTOP);
     assert(bad.length === 0, `top bar controls overlap or are cut off:\n    ${bad.join("\n    ")}`);
     step(`Top bar at ${DESKTOP.width}×${DESKTOP.height} and ${PHONE.width}×${PHONE.height}: every control is on screen and clickable on Home, Library, both editors, Canvas, Stage, Ledger, Settings`);
+  });
+
+  // --- 15. Durations in ms or seconds: unit switch, typed units, hint, optional fields, phone ---------
+  await section("15 durations", async () => {
+    const id = await newProFlow("Duration Lab");
+    const wait = await addStep("Wait");
+    const input = field("Wait").locator("input");
+    const unitBtn = (u) => field("Wait").locator(".unit-seg button", { hasText: new RegExp(`^${u}$`) });
+    const toggle = field("Wait").locator('.unit-seg button[aria-pressed="true"]');
+    const hint = field("Wait").locator(".duration-hint");
+    assert((await toggle.innerText()).trim() === "ms", `the default unit should be ms, got "${await toggle.innerText()}"`);
+    await input.fill("1500");
+    await savedFlow(id, (f) => f.steps[0]?.ms === 1500, "a 1500 ms wait");
+    assert((await hint.innerText()).trim() === "= 1.5 s", `ms hint: "${await hint.innerText()}"`);
+    await input.fill("2s");
+    await savedFlow(id, (f) => f.steps[0]?.ms === 2000, "“2s” typed in ms mode = 2000 ms");
+    await input.fill("1m 30s");
+    await savedFlow(id, (f) => f.steps[0]?.ms === 90_000, "“1m 30s” = 90000 ms");
+    assert((await hint.innerText()).trim() === "= 1 min 30 s", `minutes hint: "${await hint.innerText()}"`);
+
+    await unitBtn("s").click();
+    assert((await toggle.innerText()).trim() === "s", "the switch should now say s");
+    assert((await input.inputValue()) === "90", `the same value in seconds: "${await input.inputValue()}"`);
+    assert((await hint.innerText()).trim() === "= 90000 ms", `seconds hint: "${await hint.innerText()}"`);
+    await input.fill("0.25");
+    await savedFlow(id, (f) => f.steps[0]?.ms === 250, "0.25 s = 250 ms");
+    await input.fill("1,5");
+    await savedFlow(id, (f) => f.steps[0]?.ms === 1500, "“1,5” (comma decimal) = 1500 ms");
+    await input.press("ArrowUp");
+    await savedFlow(id, (f) => f.steps[0]?.ms === 1550 || f.steps[0]?.ms === 1600, "ArrowUp adds a step");
+    await input.fill("abc");
+    await input.blur();
+    assert((await input.inputValue()) !== "abc", "invalid text is replaced by the saved value on blur");
+    assert((await storedFlow(id)).steps[0].ms >= 1500, "invalid text never reaches the flow");
+
+    // Every duration field follows the same switch (remembered on this device), also after a reload.
+    await page.reload();
+    await select(wait);
+    assert((await field("Wait").locator('.unit-seg button[aria-pressed="true"]').innerText()).trim() === "s", "the unit is remembered after a reload");
+    const jitter = field("Extra random wait (up to)").locator("input");
+    await jitter.fill("0.5");
+    await savedFlow(id, (f) => f.steps[0]?.jitterMs === 500, "jitter 0.5 s = 500 ms");
+
+    // Optional duration (step timeout): empty = no limit, seconds work, 0 clears it.
+    const timeout = inspector().locator('input[aria-label="Step timeout"]');
+    await timeout.fill("3");
+    await savedFlow(id, (f) => f.steps[0]?.stepTimeoutMs === 3000, "a 3 s step timeout");
+    await timeout.fill("");
+    await savedFlow(id, (f) => f.steps[0]?.stepTimeoutMs === undefined, "an empty timeout = no limit");
+
+    // Easy editor interval: seconds too, and the summary speaks seconds.
+    await go("/new/easy");
+    await page.waitForURL(/#\/flows\/f_/);
+    const easyId = /#\/flows\/([^?/]+)/.exec(page.url())[1];
+    const interval = page.locator('input[aria-label="Interval"]').first();
+    if (await interval.count()) {
+      await interval.fill("2");
+      await until(async () => { const f = await storedFlow(easyId); return JSON.stringify(f ?? {}).includes('"ms":2000') || JSON.stringify(f ?? {}).includes("2000"); }, "a 2 s Easy interval");
+    } else skipped("Easy interval field label changed");
+
+    // Back to ms for the rest of the run, phone width keeps the field and switch on screen.
+    await openFlow(id);
+    await select(wait);
+    await field("Wait").locator(".unit-seg button", { hasText: /^ms$/ }).click();
+    assert((await field("Wait").locator('.unit-seg button[aria-pressed="true"]').innerText()).trim() === "ms", "switch back to ms");
+    await page.setViewportSize(PHONE);
+    await noHScroll("duration fields on a phone");
+    await page.setViewportSize(DESKTOP);
+    step("Durations: ms by default; “2s”, “1m 30s”, “1,5” and seconds mode all save exact milliseconds; hints show the other unit; the switch applies to every field and survives a reload; empty optional timeout = no limit; Easy interval in seconds; fits a phone");
   });
 
   await page.goto(`${base}#/`);

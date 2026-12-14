@@ -66,6 +66,17 @@ fun roundPx(v: Double): Double = Math.floor(v + 0.5)
 
 fun onDisplay(b: Target.Rect, x: Double, y: Double): Boolean = x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h
 
+/**
+ * Keeps a humanized point on the display its unjittered position `from` is on (`keepOnDisplay` in
+ * displays.ts): the jitter is clamped to that display's first..last pixel. Points on no display are
+ * returned unchanged.
+ */
+fun keepOnDisplay(list: List<DisplayInfo>, from: Pair<Double, Double>, to: Pair<Double, Double>): Pair<Double, Double> {
+    val d = list.firstOrNull { onDisplay(it.bounds, from.first, from.second) } ?: return to
+    val b = d.bounds
+    return to.first.coerceIn(b.x, b.x + b.w - 1.0) to to.second.coerceIn(b.y, b.y + b.h - 1.0)
+}
+
 fun placePoint(b: Target.Rect, x: Double, y: Double, space: String): Pair<Double, Double> = when (space) {
     "normalized" -> roundPx(b.x + x * b.w) to roundPx(b.y + y * b.h)
     "display" -> roundPx(b.x + x) to roundPx(b.y + y)

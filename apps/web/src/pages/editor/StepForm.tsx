@@ -1,3 +1,4 @@
+import { DurationInput, OptionalDurationInput } from "../../components/DurationInput";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FUNCTION_NAMES, STEP_CAPABILITIES, checkExpr, type Flow, type LintIssue, type OnError, type Step, type Target } from "@autoflow/core";
 import { Icon } from "../../components/Icon";
@@ -65,11 +66,8 @@ export function StepForm({ step, flow, issues, onChange, onDelete, onDuplicate, 
         <input className="input" value={step.label ?? ""} maxLength={120} onChange={(e) => set({ label: e.target.value || undefined })} />
       </Field>
       <Field label={t("editor.stepTimeout")} hint={t("editor.stepTimeoutHint")}>
-        <div className="input-group">
-          {/* Seconds in the form, whole milliseconds (1 ms … 24 h) in the flow; empty = no limit. */}
-          <OptionalNumber value={step.stepTimeoutMs} scale={1000} min={1} max={86_400_000} step={0.5} onChange={(stepTimeoutMs) => set({ stepTimeoutMs })} label={t("editor.stepTimeout")} />
-          <span className="small muted">s</span>
-        </div>
+        {/* Whole milliseconds (1 ms … 24 h) in the flow; empty = no limit. */}
+        <OptionalDurationInput value={step.stepTimeoutMs} min={1} step={500} onChange={(stepTimeoutMs) => set({ stepTimeoutMs })} aria-label={t("editor.stepTimeout")} />
       </Field>
       <OnErrorEditor step={step} set={set} flow={flow} />
       <div className="row between">
@@ -109,20 +107,6 @@ export function StepForm({ step, flow, issues, onChange, onDelete, onDuplicate, 
  * draft so "0." or a cleared field is not rewritten mid-typing, and follows outside changes (undo).
  * `scale` converts the shown unit to the stored one (1000: seconds shown, milliseconds stored).
  */
-function OptionalNumber({ value, onChange, scale = 1, min, max, step = 1, label, placeholder = "—" }: { value: number | undefined; onChange: (n: number | undefined) => void; scale?: number; min: number; max: number; step?: number; label: string; placeholder?: string }) {
-  const show = (v: number | undefined) => (v === undefined ? "" : String(+(v / scale).toFixed(3)));
-  const parse = (text: string) => {
-    const n = Number(text);
-    return text.trim() === "" || !Number.isFinite(n) || n <= 0 ? undefined : Math.max(min, Math.min(max, Math.round(n * scale)));
-  };
-  const [draft, setDraft] = useState(() => show(value));
-  useEffect(() => {
-    setDraft((d) => (parse(d) === value ? d : show(value)));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value]);
-  return <input className="input" type="number" min={0} max={max / scale} step={step} placeholder={placeholder} value={draft} aria-label={label} onChange={(e) => { setDraft(e.target.value); onChange(parse(e.target.value)); }} onBlur={() => setDraft(show(value))} />;
-}
-
 function OnErrorEditor({ step, set, flow }: { step: Step; set: (p: Record<string, unknown>) => void; flow: Flow }) {
   const t = useT();
   const oe: OnError = step.onError ?? { strategy: "stop", retries: 0, backoffMs: 500 };
@@ -149,8 +133,7 @@ function OnErrorEditor({ step, set, flow }: { step: Step; set: (p: Record<string
           <div className="row">
             <NumberInput className="input" integer min={1} max={10} value={oe.retries} onChange={(v) => patch({ retries: v })} aria-label={t("editor.retries")} />
             <span className="small muted">{t("editor.retries")}</span>
-            <NumberInput className="input" integer min={0} max={86_400_000} step={100} value={oe.backoffMs} onChange={(v) => patch({ backoffMs: v })} aria-label={t("editor.backoff")} />
-            <span className="small muted">ms</span>
+            <DurationInput step={100} value={oe.backoffMs} onChange={(v) => patch({ backoffMs: v })} aria-label={t("editor.backoff")} />
           </div>
         )}
         {oe.strategy === "goto" && (
@@ -170,10 +153,7 @@ function OnErrorEditor({ step, set, flow }: { step: Step; set: (p: Record<string
             </select>
           </Field>
           <Field label={t("editor.maxBackoff")}>
-            <div className="input-group">
-              <OptionalNumber value={oe.maxBackoffMs} min={0} max={86_400_000} step={100} onChange={(maxBackoffMs) => patch({ maxBackoffMs })} label={t("editor.maxBackoff")} />
-              <span className="small muted">ms</span>
-            </div>
+            <OptionalDurationInput value={oe.maxBackoffMs} step={100} onChange={(maxBackoffMs) => patch({ maxBackoffMs })} aria-label={t("editor.maxBackoff")} />
           </Field>
           <Field label={t("editor.retryJitter")} hint={t("editor.retryJitterHint")}>
             <div className="input-group">
@@ -193,6 +173,15 @@ function ExprInput({ value, onChange, label, hint }: { value: string; onChange: 
   return (
     <Field label={label} error={err} hint={hint ?? t("editor.exprHint", { fns: FUNCTION_NAMES.slice(0, 12).join(", ") })}>
       <input className={`input mono${err ? " invalid" : ""}`} value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false} />
+    </Field>
+  );
+}
+
+/** A duration in ms, typed in ms or seconds (DurationInput). */
+function Dur({ label, value, onChange, min = 0, max = 86_400_000, step }: { label: ReactNode; value: number; onChange: (n: number) => void; min?: number; max?: number; step?: number }) {
+  return (
+    <Field label={label}>
+      <DurationInput value={value} min={min} max={max} step={step} onChange={onChange} />
     </Field>
   );
 }
@@ -224,7 +213,7 @@ function TypeFields({ step, set, flow }: { step: Step; set: (p: Record<string, u
           </Field>
           <div className="grid cols-2">
             <Num label={t("editor.clicks")} value={step.clicks} min={1} max={3} onChange={(clicks) => set({ clicks })} />
-            <Num label={t("easy.hold")} value={step.holdMs} max={60000} step={50} suffix="ms" onChange={(holdMs) => set({ holdMs })} />
+            <Dur label={t("easy.hold")} value={step.holdMs} max={60000} step={50} onChange={(holdMs) => set({ holdMs })} />
           </div>
           <ModifierPicker value={step.modifiers} onChange={(modifiers) => set({ modifiers })} />
         </>
@@ -233,7 +222,7 @@ function TypeFields({ step, set, flow }: { step: Step; set: (p: Record<string, u
       return (
         <>
           <TargetEditor target={step.target} onChange={(target) => set({ target })} />
-          <Num label={t("editor.duration")} value={step.durationMs} max={60000} step={50} suffix="ms" onChange={(durationMs) => set({ durationMs })} />
+          <Dur label={t("editor.duration")} value={step.durationMs} max={60000} step={50} onChange={(durationMs) => set({ durationMs })} />
         </>
       );
     case "drag":
@@ -243,7 +232,7 @@ function TypeFields({ step, set, flow }: { step: Step; set: (p: Record<string, u
           <TargetEditor target={step.from} onChange={(from) => set({ from })} />
           <span className="label">{t("editor.to")}</span>
           <TargetEditor target={step.to} onChange={(to) => set({ to })} />
-          <Num label={t("editor.duration")} value={step.durationMs} max={60000} step={50} suffix="ms" onChange={(durationMs) => set({ durationMs })} />
+          <Dur label={t("editor.duration")} value={step.durationMs} max={60000} step={50} onChange={(durationMs) => set({ durationMs })} />
         </>
       );
     case "scroll":
@@ -277,14 +266,14 @@ function TypeFields({ step, set, flow }: { step: Step; set: (p: Record<string, u
           <Field label={t("editor.text")} hint={t("editor.textHint")}>
             <textarea className="textarea" rows={5} value={step.text} onChange={(e) => set({ text: e.target.value })} />
           </Field>
-          <Num label={t("editor.perChar")} value={step.perCharDelayMs} max={2000} suffix="ms" onChange={(perCharDelayMs) => set({ perCharDelayMs })} />
+          <Dur label={t("editor.perChar")} value={step.perCharDelayMs} max={2000} onChange={(perCharDelayMs) => set({ perCharDelayMs })} />
         </>
       );
     case "wait":
       return (
         <>
-          <Num label={t("editor.waitMs")} value={step.ms} step={50} suffix="ms" onChange={(ms) => set({ ms })} />
-          <Num label={t("editor.jitter")} value={step.jitterMs} max={600000} step={50} suffix="ms" onChange={(jitterMs) => set({ jitterMs })} />
+          <Dur label={t("editor.waitMs")} value={step.ms} step={50} onChange={(ms) => set({ ms })} />
+          <Dur label={t("editor.jitter")} value={step.jitterMs} max={600000} step={50} onChange={(jitterMs) => set({ jitterMs })} />
           {step.jitterMs > 0 && <p className="hint">{t("editor.jitterHint")}</p>}
         </>
       );
@@ -293,8 +282,8 @@ function TypeFields({ step, set, flow }: { step: Step; set: (p: Record<string, u
         <>
           <ConditionEditor value={step.condition} onChange={(condition) => set({ condition })} flow={flow} />
           <div className="grid cols-2">
-            <Num label={t("editor.poll")} value={step.pollMs} min={50} max={60000} suffix="ms" onChange={(pollMs) => set({ pollMs })} />
-            <Num label={t("editor.timeout")} value={step.timeoutMs} step={500} suffix="ms" onChange={(timeoutMs) => set({ timeoutMs })} />
+            <Dur label={t("editor.poll")} value={step.pollMs} min={50} max={60000} onChange={(pollMs) => set({ pollMs })} />
+            <Dur label={t("editor.timeout")} value={step.timeoutMs} step={500} onChange={(timeoutMs) => set({ timeoutMs })} />
           </div>
         </>
       );
@@ -426,7 +415,7 @@ function TypeFields({ step, set, flow }: { step: Step; set: (p: Record<string, u
         <>
           <ImageRefField value={step.target.ref} onChange={(ref) => set({ target: { ...step.target, ref } })} />
           <Num label={t("editor.confidence")} value={Math.round(step.target.confidence * 100)} min={50} max={100} suffix="%" onChange={(v) => set({ target: { ...step.target, confidence: v / 100 } })} />
-          <Num label={t("editor.timeout")} value={step.timeoutMs} step={500} suffix="ms" onChange={(timeoutMs) => set({ timeoutMs })} />
+          <Dur label={t("editor.timeout")} value={step.timeoutMs} step={500} onChange={(timeoutMs) => set({ timeoutMs })} />
           <DisplayPicker value={step.target.display} onChange={(display) => set({ target: { ...step.target, display } })} label={t("display.scope")} />
           <Field label={t("editor.resultVar")}><input className="input mono" value={step.resultVar} onChange={(e) => set({ resultVar: e.target.value.replace(/[^A-Za-z0-9_]/g, "") || "found" })} /></Field>
         </>
@@ -463,10 +452,7 @@ function TypeFields({ step, set, flow }: { step: Step; set: (p: Record<string, u
           {step.mode === "while" && <ConditionEditor value={step.condition ?? { expr: "true" }} onChange={(condition) => set({ condition })} flow={flow} />}
           <Field label={t("editor.indexVar")} hint={t("editor.indexVarHint")}><input className="input mono" value={step.indexVar ?? ""} onChange={(e) => set({ indexVar: e.target.value.replace(/[^A-Za-z0-9_]/g, "") || undefined })} /></Field>
           <Field label={t("editor.loopCooldown")} hint={t("editor.loopCooldownHint")}>
-            <div className="input-group">
-              <NumberInput className="input" integer min={0} max={86_400_000} step={500} value={step.cooldownMs ?? 0} onChange={(v) => set({ cooldownMs: v || undefined })} />
-              <span className="small muted">ms</span>
-            </div>
+            <OptionalDurationInput step={500} value={step.cooldownMs} onChange={(cooldownMs) => set({ cooldownMs })} aria-label={t("editor.loopCooldown")} />
           </Field>
         </>
       );
@@ -586,7 +572,7 @@ export function TargetEditor({ target, onChange }: { target: Target; onChange: (
         <>
           <div className="grid cols-2">
             {(["x", "y", "w", "h"] as const).map((k) => (
-              <Num key={k} label={k} value={target.space === "normalized" ? +(target[k] * 100).toFixed(2) : target[k]} min={0} max={target.space === "normalized" ? 100 : 20000} step={0.5} suffix={target.space === "normalized" ? "%" : "px"} onChange={(v) => onChange({ ...target, [k]: target.space === "normalized" ? Math.max(k === "w" || k === "h" ? 0.001 : 0, v / 100) : Math.max(k === "w" || k === "h" ? 1 : 0, v) })} />
+              <Num key={k} label={k} value={target.space === "normalized" ? +(target[k] * 100).toFixed(2) : target[k]} min={target.space === "screen" && (k === "x" || k === "y") ? -20000 : 0} max={target.space === "normalized" ? 100 : 20000} step={0.5} suffix={target.space === "normalized" ? "%" : "px"} onChange={(v) => onChange({ ...target, [k]: target.space === "normalized" ? Math.max(k === "w" || k === "h" ? 0.001 : 0, v / 100) : k === "w" || k === "h" ? Math.max(1, v) : target.space === "screen" ? v : Math.max(0, v) })} />
             ))}
           </div>
           <Seg value={target.pick} onChange={(pick) => onChange({ ...target, pick })} options={[{ value: "center", label: t("editor.center") }, { value: "random", label: t("editor.randomPoint") }]} />

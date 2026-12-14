@@ -126,7 +126,7 @@ export const de: Content = {
     },
     eyebrow: "Neu in 1.3 · Mausgesten unter Windows",
     newTag: "NEU",
-    news: "1.3.1: Gestenempfindlichkeit, verständlichere Importfehler und viele kleine Verbesserungen",
+    news: "1.3.2: Zeiten in Sekunden oder Millisekunden eingeben, genauere Klicks auf mehreren Monitoren",
     h1a: "Automatisiere alles, was du wiederholst.",
     h1b: "Sicher.",
     slogan: "Eine neue Welt: Was du dir vorstellst, baust du – und es läuft.",

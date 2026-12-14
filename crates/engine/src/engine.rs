@@ -20,8 +20,8 @@
 
 use crate::capabilities::{compatibility, CompatIssue, Support};
 use crate::display::{
-    color_distance, display_ref_key, display_ref_label, find_display, hash_similarity, is_hash, on_display, parse_color, place_point,
-    place_rect, rect_on_display, sort_displays, to_hex_color, DisplayInfo,
+    color_distance, display_ref_key, display_ref_label, find_display, hash_similarity, is_hash, keep_on_display, on_display, parse_color,
+    place_point, place_rect, rect_on_display, sort_displays, to_hex_color, DisplayInfo,
 };
 use crate::expr::{default_random, interpolate_with, ExprEnv, ExprError, Vars};
 use crate::risk::{analyze_risk, analyze_risk_with_calls, RiskReport};
@@ -1184,7 +1184,17 @@ impl FlowRun {
     /// Placement on displays, then humanization (in that order in every engine).
     fn target(&mut self, t: &Target) -> Flowing<Target> {
         let placed = self.place(t)?;
-        Ok(self.human_target(&placed))
+        let human = self.human_target(&placed);
+        // The jitter never carries a point onto another monitor (or off every monitor).
+        if let (Target::Point { x: fx, y: fy, space: Space::Screen, .. }, Target::Point { x, y, space, monitor, display }) =
+            (&placed, &human)
+        {
+            if (fx, fy) != (x, y) {
+                let (x, y) = keep_on_display(&self.display_list(), (*fx, *fy), (*x, *y));
+                return Ok(Target::Point { x, y, space: *space, monitor: *monitor, display: display.clone() });
+            }
+        }
+        Ok(human)
     }
 
     /// Remembers where an input action left the pointer (unknown for non-pixel targets).

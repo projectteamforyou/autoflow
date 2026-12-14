@@ -1,3 +1,4 @@
+import { DurationInput } from "../components/DurationInput";
 import { applyProfiles } from "../lib/keyforgeApply";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -400,7 +401,7 @@ function MappingTable({ mappings, all, onChange, flows, layers }: { mappings: Ma
                 <select className="select" style={{ width: "auto", height: 30 }} value={m.repeat} onChange={(e) => upd(m.id, { repeat: e.target.value as Mapping["repeat"] })}>
                   {["none", "whileHeld", "toggle"].map((r) => <option key={r} value={r}>{t(`keyforge.rep.${r}`)}</option>)}
                 </select>
-                {m.repeat !== "none" && <input className="input" type="number" min={10} max={60000} value={m.repeatMs} onChange={(e) => upd(m.id, { repeatMs: Math.max(10, Number(e.target.value) || 10) })} style={{ width: 90, marginLeft: 6, height: 30 }} aria-label="ms" />}
+                {m.repeat !== "none" && <span style={{ display: "inline-flex", width: 130, marginLeft: 6, verticalAlign: "middle" }}><DurationInput hint={false} min={10} max={60_000} step={10} value={m.repeatMs} onChange={(repeatMs) => upd(m.id, { repeatMs })} style={{ height: 30 }} aria-label={t("keyforge.repeat")} /></span>}
               </td>
               <td>
                 <div className="row end">

@@ -282,7 +282,13 @@ class FlowRun(
     /** Placement on displays, then humanization (in that order in every engine). */
     private suspend fun target(t: Target): Target {
         val placed = place(t)
-        return humanize?.let { humanizeTarget(placed, it.offsetPx, ::humanRandom) } ?: placed
+        val human = humanize?.let { humanizeTarget(placed, it.offsetPx, ::humanRandom) } ?: return placed
+        // The jitter never carries a point onto another display (or off every display).
+        if (placed is Target.Point && human is Target.Point && placed.space == "screen" && (placed.x != human.x || placed.y != human.y)) {
+            val (x, y) = keepOnDisplay(displayList(), placed.x to placed.y, human.x to human.y)
+            return human.copy(x = x, y = y)
+        }
+        return human
     }
 
     private fun track(t: Target?) {

@@ -24,6 +24,7 @@ import {
   displayRefLabel,
   findDisplay,
   hashSimilarity,
+  keepOnDisplay,
   onDisplay,
   parseColor,
   placePoint,
@@ -799,7 +800,13 @@ export class FlowRun {
   /** Placement on displays, then humanization (in that order in every engine). */
   private async target(t: Target): Promise<Target> {
     const placed = await this.place(t);
-    return this.humanize ? humanizeTarget(placed, this.humanize, this.humanRandom) : placed;
+    if (!this.humanize) return placed;
+    const human = humanizeTarget(placed, this.humanize, this.humanRandom);
+    // The jitter never carries a point onto another monitor (or off every monitor).
+    if (placed.kind === "point" && human.kind === "point" && placed.space === "screen" && (placed.x !== human.x || placed.y !== human.y)) {
+      return { ...human, ...keepOnDisplay(await this.displayList(), placed, human) };
+    }
+    return human;
   }
 
   private async exec(s: Step, path: string): Promise<void> {

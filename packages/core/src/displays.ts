@@ -70,6 +70,18 @@ export function onDisplay(b: Rect, x: number, y: number): boolean {
   return x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h;
 }
 
+/**
+ * Keeps a humanized point on the display its unjittered position `from` is on: the jitter is
+ * clamped to that display's first..last pixel, so a click on a monitor's edge pixel never lands on
+ * the neighbouring monitor (or off every monitor). Points on no display are returned unchanged.
+ */
+export function keepOnDisplay(list: readonly DisplayInfo[], from: { x: number; y: number }, to: { x: number; y: number }): { x: number; y: number } {
+  const d = list.find((m) => onDisplay(m.bounds, from.x, from.y));
+  if (!d) return to;
+  const b = d.bounds;
+  return { x: Math.min(Math.max(to.x, b.x), b.x + b.w - 1), y: Math.min(Math.max(to.y, b.y), b.y + b.h - 1) };
+}
+
 /** A point in `space` relative to display bounds `b`, as absolute pixels. */
 export function placePoint(b: Rect, x: number, y: number, space: string): { x: number; y: number } {
   if (space === "normalized") return { x: roundPx(b.x + x * b.w), y: roundPx(b.y + y * b.h) };
