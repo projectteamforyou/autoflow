@@ -1,3 +1,4 @@
+import { DurationInput, durationText } from "../../components/DurationInput";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { INTERVAL_PRESETS, applyEasy, hotkeyToString, toEasy, type EasyModel, type EasyPoint, type Flow } from "@autoflow/core";
 import { Icon } from "../../components/Icon";
@@ -70,9 +71,8 @@ export function EasyEditor({ flow, onChange }: { flow: Flow; onChange: (f: Flow)
               { value: "custom", label: t("easy.custom") },
             ]}
           />
-          <div className="input-group" style={{ width: 200 }}>
-            <NumberInput className="input" integer min={10} max={3_600_000} value={model.intervalMs} onChange={(v) => set({ intervalMs: v })} aria-label={t("easy.intervalMs")} />
-            <span className="muted small">ms</span>
+          <div style={{ width: 220 }}>
+            <DurationInput min={10} max={3_600_000} step={100} value={model.intervalMs} onChange={(v) => set({ intervalMs: v })} aria-label={t("easy.intervalMs")} />
           </div>
         </div>
         {model.intervalMs < 50 && <div className="callout warn small"><Icon name="ShieldAlert" /> {t("easy.fastWarning")}</div>}
@@ -119,7 +119,7 @@ export function EasyEditor({ flow, onChange }: { flow: Flow; onChange: (f: Flow)
         <div className="summary-line">
           <Icon name="Zap" size={16} />
           {kindUi === "click" ? t("easy.sum.click", { n: model.points.length }) : kindUi === "keys" ? t("easy.sum.keys", { keys: model.keys.map((k) => hotkeyToString(k)).join(" → ") }) : t("easy.sum.text")}
-          <span className="badge">{t("easy.sum.every", { ms: model.intervalMs })}</span>
+          <span className="badge">{t("easy.sum.every", { ms: model.intervalMs >= 1000 ? durationText(model.intervalMs, "s", t) : `${model.intervalMs} ms` })}</span>
           <span className="badge">{est}</span>
           <span className="badge err"><Icon name="OctagonX" size={12} /> {hotkeyToString(model.stopHotkey)}</span>
           <span className="badge">{t("easy.sum.countdown", { s: Math.round(flow.limits.countdownMs / 1000) })}</span>
@@ -159,7 +159,11 @@ function PointsSection({ model, set }: { model: EasyModel; set: (p: Partial<Easy
   const pickOnScreen = async () => {
     try {
       const r = await invoke("pick_point", {});
-      const next = [...pts, { x: +(r.x / r.screen.width).toFixed(4), y: +(r.y / r.screen.height).toFixed(4), button: "left" as const, clicks: 1 as const, holdMs: 0 }];
+      // A point on another monitor is stored relative to that monitor (like the Pro editor's picker), so it stays
+      // on the board's 0..1 range and follows the monitor if the layout changes.
+      const d = r.displayId ? (await invoke("displays_list", {}).catch(() => [])).find((m) => m.id === r.displayId) : undefined;
+      const at = d && !d.primary ? { x: +((r.x - d.bounds.x) / d.bounds.w).toFixed(4), y: +((r.y - d.bounds.y) / d.bounds.h).toFixed(4), display: d.id } : { x: +(r.x / r.screen.width).toFixed(4), y: +(r.y / r.screen.height).toFixed(4) };
+      const next = [...pts, { ...at, button: "left" as const, clicks: 1 as const, holdMs: 0 }];
       set({ points: next, kind: next.length > 1 ? "multiClick" : "click" });
       setSelected(next.length - 1);
     } catch {
@@ -225,8 +229,7 @@ function PointsSection({ model, set }: { model: EasyModel; set: (p: Partial<Easy
           <Seg value={String(sel.clicks) as "1" | "2"} onChange={(c) => setPoint(selected, { clicks: Number(c) as 1 | 2 })} options={[{ value: "1", label: t("easy.single") }, { value: "2", label: t("easy.double") }]} />
           <label className="row small">
             {t("easy.hold")}
-            <NumberInput className="input" integer min={0} max={60_000} step={100} value={sel.holdMs} onChange={(v) => setPoint(selected, { holdMs: v })} style={{ width: 100 }} />
-            ms
+            <span style={{ width: 130 }}><DurationInput hint={false} max={60_000} step={100} value={sel.holdMs} onChange={(v) => setPoint(selected, { holdMs: v })} /></span>
           </label>
           <span className="small subtle mono">x {Math.round(sel.x * 100)}% · y {Math.round(sel.y * 100)}%</span>
           <span className="grow" />

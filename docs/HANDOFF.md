@@ -253,6 +253,14 @@ scripts/        release/publish-r2.mjs, play/publish.mjs, play/demo-video.mjs, w
 - **릴리스(진행 중)**: PR #63 병합(main aef8557) · 사이트 라이브 1.3.1 확인 · Android run 48468825778 성공(release-apk 2026-12-10T04:05:11Z, 에뮬레이터 smoke 시작 정상, track none, GitHub Release v1.3.1에 APK/AAB) · **Windows 서명 실패**: Azure가 `AZURE_CLIENT_SECRET`을 거부(AADSTS7000215 Invalid client secret, run 48468813119·진단 run 48470232038) → 사용자가 `scripts/windows/setup-azure-signing.ps1`(기본 저장소를 projectteamforyou/autoflow로 수정)을 다시 실행해 비밀번호 갱신 후 windows(version 1.3.1, runner_label OFFICE) 재실행 → R2 `publish-r2.mjs v1.3.1 --from-public --published-at <Windows 릴리스 시각>`
 - **CI 메모**: 집 PC 러너(부산집업무용-2)가 메모리 부족으로 rustc가 죽음(2회) → `rust.yml` 수동 실행에 `runner_label` 입력 추가, OFFICE로 통과. `sign.ps1`은 서명 실패 시 signtool 출력 전체를 stderr로 다시 보여 줌(Tauri가 stderr만 전달하므로 원인이 로그에 안 보였음)
 
+## 7-18. 시간 입력 초/ms 전환 + 다중 모니터 실검증 → 1.3.2 (2026-12-14)
+- **요청**: "ms라 헷갈림 — ms 유지 + 초 단위로도 쉽게 입력, 단순 매크로 다중 모니터 문제 없는지 실제 테스트"
+- **시간 입력**: `components/DurationInput.tsx`(+`OptionalDurationInput`), `lib/duration.ts`(파싱·표시, 테스트 7개). 값은 그대로 ms 저장, 칸 옆 `ms | 초` 전환(기기에 기억, 모든 시간 칸 공통, localStorage `af.durationUnit`), 아래에 다른 단위 힌트(= 1.5초 / = 2500 ms). 어느 모드든 "1.5s", "2초", "250ms", "1m 30s", "1분 30초", "1분 30", "1,5"(쉼표 소수) 입력 가능, 위/아래 화살표 증감. 적용: 단계 편집기(대기·랜덤 대기·누름·드래그·타이핑 간격·폴링·제한 시간·단계 제한 시간·재시도 지연·최대 지연·반복 쿨다운), Easy 간격·누름, 다중 모니터 픽셀 대기, 사람처럼 지연, Keyforge 반복. Easy 요약 "1.5초마다"
+- **다중 모니터(에이전트 검토)**: 좌표 경로(VIRTUALDESK 절대 좌표, PMv2 DPI, 녹화=모니터 id+정규화 4자리)는 원래 정확함을 증명. 고친 버그 3개 — ① 사람처럼(humanize) 흔들림이 모니터 가장자리 클릭을 옆 모니터로 넘김 → 세 엔진 모두 원래 모니터 안으로 제한(`keep_on_display`/`keepOnDisplay`) ② Easy 모드에서 보조 모니터 점이 주 모니터 기준(x=-1.33)으로 저장 → `EasyPoint.display` ③ `windows_smoke.rs` 마지막 픽셀 기대값 오류. 화면 좌표 영역 x/y 음수 허용. 테스트: Rust `tests/multimonitor.rs` 8개(5가지 배치·모든 가장자리 픽셀), TS `test/multimonitor.test.ts` 10개(녹화→재생 전 과정), Kotlin 2개
+- **실기기에서만 확인 가능**: 150% 보조 모니터에서 후크 좌표, 도킹/해제 시 `\\.\DISPLAYn` id 유지, 실제 절대 좌표 변환. 수동 점검 10분: 150% 모니터를 왼쪽/위에 두고 네 모서리+경계 넘는 드래그 녹화·재생 → 배치 바꿔 재생 → 분리 후 "확인" 질문 확인
+- **기타**: `/new/easy` 같은 알 수 없는 링크가 "new.name.easy" 이름 플로우를 만들던 버그 수정(smoke가 찾음). smoke 섹션 15(시간 입력) 추가
+- **릴리스**: 1.3.1 Windows는 서명 비밀번호(AADSTS7000215) 때문에 미배포 → 갱신 후 1.3.2로 Windows·Android·R2 함께 배포
+
 ## 8. 러너 메모
 - 회사 PC 러너(FELIXLEE*)는 2026-11-25 현재 **`ghrunner` 계정**으로 동작(예전엔 LocalSystem). WiX ICE 검사는 LocalSystem에서만 되므로 `windows.yml`이 그 외 계정에서는 `-sval`로 MSI를 만듦(7-10). 전체 ICE 검사를 되살리려면 러너 서비스를 LocalSystem으로 바꾸면 됨. Rust는 `CARGO_HOME=C:\Rust\cargo`
 - 집 PC 러너는 C 드라이브가 가득 참 → 정리 전까지 Windows 릴리스는 `runner_label: OFFICE`

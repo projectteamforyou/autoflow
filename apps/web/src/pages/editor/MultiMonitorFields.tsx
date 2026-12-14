@@ -1,3 +1,4 @@
+import { DurationInput } from "../../components/DurationInput";
 /**
  * Editor fields for multi-monitor flows: display references, pixel probes, scene conditions and the
  * pixel / scene steps. Kept apart from StepForm so the common step form stays readable.
@@ -184,12 +185,12 @@ export function WaitForPixelFields({ step, set }: { step: { at: Point; color: st
       <Seg value={step.not ? "not" : "is"} onChange={(v) => set({ not: v === "not" || undefined })} options={[{ value: "is", label: t("pixel.untilShows") }, { value: "not", label: t("pixel.untilGone") }]} />
       <div className="grid cols-2">
         <Field label={t("editor.poll")}>
-          <input className="input" type="number" min={50} max={60000} value={step.pollMs} onChange={(e) => set({ pollMs: Math.max(50, Math.min(60000, Number(e.target.value) || 250)) })} />
+          <DurationInput min={50} max={60_000} step={50} value={step.pollMs} onChange={(pollMs) => set({ pollMs })} aria-label={t("editor.poll")} />
         </Field>
         <Field label={t("editor.timeout")} hint={step.timeoutMs === undefined ? t("pixel.noTimeout") : undefined}>
           <div className="row">
             <Switch checked={step.timeoutMs !== undefined} onChange={(on) => set({ timeoutMs: on ? 10_000 : undefined })} label={t("editor.timeout")} />
-            {step.timeoutMs !== undefined && <input className="input" type="number" min={0} max={86_400_000} step={500} value={step.timeoutMs} onChange={(e) => set({ timeoutMs: Math.max(0, Number(e.target.value) || 0) })} />}
+            {step.timeoutMs !== undefined && <DurationInput step={500} value={step.timeoutMs} onChange={(timeoutMs) => set({ timeoutMs })} aria-label={t("editor.timeout")} />}
           </div>
         </Field>
       </div>

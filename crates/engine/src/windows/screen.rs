@@ -84,6 +84,9 @@ pub fn monitors() -> Vec<Monitor> {
 
 /// Bounds of the whole virtual desktop.
 pub fn virtual_screen() -> RECT {
+    // Physical pixels only once the process is per-monitor DPI aware (the picker and gesture
+    // overlays call this from their own threads, possibly before anything else did).
+    super::init_process();
     // SAFETY: GetSystemMetrics has no preconditions.
     unsafe {
         let x = GetSystemMetrics(SM_XVIRTUALSCREEN);
@@ -138,6 +141,7 @@ pub fn device_screens() -> Vec<DeviceScreen> {
 
 /// Current pointer position.
 pub fn cursor_pos() -> Result<(i32, i32), BackendError> {
+    super::init_process();
     let mut p = POINT::default();
     // SAFETY: `p` is a valid out-param.
     unsafe { GetCursorPos(&mut p) }.map_err(|e| BackendError::new(ErrorCategory::Environment, format!("cannot read pointer: {e}")))?;
@@ -217,9 +221,7 @@ pub fn resolve_basic(t: &Target, random: &dyn Fn() -> f64) -> Result<Option<(i32
 /// (0..=65535 on each axis, `MOUSEEVENTF_VIRTUALDESK`).
 pub fn to_absolute(x: i32, y: i32) -> (i32, i32) {
     let v = virtual_screen();
-    // In i64: `p - lo` in i32 overflows for far-off points left of a negative desktop origin.
-    let norm = |p: i32, lo: i32, hi: i32| crate::display::absolute_input_coord(i64::from(p) - i64::from(lo), i64::from(hi) - i64::from(lo));
-    (norm(x, v.left, v.right), norm(y, v.top, v.bottom))
+    crate::display::virtual_desk_absolute((v.left, v.top, v.right - v.left, v.bottom - v.top), x, y)
 }
 
 /// True when the point lies on some monitor.

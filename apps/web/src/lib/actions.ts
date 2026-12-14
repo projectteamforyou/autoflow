@@ -202,7 +202,11 @@ export async function saveImportedFlow(flow: Flow): Promise<Flow> {
   return st.saveFlow({ ...flow, id: existing ? newId("f") : flow.id, createdAt: now, updatedAt: now, revision: 0 }, { snapshot: false });
 }
 
-export async function createFromKind(kind: string): Promise<Flow> {
+const FLOW_KINDS = new Set(["click", "multiClick", "keys", "text", "record", "pro"]);
+
+export async function createFromKind(requested: string): Promise<Flow> {
+  // An unknown /new/<kind> (old link, typo, "easy") must not create a flow named after a raw i18n key.
+  const kind = FLOW_KINDS.has(requested) ? requested : requested === "easy" ? "click" : "pro";
   const st = useStore.getState();
   const s = st.settings;
   const base = createFlow({ name: t(`new.name.${kind}`), id: newId("f"), limits: { countdownMs: s.countdownMs, maxDurationMs: s.maxDurationMs }, hotkeys: { stop: s.haltHotkey } });

@@ -126,7 +126,7 @@ export const vi: Content = {
     },
     eyebrow: "Mới trong 1.3 · Cử chỉ chuột trên Windows",
     newTag: "MỚI",
-    news: "1.3.1: độ nhạy cử chỉ, lỗi nhập rõ ràng hơn và nhiều cải tiến nhỏ",
+    news: "1.3.2: nhập thời gian theo giây hoặc mili giây, nhấp chính xác hơn trên nhiều màn hình",
     h1a: "Tự động hóa mọi việc bạn lặp lại.",
     h1b: "Một cách an toàn.",
     slogan: "Một thế giới mới: tưởng tượng gì, tạo nấy — và chạy ngay.",

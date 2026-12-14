@@ -126,7 +126,7 @@ export const ptBR: Content = {
     },
     eyebrow: "Novo na 1.3 · Gestos do mouse no Windows",
     newTag: "NOVO",
-    news: "1.3.1: sensibilidade dos gestos, erros de importação mais claros e muitas pequenas melhorias",
+    news: "1.3.2: digite tempos em segundos ou milissegundos, cliques mais precisos em vários monitores",
     h1a: "Automatize tudo o que você repete.",
     h1b: "Com segurança.",
     slogan: "Um novo mundo: o que você imagina, você constrói — e funciona.",

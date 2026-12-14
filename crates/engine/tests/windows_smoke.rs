@@ -49,7 +49,23 @@ fn absolute_coordinates_cover_the_virtual_desktop() {
         return; // headless
     }
     assert_eq!(screen::to_absolute(v.left, v.top), (0, 0));
-    assert_eq!(screen::to_absolute(v.right - 1, v.bottom - 1), (65535, 65535));
+    // The last pixel is the smallest absolute value that Windows maps onto it (not 65535, which
+    // maps there too but is not what `absolute_input_coord` sends).
+    let (w, h) = (i64::from(v.right - v.left), i64::from(v.bottom - v.top));
+    let (ax, ay) = screen::to_absolute(v.right - 1, v.bottom - 1);
+    assert_eq!(autoflow_engine::display::absolute_to_pixel(ax, i64::from(v.left), w), i64::from(v.right - 1));
+    assert_eq!(autoflow_engine::display::absolute_to_pixel(ay, i64::from(v.top), h), i64::from(v.bottom - 1));
+    // Every monitor's corner pixels round-trip onto themselves.
+    for d in screen::displays() {
+        #[allow(clippy::cast_possible_truncation)]
+        let (l, t, r, b) =
+            (d.bounds.x as i32, d.bounds.y as i32, (d.bounds.x + d.bounds.w) as i32 - 1, (d.bounds.y + d.bounds.h) as i32 - 1);
+        for (x, y) in [(l, t), (r, t), (l, b), (r, b)] {
+            let (ax, ay) = screen::to_absolute(x, y);
+            assert_eq!(autoflow_engine::display::absolute_to_pixel(ax, i64::from(v.left), w), i64::from(x), "{} x {x}", d.id);
+            assert_eq!(autoflow_engine::display::absolute_to_pixel(ay, i64::from(v.top), h), i64::from(y), "{} y {y}", d.id);
+        }
+    }
 }
 
 #[test]

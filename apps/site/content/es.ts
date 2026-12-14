@@ -126,7 +126,7 @@ export const es: Content = {
     },
     eyebrow: "Novedad en 1.3 · Gestos del ratón en Windows",
     newTag: "NUEVO",
-    news: "1.3.1: sensibilidad de gestos, errores de importación más claros y muchas mejoras pequeñas",
+    news: "1.3.2: escribe tiempos en segundos o milisegundos, clics más precisos con varios monitores",
     h1a: "Automatiza todo lo que repites.",
     h1b: "Con seguridad.",
     slogan: "Un mundo nuevo: lo que imaginas, lo construyes, y funciona.",

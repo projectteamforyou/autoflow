@@ -14,6 +14,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.3.2",
+    date: "2026-12-14",
+    platforms: ["windows", "android", "web"],
+    items: [
+      "Times can be typed in milliseconds or seconds: every duration field (waits, hold, timeouts, intervals, retries, cooldowns, Keyforge repeat) has an ms | s switch that is remembered on this device, and a hint shows the other unit (1500 ms = 1.5 s). Typed units work in either mode: “1.5s”, “2초”, “250ms”, “1m 30s”, “1분 30초”, and “1,5” with a comma.",
+      "Multiple monitors: a click on the edge pixel of a monitor (a corner close button, the Start button on a second taskbar) no longer slips onto the neighbouring monitor when “human-like movement” is on; an Easy-mode point picked on a second monitor stays on that monitor even if the monitors are rearranged; a screen-pixel area can start left of or above the main monitor.",
+      "Opening an unknown “new flow” link no longer creates a flow named after an internal text key.",
+    ],
+  },
+  {
     version: "1.3.1",
     date: "2026-12-10",
     platforms: ["windows", "android", "web"],

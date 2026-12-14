@@ -104,6 +104,50 @@ pub fn absolute_input_coord(offset: i64, size: i64) -> i32 {
     i32::try_from(n.clamp(0, 65535)).unwrap_or(65535)
 }
 
+/// Where Windows puts the pointer for the absolute value `n` (0..=65535) on a `size`-pixel span
+/// that starts at `origin` (the virtual desktop with `MOUSEEVENTF_VIRTUALDESK`): `origin +
+/// floor(n * size / 65536)`. The inverse of [`absolute_input_coord`]; used to prove the mapping.
+pub fn absolute_to_pixel(n: i32, origin: i64, size: i64) -> i64 {
+    origin + ((i64::from(n.clamp(0, 65535)) * size.max(1)) >> 16)
+}
+
+/// The virtual desktop: the bounding box of every display (what `SM_XVIRTUALSCREEN` …
+/// `SM_CYVIRTUALSCREEN` report on Windows). `None` for an empty list.
+pub fn virtual_bounds(list: &[DisplayInfo]) -> Option<Rect> {
+    let first = list.first()?;
+    let (mut l, mut t, mut r, mut b) = (first.bounds.x, first.bounds.y, first.bounds.x + first.bounds.w, first.bounds.y + first.bounds.h);
+    for d in &list[1..] {
+        l = l.min(d.bounds.x);
+        t = t.min(d.bounds.y);
+        r = r.max(d.bounds.x + d.bounds.w);
+        b = b.max(d.bounds.y + d.bounds.h);
+    }
+    Some(Rect { x: l, y: t, w: r - l, h: b - t })
+}
+
+/// `SendInput` absolute coordinates (`MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK`) of the
+/// physical pixel `(x, y)` on the virtual desktop `(left, top, width, height)`. The offset from
+/// the desktop origin is computed in i64, so monitors left of / above the primary (negative
+/// origins) and far-off points cannot overflow.
+pub fn virtual_desk_absolute(desk: (i32, i32, i32, i32), x: i32, y: i32) -> (i32, i32) {
+    let (left, top, w, h) = desk;
+    (absolute_input_coord(i64::from(x) - i64::from(left), i64::from(w)), absolute_input_coord(i64::from(y) - i64::from(top), i64::from(h)))
+}
+
+/// Keeps a humanized point on the display its unjittered position `from` is on: the jitter is
+/// clamped to that display's first..last pixel, so a click on a monitor's edge pixel never lands
+/// on the neighbouring monitor (or off every monitor). Points that are on no display are returned
+/// unchanged.
+pub fn keep_on_display(list: &[DisplayInfo], from: (f64, f64), to: (f64, f64)) -> (f64, f64) {
+    match list.iter().find(|d| on_display(&d.bounds, from.0, from.1)) {
+        Some(d) => {
+            let b = d.bounds;
+            (to.0.clamp(b.x, b.x + b.w - 1.0), to.1.clamp(b.y, b.y + b.h - 1.0))
+        }
+        None => to,
+    }
+}
+
 /// True when pixel (x, y) lies on bounds `b`.
 pub fn on_display(b: &Rect, x: f64, y: f64) -> bool {
     x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h

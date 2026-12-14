@@ -131,7 +131,7 @@ export const en = {
     },
     eyebrow: "New in 1.3 · Mouse gestures on Windows",
     newTag: "NEW",
-    news: "1.3.1: gesture sensitivity, clearer import errors and many small fixes",
+    news: "1.3.2: type times in seconds or milliseconds, safer clicks on multiple monitors",
     h1a: "Automate anything you repeat.",
     h1b: "Safely.",
     slogan: "A new world where what you imagine is what you build — and it runs.",

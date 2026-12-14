@@ -1,3 +1,4 @@
+import { DurationInput } from "../../components/DurationInput";
 import { useNavigate } from "react-router-dom";
 import { PLATFORMS, TRIGGER_CAPABILITIES, analyzeRiskWithCalls, describeDisplay, type Flow, type OnMissingDisplay, type Trigger, type VariableDef } from "@autoflow/core";
 import { Icon } from "../../components/Icon";
@@ -176,7 +177,7 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
               <div className="input-group"><NumberInput className="input" integer min={0} max={50} value={flow.humanize.offsetPx} onChange={(v) => onChange({ ...flow, humanize: { ...flow.humanize!, offsetPx: v } })} /><span className="small muted">px</span></div>
             </Field>
             <Field label={t("editor.humanizeDelay")}>
-              <div className="input-group"><NumberInput className="input" integer min={0} max={5000} step={10} value={flow.humanize.delayMs} onChange={(v) => onChange({ ...flow, humanize: { ...flow.humanize!, delayMs: v } })} /><span className="small muted">ms</span></div>
+              <DurationInput max={5000} step={10} value={flow.humanize.delayMs} onChange={(v) => onChange({ ...flow, humanize: { ...flow.humanize!, delayMs: v } })} aria-label={t("editor.humanizeDelay")} />
             </Field>
           </div>
           <p className="hint">{t("editor.humanizeHint")}</p>
