@@ -173,14 +173,27 @@ Write-Host "  dlib:     $dlib"
 Write-Host "  account:  $($env:AZURE_SIGN_ACCOUNT) / profile: $($env:AZURE_SIGN_PROFILE) @ $endpoint"
 
 $ok = $false
+$lastOut = $null
 for ($attempt = 1; $attempt -le 3 -and -not $ok; $attempt++) {
-    & $signtool sign /v /fd SHA256 /tr $TimestampUrl /td SHA256 /dlib $dlib /dmdf $metadata $file
-    if ($LASTEXITCODE -eq 0) {
+    # Capture everything: Tauri only shows the sign command's stderr, and the dlib explains failures on stdout.
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $out = (& $signtool sign /v /fd SHA256 /tr $TimestampUrl /td SHA256 /dlib $dlib /dmdf $metadata $file 2>&1 | Out-String)
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = $prev
+    Write-Host $out
+    if ($code -eq 0) {
         $ok = $true
     } else {
-        Write-Warning "signtool failed (exit $LASTEXITCODE), attempt $attempt of 3"
-        if ($attempt -lt 3) { Start-Sleep -Seconds (10 * $attempt) }
+        Write-Warning "signtool failed (exit $code), attempt $attempt of 3"
+        $lastOut = $out
+        if ($attempt -lt 3) { Start-Sleep -Seconds (15 * $attempt) }
     }
+}
+if (-not $ok -and $lastOut) {
+    # Repeat the last attempt's output on stderr so it reaches the CI log through Tauri.
+    $lines = $lastOut -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 40
+    foreach ($l in $lines) { [Console]::Error.WriteLine("signtool> $l") }
 }
 if (-not $ok) {
     Write-Host '::error::Artifact Signing failed. See docs/WINDOWS_SIGNING.md (403 = role, region endpoint, account/profile names or identity validation).'
