@@ -259,7 +259,9 @@ scripts/        release/publish-r2.mjs, play/publish.mjs, play/demo-video.mjs, w
 - **다중 모니터(에이전트 검토)**: 좌표 경로(VIRTUALDESK 절대 좌표, PMv2 DPI, 녹화=모니터 id+정규화 4자리)는 원래 정확함을 증명. 고친 버그 3개 — ① 사람처럼(humanize) 흔들림이 모니터 가장자리 클릭을 옆 모니터로 넘김 → 세 엔진 모두 원래 모니터 안으로 제한(`keep_on_display`/`keepOnDisplay`) ② Easy 모드에서 보조 모니터 점이 주 모니터 기준(x=-1.33)으로 저장 → `EasyPoint.display` ③ `windows_smoke.rs` 마지막 픽셀 기대값 오류. 화면 좌표 영역 x/y 음수 허용. 테스트: Rust `tests/multimonitor.rs` 8개(5가지 배치·모든 가장자리 픽셀), TS `test/multimonitor.test.ts` 10개(녹화→재생 전 과정), Kotlin 2개
 - **실기기에서만 확인 가능**: 150% 보조 모니터에서 후크 좌표, 도킹/해제 시 `\\.\DISPLAYn` id 유지, 실제 절대 좌표 변환. 수동 점검 10분: 150% 모니터를 왼쪽/위에 두고 네 모서리+경계 넘는 드래그 녹화·재생 → 배치 바꿔 재생 → 분리 후 "확인" 질문 확인
 - **기타**: `/new/easy` 같은 알 수 없는 링크가 "new.name.easy" 이름 플로우를 만들던 버그 수정(smoke가 찾음). smoke 섹션 15(시간 입력) 추가
-- **릴리스**: 1.3.1 Windows는 서명 비밀번호(AADSTS7000215) 때문에 미배포 → 갱신 후 1.3.2로 Windows·Android·R2 함께 배포
+- **릴리스(완료)**: PR #64(서명 진단·갱신 스크립트 저장소 수정)·#65(1.3.2, main 6fc0085) 병합 · 사이트 1.3.2 라이브 · Android run 49247987851 성공(release-apk 2026-12-14T08:53:53Z, 에뮬레이터 smoke 시작 정상, track none) · Windows: 사용자가 GitHub Secrets `AZURE_CLIENT_ID`·`AZURE_TENANT_ID`·`AZURE_CLIENT_SECRET`(앱 `sp-autoflow-signing-ci`)을 다시 넣은 뒤 run 49259533603 성공(FELIXLEE, 모든 파일 PROJECTTEAMFORYOU 서명·타임스탬프, 2026-12-14T10:01:16Z) · R2 `publish-r2.mjs v1.3.2 --from-public --published-at 2026-12-14T10:01:16Z` → `latest.json` 1.3.2, 고정 주소 5개 실제 다운로드 SHA-256 일치
+- **보안 후속**: `AZURE_CLIENT_SECRET` 값이 채팅에 노출됨 → Azure에서 새 비밀 발급 후 GitHub 값 교체, 노출된 비밀 삭제 권장(이 값은 Windows 서명에만 쓰임: `windows.yml`, `scripts/windows/sign.ps1`)
+- **CI 메모**: 집 PC 러너(부산집업무용-2) 메모리 부족 → Windows 릴리스는 `runner_label: OFFICE`, `rust.yml` 수동 실행도 `runner_label` 입력 지원
 
 ## 8. 러너 메모
 - 회사 PC 러너(FELIXLEE*)는 2026-11-25 현재 **`ghrunner` 계정**으로 동작(예전엔 LocalSystem). WiX ICE 검사는 LocalSystem에서만 되므로 `windows.yml`이 그 외 계정에서는 `-sval`로 MSI를 만듦(7-10). 전체 ICE 검사를 되살리려면 러너 서비스를 LocalSystem으로 바꾸면 됨. Rust는 `CARGO_HOME=C:\Rust\cargo`
