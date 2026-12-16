@@ -1,4 +1,6 @@
-AutoFlow 1.2.3
-• Jadwal di bawah 15 menit tidak lagi mundur setiap kali aplikasi dibuka atau diedit
-• “Wi-Fi terhubung” tidak lagi terpicu saat aplikasi dibuka di Wi-Fi
-• Sinkronisasi tetap berjalan meski satu item ditolak server; variabel daftar berfungsi di loop; jalannya alur tampil dari langkah pertama
+AutoFlow 1.3.2
+• Lebih cepat dibuka dan tidak lagi macet saat mulai
+• Ketik waktu dalam ms atau detik (juga “1,5 dtk” atau “1 mnt 30 dtk”)
+• Pintasan dapat memulai dan menjeda alur; jalannya alur dari pemicu tercatat di riwayat
+• Pengenalan teks (OCR) kini menemukan layanan Google Play
+• Tombol Kembali, simpan dan bagikan cadangan, jadwal, dan banyak perbaikan stabilitas lainnya
