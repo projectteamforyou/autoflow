@@ -64,7 +64,7 @@ export const privacy: Privacy = {
     ),
     website: sec(
       "11. Ce site et l’app web",
-      "Nous n’utilisons ni cookies de traçage, ni pixels publicitaires, ni outils d’analyse tiers. Le site enregistre votre choix de thème et de langue dans le stockage local du navigateur, qui ne quitte jamais votre appareil. L’app web stocke vos flux dans le stockage du navigateur (IndexedDB).",
+      "Nous n’utilisons ni cookies de traçage, ni pixels publicitaires, ni outils d’analyse tiers. Le site enregistre votre choix de thème et de langue dans le stockage local du navigateur, qui ne quitte jamais votre appareil. L’app web stocke vos flux dans le stockage du navigateur (IndexedDB). Pour améliorer le service, le site et les applications n’envoient que des comptages d’utilisation anonymes (visites, personnes en ligne, téléchargements, nombre par étape comme première ouverture, premier flux, première exécution et retour, et durée d’une visite par tranches), stockés en totaux quotidiens. Ils n’utilisent qu’un numéro temporaire aléatoire par onglet et n’y associent jamais de nom, d’e-mail, de compte, d’adresse IP ni d’identifiant d’appareil.",
       "Notre hébergeur traite des données techniques comme l’adresse IP, le type de navigateur et l’URL demandée pour servir les pages et les protéger contre les attaques. Ces journaux sont conservés peu de temps, à des fins de sécurité uniquement.",
     ),
     noSale: sec(

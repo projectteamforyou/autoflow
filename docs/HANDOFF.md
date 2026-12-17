@@ -263,6 +263,13 @@ scripts/        release/publish-r2.mjs, play/publish.mjs, play/demo-video.mjs, w
 - **보안 후속**: `AZURE_CLIENT_SECRET` 값이 채팅에 노출됨 → Azure에서 새 비밀 발급 후 GitHub 값 교체, 노출된 비밀 삭제 권장(이 값은 Windows 서명에만 쓰임: `windows.yml`, `scripts/windows/sign.ps1`)
 - **CI 메모**: 집 PC 러너(부산집업무용-2) 메모리 부족 → Windows 릴리스는 `runner_label: OFFICE`, `rust.yml` 수동 실행도 `runner_label` 입력 지원
 
+## 7-19. 이탈 원인 조사 + Android 좀비 WebView + 익명 퍼널 → 1.3.3 (2026-12-17)
+- **조사**: API 3일 4xx/5xx는 봇 탐색뿐(정상). 실시간 접속은 Windows 70여 명, Android·웹앱·사이트 0 → 퍼널 데이터가 없어 이탈 지점을 알 수 없었음. 1.3.2 에뮬레이터 logcat에서 **화면 재생성 시 이전 WebView가 앱 전체를 계속 돌리는 좀비**(요청·플러그인 호출 2배, `Handler on a dead thread`, `triggerEvent` 오류) 발견
+- **Android**: `MainActivity.onDestroy`가 자기 WebView를 멈추고 destroy(`releaseWebView`), 렌더러가 죽은 경우는 destroy만, `onDetachedFromWindow` 이중 destroy 방어, Back 폴백은 파괴된 액티비티에서 무시. 재생성 원인: 글꼴 크기·굵은 글씨·테마/오버레이(idmap)·SIM 변경(다크 모드·회전은 configChanges로 재생성 안 됨)
+- **실사용 여정 테스트**: `scripts/android/journey.mjs`(+`journey-lib.mjs`, 테스트 10개) — 설치→첫 화면 시간→소개 3장→Easy→편집기 저장→라이브러리→설정→`font_scale`로 재생성 2번→WebView 1개·앱 응답 확인, JS 오류·logcat FATAL/ANR/dead thread면 실패, 스크린샷·report.json. `android.yml` `smoke`(수동, 기본 off)가 이것을 실행
+- **익명 퍼널**: 마이그레이션 `007_stats_funnel.sql`(stats_presence.first_seen), `POST /v1/stats/event`(허용 목록 이벤트만), 방문 플랫폼별(`visits_<surface>`), 머문 시간 구간(`sess_<surface>_s10|m1|m5|m30|long`, leave 시·매시간 정리 시), `GET /v1/admin/stats?days=`(관리자만). 앱 `lib/stats.ts track()`: first_open(기존 사용자는 제외)·intro_done/skip·flow_created/first_flow·run_ok/failed(하루 30회 한도)·first_run·return_d1/d7. 관리자 페이지 맨 위 "이용 현황(익명)" 카드(플랫폼별 퍼널 %, 머문 시간 막대, 일별 방문·다운로드). 개인정보처리방침 12개 언어에 익명 사용 횟수 고지(최종 수정 12월 17일)
+- **다음**: 1~2주 데이터가 쌓이면 관리자 페이지에서 Android 퍼널(소개 완료→첫 플로우→첫 실행)과 10초 미만 비율을 보고 가장 많이 빠지는 단계부터 개선
+
 ## 8. 러너 메모
 - 회사 PC 러너(FELIXLEE*)는 2026-11-25 현재 **`ghrunner` 계정**으로 동작(예전엔 LocalSystem). WiX ICE 검사는 LocalSystem에서만 되므로 `windows.yml`이 그 외 계정에서는 `-sval`로 MSI를 만듦(7-10). 전체 ICE 검사를 되살리려면 러너 서비스를 LocalSystem으로 바꾸면 됨. Rust는 `CARGO_HOME=C:\Rust\cargo`
 - 집 PC 러너는 C 드라이브가 가득 참 → 정리 전까지 Windows 릴리스는 `runner_label: OFFICE`

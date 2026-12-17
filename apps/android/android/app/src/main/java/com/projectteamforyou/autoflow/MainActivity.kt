@@ -16,6 +16,9 @@ import com.projectteamforyou.autoflow.bridge.AutoFlowNativePlugin
 
 /** Hosts the web app (apps/web/dist) and registers the native AutoFlow bridge. */
 class MainActivity : BridgeActivity() {
+    /** This activity's WebView lost its renderer ([recoverFromRendererCrash]); [releaseWebView] then only destroys it. */
+    private var rendererGone = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         registerPlugin(AutoFlowNativePlugin::class.java)
         super.onCreate(savedInstanceState)
@@ -32,7 +35,45 @@ class MainActivity : BridgeActivity() {
     override fun onDestroy() {
         // A disclosure still on screen would otherwise stay "showing" forever and block every later request.
         AccessibilityDisclosure.onActivityDestroyed(this)
+        // Taken before super: BridgeActivity keeps the bridge field, but read it while the activity is still whole.
+        val webView = bridge?.webView
         super.onDestroy()
+        webView?.let { releaseWebView(it) }
+    }
+
+    /**
+     * Capacitor destroys the WebView only in onDetachedFromWindow. When an activity is recreated before its window
+     * was ever attached (a config/overlay change right after launch, dark mode, font size, split screen…), that never
+     * runs and the old WebView keeps the whole app running as a zombie next to the new one: duplicate requests,
+     * heartbeats and trigger syncs, plugin calls failing on Capacitor's quit "dead thread". So the WebView of THIS
+     * activity is stopped and destroyed here. Never WebView.pauseTimers(): it is global and would freeze the new one.
+     */
+    private fun releaseWebView(webView: WebView) {
+        // A WebView whose renderer is gone must not be used again (onRenderProcessGone): only destroy() is safe.
+        if (!rendererGone) {
+            try {
+                webView.stopLoading()
+                webView.loadUrl("about:blank")
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "stopping the old WebView failed: ${e.message}")
+            }
+        }
+        try {
+            (webView.parent as? ViewGroup)?.removeView(webView)
+            webView.removeAllViews()
+            webView.destroy()
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "destroying the old WebView failed: ${e.message}")
+        }
+    }
+
+    /** Capacitor's handler destroys the WebView again; [releaseWebView] may have done it already, so never crash here. */
+    override fun onDetachedFromWindow() {
+        try {
+            super.onDetachedFromWindow()
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "WebView cleanup on detach failed: ${e.message}")
+        }
     }
 
     /**
@@ -47,7 +88,8 @@ class MainActivity : BridgeActivity() {
                 var settled = false
                 // A busy or hung page may answer late or never: after BACK_TIMEOUT_MS Back works as if unhandled.
                 val fallback = Runnable {
-                    if (!settled) {
+                    // isDestroyed: the WebView may already be destroyed (releaseWebView) when this runs late
+                    if (!settled && !isDestroyed) {
                         settled = true
                         if (webView.canGoBack()) webView.goBack() else leave()
                     }
@@ -81,6 +123,7 @@ class MainActivity : BridgeActivity() {
             override fun onRenderProcessGone(webView: WebView?, detail: RenderProcessGoneDetail?): Boolean {
                 Log.w(TAG, "WebView renderer gone (crashed=${detail?.didCrash()}); restarting the screen")
                 (webView?.parent as? ViewGroup)?.removeView(webView)
+                rendererGone = true
                 val now = SystemClock.elapsedRealtime()
                 val looping = now - lastRendererGone < 60_000
                 lastRendererGone = now

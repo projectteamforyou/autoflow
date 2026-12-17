@@ -14,6 +14,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.3.3",
+    date: "2026-12-17",
+    platforms: ["windows", "android", "web"],
+    items: [
+      "Android: when the screen was rebuilt (font size, theme or system overlay change), the old copy of the app kept running in the background — doubling work, memory and battery use. It is now closed properly.",
+      "Anonymous usage counts (first open, first flow, first run, coming back, how long a visit lasts) to find where new users get stuck — daily totals only, with no name, account, IP or device identifier. The privacy policy describes them.",
+    ],
+  },
+  {
     version: "1.3.2",
     date: "2026-12-14",
     platforms: ["windows", "android", "web"],

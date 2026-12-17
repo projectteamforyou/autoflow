@@ -126,7 +126,7 @@ export const vi: Content = {
     },
     eyebrow: "Mới trong 1.3 · Cử chỉ chuột trên Windows",
     newTag: "MỚI",
-    news: "1.3.2: nhập thời gian theo giây hoặc mili giây, nhấp chính xác hơn trên nhiều màn hình",
+    news: "1.3.3: ứng dụng Android mượt hơn, không còn bản sao ẩn chạy nền, nhập thời gian theo giây và nhấp chính xác hơn trên nhiều màn hình",
     h1a: "Tự động hóa mọi việc bạn lặp lại.",
     h1b: "Một cách an toàn.",
     slogan: "Một thế giới mới: tưởng tượng gì, tạo nấy — và chạy ngay.",
@@ -517,7 +517,7 @@ export const vi: Content = {
     lead: "Trang bạn tìm không tồn tại hoặc đã được chuyển đi.",
     back: "Về trang chủ",
   },
-  legalUi: { contents: "Mục lục", effective: "Ngày hiệu lực: 20 tháng 10 năm 2026", updated: "Cập nhật lần cuối: 10 tháng 12 năm 2026", other: "Xem thêm" },
+  legalUi: { contents: "Mục lục", effective: "Ngày hiệu lực: 20 tháng 10 năm 2026", updated: "Cập nhật lần cuối: 17 tháng 12 năm 2026", other: "Xem thêm" },
   templates: {
     "auto-clicker": { n: "Auto click cơ bản", d: "Nhấp chuột trái vào giữa màn hình 100 lần, bốn lần mỗi giây. Ctrl+Alt+Esc để dừng." },
     "multi-point": { n: "Chu kỳ nhấp ba điểm", d: "Nhấp lần lượt ba vị trí rồi lặp lại cho đến khi bạn dừng." },

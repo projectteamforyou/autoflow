@@ -221,5 +221,10 @@ export async function createFromKind(requested: string): Promise<Flow> {
   } else {
     flow = { ...base, mode: "pro", icon: kind === "record" ? "sparkles" : "workflow", color: kind === "record" ? "#EF4444" : "#F59E0B" };
   }
-  return st.saveFlow(flow, { snapshot: false });
+  const saved = await st.saveFlow(flow, { snapshot: false });
+  void import("./stats").then((m) => {
+    m.track("flow_created");
+    m.track("first_flow");
+  });
+  return saved;
 }

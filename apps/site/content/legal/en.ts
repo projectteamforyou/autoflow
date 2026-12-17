@@ -64,7 +64,7 @@ export const privacy: Privacy = {
     ),
     website: sec(
       "11. This website and the web app",
-      "We do not use tracking cookies, advertising pixels or third-party analytics. The website stores your theme and language choice in your browser’s local storage; this never leaves your device. The web app stores your flows in your browser’s storage (IndexedDB).",
+      "We do not use tracking cookies, advertising pixels or third-party analytics. The website stores your theme and language choice in your browser’s local storage; this never leaves your device. The web app stores your flows in your browser’s storage (IndexedDB). To improve the service, the website and apps send only anonymous usage counts (visits, people online now, downloads, step counts such as first open, first flow, first run and coming back, and how long a visit lasted, in ranges), stored as daily totals. They use a random temporary number per tab and never store a name, email, account, IP address or device identifier with them.",
       "Our hosting provider processes technical data such as IP address, browser type and requested URL to deliver pages and protect against attacks. These logs are kept for a short period for security purposes only.",
     ),
     noSale: sec(

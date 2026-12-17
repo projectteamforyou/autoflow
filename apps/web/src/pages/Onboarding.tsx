@@ -26,6 +26,7 @@ export function Onboarding() {
   const onboarded = useStore((s) => s.settings.onboarded);
   const last = i === SLIDES.length;
   const finish = async (mode: "easy" | "pro") => {
+    if (!onboarded) void import("../lib/stats").then((m) => m.track("intro_done"));
     await update({ onboarded: true, defaultMode: mode });
     // A page asked for before onboarding (e.g. a flow just saved from a shared link) wins.
     if (next) return navigate(next, { replace: true });
@@ -76,7 +77,10 @@ export function Onboarding() {
         <select className="select" style={{ width: "auto" }} value={loc} onChange={(e) => void setLocale(e.target.value as LocaleCode).then((ok) => ok || useStore.getState().toast("error", t("err.network")))} aria-label={t("settings.language")}>
           {LOCALES.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
         </select>
-        <button className="btn ghost sm" onClick={() => void update({ onboarded: true }).then(() => navigate(next ?? "/", { replace: true }))}>{onboarded ? t("common.back") : t("onboard.skip")}</button>
+        <button className="btn ghost sm" onClick={() => {
+          if (!onboarded) void import("../lib/stats").then((m) => m.track("intro_skip"));
+          void update({ onboarded: true }).then(() => navigate(next ?? "/", { replace: true }));
+        }}>{onboarded ? t("common.back") : t("onboard.skip")}</button>
       </div>
     </div>
   );

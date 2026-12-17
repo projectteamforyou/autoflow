@@ -126,7 +126,7 @@ export const id: Content = {
     },
     eyebrow: "Baru di 1.3 · Gestur mouse di Windows",
     newTag: "BARU",
-    news: "1.3.2: ketik waktu dalam detik atau milidetik, klik lebih tepat di banyak monitor",
+    news: "1.3.3: aplikasi Android lebih lancar tanpa salinan tersembunyi di latar belakang, waktu dalam detik, dan klik lebih tepat di banyak monitor",
     h1a: "Otomatiskan semua yang Anda ulang.",
     h1b: "Dengan aman.",
     slogan: "Dunia baru: apa yang Anda bayangkan, Anda bangun — dan langsung berjalan.",
@@ -517,7 +517,7 @@ export const id: Content = {
     lead: "Halaman yang Anda cari tidak ada atau sudah dipindahkan.",
     back: "Kembali ke beranda",
   },
-  legalUi: { contents: "Daftar isi", effective: "Tanggal berlaku: 20 Oktober 2026", updated: "Terakhir diperbarui: 10 Desember 2026", other: "Baca juga" },
+  legalUi: { contents: "Daftar isi", effective: "Tanggal berlaku: 20 Oktober 2026", updated: "Terakhir diperbarui: 17 Desember 2026", other: "Baca juga" },
   templates: {
     "auto-clicker": { n: "Auto clicker klasik", d: "Klik kiri di tengah layar 100 kali, empat kali per detik. Ctrl+Alt+Esc untuk berhenti." },
     "multi-point": { n: "Siklus klik tiga titik", d: "Klik tiga posisi secara berurutan, lalu ulangi sampai Anda menghentikannya." },

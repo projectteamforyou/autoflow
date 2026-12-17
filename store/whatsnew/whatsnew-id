@@ -1,4 +1,5 @@
-AutoFlow 1.3.2
+AutoFlow 1.3.3
+• Setelah mengganti font atau tema, tidak ada lagi salinan tersembunyi yang berjalan
 • Lebih cepat dibuka dan tidak lagi macet saat mulai
 • Ketik waktu dalam ms atau detik (juga “1,5 dtk” atau “1 mnt 30 dtk”)
 • Pintasan dapat memulai dan menjeda alur; jalannya alur dari pemicu tercatat di riwayat

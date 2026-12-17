@@ -36,10 +36,98 @@ async function hit(sid: string, newVisit: boolean): Promise<void> {
   await fetch(`${base()}/v1/stats/hit`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sid, surface, newVisit }), keepalive: true }).catch(() => undefined);
 }
 
+// --- Anonymous funnel (API db/stats.ts FUNNEL_EVENTS): where people stop, never who they are ---------------
+
+export type FunnelEvent = "first_open" | "intro_done" | "intro_skip" | "flow_created" | "first_flow" | "first_run" | "run_ok" | "run_failed" | "return_d1" | "return_d7";
+
+const EV_KEY = "af.ev";
+/** Run results counted per device per day, at most: a schedule every minute must not flood the counters. */
+const RUNS_PER_DAY = 30;
+
+interface EvState {
+  /** UTC day number of the first open on this device. */
+  first?: number;
+  /** One-time events already sent. */
+  once?: string[];
+  /** Run results sent today: [day, count]. */
+  runs?: [number, number];
+}
+
+const today = () => Math.floor(Date.now() / 86_400_000);
+function readEv(): EvState {
+  try {
+    return JSON.parse(localStorage.getItem(EV_KEY) ?? "{}") as EvState;
+  } catch {
+    return {};
+  }
+}
+function writeEv(s: EvState) {
+  try {
+    localStorage.setItem(EV_KEY, JSON.stringify(s));
+  } catch {
+    /* private mode: events may repeat, which only over-counts */
+  }
+}
+
+function send(event: FunnelEvent): void {
+  if (typeof window === "undefined" || typeof fetch === "undefined") return;
+  void fetch(`${base()}/v1/stats/event`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ surface, event }), keepalive: true }).catch(() => undefined);
+}
+
+/** Counts a funnel step. One-time steps (first_open, first_flow, first_run, return_*) are sent once per device. */
+export function track(event: FunnelEvent): void {
+  const st = readEv();
+  const once = new Set(st.once ?? []);
+  const sendOnce = (e: FunnelEvent) => {
+    if (once.has(e)) return;
+    once.add(e);
+    send(e);
+  };
+  if (event === "first_open" || event === "first_flow" || event === "first_run" || event === "return_d1" || event === "return_d7") sendOnce(event);
+  else if (event === "run_ok" || event === "run_failed") {
+    const d = today();
+    const [day, n] = st.runs ?? [d, 0];
+    const count = day === d ? n : 0;
+    if (count >= RUNS_PER_DAY) return;
+    st.runs = [d, count + 1];
+    send(event);
+  } else send(event);
+  st.once = [...once];
+  writeEv(st);
+}
+
+/** App start: first open on this device, or a return on a later day (1+ and 7+ days after the first open). */
+function trackOpen(): void {
+  const st = readEv();
+  const d = today();
+  if (st.first === undefined) {
+    st.first = d;
+    // Someone who used AutoFlow before this counter existed (intro done or flows saved) is not a new install:
+    // count their return days from today, but never a "first open".
+    const s0 = useStore.getState();
+    const existing = s0.settings.onboarded || s0.flows.length > 0;
+    if (existing) st.once = [...new Set([...(st.once ?? []), "first_open", "first_flow", "first_run"])];
+    writeEv(st);
+    if (!existing) track("first_open");
+    return;
+  }
+  if (d - st.first >= 1) track("return_d1");
+  if (d - st.first >= 7) track("return_d7");
+}
+
 let started = false;
 export function startPresence(): void {
   if (started || typeof window === "undefined") return;
   started = true;
+  // The funnel needs the saved settings (new install or not): wait until the library has loaded.
+  if (useStore.getState().ready) trackOpen();
+  else {
+    const stop = useStore.subscribe((x) => {
+      if (!x.ready) return;
+      stop();
+      trackOpen();
+    });
+  }
   const { sid, isNew } = sessionId();
   void hit(sid, isNew);
   setInterval(() => document.visibilityState === "visible" && void hit(sid, false), 60_000);

@@ -12,6 +12,7 @@ import { api, auth, type User } from "../lib/api";
 import { useStore } from "../lib/store";
 import { getLocale, useLocale, useT } from "../i18n";
 import { errorText } from "../lib/errorText";
+import { UsageCard } from "./AdminUsage";
 
 interface SecretView {
   set: boolean;
@@ -72,6 +73,7 @@ export function AdminPage() {
           </>
         ) : (
           <>
+            <UsageCard />
             <KeysCard />
             <EntitlementCard />
             <LicenseKeysCard />

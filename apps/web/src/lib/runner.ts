@@ -96,6 +96,10 @@ async function end(l: Live, result: RunResult): Promise<void> {
   // stuck on "running" and every later run refused as "already running".
   st.setActive((a) => (a && a.runId === l.runId ? null : a));
   await st.recordRun(l.record).catch((e) => console.warn("run history not saved", e));
+  void import("./stats").then((m) => {
+    m.track(result.status === "failed" ? "run_failed" : "run_ok");
+    m.track("first_run");
+  });
   if (result.status === "completed") st.toast("success", t("run.done", { name: l.record.flowName }));
   else if (result.status === "stopped") st.toast("info", t("run.stopped", { name: l.record.flowName }));
   else st.toast("error", t("run.failed", { name: l.record.flowName, error: result.error?.message ?? "" }));
