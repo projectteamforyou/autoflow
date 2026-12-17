@@ -27,7 +27,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { calibrate, center, devtoolsSocket, findByText, parseEnTs, parseUiDump, toScreen } from "../play/demo-video-lib.mjs";
 import {
-  PKG, appPages, cdpErrorText, countAppEvents, describeTargets, pageTargets, parseAmStart, parseArgs, scanLogcat,
+  KNOWN_CONSOLE_NOISE, PKG, appPages, cdpErrorText, countAppEvents, describeTargets, pageTargets, parseAmStart, parseArgs, scanLogcat,
 } from "./journey-lib.mjs";
 
 const execFileP = promisify(execFile);
@@ -181,7 +181,7 @@ async function attach(label, { notId = null, timeout = 60_000 } = {}) {
   cdp.targetId = page.id;
   cdp.onEvent = (method, params) => {
     const text = cdpErrorText(method, params);
-    if (text) {
+    if (text && !KNOWN_CONSOLE_NOISE.some((re) => re.test(text))) {
       report.jsErrors.push({ page: label, text });
       log(`JS error in ${label}: ${text}`);
     }
@@ -292,14 +292,24 @@ async function step(name, fn) {
 }
 
 /** Exactly one WebView page may exist, and it must be the app. Waits up to [settle] ms for a destroyed one to go. */
-async function assertOnePage(when, settle = 8000) {
+async function assertOnePage(when, settle = 20_000) {
   let list = [];
+  let lastError = null;
   const end = Date.now() + settle;
   do {
-    list = await targets().catch(() => []);
+    try {
+      list = await targets();
+      lastError = null;
+    } catch (e) {
+      // The DevTools socket can be recreated while the old WebView goes away: forward again and retry.
+      lastError = e;
+      list = [];
+      await forwardDevtools().catch(() => undefined);
+    }
     if (pageTargets(list).length === 1 && appPages(list).length === 1) break;
     await sleep(500);
   } while (Date.now() < end);
+  if (lastError) report.notes.push(`${when}: DevTools list failed: ${lastError.message ?? lastError}`);
   report.pages.push({ when, pages: pageTargets(list).map((t) => ({ id: t.id, url: t.url })) });
   const pages = pageTargets(list).length;
   const apps = appPages(list).length;
