@@ -126,7 +126,7 @@ export const zhCN: Content = {
     },
     eyebrow: "1.3 新功能 · Windows 鼠标手势",
     newTag: "新",
-    news: "1.3.3：Android 应用不再在后台保留隐藏副本，更流畅；支持按秒输入时间，多显示器点击更准确",
+    news: "1.3.4：Android 按键与返回键更稳定，Keyforge 始终运行最新流程，时间输入更准确",
     h1a: "重复的事，统统自动化。",
     h1b: "安全地。",
     slogan: "所想即所得，所建即所行的新世界。",

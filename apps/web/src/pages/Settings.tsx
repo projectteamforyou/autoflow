@@ -68,7 +68,8 @@ export function SettingsPage() {
               onChange={(h) => {
                 if (!h) return;
                 // A bare letter, Space or Enter would stop every flow that types it (and be taken from every app): require a modifier or an F-key.
-                if (!h.modifiers.length && !/^F([1-9]|1[0-9]|2[0-4])$/i.test(h.key)) return useStore.getState().toast("error", t("settings.haltNeedsModifier"));
+                // Shift alone is ordinary typing (Shift+Q is a capital Q), so it does not count.
+                if (!h.modifiers.some((m) => m !== "shift") && !/^F([1-9]|1[0-9]|2[0-4])$/i.test(h.key)) return useStore.getState().toast("error", t("settings.haltNeedsModifier"));
                 void update({ haltHotkey: h });
               }}
             />

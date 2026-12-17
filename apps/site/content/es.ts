@@ -126,7 +126,7 @@ export const es: Content = {
     },
     eyebrow: "Novedad en 1.3 · Gestos del ratón en Windows",
     newTag: "NUEVO",
-    news: "1.3.3: app de Android más fluida sin una copia oculta en segundo plano, tiempos en segundos y clics más precisos con varios monitores",
+    news: "1.3.4: teclas y botón Atrás más estables en Android, Keyforge siempre ejecuta el flujo más reciente, entrada de tiempo más precisa",
     h1a: "Automatiza todo lo que repites.",
     h1b: "Con seguridad.",
     slogan: "Un mundo nuevo: lo que imaginas, lo construyes, y funciona.",

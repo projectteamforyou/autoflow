@@ -188,7 +188,7 @@ export function CanvasPage() {
     const steps = eventsToSteps(recEvents.current, world ? { displays: world.displays } : { screen: { width: W, height: H } });
     if (!steps.length) return useStore.getState().toast("info", t("canvas.recordEmpty"));
     const f = createFlow({ name: t("canvas.recordedName", { date: new Date().toLocaleString() }), id: newId("f"), mode: "pro", icon: "sparkles", color: "#EF4444", steps: [{ id: newId(), type: "group", name: t("canvas.recording"), body: steps }], ...(world ? {} : { screen: { width: W, height: H, scale: 1 } }) });
-    const saved = await save(f, { snapshot: false });
+    const saved = await save(f, { snapshot: false, created: true });
     navigate(`/flows/${saved.id}`);
   };
   const recHandlers = recording

@@ -270,6 +270,14 @@ scripts/        release/publish-r2.mjs, play/publish.mjs, play/demo-video.mjs, w
 - **익명 퍼널**: 마이그레이션 `007_stats_funnel.sql`(stats_presence.first_seen), `POST /v1/stats/event`(허용 목록 이벤트만), 방문 플랫폼별(`visits_<surface>`), 머문 시간 구간(`sess_<surface>_s10|m1|m5|m30|long`, leave 시·매시간 정리 시), `GET /v1/admin/stats?days=`(관리자만). 앱 `lib/stats.ts track()`: first_open(기존 사용자는 제외)·intro_done/skip·flow_created/first_flow·run_ok/failed(하루 30회 한도)·first_run·return_d1/d7. 관리자 페이지 맨 위 "이용 현황(익명)" 카드(플랫폼별 퍼널 %, 머문 시간 막대, 일별 방문·다운로드). 개인정보처리방침 12개 언어에 익명 사용 횟수 고지(최종 수정 12월 17일)
 - **다음**: 1~2주 데이터가 쌓이면 관리자 페이지에서 Android 퍼널(소개 완료→첫 플로우→첫 실행)과 10초 미만 비율을 보고 가장 많이 빠지는 단계부터 개선
 
+## 7-20. 1.3.3 이후 전역 전수 재감사 → 1.3.4 (2026-12-17)
+- **방법**: 자동 검증 전체(core 176·web 165·api 128·Rust·desktop·Kotlin·journey-lib·브라우저 smoke·사이트 722) 통과 + 라이브 API(배포 후 4xx/5xx 0건, 이벤트 204만) + 리뷰어 2명이 v1.3.0..HEAD 코드 경로를 끝까지 추적. 치명적(크래시·데이터 손실·개인정보) 결함 없음, 확인된 결함 15건 모두 수정
+- **Android**: 흐름을 멈춘 키의 뗌이 필터 해제로 다음 앱에 "눌린 채" 남던 문제(consumedDown이 남아 있으면 필터 유지, 해제 시 비움), Back 300ms 폴백과 늦은 `__afBack`이 둘 다 동작하던 문제(800ms + 페이지 측 마감 시각), 트리거 동시 시작 시 겹침 방지 우회(`startFromTrigger` @Synchronized), 첫 실행 접근성 안내가 화면 재생성으로 영구히 사라지던 문제(실제로 보였을 때만 표시 완료 기록, 재생성 후에도 재시도)
+- **Windows**: 앱 전용 단축키 등록이 시간 초과되면 다른 앱에서도 키를 잡고 있던 문제(시간 초과도 live로 보고 다음 틱에 해제)
+- **웹**: Keyforge "플로우 실행"이 편집·삭제 전의 플로우를 실행(매핑된 플로우 id+revision이 바뀌면 다시 적용), 시간 칸 "1,500"(ms)이 2ms로 저장(천 단위 구분 인식), Halt 키 Shift+글자 허용 금지, 빈 Pro→Easy 전환 시 정지·시작 단축키 유지, 위험·화면 변경 확인창의 기본 포커스를 취소로, 관리자 90일 차트 가로 넘침
+- **익명 퍼널 정확도**: 기존 사용자의 재방문을 신규 코호트에서 제외(재방문률 수백 % 방지), 첫 플로우를 모든 생성 경로(템플릿·가져오기·녹화·복제)에서 세고 소개가 자동으로 여는 시작 플로우는 제외, 재방문 날짜를 현지 달력 기준으로, 백그라운드에서 leave가 유실된 뒤 돌아온 탭은 세션 두 개로 분리(API `touchPresence`)
+- **미확인(실기기)**: Windows 트레이로 숨긴 창이 WebView2에서 hidden으로 보고되는지(아니면 '지금 접속'·30분+ 세션에 계속 잡힘) — 트레이로 숨기고 3분 뒤 관리자 '이용 현황'의 Windows 접속 수 확인
+
 ## 8. 러너 메모
 - 회사 PC 러너(FELIXLEE*)는 2026-11-25 현재 **`ghrunner` 계정**으로 동작(예전엔 LocalSystem). WiX ICE 검사는 LocalSystem에서만 되므로 `windows.yml`이 그 외 계정에서는 `-sval`로 MSI를 만듦(7-10). 전체 ICE 검사를 되살리려면 러너 서비스를 LocalSystem으로 바꾸면 됨. Rust는 `CARGO_HOME=C:\Rust\cargo`
 - 집 PC 러너는 C 드라이브가 가득 참 → 정리 전까지 Windows 릴리스는 `runner_label: OFFICE`

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, type ComponentType } from "react";
+import { Suspense, lazy, useEffect, useMemo, type ComponentType } from "react";
 import { HashRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { calledFlows, hotkeyToString } from "@autoflow/core";
 import { useStore } from "../lib/store";
@@ -8,7 +8,7 @@ import { attachRunBridge, haltAll } from "../lib/runner";
 import { invoke, hasNativeBridge } from "../platform";
 import { armedFlows } from "../lib/triggers";
 import { errorText } from "../lib/errorText";
-import { applyProfiles, wasApplied } from "../lib/keyforgeApply";
+import { applyProfiles, profileLibrary, wasApplied } from "../lib/keyforgeApply";
 import { Home } from "../pages/Home";
 import { Library } from "../pages/Library";
 import { Onboarding } from "../pages/Onboarding";
@@ -127,6 +127,9 @@ function Effects() {
   // Keyforge: profiles the user applied on this device come back after a restart and follow every edit
   // (a deleted or disabled profile is switched off natively). Never applied here → nothing is sent.
   const profiles = useStore((s) => s.profiles);
+  // The flows that "run flow" mappings start, by id + revision: editing or deleting one re-sends the library, so a
+  // key never runs an old copy of a flow.
+  const libraryKey = useMemo(() => profileLibrary(profiles, flows).map((f) => `${f.id}@${f.revision}`).sort().join(","), [profiles, flows]);
   useEffect(() => {
     if (!hasNativeBridge || !ready) return;
     let stale = false;
@@ -144,7 +147,8 @@ function Effects() {
       stale = true;
       clearTimeout(id);
     };
-  }, [profiles, ready]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profiles, libraryKey, ready]);
   return null;
 }
 

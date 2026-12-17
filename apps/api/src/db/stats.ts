@@ -17,10 +17,25 @@ export async function increment(db: Db, key: string, by = 1): Promise<void> {
     ON CONFLICT (day, key) DO UPDATE SET value = stats_daily.value + ${by}`;
 }
 
+/**
+ * A ping. When the tab had gone quiet (its "leave" was lost, e.g. an Android WebView sent to the background), the
+ * quiet stretch is closed and counted first and a new one starts now: 1 min of use + 50 min away + 1 min of use is
+ * two short sessions, not one "30 min+".
+ */
 export async function touchPresence(db: Db, sessionId: string, surface: Surface): Promise<void> {
-  await db`
-    INSERT INTO stats_presence (session_id, surface, first_seen, last_seen) VALUES (${sessionId}, ${surface}, now(), now())
-    ON CONFLICT (session_id) DO UPDATE SET last_seen = now(), surface = EXCLUDED.surface`;
+  const ended = await db<{ surface: Surface; secs: string }[]>`
+    WITH old AS (
+      SELECT surface, extract(epoch FROM last_seen - first_seen) AS secs FROM stats_presence
+      WHERE session_id = ${sessionId} AND last_seen < now() - make_interval(secs => ${ONLINE_WINDOW_SECONDS})
+    ), up AS (
+      INSERT INTO stats_presence (session_id, surface, first_seen, last_seen) VALUES (${sessionId}, ${surface}, now(), now())
+      ON CONFLICT (session_id) DO UPDATE SET
+        last_seen = now(),
+        surface = EXCLUDED.surface,
+        first_seen = CASE WHEN stats_presence.last_seen < now() - make_interval(secs => ${ONLINE_WINDOW_SECONDS}) THEN now() ELSE stats_presence.first_seen END
+    )
+    SELECT surface, secs FROM old`;
+  await recordEnded(db, ended);
 }
 
 /** Session length buckets (one visible stretch of a tab or app window): under 10 s, 1 min, 5 min, 30 min, longer. */

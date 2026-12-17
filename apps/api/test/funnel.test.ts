@@ -48,6 +48,24 @@ describe("usage funnel and session length (anonymous)", () => {
     expect(v.ev_android_drop_table).toBeUndefined();
   });
 
+  it("a tab that went quiet and comes back counts two sessions, not one long one", async () => {
+    const t = makeApp(db);
+    const sess = async () => Object.fromEntries((await db.sql<{ key: string; value: string }[]>`SELECT key, value FROM stats_daily WHERE key LIKE 'sess_android_%'`).map((r) => [r.key, Number(r.value)]));
+    const before = await sess();
+    await t.call("POST", "/v1/stats/hit", { body: { sid: sid(9), surface: "android", newVisit: true } });
+    // 1 min of use, then 50 min in the background with the leave beacon lost
+    await db.sql`UPDATE stats_presence SET first_seen = now() - interval '51 minutes', last_seen = now() - interval '50 minutes' WHERE session_id = ${sid(9)}`;
+    await t.call("POST", "/v1/stats/hit", { body: { sid: sid(9), surface: "android", newVisit: false } });
+    const after = await sess();
+    const diff = Object.fromEntries(Object.keys(after).map((k) => [k, after[k]! - (before[k] ?? 0)]).filter(([, v]) => v !== 0));
+    expect(diff).toEqual({ sess_android_m5: 1 });
+    const [p] = await db.sql<{ age: string }[]>`SELECT extract(epoch FROM now() - first_seen) AS age FROM stats_presence WHERE session_id = ${sid(9)}`;
+    expect(Number(p!.age)).toBeLessThan(5); // a new stretch started now
+    // An ordinary ping inside the window keeps the stretch going and records nothing.
+    await t.call("POST", "/v1/stats/hit", { body: { sid: sid(9), surface: "android", newVisit: false } });
+    expect(await sess()).toEqual(after);
+  });
+
   it("serves the daily series to admins only", async () => {
     const t = makeApp(db);
     await t.call("POST", "/v1/stats/event", { body: { surface: "app", event: "first_open" } });

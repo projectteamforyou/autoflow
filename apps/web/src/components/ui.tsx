@@ -16,7 +16,8 @@ export function Modal({ title, icon, onClose, children, footer, wide }: { title:
     const el = ref.current;
     // First a field to type in, then the main action, and only then any button (the header's Close comes first in the DOM).
     const pick = (sel: string) => el?.querySelector<HTMLElement>(sel);
-    (pick("input:not([type=hidden]):not([disabled]), textarea, select") ?? pick("button.primary") ?? pick("button"))?.focus();
+    // A caller can name the safe default ([data-autofocus], e.g. Cancel on a risk warning): a stray Enter must not approve it.
+    (pick("[data-autofocus]") ?? pick("input:not([type=hidden]):not([disabled]), textarea, select") ?? pick("button.primary") ?? pick("button"))?.focus();
     // Every open modal listens on window; only the top-most one reacts (lib/modalStack.ts).
     const id = pushModal();
     const onKey = (e: KeyboardEvent) => {

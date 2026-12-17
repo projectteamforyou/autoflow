@@ -618,3 +618,5 @@ button.badge { white-space: normal; height: auto; min-height: 22px; padding-bloc
 .usage-col { flex: 1; background: var(--af-primary); border-radius: 2px 2px 0 0; min-height: 1px; }
 .usage-col.dl { background: #22c55e; }
 @media (max-width: 560px) { .usage-sessions { grid-template-columns: 1fr; } }
+.usage-days { overflow-x: auto; }
+.usage-day { min-width: 3px; }

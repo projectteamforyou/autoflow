@@ -53,7 +53,11 @@ interface EvState {
   runs?: [number, number];
 }
 
-const today = () => Math.floor(Date.now() / 86_400_000);
+/** Local calendar day number (a return "the next day" means the next day where the user is, not UTC). */
+const today = () => {
+  const d = new Date();
+  return Math.round(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 86_400_000);
+};
 function readEv(): EvState {
   try {
     return JSON.parse(localStorage.getItem(EV_KEY) ?? "{}") as EvState;
@@ -106,7 +110,8 @@ function trackOpen(): void {
     // count their return days from today, but never a "first open".
     const s0 = useStore.getState();
     const existing = s0.settings.onboarded || s0.flows.length > 0;
-    if (existing) st.once = [...new Set([...(st.once ?? []), "first_open", "first_flow", "first_run"])];
+    // Their returns are not part of the new-install cohort either (the dashboard divides returns by first opens).
+    if (existing) st.once = [...new Set([...(st.once ?? []), "first_open", "first_flow", "first_run", "return_d1", "return_d7"])];
     writeEv(st);
     if (!existing) track("first_open");
     return;

@@ -1,4 +1,4 @@
-AutoFlow 1.3.3
+AutoFlow 1.3.4
 • The app stays light after a font or theme change: no hidden copy keeps running
 • Starts faster and never freezes at launch
 • Type times in ms or seconds (also “1.5s” or “1m 30s”)

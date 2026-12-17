@@ -14,6 +14,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.3.4",
+    date: "2026-12-17",
+    platforms: ["windows", "android", "web"],
+    items: [
+      "Android: a key whose press stopped a flow can no longer stay \u201cheld\u201d in the next app; one Back press never both closes a dialog and leaves the screen; two triggers firing at the same moment respect \u201cdon\u2019t run twice at once\u201d; the Accessibility explanation is shown again if the app was closed before it appeared.",
+      "Keyforge: a key mapped to \u201crun flow\u201d always runs the latest version of that flow (an edited or deleted flow is updated at once). Windows: an app-specific hotkey can no longer stay taken in other apps after a slow update.",
+      "Duration fields read \u201c1,500\u201d and \u201c10 000\u201d typed in milliseconds as thousands, not decimals. The Halt key needs Ctrl, Alt or Win (Shift alone is ordinary typing). Switching an empty flow to Easy keeps its stop and start hotkeys. Confirmations about risky steps or a changed screen start on Cancel, so a stray Enter never approves them.",
+    ],
+  },
+  {
     version: "1.3.3",
     date: "2026-12-17",
     platforms: ["windows", "android", "web"],

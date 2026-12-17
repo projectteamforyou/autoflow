@@ -1020,7 +1020,7 @@
   "settings.safety": "安全性",
   "settings.halt": "Haltホットキー（すべて停止）",
   "settings.haltHint": "ネイティブアプリでシステム全体に登録されます。",
-  "settings.haltNeedsModifier": "Ctrl・Alt・Shift・Win のいずれかと組み合わせたキー（または F キー）を指定してください。単独のキーだと、そのキーを入力するフローまで止まります。",
+  "settings.haltNeedsModifier": "Ctrl・Alt・Win のいずれかと組み合わせたキー（または F キー）を使ってください。単独のキーや Shift+キーでは、その文字を入力するフローも止まります。",
   "settings.ledgerRetention": "実行履歴の保存期間",
   "settings.autostart": "サインイン時にAutoFlowを起動する",
   "settings.data": "あなたのデータ",

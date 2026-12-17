@@ -23,6 +23,17 @@ describe("parseDuration", () => {
   it("is undefined while the text is not a duration yet", () => {
     for (const t of ["", " ", "1.", "abc", "1x", "-5", "s", "1 2 3 x"]) expect(parseDuration(t, "ms")).toBeUndefined();
   });
+  it("reads thousands separators in milliseconds, decimal commas in seconds", () => {
+    expect(parseDuration("1,500", "ms")).toBe(1500);
+    expect(parseDuration("10,000", "ms")).toBe(10_000);
+    expect(parseDuration("1 500", "ms")).toBe(1500);
+    expect(parseDuration("1.500", "ms")).toBe(1500);
+    expect(parseDuration("1\u00a0500 ms", "s")).toBe(1500);
+    expect(parseDuration("1,5", "s")).toBe(1500);
+    expect(parseDuration("1,5", "ms")).toBe(2); // not a thousands group: a decimal comma, rounded
+    expect(parseDuration("250ms 5", "ms")).toBeUndefined();
+  });
+
   it("rounds to whole milliseconds", () => {
     expect(parseDuration("0.0004", "s")).toBe(0);
     expect(parseDuration("1.2345", "s")).toBe(1235);

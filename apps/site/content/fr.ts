@@ -126,7 +126,7 @@ export const fr: Content = {
     },
     eyebrow: "Nouveau dans 1.3 · Gestes de souris sous Windows",
     newTag: "NOUVEAU",
-    news: "1.3.3 : application Android plus fluide sans copie cachée en arrière-plan, durées en secondes et clics plus précis sur plusieurs écrans",
+    news: "1.3.4 : touches et bouton Retour plus fiables sur Android, Keyforge lance toujours la dernière version du flux, saisie des durées plus précise",
     h1a: "Automatisez tout ce que vous répétez.",
     h1b: "En toute sécurité.",
     slogan: "Un nouveau monde : ce que vous imaginez, vous le construisez, et ça tourne.",

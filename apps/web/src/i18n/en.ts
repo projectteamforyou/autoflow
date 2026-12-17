@@ -957,7 +957,7 @@ export const en = {
   "settings.safety": "Safety",
   "settings.halt": "Halt hotkey (stop everything)",
   "settings.haltHint": "Registered system-wide by the native apps.",
-  "settings.haltNeedsModifier": "Use Ctrl, Alt, Shift or Win with the key (or an F-key) — a plain key would also stop flows that type it.",
+  "settings.haltNeedsModifier": "Use Ctrl, Alt or Win with the key (or an F-key) — a plain key or Shift+key would also stop flows that type it.",
   "settings.ledgerRetention": "Keep run history for",
   "settings.autostart": "Start AutoFlow when I sign in",
   "settings.window": "Window",

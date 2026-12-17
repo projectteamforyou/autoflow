@@ -199,12 +199,13 @@ export async function saveImportedFlow(flow: Flow): Promise<Flow> {
     // Local-only fields follow the library copy: a shared file carries neither folder nor favorite.
     return st.saveFlow({ ...flow, favorite: existing.favorite, folder: existing.folder, createdAt: existing.createdAt, updatedAt: now }, { note: "import" });
   }
-  return st.saveFlow({ ...flow, id: existing ? newId("f") : flow.id, createdAt: now, updatedAt: now, revision: 0 }, { snapshot: false });
+  return st.saveFlow({ ...flow, id: existing ? newId("f") : flow.id, createdAt: now, updatedAt: now, revision: 0 }, { snapshot: false, created: true });
 }
 
 const FLOW_KINDS = new Set(["click", "multiClick", "keys", "text", "record", "pro"]);
 
-export async function createFromKind(requested: string): Promise<Flow> {
+/** `fromIntro`: the flow the welcome tour opens automatically — not counted as the user's first flow. */
+export async function createFromKind(requested: string, opts: { fromIntro?: boolean } = {}): Promise<Flow> {
   // An unknown /new/<kind> (old link, typo, "easy") must not create a flow named after a raw i18n key.
   const kind = FLOW_KINDS.has(requested) ? requested : requested === "easy" ? "click" : "pro";
   const st = useStore.getState();
@@ -221,10 +222,5 @@ export async function createFromKind(requested: string): Promise<Flow> {
   } else {
     flow = { ...base, mode: "pro", icon: kind === "record" ? "sparkles" : "workflow", color: kind === "record" ? "#EF4444" : "#F59E0B" };
   }
-  const saved = await st.saveFlow(flow, { snapshot: false });
-  void import("./stats").then((m) => {
-    m.track("flow_created");
-    m.track("first_flow");
-  });
-  return saved;
+  return st.saveFlow(flow, { snapshot: false, created: !opts.fromIntro });
 }

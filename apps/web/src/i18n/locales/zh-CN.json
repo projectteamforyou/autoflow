@@ -1020,7 +1020,7 @@
   "settings.safety": "安全",
   "settings.halt": "Halt 热键（全部停止）",
   "settings.haltHint": "由本地应用全局注册。",
-  "settings.haltNeedsModifier": "请将按键与 Ctrl、Alt、Shift 或 Win 组合（或使用 F 键）。单独的按键会让输入该键的流程也被停止。",
+  "settings.haltNeedsModifier": "请使用与 Ctrl、Alt 或 Win 组合的键（或 F 键）——单独的键或 Shift+键也会停止输入该字符的流程。",
   "settings.ledgerRetention": "保留运行记录时长",
   "settings.autostart": "登录时自动启动 AutoFlow",
   "settings.data": "你的数据",
