@@ -94,3 +94,15 @@ test("cdpErrorText formats exceptions and console errors, ignores the rest", () 
 test("parseArgs", () => {
   assert.deepEqual(parseArgs(["--apk", "a.apk", "--no-install", "--out", "o"]), { apk: "a.apk", "no-install": "true", out: "o" });
 });
+
+test("scanLogcat excuses only the destroyed page's last in-flight call (within 1.5 s of App destroyed)", () => {
+  const pids = new Set([2151]);
+  const dead = (t) => `12-17 ${t}  2151  2151 W MessageQueue: Handler (android.os.Handler) {ec3d076} sending message to a Handler on a dead thread`;
+  const destroyed = "12-17 06:29:18.539  2151  2151 D Capacitor: App destroyed";
+  // 1.3.3 CI run: the old page's triggers_sync arrived 0.1 s after the destroy — harmless.
+  assert.deepEqual(scanLogcat([destroyed, dead("06:29:18.657")].join("\n"), { pids }), []);
+  // 1.3.2 zombie: calls kept failing seconds later — still a failure.
+  assert.deepEqual(scanLogcat([destroyed, dead("06:29:21.100")].join("\n"), { pids }).map((i) => i.kind), ["deadThread"]);
+  // No destroy at all: always a failure.
+  assert.deepEqual(scanLogcat(dead("06:29:18.657"), { pids }).map((i) => i.kind), ["deadThread"]);
+});

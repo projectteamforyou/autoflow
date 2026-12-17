@@ -42,10 +42,26 @@ export const KNOWN_CONSOLE_NOISE = [/Error injecting safe area CSS: TypeError/];
  *  - console: a console error from the app's WebView (Capacitor/Console, level E), minus [allow] patterns
  * [pids] limits the per-process checks to the app (an empty set = any process whose lines name the package).
  */
-export function scanLogcat(text, { pkg = PKG, pids = new Set(), allow = KNOWN_CONSOLE_NOISE } = {}) {
+/** "MM-DD hh:mm:ss.mmm" → milliseconds within the year (enough to compare lines of one dump). */
+export function logcatMs(time) {
+  const m = /^(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)\.(\d+)$/.exec(time ?? "");
+  if (!m) return NaN;
+  const [, mo, d, h, mi, s, ms] = m.map(Number);
+  return ((((mo * 31 + d) * 24 + h) * 60 + mi) * 60 + s) * 1000 + Number(String(m[6]).padEnd(3, "0").slice(0, 3));
+}
+
+/**
+ * A plugin call the destroyed page had already sent when its WebView went away reaches the quit bridge thread a
+ * moment later (one "dead thread" warning right after "App destroyed"). That message is the old page's last; a
+ * zombie WebView keeps calling for seconds (1.3.2: 2.5 s and 3.2 s later), so only this short window is excused.
+ */
+export const DEAD_THREAD_GRACE_MS = 1500;
+
+export function scanLogcat(text, { pkg = PKG, pids = new Set(), allow = KNOWN_CONSOLE_NOISE, graceMs = DEAD_THREAD_GRACE_MS } = {}) {
   const issues = [];
   const lines = String(text ?? "").split(/\r?\n/);
   const ours = (l) => (pids.size ? pids.has(l.pid) : true);
+  let lastDestroyed = -Infinity;
   for (let i = 0; i < lines.length; i++) {
     const l = parseLogcatLine(lines[i]);
     if (!l) continue;
@@ -63,9 +79,14 @@ export function scanLogcat(text, { pkg = PKG, pids = new Set(), allow = KNOWN_CO
       issues.push({ kind: "anr", line: lines[i] });
       continue;
     }
+    if (l.tag === "Capacitor" && l.msg === "App destroyed" && ours(l)) {
+      lastDestroyed = logcatMs(l.time);
+      continue;
+    }
     if (/sending message to a Handler on a dead thread/.test(l.msg) && ours(l) && pids.size) {
       // one warning is followed by its exception line ("java.lang.IllegalStateException: Handler … dead thread"): count once
-      if (!l.msg.startsWith("java.lang.IllegalStateException")) issues.push({ kind: "deadThread", line: lines[i] });
+      const late = !(logcatMs(l.time) - lastDestroyed <= graceMs);
+      if (!l.msg.startsWith("java.lang.IllegalStateException") && late) issues.push({ kind: "deadThread", line: lines[i] });
       continue;
     }
     if (l.tag === "Capacitor/Console" && l.level === "E" && ours(l)) {
