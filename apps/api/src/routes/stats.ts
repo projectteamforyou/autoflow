@@ -9,7 +9,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../deps.js";
-import { enforce, parseJson, parseParams } from "../lib/http.js";
+import { enforce, parseJson, parseParams, parseQuery, requireAdmin } from "../lib/http.js";
 import * as stats from "../db/stats.js";
 
 export const DOWNLOAD_TARGETS: Record<stats.DownloadPlatform, string> = {
@@ -93,7 +93,10 @@ export function statsRoutes() {
     const deps = c.get("deps");
     await enforce(deps.limiters.stats, `stats:${c.get("clientIp")}`);
     const body = await parseJson(c, z.object({ sid: Sid, surface: z.enum(["site", "app", "windows", "android"]), newVisit: z.boolean().default(false) }));
-    if (body.newVisit) await stats.increment(deps.sql, "visits_total");
+    if (body.newVisit) {
+      await stats.increment(deps.sql, "visits_total");
+      await stats.increment(deps.sql, `visits_${body.surface}`);
+    }
     await stats.touchPresence(deps.sql, body.sid, body.surface);
     return c.body(null, 204);
   });
@@ -104,6 +107,15 @@ export function statsRoutes() {
     const raw = await c.req.text();
     const parsed = z.object({ sid: Sid }).safeParse(safeJson(raw));
     if (parsed.success) await stats.leave(deps.sql, parsed.data.sid);
+    return c.body(null, 204);
+  });
+
+  // Anonymous funnel step (see db/stats.ts FUNNEL_EVENTS); same limiter as the heartbeat.
+  r.post("/event", async (c) => {
+    const deps = c.get("deps");
+    await enforce(deps.limiters.stats, `stats:${c.get("clientIp")}`);
+    const body = await parseJson(c, z.object({ surface: z.enum(["site", "app", "windows", "android"]), event: z.enum(stats.FUNNEL_EVENTS) }));
+    await stats.recordEvent(deps.sql, body.surface, body.event);
     return c.body(null, 204);
   });
 
@@ -118,6 +130,23 @@ export function statsRoutes() {
     return c.redirect(await downloadTarget(platform, deps.now().getTime()), 302);
   });
 
+  return r;
+}
+
+/**
+ * GET /v1/admin/stats?days=30 — the admin dashboard: daily counters (visits, downloads, funnel events, session
+ * length buckets) for the last N UTC days, plus who is online now. Admins only.
+ */
+export function adminStatsRoutes() {
+  const r = new Hono<AppEnv>();
+  r.get("/", async (c) => {
+    requireAdmin(c);
+    const deps = c.get("deps");
+    const { days } = parseQuery(c, z.object({ days: z.coerce.number().int().min(1).max(365).default(30) }));
+    const [rows, snap] = await Promise.all([stats.daily(deps.sql, days), stats.snapshot(deps.sql)]);
+    c.header("Cache-Control", "no-store");
+    return c.json({ days, daily: rows, online: snap.onlineBySurface, totals: { visits: snap.visitsTotal, downloads: snap.downloads }, events: stats.FUNNEL_EVENTS, sessionBuckets: stats.SESSION_BUCKETS });
+  });
   return r;
 }
 

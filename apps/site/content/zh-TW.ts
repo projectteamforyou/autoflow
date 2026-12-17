@@ -126,7 +126,7 @@ export const zhTW: Content = {
     },
     eyebrow: "1.3 新功能 · Windows 滑鼠手勢",
     newTag: "新",
-    news: "1.3.2：時間可用秒或毫秒輸入，多螢幕點擊更準確",
+    news: "1.3.3：Android 應用程式不再於背景保留隱藏副本，更流暢；支援以秒輸入時間，多螢幕點擊更準確",
     h1a: "重複的事，全部自動化。",
     h1b: "而且安全。",
     slogan: "所想即所得、所建即所行的新世界。",
@@ -517,7 +517,7 @@ export const zhTW: Content = {
     lead: "你要找的頁面不存在，或已經移動了。",
     back: "回到首頁",
   },
-  legalUi: { contents: "目錄", effective: "生效日期：2026 年 10 月 20 日", updated: "最後更新：2026 年 12 月 10 日", other: "延伸閱讀" },
+  legalUi: { contents: "目錄", effective: "生效日期：2026 年 10 月 20 日", updated: "最後更新：2026 年 12 月 17 日", other: "延伸閱讀" },
   templates: {
     "auto-clicker": { n: "經典連點器", d: "以每秒 4 次的速度左鍵點擊螢幕中央，共 100 次。按 Ctrl+Alt+Esc 停止。" },
     "multi-point": { n: "三點循環點擊", d: "依序點擊三個位置，然後循環，直到你停止。" },

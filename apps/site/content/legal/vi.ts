@@ -64,7 +64,7 @@ export const privacy: Privacy = {
     ),
     website: sec(
       "11. Trang web này và ứng dụng web",
-      "Chúng tôi không dùng cookie theo dõi, pixel quảng cáo hay công cụ phân tích của bên thứ ba. Trang web lưu lựa chọn giao diện và ngôn ngữ của bạn trong bộ nhớ cục bộ của trình duyệt, thông tin này không rời thiết bị. Ứng dụng web lưu luồng trong bộ nhớ trình duyệt (IndexedDB).",
+      "Chúng tôi không dùng cookie theo dõi, pixel quảng cáo hay công cụ phân tích của bên thứ ba. Trang web lưu lựa chọn giao diện và ngôn ngữ của bạn trong bộ nhớ cục bộ của trình duyệt, thông tin này không rời thiết bị. Ứng dụng web lưu luồng trong bộ nhớ trình duyệt (IndexedDB). Để cải thiện dịch vụ, trang web và ứng dụng chỉ gửi số đếm sử dụng ẩn danh (lượt truy cập, số người đang trực tuyến, lượt tải, số đếm theo từng bước như mở lần đầu, luồng đầu tiên, lần chạy đầu và quay lại, cùng thời lượng một lượt truy cập theo khoảng), lưu dưới dạng tổng theo ngày. Chúng chỉ dùng một số tạm thời ngẫu nhiên cho mỗi tab và không bao giờ lưu kèm tên, email, tài khoản, địa chỉ IP hay mã định danh thiết bị.",
       "Nhà cung cấp hosting xử lý dữ liệu kỹ thuật như địa chỉ IP, loại trình duyệt và URL được yêu cầu để phục vụ trang và chống tấn công. Các nhật ký này chỉ được lưu ngắn hạn cho mục đích bảo mật.",
     ),
     noSale: sec(

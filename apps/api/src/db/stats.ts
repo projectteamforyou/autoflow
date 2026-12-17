@@ -19,12 +19,32 @@ export async function increment(db: Db, key: string, by = 1): Promise<void> {
 
 export async function touchPresence(db: Db, sessionId: string, surface: Surface): Promise<void> {
   await db`
-    INSERT INTO stats_presence (session_id, surface, last_seen) VALUES (${sessionId}, ${surface}, now())
+    INSERT INTO stats_presence (session_id, surface, first_seen, last_seen) VALUES (${sessionId}, ${surface}, now(), now())
     ON CONFLICT (session_id) DO UPDATE SET last_seen = now(), surface = EXCLUDED.surface`;
 }
 
+/** Session length buckets (one visible stretch of a tab or app window): under 10 s, 1 min, 5 min, 30 min, longer. */
+export const SESSION_BUCKETS = ["s10", "m1", "m5", "m30", "long"] as const;
+export type SessionBucket = (typeof SESSION_BUCKETS)[number];
+
+export function sessionBucket(seconds: number): SessionBucket {
+  if (!(seconds >= 0) || seconds < 10) return "s10";
+  if (seconds < 60) return "m1";
+  if (seconds < 300) return "m5";
+  if (seconds < 1800) return "m30";
+  return "long";
+}
+
+async function recordEnded(db: Db, rows: readonly { surface: Surface; secs: number | string | null }[]): Promise<void> {
+  for (const r of rows) await increment(db, `sess_${r.surface}_${sessionBucket(Number(r.secs ?? 0))}`);
+}
+
+/** The tab was hidden or closed: its stretch ends now. */
 export async function leave(db: Db, sessionId: string): Promise<void> {
-  await db`DELETE FROM stats_presence WHERE session_id = ${sessionId}`;
+  const rows = await db<{ surface: Surface; secs: string }[]>`
+    DELETE FROM stats_presence WHERE session_id = ${sessionId}
+    RETURNING surface, extract(epoch FROM now() - first_seen) AS secs`;
+  await recordEnded(db, rows);
 }
 
 export interface Snapshot {
@@ -56,7 +76,53 @@ export async function snapshot(db: Db): Promise<Snapshot> {
   };
 }
 
+/**
+ * Tabs that stopped pinging without a "leave" (closed app, killed process, lost network) end at their last ping.
+ * Housekeeping runs this hourly; the stretch counts from first to last ping.
+ */
 export async function purgeStalePresence(db: Db): Promise<number> {
-  const r = await db`DELETE FROM stats_presence WHERE last_seen < now() - interval '1 day'`;
-  return r.count;
+  const rows = await db<{ surface: Surface; secs: string }[]>`
+    DELETE FROM stats_presence WHERE last_seen < now() - make_interval(secs => ${ONLINE_WINDOW_SECONDS})
+    RETURNING surface, extract(epoch FROM last_seen - first_seen) AS secs`;
+  await recordEnded(db, rows);
+  return rows.length;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Funnel events: anonymous daily counts per surface ("ev_<surface>_<event>"), so the admin page shows where
+// people stop (first open → intro → first flow → first run → coming back). Nothing identifies a person.
+// ---------------------------------------------------------------------------------------------
+
+export const FUNNEL_EVENTS = [
+  "first_open",
+  "intro_done",
+  "intro_skip",
+  "flow_created",
+  "first_flow",
+  "run_started",
+  "first_run",
+  "run_ok",
+  "run_failed",
+  "return_d1",
+  "return_d7",
+] as const;
+export type FunnelEvent = (typeof FUNNEL_EVENTS)[number];
+
+export async function recordEvent(db: Db, surface: Surface, event: FunnelEvent): Promise<void> {
+  await increment(db, `ev_${surface}_${event}`);
+}
+
+export interface DailyRow {
+  day: string;
+  key: string;
+  value: number;
+}
+
+/** stats_daily for the last `days` UTC days (today included), oldest first. */
+export async function daily(db: Db, days: number): Promise<DailyRow[]> {
+  const rows = await db<{ day: string; key: string; value: string }[]>`
+    SELECT to_char(day, 'YYYY-MM-DD') AS day, key, value FROM stats_daily
+    WHERE day > (now() AT TIME ZONE 'utc')::date - ${days}::int
+    ORDER BY day, key`;
+  return rows.map((r) => ({ day: r.day, key: r.key, value: Number(r.value) }));
 }

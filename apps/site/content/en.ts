@@ -131,7 +131,7 @@ export const en = {
     },
     eyebrow: "New in 1.3 · Mouse gestures on Windows",
     newTag: "NEW",
-    news: "1.3.2: type times in seconds or milliseconds, safer clicks on multiple monitors",
+    news: "1.3.3: a smoother Android app that no longer keeps a hidden copy running, plus seconds input and better multi-monitor clicks",
     h1a: "Automate anything you repeat.",
     h1b: "Safely.",
     slogan: "A new world where what you imagine is what you build — and it runs.",
@@ -522,7 +522,7 @@ export const en = {
     lead: "The page you were looking for doesn’t exist or has moved.",
     back: "Back to home",
   },
-  legalUi: { contents: "Contents", effective: "Effective date: 20 October 2026", updated: "Last updated: 10 December 2026", other: "Also read" },
+  legalUi: { contents: "Contents", effective: "Effective date: 20 October 2026", updated: "Last updated: 17 December 2026", other: "Also read" },
   templates: {
     "auto-clicker": { n: "Classic auto clicker", d: "Left-clicks the centre of the screen 100 times, four times a second. Ctrl+Alt+Esc stops it." },
     "multi-point": { n: "Three-point click cycle", d: "Clicks three positions in order, then repeats until you stop it." },

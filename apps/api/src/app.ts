@@ -14,7 +14,7 @@ import type { AppDeps, AppEnv } from "./deps.js";
 import { ApiError, type ErrorBody } from "./errors.js";
 import { enforce, resolveClientIp } from "./lib/http.js";
 import { sessionAuth } from "./middleware/auth.js";
-import { statsRoutes } from "./routes/stats.js";
+import { adminStatsRoutes, statsRoutes } from "./routes/stats.js";
 import { aiRoutes } from "./routes/ai.js";
 import { adminAtlasRoutes, atlasRoutes } from "./routes/atlas.js";
 import { authRoutes } from "./routes/auth.js";
@@ -42,7 +42,7 @@ export function redactPath(path: string): string {
 }
 
 /** Quiet, successful heartbeats: the apps' presence ping, its page-hide beacon and uptime probes of the root/health routes. */
-const HEARTBEAT_PATHS = new Set(["/v1/stats/hit", "/v1/stats/leave", "/health", "/"]);
+const HEARTBEAT_PATHS = new Set(["/v1/stats/hit", "/v1/stats/leave", "/v1/stats/event", "/health", "/"]);
 export function isRoutineHeartbeat(method: string, path: string, status: number, ms: number): boolean {
   if (status >= 300 || ms >= 1_000) return false;
   if (method === "OPTIONS") return true;
@@ -150,6 +150,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route("/v1/devices", deviceRoutes());
   app.route("/v1/atlas", atlasRoutes());
   app.route("/v1/admin/atlas", adminAtlasRoutes());
+  app.route("/v1/admin/stats", adminStatsRoutes());
   app.route("/v1/shares", shareRoutes());
   app.route("/v1/ai", aiRoutes());
   app.route("/v1/stats", statsRoutes());

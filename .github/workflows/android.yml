@@ -20,7 +20,7 @@ on:
         type: string
         default: ''
       smoke:
-        description: 'Install the debug APK on an Android emulator (API 35) and check it starts. Runs after the build, never blocks the Play upload.'
+        description: 'User-journey test of the debug APK on an Android emulator (API 35): intro, Easy editor, Library, Settings, activity recreation. Runs after the build, never blocks the Play upload.'
         type: boolean
         default: false
   push:
@@ -249,11 +249,14 @@ jobs:
             AutoFlow-*-android.aab
             SHA256SUMS-android.txt
 
-  # Installs the debug APK on an emulator and proves it starts. Informational: a red smoke job never blocks a release,
-  # but read it before pressing "release" in Play Console.
+  # A first-run user journey on an emulator with the debug APK (scripts/android/journey.mjs, also runnable locally):
+  # welcome (time to first screen) → intro → Easy editor → Library → Settings → activity recreation ×2 (exactly one
+  # WebView page must remain: a second one is a destroyed activity's WebView still running the app) → Library again.
+  # Fails on JS errors, a crash/ANR, or "Handler on a dead thread" in logcat. Informational: a red smoke job never
+  # blocks a release, but read it before pressing "release" in Play Console.
   smoke:
     needs: android
-    # Emulator smoke test (~15 min): on demand only.
+    # Emulator journey (~15 min): on demand only.
     if: inputs.smoke
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -261,6 +264,12 @@ jobs:
       contents: read
       actions: read
     steps:
+      # the journey script and the app's own UI strings (apps/web/src/i18n/en.ts) come from the checkout
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with: { node-version: 22 }
+      - name: Journey helper tests
+        run: node --test scripts/android/journey-lib.test.mjs
       - uses: actions/download-artifact@v4
         with:
           name: ${{ format('autoflow-android-{0}', needs.android.outputs.apk_tag) }}
@@ -269,7 +278,7 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: Launch on API 35 emulator
+      - name: User journey on API 35 emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -278,18 +287,10 @@ jobs:
           disable-animations: true
           # the runner executes each line in its own shell: keep every command self-contained
           script: |
-            adb install -r "$(find apk -name '*debug*.apk' | head -1)"
-            adb shell am start -W -n com.projectteamforyou.autoflow/.MainActivity
-            sleep 8
-            adb shell pidof com.projectteamforyou.autoflow || { adb logcat -d | tail -200; exit 1; }
-            adb exec-out screencap -p > smoke.png
-            adb logcat -d > logcat.txt
-            ! grep -E 'FATAL EXCEPTION.*|AndroidRuntime: Process: com.projectteamforyou' logcat.txt
+            node scripts/android/journey.mjs --apk "$(find apk -name '*debug*.apk' | head -1)" --out smoke-out
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
           name: android-smoke-${{ github.run_number }}
-          path: |
-            smoke.png
-            logcat.txt
+          path: smoke-out
           if-no-files-found: ignore

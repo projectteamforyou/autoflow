@@ -126,7 +126,7 @@ export const es: Content = {
     },
     eyebrow: "Novedad en 1.3 · Gestos del ratón en Windows",
     newTag: "NUEVO",
-    news: "1.3.2: escribe tiempos en segundos o milisegundos, clics más precisos con varios monitores",
+    news: "1.3.3: app de Android más fluida sin una copia oculta en segundo plano, tiempos en segundos y clics más precisos con varios monitores",
     h1a: "Automatiza todo lo que repites.",
     h1b: "Con seguridad.",
     slogan: "Un mundo nuevo: lo que imaginas, lo construyes, y funciona.",
@@ -517,7 +517,7 @@ export const es: Content = {
     lead: "La página que buscabas no existe o se ha movido.",
     back: "Volver al inicio",
   },
-  legalUi: { contents: "Índice", effective: "Fecha de entrada en vigor: 20 de octubre de 2026", updated: "Última actualización: 10 de diciembre de 2026", other: "Lee también" },
+  legalUi: { contents: "Índice", effective: "Fecha de entrada en vigor: 20 de octubre de 2026", updated: "Última actualización: 17 de diciembre de 2026", other: "Lee también" },
   templates: {
     "auto-clicker": { n: "Autoclicker clásico", d: "Hace clic izquierdo en el centro de la pantalla 100 veces, cuatro por segundo. Ctrl+Alt+Esc lo detiene." },
     "multi-point": { n: "Ciclo de clics en tres puntos", d: "Hace clic en tres posiciones por orden y repite hasta que lo detengas." },

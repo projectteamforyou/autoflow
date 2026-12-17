@@ -126,7 +126,7 @@ export const zhCN: Content = {
     },
     eyebrow: "1.3 新功能 · Windows 鼠标手势",
     newTag: "新",
-    news: "1.3.2：时间可按秒或毫秒输入，多显示器点击更准确",
+    news: "1.3.3：Android 应用不再在后台保留隐藏副本，更流畅；支持按秒输入时间，多显示器点击更准确",
     h1a: "重复的事，统统自动化。",
     h1b: "安全地。",
     slogan: "所想即所得，所建即所行的新世界。",
@@ -517,7 +517,7 @@ export const zhCN: Content = {
     lead: "你要找的页面不存在或已被移动。",
     back: "返回首页",
   },
-  legalUi: { contents: "目录", effective: "生效日期：2026 年 10 月 20 日", updated: "最后更新：2026 年 12 月 10 日", other: "另请阅读" },
+  legalUi: { contents: "目录", effective: "生效日期：2026 年 10 月 20 日", updated: "最后更新：2026 年 12 月 17 日", other: "另请阅读" },
   templates: {
     "auto-clicker": { n: "经典连点器", d: "以每秒 4 次的速度左键点击屏幕中心，共 100 次。按 Ctrl+Alt+Esc 停止。" },
     "multi-point": { n: "三点循环点击", d: "按顺序点击三个位置，然后循环，直到你停止。" },

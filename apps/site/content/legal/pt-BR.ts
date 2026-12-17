@@ -64,7 +64,7 @@ export const privacy: Privacy = {
     ),
     website: sec(
       "11. Este site e o app web",
-      "Não usamos cookies de rastreamento, pixels de publicidade nem ferramentas de análise de terceiros. O site guarda sua escolha de tema e idioma no armazenamento local do navegador, que nunca sai do seu aparelho. O app web guarda seus fluxos no armazenamento do navegador (IndexedDB).",
+      "Não usamos cookies de rastreamento, pixels de publicidade nem ferramentas de análise de terceiros. O site guarda sua escolha de tema e idioma no armazenamento local do navegador, que nunca sai do seu aparelho. O app web guarda seus fluxos no armazenamento do navegador (IndexedDB). Para melhorar o serviço, o site e os apps enviam apenas contagens de uso anônimas (visitas, pessoas online, downloads, contagens por etapa como primeira abertura, primeiro fluxo, primeira execução e retorno, e a duração de uma visita em faixas), armazenadas como totais diários. Usam apenas um número temporário aleatório por aba e nunca armazenam junto nome, e-mail, conta, endereço IP ou identificador do dispositivo.",
       "Nosso provedor de hospedagem trata dados técnicos como endereço IP, tipo de navegador e URL acessada para entregar as páginas e protegê-las contra ataques. Esses registros são mantidos por pouco tempo, só para segurança.",
     ),
     noSale: sec(

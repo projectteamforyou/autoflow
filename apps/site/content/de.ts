@@ -126,7 +126,7 @@ export const de: Content = {
     },
     eyebrow: "Neu in 1.3 · Mausgesten unter Windows",
     newTag: "NEU",
-    news: "1.3.2: Zeiten in Sekunden oder Millisekunden eingeben, genauere Klicks auf mehreren Monitoren",
+    news: "1.3.3: flüssigere Android-App ohne versteckte Kopie im Hintergrund, Zeiten in Sekunden und genauere Klicks auf mehreren Monitoren",
     h1a: "Automatisiere alles, was du wiederholst.",
     h1b: "Sicher.",
     slogan: "Eine neue Welt: Was du dir vorstellst, baust du – und es läuft.",
@@ -517,7 +517,7 @@ export const de: Content = {
     lead: "Die gesuchte Seite gibt es nicht oder sie wurde verschoben.",
     back: "Zur Startseite",
   },
-  legalUi: { contents: "Inhalt", effective: "Gültig ab: 20. Oktober 2026", updated: "Zuletzt aktualisiert: 10. Dezember 2026", other: "Siehe auch" },
+  legalUi: { contents: "Inhalt", effective: "Gültig ab: 20. Oktober 2026", updated: "Zuletzt aktualisiert: 17. Dezember 2026", other: "Siehe auch" },
   templates: {
     "auto-clicker": { n: "Klassischer Autoklicker", d: "Klickt 100-mal links in die Bildschirmmitte, viermal pro Sekunde. Strg+Alt+Esc stoppt ihn." },
     "multi-point": { n: "Drei-Punkt-Klickzyklus", d: "Klickt drei Positionen nacheinander und wiederholt, bis du stoppst." },

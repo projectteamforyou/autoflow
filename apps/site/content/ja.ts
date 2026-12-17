@@ -126,7 +126,7 @@ export const ja: Content = {
     },
     eyebrow: "1.3 の新機能 · Windows のマウスジェスチャー",
     newTag: "新着",
-    news: "1.3.2：時間を秒またはミリ秒で入力、マルチモニターでのクリックがより正確に",
+    news: "1.3.3：Android アプリが隠れたコピーを残さず軽快に。秒単位の時間入力とより正確なマルチモニタークリック",
     h1a: "繰り返しの作業は、すべて自動に。",
     h1b: "安全に。",
     slogan: "想像したとおりに、作ったとおりに動く新世界。",
@@ -517,7 +517,7 @@ export const ja: Content = {
     lead: "お探しのページは存在しないか、移動しました。",
     back: "ホームに戻る",
   },
-  legalUi: { contents: "目次", effective: "施行日：2026 年 10 月 20 日", updated: "最終更新：2026 年 12 月 10 日", other: "あわせて読む" },
+  legalUi: { contents: "目次", effective: "施行日：2026 年 10 月 20 日", updated: "最終更新：2026 年 12 月 17 日", other: "あわせて読む" },
   templates: {
     "auto-clicker": { n: "定番オートクリッカー", d: "画面中央を 1 秒に 4 回、合計 100 回左クリック。Ctrl+Alt+Esc で停止します。" },
     "multi-point": { n: "3 点クリックサイクル", d: "3 か所を順番にクリックし、止めるまで繰り返します。" },

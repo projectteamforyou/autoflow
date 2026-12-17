@@ -126,7 +126,7 @@ export const ptBR: Content = {
     },
     eyebrow: "Novo na 1.3 · Gestos do mouse no Windows",
     newTag: "NOVO",
-    news: "1.3.2: digite tempos em segundos ou milissegundos, cliques mais precisos em vários monitores",
+    news: "1.3.3: app Android mais leve, sem cópia oculta em segundo plano, tempos em segundos e cliques mais precisos em vários monitores",
     h1a: "Automatize tudo o que você repete.",
     h1b: "Com segurança.",
     slogan: "Um novo mundo: o que você imagina, você constrói — e funciona.",
@@ -517,7 +517,7 @@ export const ptBR: Content = {
     lead: "A página que você procura não existe ou mudou de lugar.",
     back: "Voltar ao início",
   },
-  legalUi: { contents: "Sumário", effective: "Vigência: 20 de outubro de 2026", updated: "Última atualização: 10 de dezembro de 2026", other: "Leia também" },
+  legalUi: { contents: "Sumário", effective: "Vigência: 20 de outubro de 2026", updated: "Última atualização: 17 de dezembro de 2026", other: "Leia também" },
   templates: {
     "auto-clicker": { n: "Auto clicker clássico", d: "Clica com o botão esquerdo no centro da tela 100 vezes, quatro por segundo. Ctrl+Alt+Esc para." },
     "multi-point": { n: "Ciclo de cliques em três pontos", d: "Clica em três posições em ordem e repete até você parar." },

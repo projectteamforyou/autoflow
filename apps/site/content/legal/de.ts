@@ -64,7 +64,7 @@ export const privacy: Privacy = {
     ),
     website: sec(
       "11. Diese Website und die Web-App",
-      "Wir verwenden keine Tracking-Cookies, Werbepixel oder Analysedienste Dritter. Die Website speichert Ihre Design- und Sprachwahl im lokalen Speicher des Browsers; diese Information verlässt Ihr Gerät nicht. Die Web-App speichert Ihre Flows im Browserspeicher (IndexedDB).",
+      "Wir verwenden keine Tracking-Cookies, Werbepixel oder Analysedienste Dritter. Die Website speichert Ihre Design- und Sprachwahl im lokalen Speicher des Browsers; diese Information verlässt Ihr Gerät nicht. Die Web-App speichert Ihre Flows im Browserspeicher (IndexedDB). Zur Verbesserung des Dienstes senden Website und Apps nur anonyme Nutzungszahlen (Besuche, aktuell online, Downloads, Zahlen je Schritt wie erster Start, erster Ablauf, erster Lauf und Rückkehr sowie die Dauer eines Besuchs in Bereichen), gespeichert als Tagessummen. Sie verwenden pro Tab nur eine zufällige temporäre Nummer und speichern dazu nie Namen, E-Mail, Konto, IP-Adresse oder Gerätekennung.",
       "Unser Hosting-Anbieter verarbeitet technische Daten wie IP-Adresse, Browsertyp und aufgerufene URL, um Seiten auszuliefern und Angriffe abzuwehren (berechtigtes Interesse). Diese Protokolle werden nur kurz und nur zu Sicherheitszwecken gespeichert.",
     ),
     noSale: sec(

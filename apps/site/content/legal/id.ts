@@ -64,7 +64,7 @@ export const privacy: Privacy = {
     ),
     website: sec(
       "11. Situs ini dan aplikasi web",
-      "Kami tidak memakai cookie pelacak, piksel iklan, atau analitik pihak ketiga. Situs menyimpan pilihan tema dan bahasa Anda di penyimpanan lokal browser, yang tak pernah keluar dari perangkat. Aplikasi web menyimpan alur Anda di penyimpanan browser (IndexedDB).",
+      "Kami tidak memakai cookie pelacak, piksel iklan, atau analitik pihak ketiga. Situs menyimpan pilihan tema dan bahasa Anda di penyimpanan lokal browser, yang tak pernah keluar dari perangkat. Aplikasi web menyimpan alur Anda di penyimpanan browser (IndexedDB). Untuk meningkatkan layanan, situs web dan aplikasi hanya mengirim hitungan penggunaan anonim (kunjungan, orang yang sedang online, unduhan, hitungan per langkah seperti buka pertama, alur pertama, jalankan pertama, dan kembali, serta lama kunjungan dalam rentang), yang disimpan sebagai total harian. Hanya nomor sementara acak per tab yang digunakan, dan nama, email, akun, alamat IP, atau pengenal perangkat tidak pernah disimpan bersamanya.",
       "Penyedia hosting kami memproses data teknis seperti alamat IP, jenis browser, dan URL yang diminta untuk menayangkan halaman dan melindunginya dari serangan. Log ini disimpan singkat dan hanya untuk keamanan.",
     ),
     noSale: sec(
