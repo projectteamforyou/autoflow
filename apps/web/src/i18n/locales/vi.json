@@ -1020,7 +1020,7 @@
   "settings.safety": "An toàn",
   "settings.halt": "Phím nóng Halt (dừng mọi thứ)",
   "settings.haltHint": "Được đăng ký toàn hệ thống bởi ứng dụng gốc.",
-  "settings.haltNeedsModifier": "Hãy dùng Ctrl, Alt, Shift hoặc Win cùng phím (hoặc phím F) — một phím đơn cũng sẽ dừng các luồng gõ phím đó.",
+  "settings.haltNeedsModifier": "Dùng phím kèm Ctrl, Alt hoặc Win (hoặc phím F) — một phím đơn hoặc Shift+phím cũng sẽ dừng các luồng gõ phím đó.",
   "settings.ledgerRetention": "Lưu lịch sử chạy trong",
   "settings.autostart": "Khởi động AutoFlow khi tôi đăng nhập",
   "settings.data": "Dữ liệu của bạn",

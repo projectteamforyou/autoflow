@@ -996,7 +996,7 @@
   "settings.safety": "안전",
   "settings.halt": "Halt 단축키 (모두 중지)",
   "settings.haltHint": "네이티브 앱에서 시스템 전체에 등록됩니다.",
-  "settings.haltNeedsModifier": "Ctrl·Alt·Shift·Win 중 하나와 함께 누르는 키(또는 F 키)를 지정하세요. 단독 키는 그 키를 입력하는 플로우까지 멈추게 합니다.",
+  "settings.haltNeedsModifier": "Ctrl, Alt 또는 Win과 함께 누르는 키(또는 F키)를 쓰세요 — 키 하나나 Shift+키는 그 글자를 입력하는 플로우도 멈춥니다.",
   "settings.ledgerRetention": "실행 기록 보관 기간",
   "settings.autostart": "로그인 시 AutoFlow 자동 시작",
   "settings.data": "내 데이터",

@@ -1020,7 +1020,7 @@
   "settings.safety": "Seguridad",
   "settings.halt": "Atajo Halt (detener todo)",
   "settings.haltHint": "Registrado a nivel de sistema por las apps nativas.",
-  "settings.haltNeedsModifier": "Usa Ctrl, Alt, Mayús o Win con la tecla (o una tecla F): una tecla sola también detendría los flujos que la escriben.",
+  "settings.haltNeedsModifier": "Usa la tecla con Ctrl, Alt o Win (o una tecla F): una tecla sola o Mayús+tecla también detendría los flujos que la escriben.",
   "settings.ledgerRetention": "Conservar historial de ejecuciones por",
   "settings.autostart": "Iniciar AutoFlow al iniciar sesión",
   "settings.data": "Tus datos",

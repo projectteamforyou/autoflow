@@ -126,7 +126,7 @@ export const de: Content = {
     },
     eyebrow: "Neu in 1.3 · Mausgesten unter Windows",
     newTag: "NEU",
-    news: "1.3.3: flüssigere Android-App ohne versteckte Kopie im Hintergrund, Zeiten in Sekunden und genauere Klicks auf mehreren Monitoren",
+    news: "1.3.4: stabilere Tasten und Zurück-Taste unter Android, Keyforge startet immer den neuesten Ablauf, genauere Zeiteingabe",
     h1a: "Automatisiere alles, was du wiederholst.",
     h1b: "Sicher.",
     slogan: "Eine neue Welt: Was du dir vorstellst, baust du – und es läuft.",

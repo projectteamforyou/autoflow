@@ -126,7 +126,7 @@ export const ko: Content = {
     },
     eyebrow: "1.3 새 기능 · Windows 마우스 제스처",
     newTag: "NEW",
-    news: "1.3.3: Android 앱이 숨은 복사본 없이 더 가볍게, 초 단위 시간 입력과 더 정확한 다중 모니터 클릭",
+    news: "1.3.4: Android 키·뒤로 버튼이 더 안정적으로, Keyforge는 항상 최신 플로우를 실행, 시간 입력이 더 정확하게",
     h1a: "반복하는 일은 모두 자동으로.",
     h1b: "안전하게.",
     slogan: "상상한 그대로 만들고, 만든 그대로 실행되는 새로운 세계",

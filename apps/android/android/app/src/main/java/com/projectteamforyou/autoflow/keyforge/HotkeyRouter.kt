@@ -28,7 +28,12 @@ object HotkeyRouter {
      * (Halt) and the running flows' own stop and pause hotkeys (every flow has a stop hotkey).
      */
     fun needsKeyEvents(): Boolean =
-        TriggerEngine.hasHotkeyTriggers() || ProfileManager.hasMappings() || RunManager.hasActiveRuns()
+        TriggerEngine.hasHotkeyTriggers() || ProfileManager.hasMappings() || RunManager.hasActiveRuns() ||
+            // A key whose press we consumed must also have its release consumed, or the app below sees it held.
+            consumedDown.isNotEmpty()
+
+    /** Key filtering went off: releases can no longer reach us, so nothing may stay marked as consumed. */
+    fun clearConsumed() = consumedDown.clear()
 
     /** W3C KeyboardEvent.key-style name for an Android key code. */
     fun keyName(e: KeyEvent): String? = when (e.keyCode) {
@@ -76,7 +81,12 @@ object HotkeyRouter {
     }
 
     private fun handleKey(service: AutoFlowAccessibilityService, e: KeyEvent): Boolean {
-        if (e.action == KeyEvent.ACTION_UP) return consumedDown.remove(e.keyCode)
+        if (e.action == KeyEvent.ACTION_UP) {
+            val consumed = consumedDown.remove(e.keyCode)
+            // The last held key came up: filtering may only have stayed on for this release.
+            if (consumed && consumedDown.isEmpty()) service.updateKeyFiltering()
+            return consumed
+        }
         if (e.action != KeyEvent.ACTION_DOWN) return false
         val name = keyName(e) ?: return false
         val combo = Keyforge.comboKey(name, modifiers(e))

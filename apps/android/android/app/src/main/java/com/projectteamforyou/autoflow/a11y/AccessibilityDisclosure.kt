@@ -44,14 +44,17 @@ object AccessibilityDisclosure {
      * Android Settings › Accessibility with AutoFlow's entry highlighted. Never short-circuits on an earlier Agree:
      * the user sees what they agree to every time AutoFlow sends them to that screen.
      */
-    fun request(activity: Activity, onResult: (agreed: Boolean) -> Unit) {
+    fun request(activity: Activity, onShown: (() -> Unit)? = null, onResult: (agreed: Boolean) -> Unit) {
         activity.runOnUiThread {
             if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread onResult(false)
             // A dialog whose activity went away without onActivityDestroyed (should not happen) no longer blocks.
             val owner = dialogActivity
             if (showing && (dialog == null || owner == null || owner.isFinishing || owner.isDestroyed)) reset()
             synchronized(pending) { pending.add(onResult) }
-            if (showing) return@runOnUiThread
+            if (showing) {
+                onShown?.invoke()
+                return@runOnUiThread
+            }
             showing = true
             dialogActivity = activity
             dialog = AlertDialog.Builder(activity)
@@ -74,6 +77,7 @@ object AccessibilityDisclosure {
                     }
                 }
                 .show()
+            onShown?.invoke()
         }
     }
 
@@ -101,8 +105,9 @@ object AccessibilityDisclosure {
     fun maybeShowOnFirstRun(activity: Activity) {
         val p = prefs(activity)
         if (p.getBoolean(KEY_FIRST_RUN_SHOWN, false) || DeviceState.accessibilityEnabled(activity)) return
-        p.edit().putBoolean(KEY_FIRST_RUN_SHOWN, true).apply()
-        request(activity) { }
+        // Marked only once the dialog is on screen: an activity destroyed before that (a recreate right after
+        // launch) must not lose the first-run explanation for good.
+        request(activity, onShown = { p.edit().putBoolean(KEY_FIRST_RUN_SHOWN, true).apply() }) { }
     }
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

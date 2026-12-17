@@ -335,7 +335,7 @@ export function DialogHost() {
       onClose={() => close(top.id, { ok: false })}
       footer={
         <>
-          <button className="btn" onClick={() => close(top.id, { ok: false })}>{top.cancelLabel ?? t("common.cancel")}</button>
+          <button className="btn" data-autofocus={top.tone === "warning" || top.tone === "danger" ? "" : undefined} onClick={() => close(top.id, { ok: false })}>{top.cancelLabel ?? t("common.cancel")}</button>
           <button className={`btn ${top.tone === "danger" ? "danger" : "primary"}`} onClick={submit}>{top.confirmLabel ?? t("common.ok")}</button>
         </>
       }

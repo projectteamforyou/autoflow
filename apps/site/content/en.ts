@@ -131,7 +131,7 @@ export const en = {
     },
     eyebrow: "New in 1.3 · Mouse gestures on Windows",
     newTag: "NEW",
-    news: "1.3.3: a smoother Android app that no longer keeps a hidden copy running, plus seconds input and better multi-monitor clicks",
+    news: "1.3.4: steadier Android keys and Back button, Keyforge always runs the latest flow, clearer time input",
     h1a: "Automate anything you repeat.",
     h1b: "Safely.",
     slogan: "A new world where what you imagine is what you build — and it runs.",

@@ -1020,7 +1020,7 @@
   "settings.safety": "Keamanan",
   "settings.halt": "Hotkey Halt (hentikan semua)",
   "settings.haltHint": "Terdaftar di seluruh sistem oleh aplikasi native.",
-  "settings.haltNeedsModifier": "Gunakan Ctrl, Alt, Shift, atau Win bersama tombolnya (atau tombol F) — tombol tunggal juga akan menghentikan alur yang mengetiknya.",
+  "settings.haltNeedsModifier": "Gunakan tombol bersama Ctrl, Alt, atau Win (atau tombol F) — tombol tunggal atau Shift+tombol juga akan menghentikan alur yang mengetiknya.",
   "settings.ledgerRetention": "Simpan riwayat jalankan selama",
   "settings.autostart": "Mulai AutoFlow saat saya masuk",
   "settings.data": "Data Anda",

@@ -507,6 +507,12 @@ fn refresh_app_hotkeys(state: &AppState, hk: &platform::Hotkeys, foreground: Opt
             Ok(()) => {
                 t.app_hotkeys_live.insert(id);
             }
+            // A timed-out command is still queued and may register the key later: count it as live so the next tick
+            // unregisters it once the app is no longer in front (unregistering an unknown id is harmless).
+            Err(e) if e.contains("timed out") => {
+                t.app_hotkeys_live.insert(id);
+                eprintln!("autoflow: app hotkey update timed out: {e}");
+            }
             Err(e) => eprintln!("autoflow: app hotkey unavailable: {e}"),
         }
     }

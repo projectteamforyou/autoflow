@@ -1020,7 +1020,7 @@
   "settings.safety": "Sicherheit",
   "settings.halt": "Halt-Hotkey (alles stoppen)",
   "settings.haltHint": "Systemweit registriert durch die nativen Apps.",
-  "settings.haltNeedsModifier": "Verwende Strg, Alt, Umschalt oder Win zusammen mit der Taste (oder eine F-Taste) – eine einzelne Taste würde auch Flows stoppen, die sie tippen.",
+  "settings.haltNeedsModifier": "Verwende die Taste mit Strg, Alt oder Win (oder eine F-Taste) – eine einzelne Taste oder Umschalt+Taste würde auch Abläufe stoppen, die sie tippen.",
   "settings.ledgerRetention": "Verlauf speichern für",
   "settings.autostart": "AutoFlow beim Anmelden starten",
   "settings.data": "Deine Daten",

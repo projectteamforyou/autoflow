@@ -1,6 +1,6 @@
 import { SITE_URL } from "../lib/site";
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { createFlow, eventsToSteps, hotkeyToString, newId } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
@@ -17,18 +17,20 @@ export function NewFlowPage() {
   const { kind = "click" } = useParams();
   const t = useT();
   const navigate = useNavigate();
+  // The welcome tour opens a starter flow; it is not counted as the user's own first flow.
+  const fromIntro = (useLocation().state as { fromIntro?: boolean } | null)?.fromIntro === true;
   // Keyed by kind: the same page instance is reused when only :kind changes (command palette).
   const once = useRef<string | null>(null);
   useEffect(() => {
     if (once.current === kind || kind === "record") return;
     once.current = kind;
-    createFromKind(kind)
+    createFromKind(kind, { fromIntro })
       .then((f) => navigate(`/flows/${f.id}`, { replace: true }))
       .catch((e: Error) => {
         useStore.getState().toast("error", e.message);
         navigate("/flows", { replace: true });
       });
-  }, [kind, navigate]);
+  }, [kind, navigate, fromIntro]);
   if (kind === "record") return hasNativeBridge ? <NativeRecorder /> : <RecordIntro />;
   return (
     <Shell title={<h2>{t("flows.new")}</h2>}>
@@ -91,7 +93,7 @@ function NativeRecorder() {
       const multi = displays.length > 1;
       const steps = eventsToSteps(events, multi ? { displays } : { screen: { width: r.screen.width, height: r.screen.height } });
       if (!steps.length) return toast("info", t("canvas.recordEmpty"));
-      const f = await save(createFlow({ name: t("canvas.recordedName", { date: new Date().toLocaleString() }), id: newId("f"), mode: "pro", icon: "sparkles", color: "#EF4444", steps, ...(multi ? { onMissingDisplay: "ask" as const } : { screen: r.screen }) }), { snapshot: false });
+      const f = await save(createFlow({ name: t("canvas.recordedName", { date: new Date().toLocaleString() }), id: newId("f"), mode: "pro", icon: "sparkles", color: "#EF4444", steps, ...(multi ? { onMissingDisplay: "ask" as const } : { screen: r.screen }) }), { snapshot: false, created: true });
       navigate(`/flows/${f.id}`, { replace: true });
     } catch (e) {
       toast("error", errorText(e));

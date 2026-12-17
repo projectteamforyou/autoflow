@@ -155,6 +155,7 @@ class AutoFlowAccessibilityService : AccessibilityService() {
                 Log.w(TAG, "key filtering not changed: ${e.javaClass.simpleName}")
             }
         }
+        if (!want) HotkeyRouter.clearConsumed()
     }
 
     fun onRunsChanged() {

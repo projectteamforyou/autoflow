@@ -126,7 +126,7 @@ export const zhTW: Content = {
     },
     eyebrow: "1.3 新功能 · Windows 滑鼠手勢",
     newTag: "新",
-    news: "1.3.3：Android 應用程式不再於背景保留隱藏副本，更流暢；支援以秒輸入時間，多螢幕點擊更準確",
+    news: "1.3.4：Android 按鍵與返回鍵更穩定，Keyforge 一律執行最新流程，時間輸入更準確",
     h1a: "重複的事，全部自動化。",
     h1b: "而且安全。",
     slogan: "所想即所得、所建即所行的新世界。",

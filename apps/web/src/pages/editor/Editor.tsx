@@ -294,7 +294,8 @@ function EditorInner() {
             label={t("editor.mode")}
             onChange={async (m) => {
               if (m === "easy" && !easyOk && flow.steps.length === 0) {
-                update(applyEasy({ ...flow, mode: "easy" }, defaultEasyModel()));
+                // Keep the flow's own stop/start hotkeys (the user's halt key, a start key already set).
+                update(applyEasy({ ...flow, mode: "easy" }, { ...defaultEasyModel(), stopHotkey: flow.hotkeys.stop ?? defaultEasyModel().stopHotkey, startHotkey: flow.hotkeys.start }));
                 return;
               }
               if (m === "easy" && !easyOk) {

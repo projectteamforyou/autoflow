@@ -31,7 +31,7 @@ export function Onboarding() {
     // A page asked for before onboarding (e.g. a flow just saved from a shared link) wins.
     if (next) return navigate(next, { replace: true });
     // First visit: jump straight into a first flow. Later visits (logo): just switch and go home.
-    navigate(onboarded ? "/" : mode === "easy" ? "/new/click" : "/new/pro", { replace: true });
+    navigate(onboarded ? "/" : mode === "easy" ? "/new/click" : "/new/pro", { replace: true, state: { fromIntro: !onboarded } });
   };
   return (
     <div className="onboard">

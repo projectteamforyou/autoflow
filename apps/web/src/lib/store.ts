@@ -181,7 +181,8 @@ interface State {
   /** Windows: recent gesture recognitions, newest first (diagnostics; never saved). */
   gestureLog: Array<GestureReport & { at: number }>;
   init(): Promise<void>;
-  saveFlow(flow: Flow, opts?: { snapshot?: boolean; note?: string }): Promise<Flow>;
+  /** `created`: a flow the user just made (new, template, import, recording, duplicate) — counted in the anonymous funnel. */
+  saveFlow(flow: Flow, opts?: { snapshot?: boolean; note?: string; created?: boolean }): Promise<Flow>;
   /** `remote: false` skips the server tombstone (used when applying a deletion that came from the server). */
   deleteFlow(id: string, opts?: { remote?: boolean }): Promise<void>;
   duplicateFlow(id: string): Promise<Flow | undefined>;
@@ -276,6 +277,12 @@ export const useStore = create<State>((set, get) => ({
       for (const old of all.slice(MAX_VERSIONS)) await db.delete("versions", old.key);
     }
     set({ flows: sortFlows([...get().flows.filter((f) => f.id !== next.id), next]) });
+    if (opts.created && !prev) {
+      void import("./stats").then((m) => {
+        m.track("flow_created");
+        m.track("first_flow");
+      });
+    }
     return next;
   },
 
@@ -291,7 +298,7 @@ export const useStore = create<State>((set, get) => ({
     if (!src) return undefined;
     const now = new Date().toISOString();
     const copy: Flow = { ...structuredClone(src), id: newId("f"), name: t("flow.copyName", { name: src.name }).slice(0, 120), createdAt: now, updatedAt: now, revision: 0, favorite: false };
-    const saved = await get().saveFlow(copy, { snapshot: false });
+    const saved = await get().saveFlow(copy, { snapshot: false, created: true });
     // A copy of a flow whose trigger is switched off starts switched off too (it would fire on the same schedule / hotkey).
     const paused = get().settings.pausedTriggers;
     if (paused.includes(id)) await get().updateSettings({ pausedTriggers: [...paused, saved.id] });
@@ -306,7 +313,7 @@ export const useStore = create<State>((set, get) => ({
     const { t } = await import("../i18n");
     const name = t(`tpl.${tpl.id}.name`);
     const desc = t(`tpl.${tpl.id}.desc`);
-    return get().saveFlow({ ...flow, name: name.startsWith("tpl.") ? flow.name : name, description: desc.startsWith("tpl.") ? flow.description : desc }, { snapshot: false });
+    return get().saveFlow({ ...flow, name: name.startsWith("tpl.") ? flow.name : name, description: desc.startsWith("tpl.") ? flow.description : desc }, { snapshot: false, created: true });
   },
 
   async versions(flowId) {

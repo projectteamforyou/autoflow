@@ -29,7 +29,8 @@ class MainActivity : BridgeActivity() {
         // back on so CI can drive the UI over Chrome DevTools (scripts/play/demo-video.mjs). Release builds never do.
         if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
         // Play policy: explain the Accessibility service up front, inside the app, before it is ever requested.
-        if (savedInstanceState == null) window.decorView.postDelayed({ AccessibilityDisclosure.maybeShowOnFirstRun(this) }, 700)
+        // Also after a recreate: the first-run flag is only set once the dialog was really shown.
+        window.decorView.postDelayed({ if (!isDestroyed) AccessibilityDisclosure.maybeShowOnFirstRun(this) }, 700)
     }
 
     override fun onDestroy() {
@@ -96,7 +97,10 @@ class MainActivity : BridgeActivity() {
                 }
                 webView.postDelayed(fallback, BACK_TIMEOUT_MS)
                 // The web app closes an open dialog first (window.__afBack in apps/web/src/main.tsx).
-                webView.evaluateJavascript("(typeof window.__afBack === 'function' && window.__afBack()) === true") { handled ->
+                // The page only acts before its own deadline (same wall clock as Date.now()): a script that runs after
+                // the fallback already went back must not also close a dialog, or one Back press would do two things.
+                val deadline = System.currentTimeMillis() + BACK_TIMEOUT_MS - BACK_SCRIPT_MARGIN_MS
+                webView.evaluateJavascript("(Date.now() <= $deadline && typeof window.__afBack === 'function' && window.__afBack()) === true") { handled ->
                     if (settled) return@evaluateJavascript
                     settled = true
                     webView.removeCallbacks(fallback)
@@ -157,6 +161,8 @@ class MainActivity : BridgeActivity() {
         /** Survives recreate(): the activity instance is new, the process is not. */
         var lastRendererGone = 0L
         /** How long Back waits for the web app's answer before falling back to history / leaving. */
-        const val BACK_TIMEOUT_MS = 300L
+        const val BACK_TIMEOUT_MS = 800L
+        /** The page must answer this much before the fallback, so the two can never both act. */
+        const val BACK_SCRIPT_MARGIN_MS = 200L
     }
 }

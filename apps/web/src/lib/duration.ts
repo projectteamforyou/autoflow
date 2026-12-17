@@ -43,7 +43,12 @@ const TOKEN = /(\d+(?:\.\d+)?|\.\d+)\s*([a-zA-Z밀리초분시간秒分時間小
  * A bare number is in `unit`; "1,5" is read as 1.5 (comma decimals).
  */
 export function parseDuration(text: string, unit: DurationUnit): number | undefined {
-  const src = text.trim().replace(/(\d),(\d)/g, "$1.$2").toLowerCase();
+  let src = text.trim().toLowerCase();
+  // "1,500" / "10 000" / "1.500" typed as milliseconds are thousands separators (the old number fields refused them;
+  // read as decimals they would silently save 2 ms). In seconds, "1,5" stays a decimal comma.
+  const grouped = /^(\d{1,3})((?:[,.\u00a0\u202f ]\d{3})+)(\s*ms)?$/.exec(src);
+  if (grouped && (unit === "ms" || grouped[3])) src = ((grouped[1] ?? "") + (grouped[2] ?? "")).replace(/[,.\u00a0\u202f ]/g, "") + (grouped[3] ?? "");
+  src = src.replace(/(\d),(\d)/g, "$1.$2");
   if (!src) return undefined;
   let total = 0;
   let pos = 0;
@@ -57,6 +62,8 @@ export function parseDuration(text: string, unit: DurationUnit): number | undefi
     const n = Number(m[1]);
     const suffix = m[2] ?? "";
     // A bare number after a unit ("1m 30", "1분 30") is the next smaller unit: seconds after minutes, etc.
+    // Nothing is smaller than ms: "250ms 5" is not a duration.
+    if (!suffix && lastFactor === 1) return undefined;
     const factor = suffix ? FACTORS[suffix] : lastFactor ? (NEXT_SMALLER[lastFactor] ?? 1) : unit === "s" ? 1000 : 1;
     if (factor === undefined || !Number.isFinite(n)) return undefined;
     total += n * factor;

@@ -1020,7 +1020,7 @@
   "settings.safety": "Sécurité",
   "settings.halt": "Raccourci Halt (tout arrêter)",
   "settings.haltHint": "Enregistré au niveau système par les applications natives.",
-  "settings.haltNeedsModifier": "Utilisez Ctrl, Alt, Maj ou Win avec la touche (ou une touche F) : une touche seule arrêterait aussi les flux qui la tapent.",
+  "settings.haltNeedsModifier": "Utilisez la touche avec Ctrl, Alt ou Win (ou une touche F) : une touche seule ou Maj+touche arrêterait aussi les flux qui la tapent.",
   "settings.ledgerRetention": "Conserver l’historique d’exécution pendant",
   "settings.autostart": "Démarrer AutoFlow à la connexion",
   "settings.data": "Vos données",

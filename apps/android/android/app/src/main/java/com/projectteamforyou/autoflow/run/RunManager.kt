@@ -137,6 +137,9 @@ object RunManager {
      * user approved exactly these steps (and those of the flows they call) in the app before ([ApprovalStore]); a flow
      * without risky steps is never asked. A recorded-screen mismatch is never auto-approved.
      */
+    // Synchronized: triggers fire from several threads (main, trigger thread, boot, workers); the overlap check, the
+    // cooldown stamp and the insert into [runs] (done synchronously by start) must not interleave.
+    @Synchronized
     fun startFromTrigger(context: Context, flow: Flow, origin: String): String? {
         if (flow.limits.preventOverlap && isRunning(flow.id)) {
             Log.i(TAG, "skip ${flow.id}: already running")

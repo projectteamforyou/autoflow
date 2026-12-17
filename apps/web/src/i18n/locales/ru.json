@@ -1020,7 +1020,7 @@
   "settings.safety": "Безопасность",
   "settings.halt": "Горячая клавиша Halt (остановить всё)",
   "settings.haltHint": "Регистрируется на уровне системы через нативные приложения.",
-  "settings.haltNeedsModifier": "Используйте Ctrl, Alt, Shift или Win вместе с клавишей (или F-клавишу) — одиночная клавиша остановит и сценарии, которые её вводят.",
+  "settings.haltNeedsModifier": "Используйте клавишу вместе с Ctrl, Alt или Win (или F-клавишу) — одиночная клавиша или Shift+клавиша остановит и сценарии, которые её печатают.",
   "settings.ledgerRetention": "Хранить историю запусков",
   "settings.autostart": "Запускать AutoFlow при входе",
   "settings.data": "Ваши данные",
