@@ -321,6 +321,36 @@ describe("recording", () => {
     expect(JSON.stringify(steps)).not.toContain('"pw"');
     expect(steps[8]).toMatchObject({ text: "{{secret:recorded_1}}" });
   });
+
+  it("keeps the pause before a shortcut that starts with a lone modifier", () => {
+    const steps = eventsToSteps([
+      { t: 0, kind: "mouseDown", x: 10, y: 10, button: "left" },
+      { t: 50, kind: "mouseUp", x: 10, y: 10, button: "left" },
+      { t: 5050, kind: "keyDown", key: "Control", modifiers: ["ctrl"] },
+      { t: 5150, kind: "keyDown", key: "s", modifiers: ["ctrl"] },
+    ]);
+    expect(steps.map((s) => s.type)).toEqual(["click", "wait", "key"]);
+    expect(steps[1]).toMatchObject({ ms: 5100 });
+  });
+
+  it("splits a long continuous scroll so every step stays valid", () => {
+    const events = Array.from({ length: 100 }, (_, i) => ({ t: i * 20, kind: "wheel" as const, dx: 0, dy: 120, x: 5, y: 5 }));
+    const steps = eventsToSteps(events);
+    expect(steps.every((s) => s.type === "scroll" && Math.abs(s.dy) <= 10_000)).toBe(true);
+    expect(steps.reduce((a, s) => a + (s.type === "scroll" ? s.dy : 0), 0)).toBe(12_000);
+    expect(parseFlow({ ...createFlow({ name: "r" }), steps }).ok).toBe(true);
+  });
+
+  it("turns a press whose release was lost into a click, never a drag to the next release", () => {
+    const steps = eventsToSteps([
+      { t: 0, kind: "mouseDown", x: 100, y: 100, button: "left" },
+      { t: 1000, kind: "mouseDown", x: 500, y: 500, button: "left" },
+      { t: 1050, kind: "mouseUp", x: 500, y: 500, button: "left" },
+    ]);
+    expect(steps.map((s) => s.type)).toEqual(["click", "wait", "click"]);
+    expect(steps[0]).toMatchObject({ target: { x: 100, y: 100 }, holdMs: 0 });
+    expect(steps[2]).toMatchObject({ target: { x: 500, y: 500 } });
+  });
 });
 
 describe("sharing", () => {

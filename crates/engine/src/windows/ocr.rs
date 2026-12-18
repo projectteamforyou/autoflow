@@ -3,6 +3,7 @@
 use super::capture::capture;
 use crate::actions::run_interruptible;
 use crate::engine::{BackendError, ErrorCategory, RunControl};
+use crate::imagematch::shrink_bgra;
 use ::windows::Graphics::Imaging::{BitmapPixelFormat, SoftwareBitmap};
 use ::windows::Media::Ocr::OcrEngine;
 use ::windows::Storage::Streams::DataWriter;
@@ -22,10 +23,18 @@ fn recognize_blocking(x: i32, y: i32, w: i32, h: i32) -> Result<String, BackendE
     let env = |what: &str, e: ::windows::core::Error| BackendError::new(ErrorCategory::Environment, format!("{what}: {e}"));
     // SAFETY: COM/WinRT initialisation for this thread (idempotent).
     let _hr = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+    // The engine refuses bitmaps larger than MaxImageDimension (typically 2600 px) on either side: a 4K or
+    // ultra-wide region is shrunk to fit rather than failing the step.
+    let max_side = OcrEngine::MaxImageDimension().ok().and_then(|m| usize::try_from(m).ok()).filter(|m| *m > 0).unwrap_or(2600);
+    let (bw, bh, pixels) = match shrink_bgra(shot.w, shot.h, &shot.bgra, max_side) {
+        Some((sw, sh, px)) => (sw, sh, std::borrow::Cow::Owned(px)),
+        None => (shot.w, shot.h, std::borrow::Cow::Borrowed(&shot.bgra[..])),
+    };
+    let (bw, bh) = (i32::try_from(bw).unwrap_or(w), i32::try_from(bh).unwrap_or(h));
     let writer = DataWriter::new().map_err(|e| env("OCR buffer", e))?;
-    writer.WriteBytes(&shot.bgra).map_err(|e| env("OCR buffer", e))?;
+    writer.WriteBytes(&pixels).map_err(|e| env("OCR buffer", e))?;
     let buffer = writer.DetachBuffer().map_err(|e| env("OCR buffer", e))?;
-    let bitmap = SoftwareBitmap::CreateCopyFromBuffer(&buffer, BitmapPixelFormat::Bgra8, w, h).map_err(|e| env("OCR bitmap", e))?;
+    let bitmap = SoftwareBitmap::CreateCopyFromBuffer(&buffer, BitmapPixelFormat::Bgra8, bw, bh).map_err(|e| env("OCR bitmap", e))?;
     let engine = OcrEngine::TryCreateFromUserProfileLanguages()
         .map_err(|e| env("no OCR language is installed (Settings › Time & language › Language)", e))?;
     let result = engine.RecognizeAsync(&bitmap).and_then(|op| op.get()).map_err(|e| env("text recognition failed", e))?;

@@ -8,7 +8,7 @@ use ::windows::Win32::System::Diagnostics::ToolHelp::{
 };
 use ::windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 use ::windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
-use ::windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId};
+use ::windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, InternalGetWindowText};
 use std::collections::HashSet;
 
 /// Executable file name (e.g. `msedge.exe`) of a process id.
@@ -29,16 +29,22 @@ pub fn exe_name(pid: u32) -> Option<String> {
 }
 
 /// Window title.
+///
+/// `InternalGetWindowText` reads the stored caption without sending `WM_GETTEXT`. `GetWindowTextW`
+/// sends that message when the window belongs to this process (the AutoFlow window, the monitor
+/// numbers), which blocks until the window's thread answers: a run, the trigger watcher or Keyforge
+/// would stall while the UI thread is busy, and a quit that joins Keyforge's watcher from the UI
+/// thread could deadlock (the process would then stay alive and keep the single-instance lock).
 pub fn window_title(hwnd: HWND) -> String {
-    // SAFETY: the buffer is sized from GetWindowTextLengthW.
-    unsafe {
-        let n = GetWindowTextLengthW(hwnd);
-        if n <= 0 {
-            return String::new();
+    let mut buf = vec![0u16; 512];
+    loop {
+        // SAFETY: the buffer is valid for the call; the handle may be stale (the call then returns 0).
+        let got = usize::try_from(unsafe { InternalGetWindowText(hwnd, &mut buf) }).unwrap_or(0).min(buf.len());
+        // A full buffer may mean the title was cut: try once more with room for any title.
+        if got + 1 < buf.len() || buf.len() >= 32_768 {
+            return String::from_utf16_lossy(&buf[..got]);
         }
-        let mut buf = vec![0u16; usize::try_from(n).unwrap_or(0) + 1];
-        let got = GetWindowTextW(hwnd, &mut buf);
-        String::from_utf16_lossy(&buf[..usize::try_from(got).unwrap_or(0).min(buf.len())])
+        buf = vec![0u16; 32_768];
     }
 }
 

@@ -44,6 +44,22 @@ object ProtectedScreens {
     /** Packages where only [SENSITIVE_CLASS_HINTS] windows are blocked (the notification shade stays usable). */
     private val CLASS_CHECKED = setOf("com.android.systemui", "com.google.android.gms", "android")
 
+    /** Window class of every soft keyboard (InputMethodService's window). */
+    private const val IME_WINDOW_CLASS = "android.inputmethodservice.SoftInputWindow"
+
+    /**
+     * Windows that open over the app in front without replacing it: the soft keyboard ([imePackage] is the current
+     * keyboard's package, when known) and System UI panels (notification shade, volume, power menu). Their
+     * window-state events must not count as "another app came to the front": a keyboard showing would fire the app's
+     * "closed" triggers, switch Keyforge profiles and turn off its app-scoped hotkeys until the next app switch.
+     */
+    fun overlaysForegroundApp(packageName: String?, className: String?, imePackage: String?): Boolean {
+        val pkg = packageName ?: return false
+        if (className == IME_WINDOW_CLASS) return true
+        if (imePackage != null && pkg == imePackage) return true
+        return pkg == "com.android.systemui"
+    }
+
     /**
      * Returns a user-facing reason when the foreground window is protected, or null when AutoFlow may act.
      * [keyguardLocked] blocks everything: no automation while the device is locked.

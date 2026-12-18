@@ -11,6 +11,7 @@ import { confirmDialog, promptDialog } from "./dialog";
 import { MAX_BACKUP_FILE_BYTES, MAX_FLOW_FILE_BYTES, backupFileName, buildBackup, importSizeLimit, mergePausedTriggers, parseBackup } from "./backup";
 import { t } from "../i18n";
 import { errorText } from "./errorText";
+import { SITE_URL } from "./site";
 
 /** Collects declared input values (variables with a prompt) before a run. */
 export async function collectInputs(flow: Flow): Promise<Record<string, string> | null> {
@@ -64,7 +65,9 @@ export async function exportToFile(flow: Flow): Promise<void> {
 
 export async function shareLink(flow: Flow): Promise<string> {
   const code = await encodeShareCode(flow);
-  const base = location.href.split("#")[0];
+  // In the Windows / Android apps the page lives at tauri.localhost / localhost, which means nothing to the
+  // person the link is sent to: point it at the web app on the website instead (it opens the same #/import).
+  const base = hasNativeBridge ? `${SITE_URL}/app/` : location.href.split("#")[0];
   const url = `${base}#/import?code=${code}`;
   try {
     if (navigator.share && /Mobi|Android/i.test(navigator.userAgent)) await navigator.share({ title: flow.name, text: t("share.text"), url });

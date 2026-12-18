@@ -32,7 +32,7 @@ export function ImportReview({ result, onClose }: { result: ImportResult; onClos
             const known = KNOWN_ISSUES[i.message];
             return (
               <li key={n}>
-                {known ? t(known) : <><code>{i.path || "/"}</code> {i.message}</>}
+                {known ? t(known) : i.path ? <><code>{i.path}</code> {i.message}</> : i.message}
               </li>
             );
           })}

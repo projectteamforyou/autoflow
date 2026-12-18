@@ -798,12 +798,20 @@ impl Machine {
     /// leave the app consistent: a held-back press is released as a click.
     pub fn reset(&mut self) -> Vec<Effect> {
         let mut out = Vec::new();
-        if let Phase::Tracking { button, origin: (x, y), tracker, .. } = &self.phase {
-            // The release will not be tracked any more: give the whole click back now.
-            out.push(Effect::ReplayClick { button: *button, x: *x, y: *y });
-            if tracker.started() && self.settings.trail {
-                out.push(Effect::TrailEnd { label: String::new(), ok: false });
+        match &self.phase {
+            Phase::Tracking { button, origin: (x, y), tracker, .. } => {
+                // The release will not be tracked any more: give the whole click back now.
+                out.push(Effect::ReplayClick { button: *button, x: *x, y: *y });
+                if tracker.started() && self.settings.trail {
+                    out.push(Effect::TrailEnd { label: String::new(), ok: false });
+                }
             }
+            // The physical release was swallowed while the press was being re-sent; `down_replayed`
+            // would have sent it, but finds nothing to do once the machine is idle. Without this the
+            // button would stay down in the app. The worker runs effects in order, so the release
+            // always follows the re-sent press.
+            Phase::Replaying { button, up_pending: true } => out.push(Effect::ReplayUp(*button)),
+            _ => {}
         }
         self.phase = Phase::Idle;
         out
@@ -1121,6 +1129,19 @@ mod tests {
         assert_eq!(fx[0], Effect::ReplayClick { button: MouseButton::Right, x: 7, y: 8 });
         assert!(matches!(&fx[1], Effect::TrailEnd { ok: false, .. }));
         assert!(!m.busy());
+        assert!(m.reset().is_empty());
+
+        // Released while a still press was being re-sent, then reset (gestures turned off): the
+        // swallowed release must still reach the app, or the button stays down.
+        assert!(m.down(MouseButton::Right, &[], 7, 8, 1.0, &Target::default(), 0).0);
+        assert_eq!(m.tick(HOLD_MS), vec![Effect::ReplayDown(MouseButton::Right)]);
+        assert_eq!(m.up(MouseButton::Right), (true, vec![]));
+        assert_eq!(m.reset(), vec![Effect::ReplayUp(MouseButton::Right)]);
+        assert!(m.down_replayed().is_empty());
+        assert!(!m.busy());
+        // Still held when reset: its own release passes through later, nothing to send now.
+        assert!(m.down(MouseButton::Right, &[], 7, 8, 1.0, &Target::default(), 0).0);
+        let _ = m.tick(HOLD_MS);
         assert!(m.reset().is_empty());
     }
 

@@ -112,6 +112,12 @@ ul { margin: 0; padding: 0; }
 .lang-list a { display: block; padding: 8px 10px; border-radius: 8px; color: var(--af-text); text-decoration: none; font-size: 14px; white-space: nowrap; }
 .lang-list a:hover { background: var(--card-hover); }
 .lang-list a[aria-current="true"] { background: rgba(124, 92, 255, 0.16); font-weight: 600; }
+/* Phones: the language button sits mid-header, so a right-aligned panel would run off the left edge.
+   Anchor both panels to the sticky header (the positioned ancestor) and span its width instead. */
+@media (max-width: 600px) {
+  .pop { position: static; }
+  .pop-panel { left: 16px; right: 16px; top: calc(100% + 6px); min-width: 0; max-height: calc(100dvh - 96px); overflow-y: auto; }
+}
 .menu-btn { display: none; }
 .lang-code { display: none; }
 @media (min-width: 1081px) and (max-width: 1359px) { .lang-name { display: none; } .lang-code { display: inline; } }
@@ -378,12 +384,12 @@ ul { margin: 0; padding: 0; }
 .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
 .badge { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--af-border-strong); color: var(--af-muted); white-space: nowrap; }
 .badge.low { color: var(--teal); border-color: color-mix(in srgb, var(--teal) 45%, transparent); }
-.badge.medium { color: #B76E00; border-color: rgba(245, 158, 11, 0.5); }
+.badge.medium { color: #9A5B00; border-color: rgba(245, 158, 11, 0.5); }
 .badge.high { color: #DC2626; border-color: rgba(239, 68, 68, 0.5); }
 :root:not([data-theme="light"]) .badge.medium { color: #FCD38A; }
 :root:not([data-theme="light"]) .badge.high { color: #FCA5A5; }
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) .badge.medium { color: #B76E00; }
+  :root:not([data-theme="dark"]) .badge.medium { color: #9A5B00; }
   :root:not([data-theme="dark"]) .badge.high { color: #DC2626; }
 }
 .tpl { display: flex; flex-direction: column; }

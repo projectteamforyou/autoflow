@@ -11,6 +11,14 @@ import { confirmDialog } from "../lib/dialog";
 import { getLocale, tp, useT } from "../i18n";
 import { errorText } from "../lib/errorText";
 
+/** The generic vendor descriptions of the presets (packages/core ai-providers) in the app's language; brand names stay as they are. */
+const VENDOR_KEYS: Record<string, string> = {
+  "Open models": "copilot.vendor.open",
+  "Local models": "copilot.vendor.local",
+  "Self-hosted server": "copilot.vendor.selfHosted",
+  "300+ models, one key": "copilot.vendor.oneKey",
+};
+
 export function ProviderSettings() {
   const t = useT();
   const ai = useStore((s) => s.settings.ai);
@@ -47,7 +55,7 @@ export function ProviderSettings() {
           <option value="none">{t("copilot.none")}</option>
           {groups.map((g) => (
             <optgroup key={g.region} label={g.label}>
-              {PROVIDER_PRESETS.filter((p) => p.region === g.region).map((p) => <option key={p.id} value={p.id}>{p.label} — {p.vendor}</option>)}
+              {PROVIDER_PRESETS.filter((p) => p.region === g.region).map((p) => <option key={p.id} value={p.id}>{p.label} — {VENDOR_KEYS[p.vendor] ? t(VENDOR_KEYS[p.vendor]!) : p.vendor}</option>)}
             </optgroup>
           ))}
           <option value="custom">{t("copilot.custom")}</option>

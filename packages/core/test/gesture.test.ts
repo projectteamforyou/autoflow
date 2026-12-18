@@ -21,6 +21,14 @@ describe("gesture recognition", () => {
     expect(r.four).toEqual([]);
   });
 
+  it("ends the last stroke at the latest position, also past the capped trail", () => {
+    // 5000 samples at half a pixel (a 1000 Hz mouse drawn slowly): the trail stops at 4000 points.
+    const pts: [number, number][] = Array.from({ length: 5001 }, (_, i) => [i * 0.5, 0]);
+    const r = recognizeGesture(pts);
+    expect(r.four).toEqual(["right"]);
+    expect(r.eight).toEqual(["right"]);
+  });
+
   it("recognises single and multi-stroke gestures", () => {
     expect(recognizeGesture(path([0, 0], [[120, 0]])).four).toEqual(["right"]);
     expect(recognizeGesture(path([0, 0], [[0, -120]])).four).toEqual(["up"]);

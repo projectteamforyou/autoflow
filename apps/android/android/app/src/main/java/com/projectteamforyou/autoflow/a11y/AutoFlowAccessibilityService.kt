@@ -9,6 +9,7 @@ import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.util.Log
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
@@ -21,11 +22,13 @@ import com.projectteamforyou.autoflow.keyforge.HotkeyRouter
 import com.projectteamforyou.autoflow.keyforge.ProfileManager
 import com.projectteamforyou.autoflow.run.RunManager
 import com.projectteamforyou.autoflow.triggers.TriggerEngine
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -92,6 +95,13 @@ class AutoFlowAccessibilityService : AccessibilityService() {
         if (instance !== this) return
         instance = null
         if (::overlays.isInitialized) overlays.removeAll()
+        // A gesture in flight never reports back once the service is unbound: its step would wait until the user
+        // stopped the run by hand. Main thread, like the gesture callbacks, so a continuation is resumed only once.
+        val waiting = ArrayList(inFlight)
+        inFlight.clear()
+        for (cont in waiting) {
+            if (cont.isActive) cont.resumeWithException(BackendException("the AutoFlow accessibility service was turned off", ErrorCategory.PERMISSION))
+        }
         scope.cancel()
         BridgeEvents.permission("accessibility", false)
     }
@@ -110,13 +120,16 @@ class AutoFlowAccessibilityService : AccessibilityService() {
         pkg ?: return
         // Our own overlay windows are not "the app in front".
         if (pkg == packageName && cls != MainActivity::class.java.name) return
-        val previous = foregroundPackage
-        foregroundPackage = pkg
-        foregroundClass = cls
         val reason = ProtectedScreens.reason(pkg, cls, keyguardLocked())
         if (reason != null && RunManager.hasActiveRuns()) {
             RunManager.failAll("AutoFlow stopped because $reason. Flows never act on lock, permission or Settings screens.")
         }
+        // The keyboard or a System UI panel opening over the app: the app in front is still the same one (a protected
+        // System UI window, such as the bouncer, is still recorded so the guard sees it).
+        if (reason == null && ProtectedScreens.overlaysForegroundApp(pkg, cls, currentImePackage())) return
+        val previous = foregroundPackage
+        foregroundPackage = pkg
+        foregroundClass = cls
         if (previous != pkg) {
             // A failing trigger or profile switch must not take the accessibility service (and the process) down.
             try {
@@ -168,6 +181,13 @@ class AutoFlowAccessibilityService : AccessibilityService() {
 
     /* ------------------------------------------------------------- guards */
 
+    /** Package of the current soft keyboard; null when the setting cannot be read. */
+    private fun currentImePackage(): String? = try {
+        Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/')?.ifBlank { null }
+    } catch (_: Exception) {
+        null
+    }
+
     private fun keyguardLocked(): Boolean = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked ?: false
 
     /** Throws a fatal "permission" error when the screen in front must not be automated. */
@@ -195,30 +215,42 @@ class AutoFlowAccessibilityService : AccessibilityService() {
     /** Counts the gestures sent by [dispatch]; tells a stale cancel request from the gesture currently in flight. */
     private val gestureSeq = AtomicLong()
 
-    private suspend fun dispatch(gesture: GestureDescription) = suspendCancellableCoroutine { cont ->
-        val seq = gestureSeq.incrementAndGet()
-        val accepted = dispatchGesture(
-            gesture,
-            object : GestureResultCallback() {
-                override fun onCompleted(gestureDescription: GestureDescription?) {
-                    if (cont.isActive) cont.resume(Unit)
-                }
+    /** Gestures sent and not answered yet (main thread only); [shutdown] fails them. */
+    private val inFlight = HashSet<CancellableContinuation<Unit>>()
 
-                override fun onCancelled(gestureDescription: GestureDescription?) {
-                    if (cont.isActive) cont.resumeWithException(BackendException("the gesture was interrupted (the screen changed or was touched)", ErrorCategory.TARGET))
-                }
-            },
-            main,
-        )
-        if (!accepted) {
-            if (cont.isActive) cont.resumeWithException(BackendException("Android refused the gesture", ErrorCategory.ACTION))
-            return@suspendCancellableCoroutine
+    private suspend fun dispatch(gesture: GestureDescription) = withContext(Dispatchers.Main.immediate) {
+        suspendCancellableCoroutine<Unit> { cont ->
+            val seq = gestureSeq.incrementAndGet()
+            inFlight.add(cont)
+            val accepted = dispatchGesture(
+                gesture,
+                object : GestureResultCallback() {
+                    override fun onCompleted(gestureDescription: GestureDescription?) {
+                        inFlight.remove(cont)
+                        if (cont.isActive) cont.resume(Unit)
+                    }
+
+                    override fun onCancelled(gestureDescription: GestureDescription?) {
+                        inFlight.remove(cont)
+                        if (cont.isActive) cont.resumeWithException(BackendException("the gesture was interrupted (the screen changed or was touched)", ErrorCategory.TARGET))
+                    }
+                },
+                main,
+            )
+            if (!accepted) {
+                inFlight.remove(cont)
+                if (cont.isActive) cont.resumeWithException(BackendException("Android refused the gesture", ErrorCategory.ACTION))
+                return@suspendCancellableCoroutine
+            }
+            // A step timeout (or Stop) cancels the coroutine that waits here, not the gesture: without this a long
+            // press or drag would stay held until its own duration ends. Runs on whichever thread cancels;
+            // cancelGestures posts to the main thread. Skipped when a newer gesture was sent meanwhile (that one already
+            // replaced this one, and cancelling now would interrupt it instead).
+            cont.invokeOnCancellation {
+                main.post { inFlight.remove(cont) }
+                cancelGestures(onlyGesture = seq)
+            }
         }
-        // A step timeout (or Stop) cancels the coroutine that waits here, not the gesture: without this a long press
-        // or drag would stay held until its own duration ends. Runs on whichever thread cancels; cancelGestures posts
-        // to the main thread. Skipped when a newer gesture was sent meanwhile (that one already replaced this one, and
-        // cancelling now would interrupt it instead).
-        cont.invokeOnCancellation { cancelGestures(onlyGesture = seq) }
     }
 
     private fun duration(ms: Long): Long = ms.coerceIn(1L, GestureDescription.getMaxGestureDuration())

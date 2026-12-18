@@ -54,11 +54,15 @@ async function recordEnded(db: Db, rows: readonly { surface: Surface; secs: numb
   for (const r of rows) await increment(db, `sess_${r.surface}_${sessionBucket(Number(r.secs ?? 0))}`);
 }
 
-/** The tab was hidden or closed: its stretch ends now. */
+/**
+ * The tab was hidden or closed: its stretch ends now — or at its last ping when it had already gone quiet
+ * (a laptop that slept, a frozen tab), so the time away is not counted as use, as in touchPresence and the purge.
+ */
 export async function leave(db: Db, sessionId: string): Promise<void> {
   const rows = await db<{ surface: Surface; secs: string }[]>`
     DELETE FROM stats_presence WHERE session_id = ${sessionId}
-    RETURNING surface, extract(epoch FROM now() - first_seen) AS secs`;
+    RETURNING surface, extract(epoch FROM
+      (CASE WHEN last_seen < now() - make_interval(secs => ${ONLINE_WINDOW_SECONDS}) THEN last_seen ELSE now() END) - first_seen) AS secs`;
   await recordEnded(db, rows);
 }
 

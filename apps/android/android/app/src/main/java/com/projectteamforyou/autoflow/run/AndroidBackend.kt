@@ -275,7 +275,9 @@ class AndroidBackend(private val context: Context) : Backend {
             conn.requestMethod = a.method
             conn.connectTimeout = 15_000
             conn.readTimeout = 30_000
-            conn.instanceFollowRedirects = true
+            // Never followed, like the desktop engine: the step's URL was risk-checked (a local-network address needs
+            // approval), the Location header was not, so a public URL could otherwise bounce the request into the LAN.
+            conn.instanceFollowRedirects = false
             conn.setRequestProperty("User-Agent", "AutoFlow-Android")
             a.headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
             if (a.body != null && a.method != "GET") {
@@ -283,6 +285,10 @@ class AndroidBackend(private val context: Context) : Backend {
                 conn.outputStream.use { it.write(a.body!!.toByteArray(Charsets.UTF_8)) }
             }
             val code = conn.responseCode
+            if (code in 300..399) {
+                val to = conn.getHeaderField("Location") ?: "?"
+                throw BackendException("HTTP $code redirect to $to (redirects are not followed)", ErrorCategory.ACTION)
+            }
             val stream = if (code >= 400) conn.errorStream else conn.inputStream
             val text = stream?.use { readCapped(it, 1_000_000) } ?: ""
             if (code >= 400) throw BackendException("HTTP $code from ${URL(a.url).host}", ErrorCategory.ACTION)
@@ -290,7 +296,8 @@ class AndroidBackend(private val context: Context) : Backend {
         } catch (e: BackendException) {
             throw e
         } catch (e: java.io.IOException) {
-            throw BackendException("request failed: ${e.message ?: e.javaClass.simpleName}", ErrorCategory.ACTION)
+            // A network problem (offline, DNS, timeout), as on the desktop: category environment.
+            throw BackendException("request failed: ${e.message ?: e.javaClass.simpleName}", ErrorCategory.ENVIRONMENT)
         } finally {
             conn.disconnect()
         }

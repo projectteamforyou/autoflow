@@ -16,6 +16,7 @@ import { ProEditor } from "./ProEditor";
 import { ShortcutsSheet, isTypingTarget } from "./Shortcuts";
 import { openModalCount } from "../../lib/modalStack";
 import { errorText } from "../../lib/errorText";
+import { clearPendingEdit, parkPendingEdit } from "../../lib/pendingEdit";
 
 /**
  * One editor instance per flow. Going from /flows/A to /flows/B (command palette, Pulse bar pen,
@@ -88,7 +89,10 @@ function EditorInner() {
         saveFailing.current = false;
         setSaveError(null);
         // A newer edit made while this save was running is still waiting for its own save.
-        if (!dirtyRef.current) setDirty(false);
+        if (!dirtyRef.current) {
+          setDirty(false);
+          clearPendingEdit(f.id);
+        }
         return saved;
       } catch (e) {
         // Only when no newer edit is already queued: that one will report its own result.
@@ -156,6 +160,8 @@ function EditorInner() {
     const flush = () => {
       if (!dirtyRef.current || !flowRef.current) return;
       clearTimeout(timer.current);
+      // Chromium drops IndexedDB writes started during unload: park a synchronous copy as well.
+      parkPendingEdit(flowRef.current);
       void persist(flowRef.current);
     };
     const onHidden = () => document.visibilityState === "hidden" && flush();

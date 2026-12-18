@@ -66,6 +66,19 @@ describe("usage funnel and session length (anonymous)", () => {
     expect(await sess()).toEqual(after);
   });
 
+  it("a leave after the tab went quiet ends the stretch at its last ping", async () => {
+    const t = makeApp(db);
+    const sess = async () => Object.fromEntries((await db.sql<{ key: string; value: string }[]>`SELECT key, value FROM stats_daily WHERE key LIKE 'sess_windows_%'`).map((r) => [r.key, Number(r.value)]));
+    const before = await sess();
+    await t.call("POST", "/v1/stats/hit", { body: { sid: sid(11), surface: "windows", newVisit: true } });
+    // 2 min of use, then the laptop slept for an hour; the window is hidden right after waking (no ping in between).
+    await db.sql`UPDATE stats_presence SET first_seen = now() - interval '62 minutes', last_seen = now() - interval '60 minutes' WHERE session_id = ${sid(11)}`;
+    expect((await t.call("POST", "/v1/stats/leave", { body: { sid: sid(11) } })).status).toBe(204);
+    const after = await sess();
+    const diff = Object.fromEntries(Object.keys(after).map((k) => [k, after[k]! - (before[k] ?? 0)]).filter(([, v]) => v !== 0));
+    expect(diff).toEqual({ sess_windows_m5: 1 });
+  });
+
   it("serves the daily series to admins only", async () => {
     const t = makeApp(db);
     await t.call("POST", "/v1/stats/event", { body: { surface: "app", event: "first_open" } });

@@ -35,6 +35,11 @@ export interface RecordOptions {
   displays?: DisplayInfo[];
 }
 
+/** Schema bounds of the generated steps (wait.ms, scroll.dx/dy): a recording must always save as a valid flow. */
+const MAX_WAIT_MS = 86_400_000;
+const MAX_SCROLL = 10_000;
+const clampScroll = (v: number) => Math.max(-MAX_SCROLL, Math.min(MAX_SCROLL, Math.round(v)));
+
 export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {}): Step[] {
   const minWait = opts.minWaitMs ?? 40;
   const round = opts.roundMs ?? 10;
@@ -59,8 +64,12 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
 
   const pushWait = (t: number) => {
     if (lastT === undefined) return;
-    const gap = Math.round((t - lastT) / round) * round;
-    if (gap >= minWait) steps.push({ id: newId(), type: "wait", ms: gap, jitterMs: 0 });
+    const gap = Math.min(MAX_WAIT_MS, Math.round((t - lastT) / round) * round);
+    if (gap < minWait) return;
+    // A pause before a lone modifier (Ctrl of Ctrl+S) and the one after it add up: the second used to replace the first.
+    const prev = steps[steps.length - 1];
+    if (prev?.type === "wait") prev.ms = Math.min(MAX_WAIT_MS, prev.ms + gap);
+    else steps.push({ id: newId(), type: "wait", ms: gap, jitterMs: 0 });
   };
   const flushText = () => {
     if (!textBuf && !textSensitive) return;
@@ -96,7 +105,20 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
     } else if (e.kind === "mouseDown") {
       flushText();
       type MouseEv = Extract<RecordedEvent, { kind: "mouseDown" | "mouseUp" }>;
-      const up = sorted.slice(i + 1).find((x) => x.kind === "mouseUp" && (x as MouseEv).button === e.button) as MouseEv | undefined;
+      // The matching release is the next event of this button. When the next one is another press, the
+      // release was lost (focus change, secure desktop): the press is a plain click there, never a drag
+      // to wherever the later release happened.
+      let up: MouseEv | undefined;
+      let lost = false;
+      for (let j = i + 1; j < sorted.length; j++) {
+        const x = sorted[j]!;
+        if ((x.kind === "mouseUp" || x.kind === "mouseDown") && x.button === e.button) {
+          if (x.kind === "mouseUp") up = x;
+          else lost = true;
+          break;
+        }
+      }
+      if (lost) up = { ...e, kind: "mouseUp" };
       if (!up) continue;
       const moved = Math.hypot(up.x - e.x, up.y - e.y) > dragT;
       const held = up.t - e.t;
@@ -117,16 +139,18 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
       flushText();
       pushWait(e.t);
       const prev = steps[steps.length - 1];
-      if (prev && prev.type === "scroll" && lastT !== undefined && e.t - lastT < 150) {
-        prev.dx += e.dx;
-        prev.dy += e.dy;
-      } else steps.push({ id: newId(), type: "scroll", dx: e.dx, dy: e.dy, target: point(e.x, e.y, e.displayId) });
+      const dx = clampScroll(e.dx);
+      const dy = clampScroll(e.dy);
+      // Merged notches stay within the schema's ±10000 per step; a longer scroll continues in a new step.
+      if (prev && prev.type === "scroll" && lastT !== undefined && e.t - lastT < 150 && Math.abs(prev.dx + dx) <= MAX_SCROLL && Math.abs(prev.dy + dy) <= MAX_SCROLL) {
+        prev.dx += dx;
+        prev.dy += dy;
+      } else steps.push({ id: newId(), type: "scroll", dx, dy, target: point(e.x, e.y, e.displayId) });
       lastT = e.t;
     }
   }
   flushText();
-  // Remove waits that ended up between two collapsed steps (e.g. before a merged double click).
-  return steps.filter((s, i) => !(s.type === "wait" && steps[i + 1]?.type === "wait"));
+  return steps;
 }
 
 function sameSpot(a: Target, b: Target): boolean {

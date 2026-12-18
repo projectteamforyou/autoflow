@@ -435,17 +435,29 @@ impl Trail {
     }
 
     /// Creates the overlay thread (called from `configure`, never from the hook thread: it waits
-    /// for the window).
+    /// for the window). The `thread` lock is not held while waiting: the hook thread takes it to
+    /// post trail points, and a hook that stalls is removed by Windows.
     fn ensure(&self) {
-        let mut t = self.thread.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if t.is_some() {
+        if self.thread.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_some() {
             return;
         }
         *trail_state().lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Arc::clone(&self.state));
         let (tx, rx) = mpsc::channel::<isize>();
         let Ok(join) = std::thread::Builder::new().name("autoflow-gesture-trail".into()).spawn(move || run_overlay(&tx)) else { return };
         match rx.recv_timeout(Duration::from_secs(2)) {
-            Ok(h) if h != 0 => *t = Some((h, join)),
+            Ok(h) if h != 0 => {
+                let mut t = self.thread.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                if t.is_none() {
+                    *t = Some((h, join));
+                } else if let Some((kept, _)) = t.as_ref() {
+                    // Another `ensure` won the race: close this second overlay (and point back to the kept one).
+                    TRAIL_HWND.store(*kept, Ordering::Relaxed);
+                    drop(t);
+                    // SAFETY: asks our own overlay window to close; its thread then exits.
+                    let _posted = unsafe { PostMessageW(Some(HWND(h as *mut _)), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+                    let _joined = join.join();
+                }
+            }
             // No overlay (the window could not be created): gestures work without a trail.
             _ => drop(join),
         }

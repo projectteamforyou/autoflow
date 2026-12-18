@@ -1162,6 +1162,36 @@ try {
     step("Korean: Library, Editor (step form, flow settings, shortcuts), Ledger (list, steps, log) and Settings show no raw i18n keys");
   });
 
+  // --- 16. Hardening round 1 (1.3.5): palette badge layout, edits made just before a reload, Copilot vendors ----
+  await section("16 hardening", async () => {
+    // (a) The "not on this device" badge sat beside the step name and squeezed it to one letter per line
+    //     (Korean: "화/면/텍/스/트…"). Every palette name must now be at least as wide as a few letters.
+    await go("/new/pro");
+    await page.waitForURL(/#\/flows\/f_/);
+    const id = /#\/flows\/([^?/]+)/.exec(page.url())[1];
+    await page.locator(".flow-col .node.trigger").waitFor();
+    const narrow = await page.locator("aside.palette .palette-item b").evaluateAll((els) => els.map((b) => ({ t: b.textContent, w: b.getBoundingClientRect().width, h: b.getBoundingClientRect().height })).filter((x) => x.w < 60 || x.h > 40));
+    assert(narrow.length === 0, `palette step names squeezed: ${JSON.stringify(narrow.slice(0, 4))}`);
+    // (b) An edit inside the 700 ms save debounce survives an immediate reload (IndexedDB writes during unload are dropped; lib/pendingEdit.ts).
+    const nameBox = page.locator("input.name").first();
+    await nameBox.fill("smoke-reload-fast");
+    await page.reload();
+    await page.locator(".flow-col .node.trigger").waitFor();
+    await until(async () => (await storedFlow(id))?.name === "smoke-reload-fast", "the name typed right before the reload to be saved");
+    assert((await page.locator("input.name").first().inputValue()) === "smoke-reload-fast", "the editor does not show the recovered name");
+    // (c) Copilot: the generic vendor descriptions are translated (the UI is Korean here).
+    await go("/copilot");
+    await page.locator("select option[value=ollama]").waitFor({ state: "attached" });
+    const opts = await page.locator("select option").allInnerTexts();
+    assert(opts.some((o) => o.includes("로컬 모델")) && !opts.some((o) => /Local models|Open models/.test(o)), `Copilot vendors not translated: ${opts.filter((o) => /—/.test(o)).slice(0, 4).join(" | ")}`);
+    // (d) A share link without a code: only the message, no stray "/" path.
+    await go("/import");
+    const body = await dialog(/가져올 수 없습니다/).innerText();
+    assert(!/\n\s*\/\s/.test(body) && body.includes("공유 코드가 없습니다"), `import error dialog: ${body}`);
+    await page.keyboard.press("Escape");
+    step("Hardening: palette names keep their width in Korean, an edit made right before a reload is kept, Copilot vendors translated, the no-code import message has no stray path");
+  });
+
   if (errors.length) await fail(`console errors: ${errors.join(" | ")}`);
   if (failures.length) {
     console.error(`SMOKE FAILED: ${failures.length} section(s) failed: ${failures.join(", ")}`);

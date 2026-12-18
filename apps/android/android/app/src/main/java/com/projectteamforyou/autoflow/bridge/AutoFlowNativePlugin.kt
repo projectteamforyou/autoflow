@@ -374,10 +374,10 @@ class AutoFlowNativePlugin : Plugin() {
     @PluginMethod
     fun record_start(call: PluginCall) {
         val svc = a11yOrReject(call) ?: return
-        val mask = (args(call)["maskSensitive"] as? JsonPrimitive)?.booleanOrNull ?: true
+        // maskSensitive is not needed: on Android only password fields are sensitive, and those are always masked.
         scope.launch {
             try {
-                svc.overlays.recorder.start(mask)
+                svc.overlays.recorder.start()
                 ok(call)
             } catch (e: CancellationException) {
                 fail(call, "cancelled", "user")
@@ -553,7 +553,9 @@ class AutoFlowNativePlugin : Plugin() {
     @PluginMethod
     fun file_save(call: PluginCall) {
         val a = args(call)
-        val name = a.string("name")?.replace(Regex("[^A-Za-z0-9._-]"), "_")?.trimStart('.')?.take(120)?.ifBlank { null } ?: "autoflow.json"
+        // Letters and digits of every script are kept (a flow named "출근 알림" exports as 출근-알림.autoflow.json, as on
+        // the web and desktop); path separators and other punctuation become "_".
+        val name = a.string("name")?.replace(Regex("[^\\p{L}\\p{N}._-]"), "_")?.trimStart('.')?.take(120)?.ifBlank { null } ?: "autoflow.json"
         val mime = a.string("mime")?.substringBefore(';')?.trim()?.takeIf { Regex("^[a-z]+/[A-Za-z0-9.+-]+$").matches(it) } ?: "application/octet-stream"
         val data = a.string("base64") ?: return fail(call, "file_save: base64 is required", "validation")
         val bytes = try {
@@ -585,6 +587,9 @@ class AutoFlowNativePlugin : Plugin() {
                 ok(call)
             } catch (e: ActivityNotFoundException) {
                 fail(call, "file_save: no app can receive the file", "unavailable")
+            } catch (e: RuntimeException) {
+                // On the UI thread: anything else thrown here would crash the app instead of rejecting the call.
+                fail(call, "file_save: ${e.message ?: e.javaClass.simpleName}", "failed")
             }
         }
     }

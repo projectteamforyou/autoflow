@@ -26,6 +26,42 @@ impl Gray {
     }
 }
 
+/// Shrinks BGRA pixels (top-down rows) by the smallest whole factor that brings both sides down to
+/// `max_side`, averaging each factor×factor block (a partial block at the right/bottom edge is
+/// dropped). Returns the new width, height and pixels; `None` when the image already fits (or
+/// `max_side` is 0 / the buffer does not match `w × h`).
+///
+/// Windows OCR refuses images larger than `OcrEngine.MaxImageDimension` on either side (read at run
+/// time; typically 2600 px), so a 4K or ultra-wide region is shrunk before recognition instead of failing.
+pub fn shrink_bgra(w: usize, h: usize, bgra: &[u8], max_side: usize) -> Option<(usize, usize, Vec<u8>)> {
+    if max_side == 0 || (w <= max_side && h <= max_side) || bgra.len() != w * h * 4 {
+        return None;
+    }
+    let k = w.max(h).div_ceil(max_side);
+    let (nw, nh) = ((w / k).max(1), (h / k).max(1));
+    let (bw, bh) = (k.min(w), k.min(h));
+    let n = u32::try_from(bw * bh).unwrap_or(u32::MAX).max(1);
+    let mut out = vec![0u8; nw * nh * 4];
+    for ny in 0..nh {
+        for nx in 0..nw {
+            let mut sum = [0u32; 4];
+            for y in ny * bh..ny * bh + bh {
+                let row = &bgra[(y * w + nx * bw) * 4..(y * w + nx * bw + bw) * 4];
+                for p in row.chunks_exact(4) {
+                    for (s, v) in sum.iter_mut().zip(p) {
+                        *s += u32::from(*v);
+                    }
+                }
+            }
+            let o = (ny * nw + nx) * 4;
+            for (dst, s) in out[o..o + 4].iter_mut().zip(sum) {
+                *dst = u8::try_from(s / n).unwrap_or(u8::MAX);
+            }
+        }
+    }
+    Some((nw, nh, out))
+}
+
 /// Decodes a PNG stream as grayscale (alpha ignored). With `max_side`, larger images are refused
 /// from the header alone, before any pixel buffer is allocated.
 fn decode_png<R: std::io::Read>(source: R, max_side: Option<u32>) -> Result<Gray, BackendError> {
@@ -172,6 +208,27 @@ pub fn find_template(img: &Gray, tpl: &Gray, control: &RunControl) -> Result<Opt
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shrinks_large_captures_for_ocr() {
+        // Fits already: untouched.
+        assert!(shrink_bgra(2600, 10, &vec![0; 2600 * 10 * 4], 2600).is_none());
+        // 3840×2160 (4K) → factor 2 → 1920×1080; 5120×1440 (super ultra-wide) → factor 2 → 2560×720.
+        let (w, h, px) = shrink_bgra(3840, 2160, &vec![7; 3840 * 2160 * 4], 2600).expect("4K is too large for OCR");
+        assert_eq!((w, h, px.len()), (1920, 1080, 1920 * 1080 * 4));
+        assert!(px.iter().all(|v| *v == 7));
+        let (w, h, _) = shrink_bgra(5120, 1440, &vec![0; 5120 * 1440 * 4], 2600).expect("too wide");
+        assert_eq!((w, h), (2560, 720));
+        let (w, h, _) = shrink_bgra(7681, 20, &vec![0; 7681 * 20 * 4], 2600).expect("too wide");
+        assert_eq!((w, h), (2560, 6));
+        // Each output pixel averages its block, channel by channel.
+        let src: Vec<u8> = [[0u8, 10, 100, 255], [20, 30, 200, 255], [40, 50, 0, 255], [60, 70, 100, 255]].concat();
+        let (w, h, px) = shrink_bgra(2, 2, &src, 1).expect("2×2 → 1×1");
+        assert_eq!((w, h), (1, 1));
+        assert_eq!(px, vec![30, 40, 100, 255]);
+        // A mismatched buffer is left alone.
+        assert!(shrink_bgra(4, 4, &[0; 8], 2).is_none());
+    }
 
     fn pattern(w: usize, h: usize, seed: u32) -> Gray {
         let mut s = seed;

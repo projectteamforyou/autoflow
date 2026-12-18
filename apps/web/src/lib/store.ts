@@ -20,6 +20,7 @@ import {
   type Step,
 } from "@autoflow/core";
 import { db, kv } from "./db";
+import { takePendingEdit } from "./pendingEdit";
 import { deleteAllSecrets } from "./secrets";
 import { clearCopiedStep } from "./stepClipboard";
 import { t } from "../i18n";
@@ -259,6 +260,21 @@ export const useStore = create<State>((set, get) => ({
     const cutoff = Date.now() - settings.ledgerRetentionDays * 86_400_000;
     const kept = runs.filter((r) => r.startedAt >= cutoff).sort((a, b) => b.startedAt - a.startedAt);
     for (const r of runs) if (r.startedAt < cutoff) void db.delete("runs", r.id);
+    // An editor edit flushed while the page was closing (lib/pendingEdit.ts): saved before anything is shown,
+    // so an editor opened right away starts from it (it does not re-read a flow that changes under it).
+    const pending = takePendingEdit((id) => flows.find((f) => f.id === id));
+    if (pending) {
+      const at = flows.findIndex((f) => f.id === pending.id);
+      const parsed = parseFlow({ ...pending, updatedAt: new Date().toISOString(), revision: flows[at]!.revision + 1 });
+      if (parsed.ok) {
+        try {
+          await db.put("flows", parsed.flow);
+          flows[at] = parsed.flow;
+        } catch (e) {
+          console.warn("AutoFlow: a parked edit could not be saved", e);
+        }
+      }
+    }
     set({ flows: sortFlows(flows), unreadable, profiles, runs: kept.slice(0, MAX_RUNS), settings, ready: true });
   },
 
