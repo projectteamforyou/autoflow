@@ -1,5 +1,6 @@
 import { DurationInput } from "../components/DurationInput";
 import { applyProfiles } from "../lib/keyforgeApply";
+import { clearPendingProfile, parkPendingProfile } from "../lib/pendingEdit";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { InputProfileSchema, createProfile, findConflicts, hotkeyToString, newId, sourceKey, type InputOutput, type InputProfile, type InputSource, type Mapping, type ProfileRule } from "@autoflow/core";
@@ -128,9 +129,15 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
     return `${i.path.join(".")}: ${i.message}`;
   }, [p]);
   const saveQuietly = (next: InputProfile) =>
-    save(next).catch((e) => useStore.getState().toast("error", t("editor.notSaved", { issue: errorText(e) })));
+    save(next).then(
+      // A newer edit made while this save ran keeps its parked copy until its own save.
+      () => { if (!dirtyRef.current) clearPendingProfile(next.id); },
+      (e) => useStore.getState().toast("error", t("editor.notSaved", { issue: errorText(e) })),
+    );
   useEffect(() => {
     pRef.current = p;
+    // Opening a profile is not an edit: saving it unchanged would only bump updatedAt (and re-upload it on sync).
+    if (p === profile) return;
     dirtyRef.current = true;
     if (invalid) return;
     const id = setTimeout(() => {
@@ -140,6 +147,25 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p, save, invalid]);
+  // Closing the tab/window, reloading or the app going to the background inside the 500 ms debounce: flush
+  // now, and park a synchronous copy because Chromium drops IndexedDB writes started during unload
+  // (lib/pendingEdit.ts; the next start saves it).
+  useEffect(() => {
+    const flush = () => {
+      if (!dirtyRef.current || deletedRef.current || !InputProfileSchema.safeParse(pRef.current).success) return;
+      parkPendingProfile(pRef.current);
+      dirtyRef.current = false;
+      void saveQuietly(pRef.current);
+    };
+    const onHidden = () => document.visibilityState === "hidden" && flush();
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onHidden);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onHidden);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [save]);
   useEffect(
     () => () => {
       if (dirtyRef.current && !deletedRef.current && InputProfileSchema.safeParse(pRef.current).success) void saveQuietly(pRef.current);
@@ -192,7 +218,7 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
           {conflicts.length > 0 && <span className="badge warn">{t("keyforge.conflictsN", { n: conflicts.length })}</span>}
           {invalid && <span className="badge err" title={invalid}>{t("editor.notSaved", { issue: invalid })}</span>}
           {hasNativeBridge && <button className="btn sm primary" disabled={!!invalid} onClick={onApply}><Icon name="Zap" size={15} /> {t("keyforge.apply")}</button>}
-          <button className="btn sm ghost" onClick={async () => { if (await confirmDialog({ title: t("keyforge.deleteTitle"), tone: "danger", confirmLabel: t("common.delete") })) { deletedRef.current = true; await del(p.id); navigate("/keyforge"); } }}><Icon name="Trash2" size={15} /></button>
+          <button className="btn sm ghost" onClick={async () => { if (await confirmDialog({ title: t("keyforge.deleteTitle"), tone: "danger", confirmLabel: t("common.delete") })) { deletedRef.current = true; await del(p.id); navigate("/keyforge"); } }} title={t("common.delete")} aria-label={t("common.delete")}><Icon name="Trash2" size={15} /></button>
         </div>
       }
     >
@@ -202,10 +228,10 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
           {(tab === "keys" || tab === "mouse") && (
             <div className="row">
               <span className="label">{t("keyforge.layer")}</span>
-              <select className="select" style={{ width: "auto" }} value={layer.id} onChange={(e) => setLayerId(e.target.value)}>
+              <select className="select" style={{ width: "auto" }} value={layer.id} onChange={(e) => setLayerId(e.target.value)} aria-label={t("keyforge.layer")}>
                 {p.layers.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
               </select>
-              <button className="btn sm" onClick={() => { const id = newId("l"); setP({ ...p, layers: [...p.layers, { id, name: `${t("keyforge.layer")} ${p.layers.length + 1}`, mappings: [] }] }); setLayerId(id); }} disabled={p.layers.length >= 16}><Icon name="Plus" size={14} /></button>
+              <button className="btn sm" onClick={() => { const id = newId("l"); setP({ ...p, layers: [...p.layers, { id, name: `${t("keyforge.layer")} ${p.layers.length + 1}`, mappings: [] }] }); setLayerId(id); }} disabled={p.layers.length >= 16} title={t("keyforge.addLayer")} aria-label={t("keyforge.addLayer")}><Icon name="Plus" size={14} /></button>
             </div>
           )}
         </div>

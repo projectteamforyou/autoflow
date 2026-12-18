@@ -17,6 +17,7 @@ import {
   exportFlow,
   findConflicts,
   importFlow,
+  IMPORT_PROBLEMS,
   interpolate,
   lintFlow,
   matchLocale,
@@ -321,6 +322,36 @@ describe("recording", () => {
     expect(JSON.stringify(steps)).not.toContain('"pw"');
     expect(steps[8]).toMatchObject({ text: "{{secret:recorded_1}}" });
   });
+
+  it("keeps the pause before a shortcut that starts with a lone modifier", () => {
+    const steps = eventsToSteps([
+      { t: 0, kind: "mouseDown", x: 10, y: 10, button: "left" },
+      { t: 50, kind: "mouseUp", x: 10, y: 10, button: "left" },
+      { t: 5050, kind: "keyDown", key: "Control", modifiers: ["ctrl"] },
+      { t: 5150, kind: "keyDown", key: "s", modifiers: ["ctrl"] },
+    ]);
+    expect(steps.map((s) => s.type)).toEqual(["click", "wait", "key"]);
+    expect(steps[1]).toMatchObject({ ms: 5100 });
+  });
+
+  it("splits a long continuous scroll so every step stays valid", () => {
+    const events = Array.from({ length: 100 }, (_, i) => ({ t: i * 20, kind: "wheel" as const, dx: 0, dy: 120, x: 5, y: 5 }));
+    const steps = eventsToSteps(events);
+    expect(steps.every((s) => s.type === "scroll" && Math.abs(s.dy) <= 10_000)).toBe(true);
+    expect(steps.reduce((a, s) => a + (s.type === "scroll" ? s.dy : 0), 0)).toBe(12_000);
+    expect(parseFlow({ ...createFlow({ name: "r" }), steps }).ok).toBe(true);
+  });
+
+  it("turns a press whose release was lost into a click, never a drag to the next release", () => {
+    const steps = eventsToSteps([
+      { t: 0, kind: "mouseDown", x: 100, y: 100, button: "left" },
+      { t: 1000, kind: "mouseDown", x: 500, y: 500, button: "left" },
+      { t: 1050, kind: "mouseUp", x: 500, y: 500, button: "left" },
+    ]);
+    expect(steps.map((s) => s.type)).toEqual(["click", "wait", "click"]);
+    expect(steps[0]).toMatchObject({ target: { x: 100, y: 100 }, holdMs: 0 });
+    expect(steps[2]).toMatchObject({ target: { x: 500, y: 500 } });
+  });
 });
 
 describe("sharing", () => {
@@ -337,6 +368,36 @@ describe("sharing", () => {
     const tampered = file.replace("Submit", "Send");
     expect((await importFlow(tampered)).hashMatches).toBe(false);
     expect((await decodeShareCode("!!!")).ok).toBe(false);
+  });
+
+  it("names whole-file import problems instead of raw validation text", async () => {
+    const only = async (text: string) => {
+      const r = await importFlow(text);
+      expect(r.ok).toBe(false);
+      expect(r.issues).toHaveLength(1);
+      expect(r.issues[0]!.path).toBe("");
+      return r.issues[0]!.message;
+    };
+    expect(await only("")).toBe(IMPORT_PROBLEMS.empty);
+    expect(await only(" \n\uFEFF")).toBe(IMPORT_PROBLEMS.empty);
+    expect(await only("\uFEFF")).toBe(IMPORT_PROBLEMS.empty);
+    for (const v of ["null", "42", "[]", "[1,2]", '"flow"', "true"]) expect(await only(v)).toBe(IMPORT_PROBLEMS.notFlow);
+    expect(await only('{"format":"autoflow.flow","version":1,"flow":null}')).toBe(IMPORT_PROBLEMS.notFlow);
+    expect(await only("hello world")).toBe(IMPORT_PROBLEMS.notJson);
+    const file = await exportFlow(TEMPLATES[4]!.flow);
+    expect(await only(file.slice(0, file.length / 2))).toBe(IMPORT_PROBLEMS.truncated);
+    expect(await only('{"format":"autoflow.backup","version":1,"flows":[]}')).toBe(IMPORT_PROBLEMS.backup);
+    // A flow from a newer app: an unknown step type (also nested) or trigger type.
+    const env = JSON.parse(file) as { flow: Flow };
+    const withStep = (s: unknown) => JSON.stringify({ ...env, flow: { ...env.flow, steps: [...env.flow.steps, s] } });
+    expect(await only(withStep({ id: "s_new", type: "teleport", to: 3 }))).toBe(IMPORT_PROBLEMS.newer);
+    expect(await only(withStep({ id: "s_g", type: "group", name: "g", body: [{ id: "s_n", type: "hologram" }] }))).toBe(IMPORT_PROBLEMS.newer);
+    expect(await only(JSON.stringify({ ...env.flow, trigger: { type: "nfcTag", tag: "x" } }))).toBe(IMPORT_PROBLEMS.newer);
+    // A BOM in front of a valid file is accepted; ordinary field errors keep their path.
+    expect((await importFlow("\uFEFF" + file)).ok).toBe(true);
+    const bad = await importFlow(withStep({ id: "s_w", type: "wait", ms: -5 }));
+    expect(bad.ok).toBe(false);
+    expect(bad.issues.some((i) => i.path.startsWith("steps."))).toBe(true);
   });
 });
 

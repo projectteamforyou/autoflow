@@ -188,12 +188,21 @@ class RunService : Service() {
     }
 
     override fun onDestroy() {
+        val wasForeground = running
         running = false
         // Pending delayed refreshes belong to this service instance; the flags are cleared with them, or the next run
         // would wait for a refresh that never comes.
         handler.removeCallbacksAndMessages(REFRESH_TOKEN)
         refreshPending = false
         stepUpdatePending = false
+        // A run that started while this service was already stopping (the previous last run had just ended) saw
+        // `running` still true and only refreshed the notification: start the service again for it, or that run would
+        // go on with neither the foreground service nor its Stop notification.
+        // Only after it really was in the foreground: when startForeground itself failed, starting again would loop.
+        if (wasForeground && RunManager.hasActiveRuns()) {
+            val app = applicationContext
+            handler.post { update(app) }
+        }
         super.onDestroy()
     }
 

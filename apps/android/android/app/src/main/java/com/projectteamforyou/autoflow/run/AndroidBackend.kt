@@ -275,7 +275,9 @@ class AndroidBackend(private val context: Context) : Backend {
             conn.requestMethod = a.method
             conn.connectTimeout = 15_000
             conn.readTimeout = 30_000
-            conn.instanceFollowRedirects = true
+            // Never followed, like the desktop engine: the step's URL was risk-checked (a local-network address needs
+            // approval), the Location header was not, so a public URL could otherwise bounce the request into the LAN.
+            conn.instanceFollowRedirects = false
             conn.setRequestProperty("User-Agent", "AutoFlow-Android")
             a.headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
             if (a.body != null && a.method != "GET") {
@@ -283,6 +285,10 @@ class AndroidBackend(private val context: Context) : Backend {
                 conn.outputStream.use { it.write(a.body!!.toByteArray(Charsets.UTF_8)) }
             }
             val code = conn.responseCode
+            if (code in 300..399) {
+                val to = conn.getHeaderField("Location") ?: "?"
+                throw BackendException("HTTP $code redirect to $to (redirects are not followed)", ErrorCategory.ACTION)
+            }
             val stream = if (code >= 400) conn.errorStream else conn.inputStream
             val text = stream?.use { readCapped(it, 1_000_000) } ?: ""
             if (code >= 400) throw BackendException("HTTP $code from ${URL(a.url).host}", ErrorCategory.ACTION)
@@ -290,7 +296,8 @@ class AndroidBackend(private val context: Context) : Backend {
         } catch (e: BackendException) {
             throw e
         } catch (e: java.io.IOException) {
-            throw BackendException("request failed: ${e.message ?: e.javaClass.simpleName}", ErrorCategory.ACTION)
+            // A network problem (offline, DNS, timeout), as on the desktop: category environment.
+            throw BackendException("request failed: ${e.message ?: e.javaClass.simpleName}", ErrorCategory.ENVIRONMENT)
         } finally {
             conn.disconnect()
         }
@@ -328,7 +335,15 @@ class AndroidBackend(private val context: Context) : Backend {
     private suspend fun file(a: InputAction.FileOp): Value? = withContext(Dispatchers.IO) {
         val f = sandboxed(a.path)
         when (a.op) {
-            "read" -> Value.Str(if (f.isFile) f.readText() else throw BackendException("file not found: ${a.path}", ErrorCategory.TARGET))
+            "read" -> {
+                if (!f.isFile) throw BackendException("file not found: ${a.path}", ErrorCategory.TARGET)
+                // Same cap as the desktop engine (MAX_BODY in actions.rs): a huge file must fail the step, not run
+                // the process (and with it the accessibility service) out of memory.
+                if (f.length() > MAX_FILE_READ_BYTES) {
+                    throw BackendException("file is larger than ${MAX_FILE_READ_BYTES / 1024 / 1024} MB", ErrorCategory.ACTION)
+                }
+                Value.Str(f.readText())
+            }
             "write" -> { f.parentFile?.mkdirs(); f.writeText(a.content ?: ""); null }
             "append" -> { f.parentFile?.mkdirs(); f.appendText(a.content ?: ""); null }
             "exists" -> Value.of(f.exists())
@@ -345,3 +360,6 @@ class AndroidBackend(private val context: Context) : Backend {
         }
     }
 }
+
+/** Largest file a `file read` step loads (MAX_BODY in crates/engine/src/actions.rs). */
+private const val MAX_FILE_READ_BYTES = 10L * 1024 * 1024

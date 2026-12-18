@@ -11,6 +11,14 @@ import { confirmDialog } from "../lib/dialog";
 import { getLocale, tp, useT } from "../i18n";
 import { errorText } from "../lib/errorText";
 
+/** The generic vendor descriptions of the presets (packages/core ai-providers) in the app's language; brand names stay as they are. */
+const VENDOR_KEYS: Record<string, string> = {
+  "Open models": "copilot.vendor.open",
+  "Local models": "copilot.vendor.local",
+  "Self-hosted server": "copilot.vendor.selfHosted",
+  "300+ models, one key": "copilot.vendor.oneKey",
+};
+
 export function ProviderSettings() {
   const t = useT();
   const ai = useStore((s) => s.settings.ai);
@@ -47,7 +55,7 @@ export function ProviderSettings() {
           <option value="none">{t("copilot.none")}</option>
           {groups.map((g) => (
             <optgroup key={g.region} label={g.label}>
-              {PROVIDER_PRESETS.filter((p) => p.region === g.region).map((p) => <option key={p.id} value={p.id}>{p.label} — {p.vendor}</option>)}
+              {PROVIDER_PRESETS.filter((p) => p.region === g.region).map((p) => <option key={p.id} value={p.id}>{p.label} — {VENDOR_KEYS[p.vendor] ? t(VENDOR_KEYS[p.vendor]!) : p.vendor}</option>)}
             </optgroup>
           ))}
           <option value="custom">{t("copilot.custom")}</option>
@@ -85,8 +93,8 @@ export function ProviderSettings() {
           <Field label={t("copilot.key")} hint={hasKey ? t("copilot.keyStored") : isLocalUrl(ai.baseUrl) ? t("copilot.keyOptional") : t("copilot.keyHint")}>
             <div className="input-group">
               <input className="input mono" type="password" autoComplete="off" value={key} placeholder={hasKey ? "••••••••••••" : "sk-…"} onChange={(e) => setKey(e.target.value)} />
-              <button className="btn" disabled={!key} onClick={async () => { await vault.set(vaultName, key.trim()); setKey(""); setHasKey(true); toast("success", t("copilot.keySaved")); }}>{t("common.save")}</button>
-              {hasKey && <button className="btn ghost" onClick={async () => { await vault.delete(vaultName); setHasKey(false); }} aria-label={t("common.delete")}><Icon name="Trash2" size={14} /></button>}
+              <button className="btn" disabled={!key.trim()} onClick={async () => { try { await vault.set(vaultName, key.trim()); setKey(""); setHasKey(true); toast("success", t("copilot.keySaved")); } catch (e) { toast("error", errorText(e)); } }}>{t("common.save")}</button>
+              {hasKey && <button className="btn ghost" onClick={async () => { try { await vault.delete(vaultName); setHasKey(false); } catch (e) { toast("error", errorText(e)); } }} aria-label={t("common.delete")} title={t("common.delete")}><Icon name="Trash2" size={14} /></button>}
             </div>
           </Field>
           <div className="row between"><span className="label">{t("copilot.localOnly")}</span><Switch checked={ai.localOnly} onChange={(v) => set({ localOnly: v })} label={t("copilot.localOnly")} /></div>

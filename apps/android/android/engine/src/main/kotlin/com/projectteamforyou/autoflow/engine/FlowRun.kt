@@ -616,8 +616,10 @@ class FlowRun(
                 val deadline = clock.now() + s.timeoutMs
                 while (true) {
                     if (holds(s.condition)) return
-                    if (clock.now() >= deadline) throw RunFailure(RunError(s.id, path, "condition not met within ${s.timeoutMs} ms", ErrorCategory.TARGET))
-                    sleep(s.pollMs)
+                    val left = deadline - clock.now()
+                    if (left <= 0) throw RunFailure(RunError(s.id, path, "condition not met within ${s.timeoutMs} ms", ErrorCategory.TARGET))
+                    // Never sleep past the deadline: timeout 1 s with pollMs 60 s fails after 1 s.
+                    sleep(minOf(s.pollMs, left))
                 }
             }
             is Step.SetVar -> setVar(s.name, evalExpr(s.value, env))
@@ -669,10 +671,11 @@ class FlowRun(
                 while (true) {
                     val matched = colorDistance(readPixel(s.at), want) <= s.tolerance
                     if (matched != s.not) return
-                    if (deadline != null && clock.now() >= deadline) {
+                    val left = if (deadline == null) s.pollMs else deadline - clock.now()
+                    if (left <= 0) {
                         throw RunFailure(RunError(s.id, path, "pixel condition not met within ${s.timeoutMs} ms", ErrorCategory.TARGET))
                     }
-                    sleep(s.pollMs)
+                    sleep(minOf(s.pollMs, left))
                 }
             }
             is Step.MatchScene -> {

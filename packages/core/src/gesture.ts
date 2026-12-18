@@ -76,6 +76,8 @@ export class GestureTracker {
   private readonly minStroke: number;
   private readonly origin: [number, number];
   private anchor: [number, number];
+  /** Latest position (the trail `path` is capped, this is not). */
+  private last: [number, number];
   private isStarted = false;
   private readonly four: Stroke[] = [];
   private readonly eight: Stroke[] = [];
@@ -89,6 +91,7 @@ export class GestureTracker {
     this.minStroke = GESTURE_MIN_STROKE_PX * k;
     this.origin = [x, y];
     this.anchor = [x, y];
+    this.last = [x, y];
     this.path.push([x, y]);
   }
 
@@ -99,6 +102,7 @@ export class GestureTracker {
   /** Adds a position; returns whether the movement is (now) a gesture. */
   push(x: number, y: number): boolean {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return this.isStarted;
+    this.last = [x, y];
     if (this.path.length < 4000) this.path.push([x, y]);
     if (!this.isStarted && Math.hypot(x - this.origin[0], y - this.origin[1]) >= this.start) this.isStarted = true;
     if (!this.isStarted) return false;
@@ -114,9 +118,10 @@ export class GestureTracker {
   }
 
   finish(): GestureResult {
-    // The last partial segment still counts (a short final stroke drawn slowly is real).
-    const dx = (this.path[this.path.length - 1]?.[0] ?? this.anchor[0]) - this.anchor[0];
-    const dy = (this.path[this.path.length - 1]?.[1] ?? this.anchor[1]) - this.anchor[1];
+    // The last partial segment still counts (a short final stroke drawn slowly is real). It ends at the
+    // latest position, not at the end of the capped trail (that once added a bogus reverse stroke).
+    const dx = this.last[0] - this.anchor[0];
+    const dy = this.last[1] - this.anchor[1];
     const tail = Math.hypot(dx, dy);
     const eight = this.eight.map((s) => ({ ...s }));
     const four = this.four.map((s) => ({ ...s }));

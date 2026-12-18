@@ -126,7 +126,7 @@ export const zhCN: Content = {
     },
     eyebrow: "1.3 新功能 · Windows 鼠标手势",
     newTag: "新",
-    news: "1.3.4：Android 按键与返回键更稳定，Keyforge 始终运行最新流程，时间输入更准确",
+    news: "1.3.5：三轮漏洞排查 — 录制更安全、编辑不再丢失、大型库更快、Windows 与 Android 更稳定",
     h1a: "重复的事，统统自动化。",
     h1b: "安全地。",
     slogan: "所想即所得，所建即所行的新世界。",
@@ -517,7 +517,7 @@ export const zhCN: Content = {
     lead: "你要找的页面不存在或已被移动。",
     back: "返回首页",
   },
-  legalUi: { contents: "目录", effective: "生效日期：2026 年 10 月 20 日", updated: "最后更新：2026 年 12 月 17 日", other: "另请阅读" },
+  legalUi: { contents: "目录", effective: "生效日期：2026 年 10 月 20 日", updated: "最后更新：2026 年 12 月 18 日", other: "另请阅读" },
   templates: {
     "auto-clicker": { n: "经典连点器", d: "以每秒 4 次的速度左键点击屏幕中心，共 100 次。按 Ctrl+Alt+Esc 停止。" },
     "multi-point": { n: "三点循环点击", d: "按顺序点击三个位置，然后循环，直到你停止。" },

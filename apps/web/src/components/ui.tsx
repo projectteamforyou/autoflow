@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import { analyzeRisk, analyzeRiskWithCalls, hotkeyToString, type Flow, type Hotkey, type RiskLevel } from "@autoflow/core";
 import { Icon } from "./Icon";
 import { useT } from "../i18n";
@@ -104,14 +105,28 @@ export function Seg<T extends string>({ value, options, onChange, label }: { val
  * `library`: the flows "run flow" steps can reach. A flow that only calls a risky one is as risky as
  * that flow (the pre-run approval says so), so a library flow's badge must not read "low".
  */
+// Flows are immutable in the store, so a report stays valid for the same flow object and library array.
+// Without this every Library card re-walked its steps (and the flows they call) on each search keystroke.
+const riskCache = new WeakMap<object, { library: readonly Flow[] | undefined; r: { level: RiskLevel; score: number | undefined } }>();
+function riskOf(flow: Pick<Flow, "steps" | "trigger" | "limits"> & Partial<Pick<Flow, "id">>, library?: readonly Flow[]): { level: RiskLevel; score: number | undefined } {
+  const hit = riskCache.get(flow);
+  if (hit && hit.library === library) return hit.r;
+  const rep = library ? analyzeRiskWithCalls(flow, (id) => library.find((f) => f.id === id)) : analyzeRisk(flow);
+  const r = { level: rep.level, score: rep.score as number | undefined };
+  riskCache.set(flow, { library, r });
+  return r;
+}
+
 export function SafetyBadge({ flow, level, library }: { flow?: Pick<Flow, "steps" | "trigger" | "limits"> & Partial<Pick<Flow, "id">>; level?: RiskLevel; library?: readonly Flow[] }) {
   const t = useT();
-  const r = level ? { level, score: undefined as number | undefined } : library ? analyzeRiskWithCalls(flow!, (id) => library.find((f) => f.id === id)) : analyzeRisk(flow!);
+  const r = level ? { level, score: undefined as number | undefined } : riskOf(flow!, library);
   return (
     <span className={`badge ${r.level}`} title={t("safety.tooltip")}>
       <Icon name={r.level === "low" ? "ShieldCheck" : "ShieldAlert"} size={13} />
-      {t(`safety.${r.level}`)}
-      {r.score !== undefined && r.score > 0 ? ` · ${r.score}` : ""}
+      <span className="lbl">
+        {t(`safety.${r.level}`)}
+        {r.score !== undefined && r.score > 0 ? ` · ${r.score}` : ""}
+      </span>
     </span>
   );
 }
@@ -234,3 +249,20 @@ export function pickFile(accept: string): Promise<File | null> {
     input.click();
   });
 }
+
+/**
+ * A router link for long lists (Library cards). react-router's `<Link>` under HashRouter runs
+ * `document.querySelector("base")` on every render, a walk of the whole page: 500 cards re-rendered on
+ * each search keystroke made that quadratic (seconds per key). Same behaviour: a real href (open in a
+ * new tab / copy link), a plain click navigates in-app with history state.
+ */
+export function HashLink({ to, className, style, children }: { to: string; className?: string; style?: CSSProperties; children: ReactNode }) {
+  const navigate = useNavigate();
+  const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.altKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    navigate(to);
+  };
+  return <a href={`#${to}`} className={className} style={style} onClick={onClick}>{children}</a>;
+}
+

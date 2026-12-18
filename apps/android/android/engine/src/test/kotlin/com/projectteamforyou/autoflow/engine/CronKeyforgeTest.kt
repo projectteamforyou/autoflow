@@ -50,4 +50,20 @@ class CronKeyforgeTest {
         assertEquals("space", Keyforge.comboKey(" ", emptyList()))
         assertEquals("ctrl+alt+escape", Keyforge.comboKey("Escape", listOf("alt", "ctrl")))
     }
+
+    @Test
+    fun aFixedTimeScheduleFiresOnceWhenTheClocksGoBack() {
+        // Europe/Berlin, 2026-10-25: 02:00–02:59 local happens twice (CEST then CET).
+        val zone = java.time.ZoneId.of("Europe/Berlin")
+        val cron = Cron.parse("30 2 * * *")
+        val first = cron.next(java.time.ZonedDateTime.of(2026, 10, 25, 1, 0, 0, 0, zone))!!
+        org.junit.Assert.assertEquals(java.time.LocalDateTime.of(2026, 10, 25, 2, 30), first.toLocalDateTime())
+        val second = cron.next(first)!!
+        // Not 02:30 again an hour later: the next run is the next day.
+        org.junit.Assert.assertEquals(java.time.LocalDateTime.of(2026, 10, 26, 2, 30), second.toLocalDateTime())
+        // An every-minute schedule keeps running through the repeated hour.
+        val every = Cron.parse("* * * * *")
+        val lastFirstPass = java.time.ZonedDateTime.ofLocal(java.time.LocalDateTime.of(2026, 10, 25, 2, 59), zone, java.time.ZoneOffset.ofHours(2))
+        org.junit.Assert.assertEquals(java.time.LocalDateTime.of(2026, 10, 25, 2, 0), every.next(lastFirstPass)!!.toLocalDateTime())
+    }
 }

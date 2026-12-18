@@ -151,3 +151,37 @@ describe("partial runs in the browser", () => {
     expect((runInCanvas.mock.calls[0] as unknown[])[1]).toMatchObject({ partial: true });
   });
 });
+
+describe("import / restore messages", () => {
+  test("a cut-off backup is reported as a damaged backup, not as a single flow from a sender", async () => {
+    const text = JSON.stringify(buildBackup({ flows: [flow("f_a"), flow("f_b")] }));
+    await expect(restoreBackupFile(file(text.slice(0, Math.floor(text.length * 0.6))))).rejects.toThrow(/backup file is cut off or damaged/);
+    // A backup header with no flow list is just as unreadable.
+    await expect(restoreBackupFile(file('{"format":"autoflow.backup","version":1}'))).rejects.toThrow(/backup file is cut off or damaged/);
+    expect(useStore.getState().flows).toHaveLength(0);
+  });
+
+  test("anything that is not a backup resolves null (the caller tries a single-flow import)", async () => {
+    for (const text of ["", "null", "42", "[]", '{"name":"x"}', JSON.stringify(flow("f_x"))]) expect(await restoreBackupFile(file(text))).toBeNull();
+  });
+
+  test("each whole-file problem has its own sentence and advice", async () => {
+    const { importFlow } = await import("@autoflow/core");
+    const { importProblem, importProblemText } = await import("./importProblems");
+    const msg = async (text: string) => importProblemText((await importFlow(text)).issues);
+    expect(await msg("")).toMatch(/file is empty/);
+    expect(await msg("null")).toMatch(/doesn't contain an AutoFlow flow/);
+    expect(await msg("[1]")).toMatch(/doesn't contain an AutoFlow flow/);
+    expect(await msg("7")).toMatch(/doesn't contain an AutoFlow flow/);
+    expect(await msg('{"name": "x", "steps": [')).toMatch(/cut off or damaged/);
+    expect(await msg("plain text")).toMatch(/can't be read as JSON/);
+    expect(await msg(JSON.stringify(buildBackup({ flows: [flow("f_a")] })))).toMatch(/backup with several flows.*Settings → Your data → Restore backup/);
+    expect(await msg(JSON.stringify({ ...flow("f_n"), steps: [{ id: "s1", type: "teleport" }] }))).toMatch(/newer version of AutoFlow/);
+    // Never the raw validation text for a top-level problem.
+    for (const text of ["null", "[]", "1"]) expect(await msg(text)).not.toMatch(/Expected|received/);
+    expect(importProblem("made with a newer version")?.damaged).toBe(false);
+    expect(importProblem("incomplete JSON")?.damaged).toBe(true);
+    // A field-level problem names its path.
+    expect(await msg(JSON.stringify({ ...flow("f_w"), steps: [{ id: "s1", type: "wait", ms: -1 }] }))).toMatch(/steps\.0\.ms/);
+  });
+});

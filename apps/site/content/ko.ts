@@ -126,7 +126,7 @@ export const ko: Content = {
     },
     eyebrow: "1.3 새 기능 · Windows 마우스 제스처",
     newTag: "NEW",
-    news: "1.3.4: Android 키·뒤로 버튼이 더 안정적으로, Keyforge는 항상 최신 플로우를 실행, 시간 입력이 더 정확하게",
+    news: "1.3.5: 버그 탐색 3회 — 더 안전한 녹화, 편집 내용 유실 없음, 큰 라이브러리도 빠르게, 더 안정적인 Windows·Android",
     h1a: "반복하는 일은 모두 자동으로.",
     h1b: "안전하게.",
     slogan: "상상한 그대로 만들고, 만든 그대로 실행되는 새로운 세계",
@@ -517,7 +517,7 @@ export const ko: Content = {
     lead: "찾으시는 페이지가 없거나 옮겨졌습니다.",
     back: "홈으로 돌아가기",
   },
-  legalUi: { contents: "목차", effective: "시행일: 2026년 10월 20일", updated: "최종 수정: 2026년 12월 17일", other: "함께 읽기" },
+  legalUi: { contents: "목차", effective: "시행일: 2026년 10월 20일", updated: "최종 수정: 2026년 12월 18일", other: "함께 읽기" },
   templates: {
     "auto-clicker": { n: "기본 오토 클릭커", d: "화면 중앙을 1초에 4번씩, 총 100번 왼쪽 클릭합니다. Ctrl+Alt+Esc로 멈춥니다." },
     "multi-point": { n: "세 지점 순환 클릭", d: "세 위치를 순서대로 클릭하고, 멈출 때까지 반복합니다." },

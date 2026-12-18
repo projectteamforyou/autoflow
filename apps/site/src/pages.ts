@@ -23,10 +23,23 @@ const IMG: Record<string, [number, number]> = {
   "safety-shield": [1024, 1024],
   "android-automation": [1024, 1024],
 };
+/**
+ * Smaller copies made at build time (`copyPublic`) for phones: `<name>-<width>.webp`.
+ *
+ * The hero art covers an 860 px tall band (`object-fit: cover`), so a phone would always pick the
+ * full 1536 px file through `srcset` (~160 KB for a faded, masked backdrop). The phone copy is
+ * chosen with a media query instead (~30 KB), whatever the screen density.
+ */
+export const IMG_VARIANTS: Record<string, { width: number; media: string }> = {
+  "hero-universe": { width: 768, media: "(max-width: 600px)" },
+};
+
 /** Decorative illustrations: empty alt, explicit size, lazy unless above the fold. */
 function img(name: string, eager = false, sizes = "(max-width: 880px) 100vw, 560px") {
   const [w, h] = IMG[name]!;
-  return `<img src="/img/${name}.webp" width="${w}" height="${h}" alt="" sizes="${sizes}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
+  const v = IMG_VARIANTS[name];
+  const tag = `<img src="/img/${name}.webp" width="${w}" height="${h}" alt="" sizes="${sizes}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
+  return v ? `<picture><source media="${v.media}" srcset="/img/${name}-${v.width}.webp" type="image/webp">${tag}</picture>` : tag;
 }
 
 /** Direct downloads stay in the same tab (a new tab would be left blank once the file starts). */
@@ -444,10 +457,12 @@ ${secs.map(([k, s]) => `<section id="${k}" aria-labelledby="${k}-h"><h2 id="${k}
 }
 
 function changelog(ctx: Ctx): PageOut {
-  const { t } = ctx;
+  const { t, lang } = ctx;
   const c = t.changelog;
+  // Release notes are English in every locale: mark them so screen readers and translators switch language.
+  const notesLang = lang === "en" ? "" : ' lang="en"';
   const entries = CHANGELOG.map(
-    (e) => html`<article class="card release" id="${releaseId(e.version)}"><div class="release-head"><h2 class="h2">${esc(e.version)}</h2><time datetime="${e.date}">${esc(e.date)}</time><span class="release-plat">${e.platforms.map((p) => `<span class="chip">${esc(t.labels.platforms[p])}</span>`).join(" ")}</span></div>${list(e.items)}</article>`,
+    (e) => html`<article class="card release" id="${releaseId(e.version)}"><div class="release-head"><h2 class="h2">${esc(e.version)}</h2><time datetime="${e.date}">${esc(e.date)}</time><span class="release-plat">${e.platforms.map((p) => `<span class="chip">${esc(t.labels.platforms[p])}</span>`).join(" ")}</span></div><div${notesLang}>${list(e.items)}</div></article>`,
   );
   const main = html`${pageHero(ctx, "changelog", c.h1, c.lead, `<div class="cta-row">${dlLink(LINKS.windows, `${brand("windows", 18)}<span>${esc(t.cta.windows)}</span>`, "btn btn-primary", "windows")}${dlLink(LINKS.android, `${brand("android", 18)}<span>${esc(t.cta.android)}</span>`, "btn btn-secondary", "android")}</div>`)}
 <section class="section-tight"><div class="wrap releases">${entries.join("")}</div></section>

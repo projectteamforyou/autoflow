@@ -63,7 +63,10 @@ private fun tokenize(src: String): List<Tok> {
         }
         if (isDigit(c) || (c == '.' && isDigit(src.getOrNull(i + 1)))) {
             val m = NUMBER_RE.find(src.substring(i))!!.value
-            out.add(Tok.Num(m.toDouble(), i))
+            val v = m.toDouble()
+            // `1e400` would silently become Infinity: refused like an overflowing arithmetic result.
+            if (!v.isFinite()) throw ExprError("number out of range", i)
+            out.add(Tok.Num(v, i))
             i += m.length
             continue
         }

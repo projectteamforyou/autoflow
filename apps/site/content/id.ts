@@ -126,7 +126,7 @@ export const id: Content = {
     },
     eyebrow: "Baru di 1.3 · Gestur mouse di Windows",
     newTag: "BARU",
-    news: "1.3.4: tombol dan tombol Kembali di Android lebih stabil, Keyforge selalu menjalankan alur terbaru, input waktu lebih tepat",
+    news: "1.3.5: tiga putaran perburuan bug — rekaman lebih aman, suntingan tidak hilang, pustaka besar lebih cepat, Windows dan Android lebih stabil",
     h1a: "Otomatiskan semua yang Anda ulang.",
     h1b: "Dengan aman.",
     slogan: "Dunia baru: apa yang Anda bayangkan, Anda bangun — dan langsung berjalan.",
@@ -517,7 +517,7 @@ export const id: Content = {
     lead: "Halaman yang Anda cari tidak ada atau sudah dipindahkan.",
     back: "Kembali ke beranda",
   },
-  legalUi: { contents: "Daftar isi", effective: "Tanggal berlaku: 20 Oktober 2026", updated: "Terakhir diperbarui: 17 Desember 2026", other: "Baca juga" },
+  legalUi: { contents: "Daftar isi", effective: "Tanggal berlaku: 20 Oktober 2026", updated: "Terakhir diperbarui: 18 Desember 2026", other: "Baca juga" },
   templates: {
     "auto-clicker": { n: "Auto clicker klasik", d: "Klik kiri di tengah layar 100 kali, empat kali per detik. Ctrl+Alt+Esc untuk berhenti." },
     "multi-point": { n: "Siklus klik tiga titik", d: "Klik tiga posisi secara berurutan, lalu ulangi sampai Anda menghentikannya." },

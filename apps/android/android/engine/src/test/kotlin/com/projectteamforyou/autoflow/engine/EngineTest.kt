@@ -46,6 +46,16 @@ class EngineTest {
         Outcome(r.start(), backend, events)
     }
 
+    /** A poll interval longer than the timeout must not overshoot it (timeout 1 s, pollMs 60 s → fails at 1 s). */
+    @Test fun pollingWaitsNeverOvershootTheirTimeout() {
+        val wf = run(mk("""[{"id":"wf","type":"waitFor","condition":{"expr":"false"},"pollMs":60000,"timeoutMs":1000}]"""))
+        assertEquals("condition not met within 1000 ms", wf.result.error?.message)
+        assertEquals(1000L, wf.result.durationMs)
+        val px = run(mk("""[{"id":"p","type":"waitForPixel","at":{"kind":"point","x":1,"y":1},"color":"#123456","tolerance":0,"pollMs":60000,"timeoutMs":1000}]"""))
+        assertEquals("pixel condition not met within 1000 ms", px.result.error?.message)
+        assertEquals(1000L, px.result.durationMs)
+    }
+
     @Test fun schemaValidatesAndRejectsBadInput() {
         try {
             FlowParser.parse("""{"name":"x"}""")
@@ -151,10 +161,10 @@ class EngineTest {
 
     @Test fun riskAnalysisParity() {
         // WHATWG IPv4 spellings all name the loopback / private ranges.
-        for (u in listOf("http://127.0.0.1/", "http://0x7f000001/", "http://0177.0.0.1/", "http://127.1/", "http://2130706433/", "http://0x7f.1/", "http://[::1]/", "http://localhost:8080/x", "http://a.localhost/", "http://10.0.0.1/", "http://192.168.1.1/", "http://172.16.0.1/", "http://169.254.1.1/", "http://0/", "http://[::ffff:127.0.0.1]/", "http://[fe80::1]/", "http://[fc00::1]/", "http://LOCALHOST./", "HTTP:\\\\127.1\\x", "http://user:pw@127.1:81/", "http://%6Cocalhost/")) {
+        for (u in listOf("http://127.0.0.1/", "http://0x7f000001/", "http://0177.0.0.1/", "http://127.1/", "http://2130706433/", "http://0x7f.1/", "http://[::1]/", "http://localhost:8080/x", "http://a.localhost/", "http://10.0.0.1/", "http://192.168.1.1/", "http://172.16.0.1/", "http://169.254.1.1/", "http://0/", "http://[::ffff:127.0.0.1]/", "http://[fe80::1]/", "http://[fc00::1]/", "http://LOCALHOST./", "HTTP:\\\\127.1\\x", "http://user:pw@127.1:81/", "http://%6Cocalhost/", "http://0x7g/", "http://printer.local/", "http://router.home.arpa/", "http://nas.lan:5000/", "http://metadata.google.internal/", "http://router/", "http://nas:8080/x", "http://router./", "http://ＲＯＵＴＥＲ．ＬＡＮ/")) {
             assertTrue(u, isLocalNetworkUrl(u))
         }
-        for (u in listOf("http://example.com/", "http://8.8.8.8/", "http://172.32.0.1/", "http://[2001:db8::1]/", "http://127.0.0.1.example.com/", "mailto:root@127.0.0.1", "http://{{host}}/", "not a url", "http://[::1", "http://999.1.1.1/", "http://1.2.3.4.5/", "http://0x7g/", "http://localhost.example/")) {
+        for (u in listOf("http://example.com/", "http://8.8.8.8/", "http://172.32.0.1/", "http://[2001:db8::1]/", "http://127.0.0.1.example.com/", "mailto:root@127.0.0.1", "http://{{host}}/", "not a url", "http://[::1", "http://999.1.1.1/", "http://1.2.3.4.5/", "http://localhost.example/", "http://example.local.com/", "http://[router]/", "foo://router/")) {
             assertFalse(u, isLocalNetworkUrl(u))
         }
         // A stored secret leaving the vault: typed, copied, shown or sent anywhere.

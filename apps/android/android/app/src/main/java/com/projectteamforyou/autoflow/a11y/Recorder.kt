@@ -37,7 +37,6 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
     private var t0 = 0L
     @Volatile var active = false
         private set
-    private var maskSensitive = true
 
     private fun now() = SystemClock.uptimeMillis() - t0
 
@@ -46,11 +45,14 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
         BridgeEvents.recording(e)
     }
 
+    /**
+     * Password fields are masked whatever the app's "mask sensitive fields" switch says (that switch is for apps
+     * and fields the desktop recorder flags): the accessibility disclosure promises that passwords are never read.
+     */
     @SuppressLint("ClickableViewAccessibility")
-    fun start(maskSensitive: Boolean) {
+    fun start() {
         stopOverlay()
         synchronized(events) { events.clear() }
-        this.maskSensitive = maskSensitive
         t0 = SystemClock.uptimeMillis()
         active = true
         val root = FrameLayout(service)
@@ -133,8 +135,8 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
             return
         }
         if (added <= 0) return
-        if (e.isPassword && maskSensitive) {
-            // Never record password characters: placeholders only.
+        if (e.isPassword) {
+            // Never record password characters, not even towards the app's own WebView: placeholders only.
             repeat(added.coerceAtMost(200)) { key("x", sensitive = true) }
             return
         }

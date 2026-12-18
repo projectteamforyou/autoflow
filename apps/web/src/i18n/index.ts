@@ -109,19 +109,48 @@ export function formatNumber(n: number): string {
   return new Intl.NumberFormat(current).format(n);
 }
 
+// Unit formatters for formatDuration in the current language (English keeps its compact "3 min 20 s").
+let unitCache: { locale: string; f: Record<"millisecond" | "second" | "minute" | "hour", Intl.NumberFormat> } | null = null;
+function unitFormat(): Record<"millisecond" | "second" | "minute" | "hour", Intl.NumberFormat> | null {
+  if (current === "en") return null;
+  if (unitCache?.locale !== current) {
+    try {
+      const mk = (unit: string) => new Intl.NumberFormat(current, { style: "unit", unit, unitDisplay: "short", maximumFractionDigits: 1 });
+      unitCache = { locale: current, f: { millisecond: mk("millisecond"), second: mk("second"), minute: mk("minute"), hour: mk("hour") } };
+    } catch {
+      return null;
+    }
+  }
+  return unitCache.f;
+}
+
+/** "250 ms", "2.5 s", "3 min 20 s", "2 h 5 min" — with the units of the current language (a Korean summary read "3 min 20 s"). */
 export function formatDuration(ms: number): string {
-  if (ms < 1000) return `${ms} ms`;
+  const u = unitFormat();
+  if (ms < 1000) return u ? u.millisecond.format(ms) : `${ms} ms`;
   const s = ms / 1000;
-  if (s < 60) return `${s < 10 ? s.toFixed(1) : Math.round(s)} s`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return `${m} min ${Math.round(s % 60)} s`;
-  return `${Math.floor(m / 60)} h ${m % 60} min`;
+  if (s < 60) {
+    const v = s < 10 ? Number(s.toFixed(1)) : Math.round(s);
+    return u ? u.second.format(v) : `${s < 10 ? s.toFixed(1) : v} s`;
+  }
+  // Rounded once, so 119.6 s is "2 min 0 s", never "1 min 60 s".
+  const total = Math.round(s);
+  const m = Math.floor(total / 60);
+  if (m < 60) return u ? `${u.minute.format(m)} ${u.second.format(total % 60)}` : `${m} min ${total % 60} s`;
+  return u ? `${u.hour.format(Math.floor(m / 60))} ${u.minute.format(m % 60)}` : `${Math.floor(m / 60)} h ${m % 60} min`;
+}
+
+// Creating an Intl formatter costs far more than using one: a Library of 500 cards built one per card per render.
+let rtfCache: { locale: string; rtf: Intl.RelativeTimeFormat } | null = null;
+function relativeFormat(): Intl.RelativeTimeFormat {
+  if (rtfCache?.locale !== current) rtfCache = { locale: current, rtf: new Intl.RelativeTimeFormat(current, { numeric: "auto" }) };
+  return rtfCache.rtf;
 }
 
 export function formatRelative(ts: number): string {
   const diff = ts - Date.now();
   const abs = Math.abs(diff);
-  const rtf = new Intl.RelativeTimeFormat(current, { numeric: "auto" });
+  const rtf = relativeFormat();
   if (abs < 60_000) return rtf.format(Math.round(diff / 1000), "second");
   if (abs < 3_600_000) return rtf.format(Math.round(diff / 60_000), "minute");
   if (abs < 86_400_000) return rtf.format(Math.round(diff / 3_600_000), "hour");

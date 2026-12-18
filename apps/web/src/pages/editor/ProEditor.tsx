@@ -227,8 +227,9 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
                     <span className="grow" style={{ minWidth: 0 }}>
                       <b>{t(`step.${m.type}`)}</b>
                       <small>{t(`step.${m.type}.desc`)}</small>
+                      {/* Under the text, not beside it: a long badge (e.g. Korean) beside it squeezed the name to one letter per line. */}
+                      {cap.support !== "supported" && cap.noteKey !== "cap.sandbox" && <span className={`badge cap-badge ${cap.support === "unsupported" ? "err" : "warn"}`}>{t(`cap.${cap.support}`)}</span>}
                     </span>
-                    {cap.support !== "supported" && cap.noteKey !== "cap.sandbox" && <span className={`badge ${cap.support === "unsupported" ? "err" : "warn"}`} style={{ height: 18, fontSize: 10 }}>{t(`cap.${cap.support}`)}</span>}
                   </button>
                 );
               })}

@@ -1,13 +1,13 @@
 import { SITE_URL } from "../lib/site";
 import { useEffect, useState } from "react";
-import { LOCALES, type LocaleCode } from "@autoflow/core";
+import { LOCALES, importFlow, type LocaleCode } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
 import { Field, HotkeyInput, Seg, Switch, download, pickFile } from "../components/ui";
 import { DEFAULT_API_URL, useStore } from "../lib/store";
 import { ApiError, auth, type User } from "../lib/api";
 import { deriveSyncKey, keyCheck } from "../lib/crypto";
-import { hasSyncKey, resetSyncState, setSyncKey, syncNow } from "../lib/sync";
+import { SyncKeyError, hasSyncKey, resetSyncState, setSyncKey, syncNow } from "../lib/sync";
 import { confirmDialog, promptDialog } from "../lib/dialog";
 import { downloadBackup, restoreBackupFile, toastRestored } from "../lib/actions";
 import { SecretsCard } from "./SecretsCard";
@@ -23,6 +23,7 @@ import { Link } from "react-router-dom";
 import { BillingPolicy, BillingSection } from "./Billing";
 import { EditionNote } from "../components/Edition";
 import { errorText } from "../lib/errorText";
+import { importProblemText, importWhere } from "../lib/importProblems";
 import { NumberInput } from "../components/DraftInput";
 
 export function SettingsPage() {
@@ -76,7 +77,7 @@ export function SettingsPage() {
           </Field>
           <div className="grid cols-2">
             <Field label={t("editor.countdown")}>
-              <div className="input-group"><NumberInput className="input" min={0} max={60} value={s.countdownMs / 1000} onChange={(v) => void update({ countdownMs: Math.round(v * 1000) })} /><span className="small muted">s</span></div>
+              <div className="input-group"><NumberInput className="input" min={0} max={60} value={s.countdownMs / 1000} onChange={(v) => void update({ countdownMs: Math.round(v * 1000) })} /><span className="small muted">{t("duration.unit.s")}</span></div>
             </Field>
             <Field label={t("editor.maxDuration")}>
               <div className="input-group"><NumberInput className="input" min={1} max={10080} value={s.maxDurationMs / 60_000} onChange={(v) => void update({ maxDurationMs: Math.round(v * 60_000) })} /><span className="small muted">{t("common.minutes")}</span></div>
@@ -108,7 +109,11 @@ export function SettingsPage() {
               try {
                 const r = await restoreBackupFile(file);
                 if (r) toastRestored(r);
-                else useStore.getState().toast("error", t("import.invalid"));
+                else {
+                  // Not a backup: say what it is instead (a single flow belongs in the Library import).
+                  const single = await importFlow(await file.text());
+                  useStore.getState().toast("error", single.ok ? t("import.notBackup.flow", { where: importWhere() }) : t("import.notBackup.other", { reason: importProblemText(single.issues) }));
+                }
               } catch (e) {
                 useStore.getState().toast("error", errorText(e));
               }
@@ -370,8 +375,14 @@ function AccountSection() {
       if (pass !== null) toast("error", t("sync.passTooShort"));
       return;
     }
-    const key = await deriveSyncKey(pass, user.id);
-    const check = await keyCheck(key);
+    let key: CryptoKey, check: string;
+    try {
+      key = await deriveSyncKey(pass, user.id);
+      check = await keyCheck(key);
+    } catch (e) {
+      // No Web Crypto (a page served over plain http on the network): say so instead of doing nothing.
+      return toast("error", errorText(e));
+    }
     if (sync.keyCheck && sync.keyCheck !== check && !(await confirmDialog({ title: t("sync.mismatchTitle"), body: t("sync.mismatchBody"), tone: "warning" }))) return;
     setSyncKey(key);
     setUnlocked(true);
@@ -385,7 +396,14 @@ function AccountSection() {
       toast("success", t("sync.done", { up: r.uploaded, down: r.downloaded, conflicts: r.conflicts }));
     } catch (e) {
       if (e instanceof ApiError && e.code === "business_plan_required") toast("warning", t("billing.requiredBody"));
-      else toast("error", errorText(e));
+      else if (e instanceof SyncKeyError) {
+        // Lock again and forget this passphrase's fingerprint, so the next try asks afresh (no "different passphrase?" warning about the wrong one).
+        setSyncKey(null);
+        setUnlocked(false);
+        const s = useStore.getState().settings.sync;
+        await update({ sync: { ...s, enabled: false, keyCheck: undefined } });
+        toast("error", e.message);
+      } else toast("error", errorText(e));
     } finally {
       setBusy(false);
     }

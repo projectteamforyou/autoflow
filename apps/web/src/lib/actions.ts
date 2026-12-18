@@ -8,9 +8,10 @@ import { runInCanvas, runNative } from "./runner";
 import { useStore } from "./store";
 import { download } from "../components/ui";
 import { confirmDialog, promptDialog } from "./dialog";
-import { MAX_BACKUP_FILE_BYTES, MAX_FLOW_FILE_BYTES, backupFileName, buildBackup, importSizeLimit, mergePausedTriggers, parseBackup } from "./backup";
+import { MAX_BACKUP_FILE_BYTES, MAX_FLOW_FILE_BYTES, backupFileName, buildBackup, importSizeLimit, looksLikeBackup, mergePausedTriggers, parseBackup } from "./backup";
 import { t } from "../i18n";
 import { errorText } from "./errorText";
+import { SITE_URL } from "./site";
 
 /** Collects declared input values (variables with a prompt) before a run. */
 export async function collectInputs(flow: Flow): Promise<Record<string, string> | null> {
@@ -64,7 +65,9 @@ export async function exportToFile(flow: Flow): Promise<void> {
 
 export async function shareLink(flow: Flow): Promise<string> {
   const code = await encodeShareCode(flow);
-  const base = location.href.split("#")[0];
+  // In the Windows / Android apps the page lives at tauri.localhost / localhost, which means nothing to the
+  // person the link is sent to: point it at the web app on the website instead (it opens the same #/import).
+  const base = hasNativeBridge ? `${SITE_URL}/app/` : location.href.split("#")[0];
   const url = `${base}#/import?code=${code}`;
   try {
     if (navigator.share && /Mobi|Android/i.test(navigator.userAgent)) await navigator.share({ title: flow.name, text: t("share.text"), url });
@@ -151,8 +154,14 @@ async function askConflict(names: string[]): Promise<"replace" | "copy"> {
  */
 export async function restoreBackupFile(file: File): Promise<RestoreResult | null> {
   if (await importFileTooLarge(file)) throw new Error(t("import.tooLarge"));
-  const backup = parseBackup(await file.text());
-  if (!backup) return null;
+  const text = await file.text();
+  const backup = parseBackup(text);
+  if (!backup) {
+    // Starts like a backup but cannot be read (cut-off download, partial copy): say so here, instead of
+    // falling through to the single-flow import and its "ask the sender for a new link".
+    if (looksLikeBackup(text.slice(0, 4096))) throw new Error(t("import.backupDamaged"));
+    return null;
+  }
   const st = useStore.getState();
   const have = new Map(st.flows.map((f) => [f.id, f.name]));
   const clashes = backup.flows.filter((f) => have.has(f.id)).map((f) => have.get(f.id)!);

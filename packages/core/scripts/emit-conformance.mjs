@@ -12,7 +12,7 @@
 // Also writes fixtures/engine/dhash.json: fixed RGB images with their dHash, which every engine's
 // dHash implementation must reproduce bit for bit, plus pairwise similarities.
 import { mkdirSync, writeFileSync } from "node:fs";
-import { FlowRun, SandboxBackend, createVirtualClock, dhash, hashSimilarity, mulberry32, parseFlow } from "../dist/index.js";
+import { FlowRun, SandboxBackend, createVirtualClock, dhash, hashSimilarity, isLocalNetworkUrl, mulberry32, parseFlow } from "../dist/index.js";
 
 const T = "2026-10-19T00:00:00.000Z";
 const flow = (steps, extra = {}) => ({ schemaVersion: "1.0", id: "f_conf", name: "conformance", createdAt: T, updatedAt: T, steps, ...extra });
@@ -65,6 +65,15 @@ const cases = [
   {
     name: "wait-for-keeps-its-own-timeout",
     flow: flow([{ id: "wf", type: "waitFor", condition: { expr: "false" }, timeoutMs: 500, pollMs: 100, onError: { strategy: "continue" } }]),
+  },
+  // A poll interval longer than the timeout must not overshoot it: the last check lands on the deadline.
+  {
+    name: "wait-for-poll-longer-than-timeout",
+    flow: flow([{ id: "wf", type: "waitFor", condition: { expr: "false" }, timeoutMs: 1000, pollMs: 60000 }]),
+  },
+  {
+    name: "wait-for-poll-not-a-divisor",
+    flow: flow([{ id: "wf", type: "waitFor", condition: { expr: "false" }, timeoutMs: 1000, pollMs: 300, onError: { strategy: "continue" } }, click("after")]),
   },
   {
     name: "max-steps",
@@ -157,6 +166,17 @@ cases.push(
       { id: "wait", type: "waitForPixel", at: pt(0.5, 0.5, "normalized", { display: "secondary" }), color: "#2ecc71", pollMs: 100, timeoutMs: 1000 },
       { id: "gone", type: "waitForPixel", at: pt(0.05, 0.05, "normalized", { display: "RIGHT" }), color: "#FFFFFF", not: true, tolerance: 0, pollMs: 200, timeoutMs: 1000, onError: { strategy: "continue" } },
       { id: "log", type: "log", message: "c={{c}} ok={{ok}} strict={{strict}}" },
+    ]),
+  },
+  // The check at the deadline still counts: the third probe (t=1000, not t=1400) sees the color.
+  {
+    name: "wait-for-pixel-final-check-at-deadline",
+    displays: MAIN_ONLY,
+    pixels: { "10,10": ["#000000", "#000000", "#ff0000"], "20,20": ["#000000"] },
+    flow: flow([
+      { id: "hit", type: "waitForPixel", at: pt(10, 10, "screen"), color: "#ff0000", tolerance: 0, pollMs: 700, timeoutMs: 1000 },
+      { id: "miss", type: "waitForPixel", at: pt(20, 20, "screen"), color: "#ff0000", tolerance: 0, pollMs: 60000, timeoutMs: 500, onError: { strategy: "continue" } },
+      { id: "log", type: "log", message: "done" },
     ]),
   },
   {
@@ -279,6 +299,24 @@ const dir = new URL("../fixtures/engine/", import.meta.url);
 mkdirSync(dir, { recursive: true });
 writeFileSync(new URL("conformance.json", dir), JSON.stringify(out, null, 2) + "\n");
 console.log(`wrote ${out.length} conformance cases`);
+
+/* ---------------------------------------------------------- local-network risk */
+
+// Every engine's isLocalNetworkUrl must give the same answer (risk.localNetwork needs confirmation).
+const urls = [
+  "http://127.0.0.1/", "http://2130706433/", "http://0x7f.1/", "http://10.1.2.3/", "http://172.16.0.1/", "http://172.32.0.1/",
+  "http://192.168.0.1/admin", "http://169.254.169.254/latest/meta-data", "http://8.8.8.8/", "http://3627734534/",
+  "http://[::1]/", "http://[fe80::1]/", "http://[fd12:3456::1]/", "http://[::ffff:192.168.1.1]/", "http://[2001:db8::1]/",
+  "http://localhost:8080/x", "http://a.localhost/", "http://LOCALHOST./", "https://localhost.example.com/",
+  "http://printer.local/", "http://printer.local./", "http://router.home.arpa/", "http://home.arpa/", "http://nas.lan:5000/",
+  "http://metadata.google.internal/computeMetadata/v1/", "http://LAN/", "http://example.local.com/", "http://notlan/x",
+  "http://router/", "http://nas:8080/", "http://NAS/", "http://router./", "http://router../", "http://my_box/", "http://0x7g/", "http://☃/", "http://हिन्दी/",
+  "http://%72outer/", "http://ＲＯＵＴＥＲ．ＬＡＮ/", "http://a\u3002lan/",
+  "http://example.com/", "https://api.example.co.kr/v1", "http://{{host}}/", "http://{{host}}.local/", "ftp://nas/", "ws://router:81/",
+  "foo://router/", "mailto:root@localhost", "file://nas/share", "not a url", "http://[::1",
+];
+writeFileSync(new URL("local-network.json", dir), JSON.stringify(urls.map((url) => ({ url, local: isLocalNetworkUrl(url) })), null, 2) + "\n");
+console.log(`wrote ${urls.length} local-network URLs`);
 
 /* --------------------------------------------------------------- dHash images */
 

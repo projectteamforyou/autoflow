@@ -7,14 +7,8 @@ import { saveImportedFlow } from "../lib/actions";
 import { useStore } from "../lib/store";
 import { tp, useT } from "../i18n";
 import { errorText } from "../lib/errorText";
+import { importProblem } from "../lib/importProblems";
 
-/** Whole-file problems reported by @autoflow/core in English, shown in the user's language. */
-const KNOWN_ISSUES: Record<string, string> = {
-  "file too large": "import.err.tooLarge",
-  "not valid JSON": "import.err.json",
-  "share code too large": "import.err.tooLarge",
-  "invalid share code": "import.err.code",
-};
 
 // Lives here (not in pages/ImportFlow) because the Library — part of the start-up bundle — shows it
 // too: importing it from the page module pulled the whole lazy ImportFlow chunk into start-up.
@@ -24,19 +18,27 @@ export function ImportReview({ result, onClose }: { result: ImportResult; onClos
   const navigate = useNavigate();
   const saving = useRef(false);
   if (!result.ok || !result.flow) {
+    // A whole-file problem (empty, cut off, a backup, made with a newer app…) is one plain sentence with
+    // its own advice; field-level validation issues are listed under the generic "ask the sender" lead.
+    const whole = result.issues.length === 1 ? importProblem(result.issues[0]!.message) : null;
     return (
       <Modal title={t("import.invalid")} icon="ShieldAlert" onClose={onClose} footer={<button className="btn" onClick={onClose}>{t("common.close")}</button>}>
-        <p className="small">{t("import.invalidLead")}</p>
-        <ul className="bullets small">
-          {result.issues.slice(0, 8).map((i, n) => {
-            const known = KNOWN_ISSUES[i.message];
-            return (
-              <li key={n}>
-                {known ? t(known) : <><code>{i.path || "/"}</code> {i.message}</>}
-              </li>
-            );
-          })}
-        </ul>
+        {whole ? (
+          <>
+            <p className="small">{whole.text}</p>
+            <p className="small muted">{whole.damaged ? t("import.invalidLead") : t("import.invalidLeadShort")}</p>
+          </>
+        ) : (
+          <>
+            <p className="small">{t("import.invalidLead")}</p>
+            <ul className="bullets small">
+              {result.issues.slice(0, 8).map((i, n) => {
+                const known = importProblem(i.message);
+                return <li key={n}>{known ? known.text : i.path ? <><code>{i.path}</code> {i.message}</> : i.message}</li>;
+              })}
+            </ul>
+          </>
+        )}
       </Modal>
     );
   }

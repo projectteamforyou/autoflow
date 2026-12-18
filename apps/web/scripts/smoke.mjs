@@ -11,11 +11,11 @@
 // The first block of steps stops at the first failure; each numbered 1.2.0 section reports its own
 // ✓ / ✗ and the script carries on, so one broken feature does not hide the others. Exit code 1 if any failed.
 import { chromium } from "playwright-core";
-import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const argUrl = process.argv.includes("--url") ? process.argv[process.argv.indexOf("--url") + 1] : null;
 /** A free local port, so a leftover preview server on a fixed port can't serve a stale build. */
@@ -29,11 +29,20 @@ const freePort = () =>
     });
   });
 const port = argUrl ? 0 : await freePort();
+// The preview server runs inside this process (vite's preview API), not as an `npx vite preview` child:
+// killing `npx` left `vite preview` running, and a crashed run left it behind. In-process it ends with
+// the script however the script ends (finish, failure, uncaught error, Ctrl+C).
 let server;
 if (!argUrl) {
-  server = spawn("npx", ["vite", "preview", "--port", String(port), "--strictPort"], { cwd: new URL("..", import.meta.url).pathname, stdio: "ignore" });
-  await new Promise((r) => setTimeout(r, 2500));
+  const { preview } = await import("vite");
+  server = await preview({ root: fileURLToPath(new URL("..", import.meta.url)), logLevel: "warn", preview: { port, strictPort: true, host: "localhost", open: false } });
 }
+const stopServer = async () => {
+  const s = server;
+  server = undefined;
+  await s?.close().catch(() => undefined);
+};
+for (const sig of ["SIGINT", "SIGTERM"]) process.once(sig, () => void stopServer().finally(() => process.exit(130)));
 const base = argUrl ?? `http://localhost:${port}/`;
 const SHOTS = process.env.SMOKE_SHOTS ?? join(tmpdir(), "autoflow-smoke-shots");
 mkdirSync(SHOTS, { recursive: true });
@@ -58,7 +67,7 @@ const fail = async (msg) => {
   console.error(`✗ ${msg}`);
   await page.screenshot({ path: join(SHOTS, "smoke-failure.png") }).catch(() => undefined);
   await browser.close();
-  server?.kill();
+  await stopServer();
   process.exit(1);
 };
 
@@ -925,6 +934,9 @@ try {
     await box.getByPlaceholder("game.exe").fill("mygame.exe");
     await box.getByRole("button", { name: "Add", exact: true }).click();
     await box.getByRole("button", { name: "Remove mygame.exe" }).waitFor();
+    // Reloading within milliseconds of the click can abort the IndexedDB write still in flight (Chromium
+    // drops it on navigation): wait until the settings are stored, as any person's pause would allow.
+    await until(async () => (await idb("kv")).some((v) => v?.gestures?.excludedApps?.includes("mygame.exe") && v.gestures.enabled === false), "the excluded app and the switch to be stored");
     await page.reload();
     await page.locator("section#gestures").getByRole("button", { name: "Remove mygame.exe" }).waitFor();
     assert(!(await page.locator("section#gestures").getByRole("checkbox", { name: "Use mouse gestures" }).isChecked()), "the switch should stay off after a reload");
@@ -1162,11 +1174,81 @@ try {
     step("Korean: Library, Editor (step form, flow settings, shortcuts), Ledger (list, steps, log) and Settings show no raw i18n keys");
   });
 
+  // --- 16. Hardening round 1 (1.3.5): palette badge layout, edits made just before a reload, Copilot vendors ----
+  await section("16 hardening", async () => {
+    // (a) The "not on this device" badge sat beside the step name and squeezed it to one letter per line
+    //     (Korean: "화/면/텍/스/트…"). Every palette name must now be at least as wide as a few letters.
+    await go("/new/pro");
+    await page.waitForURL(/#\/flows\/f_/);
+    const id = /#\/flows\/([^?/]+)/.exec(page.url())[1];
+    await page.locator(".flow-col .node.trigger").waitFor();
+    const narrow = await page.locator("aside.palette .palette-item b").evaluateAll((els) => els.map((b) => ({ t: b.textContent, w: b.getBoundingClientRect().width, h: b.getBoundingClientRect().height })).filter((x) => x.w < 60 || x.h > 40));
+    assert(narrow.length === 0, `palette step names squeezed: ${JSON.stringify(narrow.slice(0, 4))}`);
+    // (b) An edit inside the 700 ms save debounce survives an immediate reload (IndexedDB writes during unload are dropped; lib/pendingEdit.ts).
+    const nameBox = page.locator("input.name").first();
+    await nameBox.fill("smoke-reload-fast");
+    await page.reload();
+    await page.locator(".flow-col .node.trigger").waitFor();
+    await until(async () => (await storedFlow(id))?.name === "smoke-reload-fast", "the name typed right before the reload to be saved");
+    assert((await page.locator("input.name").first().inputValue()) === "smoke-reload-fast", "the editor does not show the recovered name");
+    // (c) Copilot: the generic vendor descriptions are translated (the UI is Korean here).
+    await go("/copilot");
+    await page.locator("select option[value=ollama]").waitFor({ state: "attached" });
+    const opts = await page.locator("select option").allInnerTexts();
+    assert(opts.some((o) => o.includes("로컬 모델")) && !opts.some((o) => /Local models|Open models/.test(o)), `Copilot vendors not translated: ${opts.filter((o) => /—/.test(o)).slice(0, 4).join(" | ")}`);
+    // (d) A share link without a code: only the message, no stray "/" path.
+    await go("/import");
+    const body = await dialog(/가져올 수 없습니다/).innerText();
+    assert(!/\n\s*\/\s/.test(body) && body.includes("공유 코드가 없습니다"), `import error dialog: ${body}`);
+    await page.keyboard.press("Escape");
+    step("Hardening: palette names keep their width in Korean, an edit made right before a reload is kept, Copilot vendors translated, the no-code import message has no stray path");
+  });
+
+  // --- 17. Hardening round 2 (1.3.5): Keyforge edits before a reload, one-row editor bar, cron check, big library ----
+  await section("17 hardening 2", async () => {
+    await page.setViewportSize(DESKTOP);
+    await go("/");
+    await page.locator("select[aria-label]").first().selectOption("en");
+    await page.getByText("Home").first().waitFor();
+    // (a) A Keyforge profile renamed right before a reload keeps the new name (500 ms debounce; lib/pendingEdit.ts).
+    await go("/keyforge");
+    await page.getByRole("button", { name: "New profile" }).first().click();
+    await page.waitForURL(/#\/keyforge\/p/);
+    const pid = /#\/keyforge\/([^?/]+)/.exec(page.url())[1];
+    await page.getByLabel("Flow name").first().fill("smoke-profile-fast");
+    await page.reload();
+    await until(async () => (await idb("profiles")).find((p) => p.id === pid)?.name === "smoke-profile-fast", "the profile name typed right before the reload to be saved");
+    assert((await page.getByLabel("Flow name").first().inputValue()) === "smoke-profile-fast", "the Keyforge editor does not show the recovered name");
+    // (b) The flow editor's top bar is one row at 1400×900 in English (the language menu used to drop to a second row).
+    const pro = (await idb("flows")).find((f) => f.mode === "pro");
+    for (const width of [1280, 1366, DESKTOP.width]) {
+      await page.setViewportSize({ width, height: DESKTOP.height });
+      await openFlow(pro.id);
+      const rows = await page.evaluate(() => {
+        const els = [...document.querySelectorAll("header.topbar :is(button, select, input, a)")].filter((e) => e.getClientRects().length);
+        return [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2) >> 4))].length;
+      });
+      assert(rows === 1, `editor top bar at ${width}px wraps to ${rows} rows`);
+    }
+    await page.setViewportSize(DESKTOP);
+    // (c) An invalid cron expression is flagged in the trigger editor.
+    await openFlow(pro.id);
+    await select("__flow");
+    await field("Start when").locator("select").selectOption("schedule");
+    const cron = field("cron").locator("input");
+    await cron.fill("0 25 * * *");
+    await inspector().getByText(/Not a valid schedule/).waitFor();
+    await cron.fill("0 9 * * 1-5");
+    await inspector().getByText(/Not a valid schedule/).waitFor({ state: "detached" });
+    await field("Start when").locator("select").selectOption("manual");
+    step("Hardening 2: a Keyforge edit made right before a reload is kept, the editor bar is one row at 1280–1400 px, an invalid cron is flagged");
+  });
+
   if (errors.length) await fail(`console errors: ${errors.join(" | ")}`);
   if (failures.length) {
     console.error(`SMOKE FAILED: ${failures.length} section(s) failed: ${failures.join(", ")}`);
     await browser.close();
-    server?.kill();
+    await stopServer();
     process.exit(1);
   }
   console.log("SMOKE OK");
@@ -1174,4 +1256,4 @@ try {
   await fail(String(e));
 }
 await browser.close();
-server?.kill();
+await stopServer();

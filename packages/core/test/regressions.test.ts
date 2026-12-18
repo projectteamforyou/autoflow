@@ -348,3 +348,43 @@ describe("2026-11-29 audit: sharing", () => {
     expect([d.from, d.to].map((t) => (t.kind === "image" ? t.ref : null))).toEqual(["", ""]);
   });
 });
+
+describe("hardening: polling waits never overshoot their timeout", () => {
+  const run = async (steps: unknown[]) => {
+    const r = await new FlowRun(mk(steps), new SandboxBackend(), { skipCountdown: true, clock: createVirtualClock(0) }).start();
+    return r;
+  };
+  it("waitFor with pollMs 60 s and timeout 1 s fails after 1 s", async () => {
+    const r = await run([{ id: "w", type: "waitFor", condition: { expr: "false" }, timeoutMs: 1000, pollMs: 60_000 }]);
+    expect(r.status).toBe("failed");
+    expect(r.error?.message).toBe("condition not met within 1000 ms");
+    expect(r.durationMs).toBe(1000);
+  });
+  it("waitForPixel with pollMs 60 s and timeout 1 s fails after 1 s", async () => {
+    const r = await run([{ id: "p", type: "waitForPixel", at: { kind: "point", x: 1, y: 1 }, color: "#123456", tolerance: 0, timeoutMs: 1000, pollMs: 60_000 }]);
+    expect(r.status).toBe("failed");
+    expect(r.error?.message).toBe("pixel condition not met within 1000 ms");
+    expect(r.durationMs).toBe(1000);
+  });
+});
+
+describe("hardening: local-network hostnames", () => {
+  it("treats .local/.home.arpa/.lan/.internal and single-label hosts as local", () => {
+    for (const u of ["http://printer.local/", "http://router.home.arpa/", "http://nas.lan:5000/", "http://metadata.google.internal/", "http://router/", "http://nas:8080/x", "http://router./"]) {
+      expect(isLocalNetworkUrl(u), u).toBe(true);
+      expect(analyzeRisk(mk([{ id: "h", type: "http", method: "GET", url: u }])).needsConfirm, u).toBe(true);
+    }
+    for (const u of ["http://example.com/", "http://example.local.com/", "http://{{host}}/", "http://[2001:db8::1]/", "http://3627734534/", "foo://router/"]) {
+      expect(isLocalNetworkUrl(u), u).toBe(false);
+    }
+  });
+});
+
+describe("hardening: number literals out of range", () => {
+  it("refuses literals that overflow to Infinity", () => {
+    for (const e of ["1e400", "-1e400", "1 < 1e400", "x + 1e999"]) {
+      expect(() => evalExpr(e, { vars: { x: 1 } }), e).toThrow("number out of range");
+    }
+    expect(evalExpr("1.7976931348623157e308", { vars: {} })).toBe(1.7976931348623157e308);
+  });
+});

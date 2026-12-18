@@ -62,6 +62,9 @@ class NotificationTriggerService : NotificationListenerService() {
             if (sbn.packageName == packageName) return
             val app = applicationContext ?: return
             val pkg = sbn.packageName ?: return
+            // A group summary repeats its children (one new message is posted as the message and as its group's
+            // summary): matching it too would start the flow twice for one notification.
+            if ((sbn.notification?.flags ?: 0) and android.app.Notification.FLAG_GROUP_SUMMARY != 0) return
             val extras = sbn.notification?.extras
             val text = listOfNotNull(
                 extras?.getCharSequence(android.app.Notification.EXTRA_TITLE),

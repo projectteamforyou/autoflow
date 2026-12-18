@@ -679,3 +679,103 @@ fn run_flow_initialises_the_callees_declared_variables() {
     assert_eq!(err.message, "variable \"n\": \"abc\" is not a number");
     assert_eq!(err.category, ErrorCategory::Expression);
 }
+
+/// A poll interval longer than the timeout must not overshoot it (timeout 1 s, pollMs 60 s → fails at 1 s).
+#[test]
+fn polling_waits_never_overshoot_their_timeout() {
+    let r = run(mk(json!([{ "id": "wf", "type": "waitFor", "condition": { "expr": "false" }, "pollMs": 60000, "timeoutMs": 1000 }])));
+    assert_eq!(r.result.error.as_ref().map(|e| e.message.as_str()), Some("condition not met within 1000 ms"));
+    assert_eq!(r.result.duration_ms, 1000);
+    let r = run(mk(
+        json!([{ "id": "p", "type": "waitForPixel", "at": { "kind": "point", "x": 1, "y": 1 }, "color": "#123456", "tolerance": 0, "pollMs": 60000, "timeoutMs": 1000 }]),
+    ));
+    assert_eq!(r.result.error.as_ref().map(|e| e.message.as_str()), Some("pixel condition not met within 1000 ms"));
+    assert_eq!(r.result.duration_ms, 1000);
+}
+
+/// Records the order of actions and pause / resume notifications, like the Windows backend that
+/// lets go of held keys for a pause and presses them again on resume.
+struct RecordingBackend(Arc<std::sync::Mutex<Vec<String>>>);
+
+impl InputBackend for RecordingBackend {
+    fn platform(&self) -> Platform {
+        Platform::Windows
+    }
+    fn perform(&mut self, action: &InputAction, _control: &RunControl) -> Result<Value, BackendError> {
+        let name = match action {
+            InputAction::Key { key, action, .. } => format!("{key}:{action:?}"),
+            other => format!("{other:?}"),
+        };
+        self.0.lock().unwrap().push(name);
+        Ok(Value::Null)
+    }
+    fn confirm(&mut self, _message: &str, _control: &RunControl) -> Result<bool, BackendError> {
+        Ok(true)
+    }
+    fn on_pause(&mut self) {
+        self.0.lock().unwrap().push("pause".into());
+    }
+    fn on_resume(&mut self) {
+        self.0.lock().unwrap().push("resume".into());
+    }
+}
+
+fn held_key_flow(breakpoint: bool) -> serde_json::Value {
+    json!([
+        { "id": "d", "type": "key", "key": "Shift", "action": "down", "modifiers": [] },
+        { "id": "w", "type": "wait", "ms": 300, "jitterMs": 0 },
+        { "id": "u", "type": "key", "key": "Shift", "action": "up", "modifiers": [], "breakpoint": breakpoint }
+    ])
+}
+
+fn recorded_run(
+    steps: serde_json::Value,
+    debug: bool,
+) -> (autoflow_engine::RunHandle, std::thread::JoinHandle<autoflow_engine::RunResult>, Arc<std::sync::Mutex<Vec<String>>>) {
+    let log = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let (handle, join) = FlowRun::new(
+        mk(steps),
+        Box::new(RecordingBackend(Arc::clone(&log))),
+        RunOptions { skip_countdown: true, debug, clock: Some(Arc::new(RealClock)), ..RunOptions::default() },
+    )
+    .spawn()
+    .expect("thread");
+    (handle, join, log)
+}
+
+#[test]
+fn a_pause_tells_the_backend_before_waiting_and_after_resuming() {
+    let (handle, join, log) = recorded_run(held_key_flow(false), false);
+    wait_until(|| log.lock().unwrap().len() == 1);
+    handle.pause();
+    wait_until(|| log.lock().unwrap().iter().any(|e| e == "pause"));
+    std::thread::sleep(Duration::from_millis(30));
+    assert_eq!(*log.lock().unwrap(), ["Shift:Down", "pause"], "nothing is pressed again while paused");
+    handle.resume();
+    assert_eq!(join.join().expect("run thread").status, RunStatus::Completed);
+    assert_eq!(*log.lock().unwrap(), ["Shift:Down", "pause", "resume", "Shift:Up"]);
+}
+
+#[test]
+fn a_stop_during_the_pause_never_resumes_the_backend() {
+    let (handle, join, log) = recorded_run(held_key_flow(false), false);
+    wait_until(|| log.lock().unwrap().len() == 1);
+    handle.pause();
+    wait_until(|| log.lock().unwrap().iter().any(|e| e == "pause"));
+    handle.stop("halt");
+    handle.resume(); // a late resume after the stop changes nothing
+    assert_eq!(join.join().expect("run thread").status, RunStatus::Stopped);
+    assert_eq!(*log.lock().unwrap(), ["Shift:Down", "pause"]);
+}
+
+#[test]
+fn a_breakpoint_pause_tells_the_backend_like_a_pause() {
+    let (handle, join, log) = recorded_run(held_key_flow(true), true);
+    wait_until(|| handle.state() == RunState::Paused);
+    assert_eq!(handle.state(), RunState::Paused);
+    wait_until(|| log.lock().unwrap().iter().any(|e| e == "pause"));
+    assert_eq!(*log.lock().unwrap(), ["Shift:Down", "pause"]);
+    handle.resume();
+    assert_eq!(join.join().expect("run thread").status, RunStatus::Completed);
+    assert_eq!(*log.lock().unwrap(), ["Shift:Down", "pause", "resume", "Shift:Up"]);
+}

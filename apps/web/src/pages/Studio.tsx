@@ -137,7 +137,7 @@ export function StudioPage() {
                 <>
                   <pre className="small" style={{ whiteSpace: "pre-wrap", margin: 0, fontFamily: "var(--af-font)" }}>{text}</pre>
                   <div className="row end">
-                    <button className="btn sm" onClick={() => void navigator.clipboard.writeText(text)}><Icon name="Copy" size={14} /> {t("common.copy")}</button>
+                    <button className="btn sm" onClick={() => void navigator.clipboard.writeText(text).then(() => toast("success", t("billing.license.copied")), (e: unknown) => toast("error", errorText(e)))}><Icon name="Copy" size={14} /> {t("common.copy")}</button>
                     <button className="btn sm" onClick={() => download(`autoflow-brief-${Date.now().toString(36)}.md`, text, "text/markdown")}><Icon name="Download" size={14} /> .md</button>
                   </div>
                 </>

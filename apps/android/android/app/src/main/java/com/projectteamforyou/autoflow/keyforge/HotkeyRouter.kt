@@ -91,7 +91,9 @@ object HotkeyRouter {
         val name = keyName(e) ?: return false
         val combo = Keyforge.comboKey(name, modifiers(e))
         val handled = when {
-            e.repeatCount > 0 -> consumedDown.contains(e.keyCode) && ProfileManager.onRepeat(service, combo)
+            // Auto-repeat of a key whose press was ours is ours too (a mapping may act on it while held): a held hotkey
+            // must not type its letter into the app below. Repeats of keys we let through stay untouched.
+            e.repeatCount > 0 -> consumedDown.contains(e.keyCode).also { ours -> if (ours) ProfileManager.onRepeat(service, combo) }
             combo == emergency -> {
                 RunManager.haltAll("emergency stop")
                 BridgeEvents.hotkey("halt")

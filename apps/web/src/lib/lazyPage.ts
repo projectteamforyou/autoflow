@@ -13,6 +13,8 @@ export interface LazyPageEnv {
   /** sessionStorage-like; every call may throw (blocked storage). */
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem"> | undefined;
   reload: () => void;
+  /** false when the device is offline (navigator.onLine); missing = assume online. */
+  online?: () => boolean;
 }
 
 const browserEnv = (): LazyPageEnv => {
@@ -22,7 +24,7 @@ const browserEnv = (): LazyPageEnv => {
   } catch {
     storage = undefined;
   }
-  return { storage, reload: () => location.reload() };
+  return { storage, reload: () => location.reload(), online: () => navigator.onLine !== false };
 };
 
 export function loadPageChunk<T>(name: string, load: () => Promise<T>, env: LazyPageEnv = browserEnv()): Promise<T> {
@@ -44,6 +46,9 @@ export function loadPageChunk<T>(name: string, load: () => Promise<T>, env: Lazy
       return mod;
     },
     (err: unknown) => {
+      // Offline, a reload cannot fetch anything either: it would swap the working app for the browser's
+      // "No internet" page. Show "Couldn't load this screen" instead (Home and the open screens keep working).
+      if (env.online?.() === false) throw err;
       if (read() !== name) {
         let flagged = false;
         try {

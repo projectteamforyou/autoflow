@@ -273,6 +273,9 @@ export function CanvasPage() {
         </div>
       }
     >
+      {/* One column: the after-run note above the stage. As a sibling in the flush (row) layout it took a column
+          of its own and squeezed the stage and the event log, one character per line on a phone. */}
+      <div className="practice-col">
       {runFinished && <TrialAfterRun />}
       <div className="practice">
         <div className="stage-wrap">
@@ -343,6 +346,7 @@ export function CanvasPage() {
           {shownEvents.length === 0 && <p className="small muted">{flow ? t("canvas.eventsEmpty") : t("canvas.noFlows")}</p>}
           {shownEvents.slice(-300).map((e, i) => <EventRow key={i} e={e} t0={t0} flow={flow} />)}
         </aside>
+      </div>
       </div>
     </Shell>
   );

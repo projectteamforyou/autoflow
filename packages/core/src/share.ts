@@ -3,7 +3,7 @@
  * Shared flows are sanitized (no local folders, favorites, image refs) and re-validated,
  * risk-scored and linted on import so a link can never smuggle unsafe content past the user.
  */
-import { parseFlow, walkSteps, type Flow, type ValidationIssue } from "./schema.js";
+import { parseFlow, walkSteps, type Flow, type StepType, type Trigger, type ValidationIssue } from "./schema.js";
 import { analyzeRisk, type RiskReport } from "./risk.js";
 import { lintFlow, type LintIssue } from "./lint.js";
 
@@ -96,18 +96,75 @@ export interface ImportResult {
 
 const MAX_IMPORT_BYTES = 2_000_000;
 
+/**
+ * Whole-file problems, reported as one issue with `path: ""` and one of these stable English
+ * messages (the apps translate them; anything else is a field-level validation message).
+ */
+export const IMPORT_PROBLEMS = {
+  tooLarge: "file too large",
+  empty: "empty file",
+  notJson: "not valid JSON",
+  /** Starts like JSON but stops early: a cut-off download or an incomplete copy. */
+  truncated: "incomplete JSON",
+  /** Valid JSON, but not an object (null, a number, a list, a string). */
+  notFlow: "not a flow",
+  /** An "autoflow.backup" file given to the single-flow import. */
+  backup: "backup file",
+  /** Uses a step or trigger type this version does not know (made with a newer app). */
+  newer: "made with a newer version",
+} as const;
+
+const STEP_TYPES: Record<StepType, true> = {
+  click: true, move: true, drag: true, scroll: true, key: true, type: true, wait: true, waitFor: true, setVar: true, log: true, notify: true,
+  confirm: true, clipboard: true, launchApp: true, openUrl: true, window: true, androidGlobal: true, http: true, file: true, ocr: true,
+  findImage: true, pixelCheck: true, waitForPixel: true, matchScene: true, runFlow: true, switchProfile: true, stop: true, break: true,
+  continue: true, if: true, loop: true, forEach: true, try: true, group: true,
+};
+const TRIGGER_TYPES: Record<Trigger["type"], true> = {
+  manual: true, hotkey: true, schedule: true, appEvent: true, deviceEvent: true, location: true, notification: true, gesture: true,
+};
+
+/** True when a raw (unvalidated) flow names a step or trigger type this version does not know. */
+function usesUnknownTypes(raw: unknown): boolean {
+  if (!raw || typeof raw !== "object") return false;
+  const r = raw as { steps?: unknown; trigger?: unknown };
+  const stack: unknown[] = [r.steps];
+  let seen = 0;
+  while (stack.length && seen < 50_000) {
+    const list = stack.pop();
+    if (!Array.isArray(list)) continue;
+    for (const s of list) {
+      seen++;
+      if (!s || typeof s !== "object") continue;
+      const st = s as Record<string, unknown>;
+      if (typeof st.type === "string" && !Object.hasOwn(STEP_TYPES, st.type)) return true;
+      stack.push(st.then, st.else, st.body, st.catch);
+    }
+  }
+  const tt = r.trigger && typeof r.trigger === "object" ? (r.trigger as { type?: unknown }).type : undefined;
+  return typeof tt === "string" && !Object.hasOwn(TRIGGER_TYPES, tt);
+}
+
+const problem = (message: string): ImportResult => ({ ok: false, issues: [{ path: "", message }] });
+
 export async function importFlow(text: string): Promise<ImportResult> {
-  if (text.length > MAX_IMPORT_BYTES) return { ok: false, issues: [{ path: "", message: "file too large" }] };
+  if (text.length > MAX_IMPORT_BYTES) return problem(IMPORT_PROBLEMS.tooLarge);
+  // A UTF-8 byte order mark (some editors add one) is not part of the JSON.
+  const body = text.replace(/^\uFEFF/, "").trim();
+  if (!body) return problem(IMPORT_PROBLEMS.empty);
   let data: unknown;
   try {
-    data = JSON.parse(text);
+    data = JSON.parse(body);
   } catch {
-    return { ok: false, issues: [{ path: "", message: "not valid JSON" }] };
+    return problem(/^[{[]/.test(body) ? IMPORT_PROBLEMS.truncated : IMPORT_PROBLEMS.notJson);
   }
-  const env = data as Partial<ExportEnvelope>;
-  const raw = env && env.format === "autoflow.flow" ? env.flow : data;
+  if (!data || typeof data !== "object" || Array.isArray(data)) return problem(IMPORT_PROBLEMS.notFlow);
+  const env = data as Omit<Partial<ExportEnvelope>, "format"> & { format?: unknown };
+  if (env.format === "autoflow.backup") return problem(IMPORT_PROBLEMS.backup);
+  const raw = env.format === "autoflow.flow" ? env.flow : data;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return problem(IMPORT_PROBLEMS.notFlow);
   const parsed = parseFlow(raw);
-  if (!parsed.ok) return { ok: false, issues: parsed.issues };
+  if (!parsed.ok) return usesUnknownTypes(raw) ? problem(IMPORT_PROBLEMS.newer) : { ok: false, issues: parsed.issues };
   const flow = sanitizeForSharing(parsed.flow);
   const hashMatches = env.hash ? (await flowContentHash(flow)) === env.hash : undefined;
   return { ok: true, flow, issues: [], risk: analyzeRisk(flow), lint: lintFlow(flow), hashMatches };

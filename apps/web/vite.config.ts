@@ -45,6 +45,9 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,svg,png,webp,woff2}"],
         navigateFallback: "index.html",
         cleanupOutdatedCaches: true,
+        // The first visit's page is controlled as soon as the precache is ready, so screens opened later in that
+        // visit still load when the connection drops. (Updates still wait for "Reload": no skipWaiting.)
+        clientsClaim: true,
         runtimeCaching: [],
       },
     }),

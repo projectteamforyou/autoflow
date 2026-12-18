@@ -9,7 +9,11 @@ use crate::engine::{BackendError, ErrorCategory, RunControl};
 use crate::schema::{ElementSelector, WindowMatch};
 use ::windows::Win32::Foundation::RECT;
 use ::windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
-use ::windows::Win32::UI::Accessibility::{CUIAutomation, IUIAutomation, IUIAutomationElement, TreeScope_Descendants};
+use ::windows::Win32::System::Variant::VARIANT;
+use ::windows::Win32::UI::Accessibility::{
+    CUIAutomation, IUIAutomation, IUIAutomationCondition, IUIAutomationElement, PropertyConditionFlags_IgnoreCase,
+    PropertyConditionFlags_None, TreeScope_Descendants, UIA_AutomationIdPropertyId, UIA_ControlTypePropertyId, UIA_NamePropertyId,
+};
 use ::windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 use std::cell::RefCell;
 
@@ -113,6 +117,44 @@ fn matches(el: &IUIAutomationElement, sel: &ElementSelector, role: Option<i32>) 
     true
 }
 
+/// The UIA condition that pre-selects the candidates of `sel` on the provider side.
+///
+/// * `automationId` and the control type are exact comparisons both here and in [`matches`], so the
+///   condition selects exactly the elements `matches` accepts on those properties.
+/// * `name` is case-insensitive (ASCII) in [`matches`]; UIA's `IgnoreCase` comparison accepts every
+///   such pair (and possibly more), so it is only a pre-filter — `matches` re-checks each candidate.
+/// * `text` (case-insensitive substring) has no exact UIA equivalent (`MatchSubstring` needs Windows
+///   10 1809 and has its own case rules), so it is left to `matches` alone.
+///
+/// FindAll keeps document order for a filtered search too, so `index` counts the same elements.
+/// Without any of the three properties this is the true condition (the full walk).
+unsafe fn server_condition(a: &IUIAutomation, sel: &ElementSelector, role: Option<i32>) -> ::windows::core::Result<IUIAutomationCondition> {
+    let mut parts: Vec<IUIAutomationCondition> = Vec::new();
+    // SAFETY: COM calls on a valid automation object; the VARIANTs outlive each call.
+    unsafe {
+        if let Some(id) = &sel.automation_id {
+            parts.push(a.CreatePropertyConditionEx(
+                UIA_AutomationIdPropertyId,
+                &VARIANT::from(id.as_str()),
+                PropertyConditionFlags_None,
+            )?);
+        }
+        if let Some(role) = role {
+            parts.push(a.CreatePropertyConditionEx(UIA_ControlTypePropertyId, &VARIANT::from(role), PropertyConditionFlags_None)?);
+        }
+        if let Some(name) = &sel.name {
+            parts.push(a.CreatePropertyConditionEx(
+                UIA_NamePropertyId,
+                &VARIANT::from(name.as_str()),
+                PropertyConditionFlags_IgnoreCase,
+            )?);
+        }
+        let mut conds = parts.into_iter();
+        let Some(first) = conds.next() else { return a.CreateTrueCondition() };
+        conds.try_fold(first, |acc, c| a.CreateAndCondition(&acc, &c))
+    }
+}
+
 /// Finds an element and returns its bounding rectangle (physical pixels).
 ///
 /// The search runs on a helper thread raced against the run's stop signal and the step deadline
@@ -138,10 +180,18 @@ fn find_element_blocking(sel: &ElementSelector) -> Result<RECT, BackendError> {
             a.ElementFromHandle(GetForegroundWindow())
         }
         .map_err(|e| BackendError::new(ErrorCategory::Target, format!("cannot inspect the window: {e}")))?;
-        let cond = a.CreateTrueCondition().map_err(|e| BackendError::new(ErrorCategory::Environment, e.to_string()))?;
-        let all = root
-            .FindAll(TreeScope_Descendants, &cond)
-            .map_err(|e| BackendError::new(ErrorCategory::Target, format!("cannot list elements: {e}")))?;
+        // Server-side filter first: the provider returns only candidates instead of every descendant,
+        // which turns a multi-second walk of a large window into one short call. Each element is still
+        // checked with `matches` below, so the result is the same as the unfiltered walk. A provider
+        // that rejects the condition gets the full walk.
+        let all = match server_condition(&a, sel, role).and_then(|cond| root.FindAll(TreeScope_Descendants, &cond)) {
+            Ok(found) => found,
+            Err(_) => {
+                let cond = a.CreateTrueCondition().map_err(|e| BackendError::new(ErrorCategory::Environment, e.to_string()))?;
+                root.FindAll(TreeScope_Descendants, &cond)
+                    .map_err(|e| BackendError::new(ErrorCategory::Target, format!("cannot list elements: {e}")))?
+            }
+        };
         let n = all.Length().unwrap_or(0).min(20_000);
         let want = usize::try_from(sel.index.unwrap_or(0)).unwrap_or(0);
         let mut seen = 0usize;

@@ -126,7 +126,7 @@ export const fr: Content = {
     },
     eyebrow: "Nouveau dans 1.3 · Gestes de souris sous Windows",
     newTag: "NOUVEAU",
-    news: "1.3.4 : touches et bouton Retour plus fiables sur Android, Keyforge lance toujours la dernière version du flux, saisie des durées plus précise",
+    news: "1.3.5 : trois passes de chasse aux bugs — enregistrements plus sûrs, aucune modification perdue, grandes bibliothèques plus rapides, Windows et Android plus stables",
     h1a: "Automatisez tout ce que vous répétez.",
     h1b: "En toute sécurité.",
     slogan: "Un nouveau monde : ce que vous imaginez, vous le construisez, et ça tourne.",
@@ -517,7 +517,7 @@ export const fr: Content = {
     lead: "La page que vous cherchez n’existe pas ou a été déplacée.",
     back: "Retour à l’accueil",
   },
-  legalUi: { contents: "Sommaire", effective: "Date d’entrée en vigueur : 20 octobre 2026", updated: "Dernière mise à jour : 17 décembre 2026", other: "À lire aussi" },
+  legalUi: { contents: "Sommaire", effective: "Date d’entrée en vigueur : 20 octobre 2026", updated: "Dernière mise à jour : 18 décembre 2026", other: "À lire aussi" },
   templates: {
     "auto-clicker": { n: "Autoclicker classique", d: "Clique 100 fois au centre de l’écran, quatre fois par seconde. Ctrl+Alt+Échap l’arrête." },
     "multi-point": { n: "Cycle de clics sur trois points", d: "Clique sur trois positions dans l’ordre, puis recommence jusqu’à ce que vous l’arrêtiez." },

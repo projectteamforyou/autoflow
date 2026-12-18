@@ -863,8 +863,10 @@ export class FlowRun {
         const deadline = this.clock.now() + s.timeoutMs;
         for (;;) {
           if (await this.holds(s.condition)) return;
-          if (this.clock.now() >= deadline) throw new RunFailure({ stepId: s.id, path, message: `condition not met within ${s.timeoutMs} ms`, category: "target" });
-          await this.sleep(s.pollMs);
+          const left = deadline - this.clock.now();
+          if (left <= 0) throw new RunFailure({ stepId: s.id, path, message: `condition not met within ${s.timeoutMs} ms`, category: "target" });
+          // Never sleep past the deadline: timeout 1 s with pollMs 60 s fails after 1 s, not 60 s.
+          await this.sleep(Math.min(s.pollMs, left));
         }
       }
       case "setVar":
@@ -939,8 +941,9 @@ export class FlowRun {
         for (;;) {
           const match = colorDistance(await this.readPixel(s.at), want) <= s.tolerance;
           if (match !== (s.not === true)) return;
-          if (deadline !== undefined && this.clock.now() >= deadline) throw new RunFailure({ stepId: s.id, path, message: `pixel condition not met within ${s.timeoutMs} ms`, category: "target" });
-          await this.sleep(s.pollMs);
+          const left = deadline === undefined ? s.pollMs : deadline - this.clock.now();
+          if (left <= 0) throw new RunFailure({ stepId: s.id, path, message: `pixel condition not met within ${s.timeoutMs} ms`, category: "target" });
+          await this.sleep(Math.min(s.pollMs, left));
         }
       }
       case "matchScene": {

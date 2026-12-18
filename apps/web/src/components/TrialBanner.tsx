@@ -93,7 +93,7 @@ export function TrialChip() {
   const t = useT();
   if (hasNativeBridge) return null;
   return (
-    <a className="trial-chip" href={`${SITE_URL}/${getLocale()}/download/`} target="_blank" rel="noopener" title={t("trial.body")}>
+    <a className="trial-chip" href={`${SITE_URL}/${getLocale()}/download/`} target="_blank" rel="noopener" title={t("trial.body")} aria-label={`${t("trial.chip")} — ${t("trial.install")}`}>
       <Icon name="FlaskConical" size={14} /> <span>{t("trial.chip")}</span> <b>{t("trial.install")}</b>
     </a>
   );

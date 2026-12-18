@@ -20,6 +20,7 @@ import {
   type Step,
 } from "@autoflow/core";
 import { db, kv } from "./db";
+import { takePendingEdit, takePendingProfile } from "./pendingEdit";
 import { deleteAllSecrets } from "./secrets";
 import { clearCopiedStep } from "./stepClipboard";
 import { t } from "../i18n";
@@ -178,13 +179,26 @@ interface State {
   triggerFailures: Record<string, string>;
   /** Windows: the gesture hook is watching (gestures on and at least one armed flow uses one). */
   gesturesActive: boolean;
+  /**
+   * Android: whether the AutoFlow accessibility service is on (null = unknown / not Android). Hotkey and app
+   * triggers (and start hotkeys) are registered without it but can never fire (lib/triggers.ts needsAccessibility).
+   */
+  accessibilityOn: boolean | null;
   /** Windows: recent gesture recognitions, newest first (diagnostics; never saved). */
   gestureLog: Array<GestureReport & { at: number }>;
   init(): Promise<void>;
   /** `created`: a flow the user just made (new, template, import, recording, duplicate) — counted in the anonymous funnel. */
   saveFlow(flow: Flow, opts?: { snapshot?: boolean; note?: string; created?: boolean }): Promise<Flow>;
+  /**
+   * Saves many flows with one library update per batch (bulk tag / move / undo in the Library): saving them
+   * one by one re-rendered every open list after each flow — minutes for 500 flows. A flow that fails is
+   * reported, the others are still saved.
+   */
+  saveFlows(flows: Flow[], opts?: { snapshot?: boolean; note?: string }): Promise<{ saved: Flow[]; failed: { name: string; issue: string }[] }>;
   /** `remote: false` skips the server tombstone (used when applying a deletion that came from the server). */
   deleteFlow(id: string, opts?: { remote?: boolean }): Promise<void>;
+  /** Deletes many flows with a single library update (bulk delete in the Library). */
+  deleteFlows(ids: string[]): Promise<void>;
   duplicateFlow(id: string): Promise<Flow | undefined>;
   installTemplate(templateId: string): Promise<Flow | undefined>;
   versions(flowId: string): Promise<Version[]>;
@@ -199,6 +213,7 @@ interface State {
   dismissToast(id: number): void;
   setTriggerFailures(failed: { flowId: string; reason: string }[]): void;
   setGesturesActive(active: boolean): void;
+  setAccessibilityOn(on: boolean | null): void;
   logGesture(report: GestureReport): void;
   /** Switches a flow's trigger off (paused) or back on without editing the flow. */
   setTriggerPaused(flowIds: string[], paused: boolean): Promise<void>;
@@ -227,6 +242,7 @@ export const useStore = create<State>((set, get) => ({
   toasts: [],
   triggerFailures: {},
   gesturesActive: false,
+  accessibilityOn: null,
   gestureLog: [],
 
   async init() {
@@ -259,23 +275,41 @@ export const useStore = create<State>((set, get) => ({
     const cutoff = Date.now() - settings.ledgerRetentionDays * 86_400_000;
     const kept = runs.filter((r) => r.startedAt >= cutoff).sort((a, b) => b.startedAt - a.startedAt);
     for (const r of runs) if (r.startedAt < cutoff) void db.delete("runs", r.id);
+    // An editor edit flushed while the page was closing (lib/pendingEdit.ts): saved before anything is shown,
+    // so an editor opened right away starts from it (it does not re-read a flow that changes under it).
+    const pending = takePendingEdit((id) => flows.find((f) => f.id === id));
+    if (pending) {
+      const at = flows.findIndex((f) => f.id === pending.id);
+      const parsed = parseFlow({ ...pending, updatedAt: new Date().toISOString(), revision: flows[at]!.revision + 1 });
+      if (parsed.ok) {
+        try {
+          await db.put("flows", parsed.flow);
+          flows[at] = parsed.flow;
+        } catch (e) {
+          console.warn("AutoFlow: a parked edit could not be saved", e);
+        }
+      }
+    }
+    // The same for a Keyforge profile edit (pages/Keyforge.tsx).
+    const pendingProfile = takePendingProfile((id) => profiles.find((p) => p.id === id));
+    if (pendingProfile) {
+      const r = InputProfileSchema.safeParse({ ...pendingProfile, updatedAt: new Date().toISOString() });
+      if (r.success) {
+        try {
+          await db.put("profiles", r.data);
+          profiles[profiles.findIndex((p) => p.id === r.data.id)] = r.data;
+        } catch (e) {
+          console.warn("AutoFlow: a parked profile edit could not be saved", e);
+        }
+      }
+    }
+    profiles.sort((a, b) => b.priority - a.priority);
     set({ flows: sortFlows(flows), unreadable, profiles, runs: kept.slice(0, MAX_RUNS), settings, ready: true });
   },
 
   async saveFlow(flow, opts = {}) {
     const prev = get().flows.find((f) => f.id === flow.id);
-    // The same check `init` runs when loading (schema + duplicate step ids, nesting depth, step count,
-    // scene names): anything saved here must load again on the next start, so it is refused up front.
-    const parsed = parseFlow({ ...flow, updatedAt: new Date().toISOString(), revision: (prev?.revision ?? flow.revision) + (prev ? 1 : 0) });
-    if (!parsed.ok) throw new Error(firstIssue(parsed.issues));
-    const next: Flow = parsed.flow;
-    await db.put("flows", next);
-    if (opts.snapshot !== false && prev && JSON.stringify(prev.steps) !== JSON.stringify(next.steps)) {
-      const v: Version = { key: `${prev.id}:${prev.revision}:${Date.now()}`, flowId: prev.id, at: Date.now(), revision: prev.revision, flow: prev, note: opts.note };
-      await db.put("versions", v);
-      const all = (await db.byIndex<Version>("versions", "flowId", prev.id)).sort((a, b) => b.at - a.at);
-      for (const old of all.slice(MAX_VERSIONS)) await db.delete("versions", old.key);
-    }
+    const next = await writeFlow(flow, prev, opts);
     set({ flows: sortFlows([...get().flows.filter((f) => f.id !== next.id), next]) });
     if (opts.created && !prev) {
       void import("./stats").then((m) => {
@@ -284,6 +318,38 @@ export const useStore = create<State>((set, get) => ({
       });
     }
     return next;
+  },
+
+  async saveFlows(flows, opts = {}) {
+    const saved: Flow[] = [];
+    const failed: { name: string; issue: string }[] = [];
+    const batch = batchedFlows(get, set);
+    for (const f of flows) {
+      try {
+        const next = await writeFlow(f, batch.current(f.id), opts);
+        batch.add(next);
+        saved.push(next);
+      } catch (e) {
+        failed.push({ name: f.name, issue: e instanceof Error ? e.message : String(e) });
+      }
+    }
+    batch.publish();
+    return { saved, failed };
+  },
+
+  async deleteFlows(ids) {
+    const gone = new Set<string>();
+    try {
+      for (const id of ids) {
+        await db.delete("flows", id);
+        for (const v of await db.byIndex<Version>("versions", "flowId", id)) await db.delete("versions", v.key);
+        gone.add(id);
+      }
+    } finally {
+      // Whatever was deleted leaves the list even when a later delete failed.
+      if (gone.size) set({ flows: get().flows.filter((f) => !gone.has(f.id)) });
+      if (gone.size) void import("./sync").then((m) => { for (const id of gone) void m.deleteRemote("flow", id); });
+    }
   },
 
   async deleteFlow(id, opts) {
@@ -385,6 +451,9 @@ export const useStore = create<State>((set, get) => ({
   setGesturesActive(active) {
     if (get().gesturesActive !== active) set({ gesturesActive: active });
   },
+  setAccessibilityOn(on) {
+    if (get().accessibilityOn !== on) set({ accessibilityOn: on });
+  },
   logGesture(report) {
     set({ gestureLog: [{ ...report, at: Date.now() }, ...get().gestureLog].slice(0, 20) });
   },
@@ -412,20 +481,25 @@ export const useStore = create<State>((set, get) => ({
       if (exists && onConflict === "copy") idMap.set(f.id, newId("f"));
       return { f, exists };
     });
+    // The library is updated in batches, not after every flow: each update re-renders every open list,
+    // and a 500-flow backup took over half a minute on the Library page.
+    const batch = batchedFlows(get, set);
     for (const { f, exists } of plan) {
       // One flow that cannot be saved (validation, storage quota) must not abort the rest of a restore.
       try {
         const id = idMap.get(f.id);
         // Keep both: a restored copy calls the restored copies of its sub-flows, not the local originals.
         const mapped = idMap.size ? { ...f, steps: remapRunFlow(f.steps, idMap) } : f;
-        if (id) await get().saveFlow({ ...mapped, id }, { snapshot: false });
-        else await get().saveFlow(mapped, exists ? { note: "import" } : { snapshot: false });
+        const target = id ? { ...mapped, id } : mapped;
+        const next = await writeFlow(target, batch.current(target.id), id || !exists ? { snapshot: false } : { note: "import" });
+        batch.add(next);
         count++;
       } catch (e) {
         idMap.delete(f.id);
         failed.push({ name: f.name, issue: e instanceof Error ? e.message : String(e) });
       }
     }
+    batch.publish();
     return { count, idMap, failed };
   },
 
@@ -438,6 +512,43 @@ export const useStore = create<State>((set, get) => ({
     set({ flows: [], unreadable: [], profiles: [], runs: [], settings: DEFAULT_SETTINGS, triggerFailures: {} });
   },
 }));
+
+/**
+ * Validates and stores one flow (plus a version snapshot of `prev` when its steps change); the caller
+ * updates the store. The same check `init` runs when loading (schema + duplicate step ids, nesting depth,
+ * step count, scene names): anything saved must load again on the next start, so it is refused up front.
+ */
+async function writeFlow(flow: Flow, prev: Flow | undefined, opts: { snapshot?: boolean; note?: string }): Promise<Flow> {
+  const parsed = parseFlow({ ...flow, updatedAt: new Date().toISOString(), revision: (prev?.revision ?? flow.revision) + (prev ? 1 : 0) });
+  if (!parsed.ok) throw new Error(firstIssue(parsed.issues));
+  const next: Flow = parsed.flow;
+  await db.put("flows", next);
+  if (opts.snapshot !== false && prev && JSON.stringify(prev.steps) !== JSON.stringify(next.steps)) {
+    const v: Version = { key: `${prev.id}:${prev.revision}:${Date.now()}`, flowId: prev.id, at: Date.now(), revision: prev.revision, flow: prev, note: opts.note };
+    await db.put("versions", v);
+    const all = (await db.byIndex<Version>("versions", "flowId", prev.id)).sort((a, b) => b.at - a.at);
+    for (const old of all.slice(MAX_VERSIONS)) await db.delete("versions", old.key);
+  }
+  return next;
+}
+
+/** Collects written flows and puts them into the store every 50 (and on `publish`), newest version first. */
+function batchedFlows(get: () => State, set: (p: Partial<State>) => void) {
+  const written = new Map<string, Flow>();
+  const publish = () => {
+    if (!written.size) return;
+    set({ flows: sortFlows([...get().flows.filter((x) => !written.has(x.id)), ...written.values()]) });
+    written.clear();
+  };
+  return {
+    current: (id: string) => written.get(id) ?? get().flows.find((x) => x.id === id),
+    add(f: Flow) {
+      written.set(f.id, f);
+      if (written.size >= 50) publish();
+    },
+    publish,
+  };
+}
 
 function sortFlows(flows: Flow[]): Flow[] {
   return flows.sort((a, b) => Number(b.favorite) - Number(a.favorite) || b.updatedAt.localeCompare(a.updatedAt));

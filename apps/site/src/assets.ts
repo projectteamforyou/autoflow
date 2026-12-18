@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import sharp from "sharp";
 import { BRAND, DIST, LINKS, PUBLIC, REPO } from "./config.js";
 import { hash } from "./util.js";
+import { IMG_VARIANTS } from "./pages.js";
 import { AI_PROVIDERS } from "@autoflow/core";
 
 /** Every provider in the shared Copilot catalog: cloud origins plus local servers on localhost/127.0.0.1. */
@@ -134,6 +135,13 @@ export async function copyPublic() {
   await mkdir(out("img"), { recursive: true });
   for (const f of await readdir(join(PUBLIC, "img"))) {
     if (f.endsWith(".webp")) await copyFile(join(PUBLIC, "img", f), out("img", f));
+  }
+  // Phone copies of large illustrations (see IMG_VARIANTS): derived from the committed originals.
+  for (const [name, v] of Object.entries(IMG_VARIANTS)) {
+    await sharp(join(PUBLIC, "img", `${name}.webp`))
+      .resize({ width: v.width, withoutEnlargement: true })
+      .webp({ quality: 80, effort: 6 })
+      .toFile(out("img", `${name}-${v.width}.webp`));
   }
   // Root files such as search-engine verification files (BingSiteAuth.xml) are served as-is.
   for (const f of await readdir(PUBLIC, { withFileTypes: true })) {

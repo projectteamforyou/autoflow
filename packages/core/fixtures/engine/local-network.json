@@ -1,0 +1,206 @@
+[
+  {
+    "url": "http://127.0.0.1/",
+    "local": true
+  },
+  {
+    "url": "http://2130706433/",
+    "local": true
+  },
+  {
+    "url": "http://0x7f.1/",
+    "local": true
+  },
+  {
+    "url": "http://10.1.2.3/",
+    "local": true
+  },
+  {
+    "url": "http://172.16.0.1/",
+    "local": true
+  },
+  {
+    "url": "http://172.32.0.1/",
+    "local": false
+  },
+  {
+    "url": "http://192.168.0.1/admin",
+    "local": true
+  },
+  {
+    "url": "http://169.254.169.254/latest/meta-data",
+    "local": true
+  },
+  {
+    "url": "http://8.8.8.8/",
+    "local": false
+  },
+  {
+    "url": "http://3627734534/",
+    "local": false
+  },
+  {
+    "url": "http://[::1]/",
+    "local": true
+  },
+  {
+    "url": "http://[fe80::1]/",
+    "local": true
+  },
+  {
+    "url": "http://[fd12:3456::1]/",
+    "local": true
+  },
+  {
+    "url": "http://[::ffff:192.168.1.1]/",
+    "local": true
+  },
+  {
+    "url": "http://[2001:db8::1]/",
+    "local": false
+  },
+  {
+    "url": "http://localhost:8080/x",
+    "local": true
+  },
+  {
+    "url": "http://a.localhost/",
+    "local": true
+  },
+  {
+    "url": "http://LOCALHOST./",
+    "local": true
+  },
+  {
+    "url": "https://localhost.example.com/",
+    "local": false
+  },
+  {
+    "url": "http://printer.local/",
+    "local": true
+  },
+  {
+    "url": "http://printer.local./",
+    "local": true
+  },
+  {
+    "url": "http://router.home.arpa/",
+    "local": true
+  },
+  {
+    "url": "http://home.arpa/",
+    "local": true
+  },
+  {
+    "url": "http://nas.lan:5000/",
+    "local": true
+  },
+  {
+    "url": "http://metadata.google.internal/computeMetadata/v1/",
+    "local": true
+  },
+  {
+    "url": "http://LAN/",
+    "local": true
+  },
+  {
+    "url": "http://example.local.com/",
+    "local": false
+  },
+  {
+    "url": "http://notlan/x",
+    "local": true
+  },
+  {
+    "url": "http://router/",
+    "local": true
+  },
+  {
+    "url": "http://nas:8080/",
+    "local": true
+  },
+  {
+    "url": "http://NAS/",
+    "local": true
+  },
+  {
+    "url": "http://router./",
+    "local": true
+  },
+  {
+    "url": "http://router../",
+    "local": true
+  },
+  {
+    "url": "http://my_box/",
+    "local": true
+  },
+  {
+    "url": "http://0x7g/",
+    "local": true
+  },
+  {
+    "url": "http://☃/",
+    "local": true
+  },
+  {
+    "url": "http://हिन्दी/",
+    "local": true
+  },
+  {
+    "url": "http://%72outer/",
+    "local": true
+  },
+  {
+    "url": "http://ＲＯＵＴＥＲ．ＬＡＮ/",
+    "local": true
+  },
+  {
+    "url": "http://a。lan/",
+    "local": true
+  },
+  {
+    "url": "http://example.com/",
+    "local": false
+  },
+  {
+    "url": "https://api.example.co.kr/v1",
+    "local": false
+  },
+  {
+    "url": "http://{{host}}/",
+    "local": false
+  },
+  {
+    "url": "http://{{host}}.local/",
+    "local": true
+  },
+  {
+    "url": "ftp://nas/",
+    "local": true
+  },
+  {
+    "url": "ws://router:81/",
+    "local": true
+  },
+  {
+    "url": "foo://router/",
+    "local": false
+  },
+  {
+    "url": "mailto:root@localhost",
+    "local": false
+  },
+  {
+    "url": "file://nas/share",
+    "local": false
+  },
+  {
+    "url": "not a url",
+    "local": false
+  },
+  {
+    "url": "http://[::1",
+    "local": false
+  }
+]

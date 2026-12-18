@@ -8,7 +8,7 @@ import { Switch } from "../components/ui";
 import { createFromKind } from "../lib/actions";
 import { useStore } from "../lib/store";
 import { getLocale, useT } from "../i18n";
-import { hasNativeBridge, invoke, onBridgeEvent } from "../platform";
+import { hasNativeBridge, invoke, onBridgeEvent, platform } from "../platform";
 import { trimStopHotkey } from "../lib/recording";
 import { errorText } from "../lib/errorText";
 
@@ -135,7 +135,8 @@ function NativeRecorder() {
           <p className="muted">{recording ? t("record.recordingBody", { n: count }) : t("record.body")}</p>
           {recording && <p className="small muted" role="status"><Icon name="Keyboard" size={14} /> {t("record.stopHotkey", { hotkey: hotkeyToString(haltHotkey) })}</p>}
           <div className="callout warn small"><Icon name="Lock" size={16} /> {t("record.privacy")}</div>
-          <div className="row between"><span className="label">{t("record.mask")}</span><Switch checked={mask} onChange={setMask} label={t("record.mask")} /></div>
+          {/* Android masks password fields always (the only sensitive fields there): the switch would do nothing. */}
+          {platform !== "android" && <div className="row between"><span className="label">{t("record.mask")}</span><Switch checked={mask} onChange={setMask} label={t("record.mask")} /></div>}
           {recording ? (
             <button className="btn danger lg" onClick={() => void stop()}><Icon name="Square" size={16} /> {t("canvas.stopRecording")}</button>
           ) : (

@@ -239,7 +239,7 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
     @SuppressLint("ClickableViewAccessibility")
     suspend fun pickPoint(): Pair<Int, Int> {
         val result = CompletableDeferred<Pair<Int, Int>>()
-        withContext(Dispatchers.Main) {
+        val mine: View = withContext(Dispatchers.Main) {
             pendingPick?.cancel()
             picker?.let { remove(it) }
             pendingPick = result
@@ -280,13 +280,16 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
                 if (android.os.Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             })
             if (shown) picker = v else result.cancel() // no crosshair on screen: cancelled rather than waiting forever
+            v
         }
         try {
             return result.await()
         } finally {
+            // Only this call's crosshair: a newer pick (which cancelled this one) has put up its own, and removing
+            // that one would leave the newer call waiting for a touch on a crosshair that is no longer there.
             withContext(Dispatchers.Main + kotlinx.coroutines.NonCancellable) {
-                picker?.let { remove(it) }
-                picker = null
+                remove(mine)
+                if (picker === mine) picker = null
                 if (pendingPick === result) pendingPick = null
             }
         }

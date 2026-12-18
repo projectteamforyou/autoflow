@@ -123,6 +123,8 @@ class ExprTest {
         // / and % are guarded like + - *.
         assertThrows("1e308 / 0.1", "number out of range")
         assertThrows("1e400 / 1e400", "number out of range")
+        assertThrows("1e400", "number out of range")
+        assertThrows("1 < 1e400", "number out of range")
         assertEquals(num(1.0), ev("7 % -3"))
         // A NaN index is `a[NaN]` → null, not element 0 (NaN can only arrive through a variable: arithmetic is guarded).
         val nan = ExprEnv(mutableMapOf("l" to Value.list(num(1.0), num(2.0)), "nan" to num(Double.NaN), "s" to Value.Str("ab")))

@@ -22,6 +22,17 @@ class ProtectedScreensTest {
         assertNull(ProtectedScreens.reason(null, null, false))
     }
 
+    @Test fun keyboardAndSystemPanelsDoNotReplaceTheAppInFront() {
+        val gboard = "com.google.android.inputmethod.latin"
+        assertTrue(ProtectedScreens.overlaysForegroundApp(gboard, "android.inputmethodservice.SoftInputWindow", null))
+        assertTrue(ProtectedScreens.overlaysForegroundApp("com.samsung.android.honeyboard", "android.inputmethodservice.SoftInputWindow", gboard))
+        assertTrue(ProtectedScreens.overlaysForegroundApp(gboard, "android.widget.FrameLayout", gboard))
+        assertTrue(ProtectedScreens.overlaysForegroundApp("com.android.systemui", "android.widget.FrameLayout", gboard))
+        assertFalse(ProtectedScreens.overlaysForegroundApp("com.example.app", "com.example.app.MainActivity", gboard))
+        assertFalse(ProtectedScreens.overlaysForegroundApp("com.example.app", "com.example.app.MainActivity", null))
+        assertFalse(ProtectedScreens.overlaysForegroundApp(null, null, gboard))
+    }
+
     @Test fun elementSelectors() {
         val sel = Target.ElementSelector(text = "send", role = "Button")
         assertTrue(NodeFinder.matches(sel, "com.chat", "Send now", null, null, "android.widget.Button"))

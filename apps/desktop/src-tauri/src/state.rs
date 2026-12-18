@@ -45,6 +45,10 @@ pub struct AppState {
     pub gestures: Mutex<Option<platform::Gestures>>,
     /// Active recording.
     pub recorder: Mutex<Option<platform::Recorder>>,
+    /// Held for the whole of a `record_start` / `record_stop` (which run off the main thread and may
+    /// wait for the recorder worker): one start or stop at a time, in order, while `recorder` itself
+    /// is only ever locked briefly.
+    pub recording_op: Mutex<()>,
     /// Emergency stop combination.
     pub emergency: Mutex<Hotkey>,
     /// Flow hotkeys (for Keyforge conflict checks).
@@ -86,6 +90,7 @@ impl AppState {
             keyforge: Mutex::new(None),
             gestures: Mutex::new(None),
             recorder: Mutex::new(None),
+            recording_op: Mutex::new(()),
             emergency: Mutex::new(default_stop_hotkey()),
             flow_hotkeys: Mutex::new(Vec::new()),
             images_dir,

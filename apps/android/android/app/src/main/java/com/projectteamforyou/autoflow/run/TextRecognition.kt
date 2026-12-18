@@ -62,22 +62,38 @@ object TextRecognizers {
         false
     }
 
-    /** Recognises the text in [bitmap]; lines are joined with `\n` (the whole text when ML Kit reports no lines). */
+    /**
+     * Recognises the text in [bitmap]; lines are joined with `\n` (the whole text when ML Kit reports no lines).
+     * Takes ownership of [bitmap]: it is recycled once ML Kit is done with it (a full-screen OCR loop otherwise left
+     * ~10 MB of native pixels per step to the GC). Not earlier: a run stopped mid-recognition must not pull the
+     * pixels from under ML Kit's worker.
+     */
     suspend fun recognize(context: Context, bitmap: Bitmap): String {
-        if (!playServicesInstalled(context)) {
-            throw BackendException("text recognition needs Google Play services on this device", ErrorCategory.UNSUPPORTED)
+        var handedOff = false
+        try {
+            if (!playServicesInstalled(context)) {
+                throw BackendException("text recognition needs Google Play services on this device", ErrorCategory.UNSUPPORTED)
+            }
+            val recognizer = try {
+                client(scriptFor(context))
+            } catch (e: Exception) {
+                throw BackendException("text recognition is not available: ${e.message ?: e.javaClass.simpleName}", ErrorCategory.ENVIRONMENT)
+            }
+            val result: Text = suspendCancellableCoroutine { cont ->
+                val task = recognizer.process(InputImage.fromBitmap(bitmap, 0))
+                handedOff = true
+                task.addOnCompleteListener { bitmap.recycle() }
+                    .addOnSuccessListener { text -> if (cont.isActive) cont.resume(text) }
+                    .addOnFailureListener { e -> if (cont.isActive) cont.resumeWithException(translate(e)) }
+                    .addOnCanceledListener { if (cont.isActive) cont.resumeWithException(BackendException("text recognition was cancelled", ErrorCategory.ACTION)) }
+            }
+            return lines(result)
+        } finally {
+            if (!handedOff) bitmap.recycle()
         }
-        val recognizer = try {
-            client(scriptFor(context))
-        } catch (e: Exception) {
-            throw BackendException("text recognition is not available: ${e.message ?: e.javaClass.simpleName}", ErrorCategory.ENVIRONMENT)
-        }
-        val result: Text = suspendCancellableCoroutine { cont ->
-            recognizer.process(InputImage.fromBitmap(bitmap, 0))
-                .addOnSuccessListener { text -> if (cont.isActive) cont.resume(text) }
-                .addOnFailureListener { e -> if (cont.isActive) cont.resumeWithException(translate(e)) }
-                .addOnCanceledListener { if (cont.isActive) cont.resumeWithException(BackendException("text recognition was cancelled", ErrorCategory.ACTION)) }
-        }
+    }
+
+    private fun lines(result: Text): String {
         val lines = ArrayList<String>()
         for (block in result.textBlocks) for (line in block.lines) lines.add(line.text)
         return if (lines.isEmpty()) result.text else lines.joinToString("\n")

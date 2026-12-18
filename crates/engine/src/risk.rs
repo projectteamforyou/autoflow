@@ -72,16 +72,33 @@ fn is_local_ipv4(ip: Ipv4Addr) -> bool {
     a == 127 || a == 10 || a == 0 || (a == 172 && (16..=31).contains(&b)) || (a == 192 && b == 168) || (a == 169 && b == 254)
 }
 
+/// Special-use / home-network DNS suffixes that only resolve inside a local network (`LOCAL_SUFFIXES` in risk.ts).
+const LOCAL_SUFFIXES: [&str; 4] = ["local", "home.arpa", "lan", "internal"];
+
 /// True when an http URL points at this machine or a private / link-local network (`isLocalNetworkUrl`):
-/// localhost, 127/8, 10/8, 172.16/12, 192.168/16, 169.254/16, `::1`, fc00::/7, fe80::/10.
+/// localhost, 127/8, 10/8, 172.16/12, 192.168/16, 169.254/16, `::1`, fc00::/7, fe80::/10, the `.local` /
+/// `.home.arpa` / `.lan` / `.internal` suffixes and single-label names (`http://router/`, `http://nas:8080/`).
 /// The `url` crate is the WHATWG parser, like `new URL()` in TS, so both agree on odd spellings.
 pub fn is_local_network_url(raw: &str) -> bool {
     let Ok(u) = url::Url::parse(raw) else { return false };
+    if !matches!(u.scheme(), "http" | "https" | "ws" | "wss" | "ftp") {
+        return false;
+    }
     match u.host() {
         Some(url::Host::Domain(d)) => {
-            let d = d.to_ascii_lowercase();
-            let d = d.strip_suffix('.').unwrap_or(&d);
-            d == "localhost" || d.ends_with(".localhost")
+            let d = d.to_lowercase();
+            let d = d.trim_end_matches('.');
+            if d.is_empty() {
+                return false;
+            }
+            if d == "localhost" || d.ends_with(".localhost") {
+                return true;
+            }
+            if LOCAL_SUFFIXES.iter().any(|sfx| d == *sfx || d.strip_suffix(sfx).is_some_and(|rest| rest.ends_with('.'))) {
+                return true;
+            }
+            // A single DNS label: resolved through the local search domain. `{{host}}` placeholders are not names.
+            !d.contains('.') && d.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_')
         }
         Some(url::Host::Ipv4(ip)) => is_local_ipv4(ip),
         Some(url::Host::Ipv6(ip)) => {
@@ -340,6 +357,26 @@ mod tests {
             assert!(r.needs_confirm && keys(&r).contains(&"risk.localNetwork"), "{u}: {r:?}");
         }
         for u in ["http://172.32.0.1/", "http://8.8.8.8/", "http://[2001:db8::1]/", "https://localhost.example.com/"] {
+            assert!(!is_local_network_url(u), "{u}");
+        }
+    }
+
+    #[test]
+    fn local_dns_names_need_confirm() {
+        for u in [
+            "http://printer.local/",
+            "http://router.home.arpa/",
+            "http://nas.lan:5000/",
+            "http://metadata.google.internal/",
+            "http://router/",
+            "http://nas:8080/x",
+            "http://router./",
+        ] {
+            assert!(is_local_network_url(u), "{u}");
+            let r = analyze_risk(&flow(serde_json::json!([{ "id": "h", "type": "http", "method": "GET", "url": u }])));
+            assert!(r.needs_confirm && keys(&r).contains(&"risk.localNetwork"), "{u}: {r:?}");
+        }
+        for u in ["http://example.com/", "http://example.local.com/", "http://{{host}}/", "http://3627734534/", "foo://router/"] {
             assert!(!is_local_network_url(u), "{u}");
         }
     }

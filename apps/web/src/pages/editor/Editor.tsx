@@ -16,6 +16,7 @@ import { ProEditor } from "./ProEditor";
 import { ShortcutsSheet, isTypingTarget } from "./Shortcuts";
 import { openModalCount } from "../../lib/modalStack";
 import { errorText } from "../../lib/errorText";
+import { clearPendingEdit, parkPendingEdit } from "../../lib/pendingEdit";
 
 /**
  * One editor instance per flow. Going from /flows/A to /flows/B (command palette, Pulse bar pen,
@@ -88,7 +89,10 @@ function EditorInner() {
         saveFailing.current = false;
         setSaveError(null);
         // A newer edit made while this save was running is still waiting for its own save.
-        if (!dirtyRef.current) setDirty(false);
+        if (!dirtyRef.current) {
+          setDirty(false);
+          clearPendingEdit(f.id);
+        }
         return saved;
       } catch (e) {
         // Only when no newer edit is already queued: that one will report its own result.
@@ -156,6 +160,8 @@ function EditorInner() {
     const flush = () => {
       if (!dirtyRef.current || !flowRef.current) return;
       clearTimeout(timer.current);
+      // Chromium drops IndexedDB writes started during unload: park a synchronous copy as well.
+      parkPendingEdit(flowRef.current);
       void persist(flowRef.current);
     };
     const onHidden = () => document.visibilityState === "hidden" && flush();
@@ -272,6 +278,7 @@ function EditorInner() {
   return (
     <Shell
       flush
+      dense
       title={
         <div className="editor-bar grow">
           <button className="btn ghost icon sm" onClick={() => void mayLeave().then((ok) => {
@@ -287,7 +294,12 @@ function EditorInner() {
           {saveError ? (
             <span className="small truncate save-error" role="status" title={t("editor.notSaved", { issue: saveError })}>{t("editor.notSaved", { issue: saveError })}</span>
           ) : (
-            <span className="small subtle">{dirty ? t("editor.saving") : t("editor.savedShort")}</span>
+            // Both labels share one grid cell, so "Saved" ↔ "Saving…" never changes the width: on a phone the
+            // longer label pushed the mode switch to a new row and back on every edit (the header jumped).
+            <span className="small subtle save-state">
+              <span aria-hidden={dirty || undefined} style={dirty ? { visibility: "hidden" } : undefined}>{t("editor.savedShort")}</span>
+              <span aria-hidden={!dirty || undefined} style={dirty ? undefined : { visibility: "hidden" }}>{t("editor.saving")}</span>
+            </span>
           )}
           <Seg
             value={flow.mode}
@@ -307,22 +319,22 @@ function EditorInner() {
             }}
             options={[{ value: "easy", label: t("mode.easy"), icon: "Sparkles" }, { value: "pro", label: t("mode.pro"), icon: "Workflow" }]}
           />
-          {!easyOk && flow.mode === "pro" && flow.steps.length > 0 && <span className="badge primary" title={t("editor.advancedHint")}>{t("editor.advanced")}</span>}
+          {!easyOk && flow.mode === "pro" && flow.steps.length > 0 && <span className="badge primary" title={t("editor.advancedHint")}><Icon name="Workflow" size={12} /><span className="lbl">{t("editor.advanced")}</span></span>}
         </div>
       }
       actions={
         <div className="row">
-          <button className="btn sm ghost" disabled={!hist.undo} onClick={undo} title={`${t("common.undo")} (Ctrl+Z)`} aria-label={t("common.undo")}><Icon name="Undo2" size={15} /></button>
-          <button className="btn sm ghost" disabled={!hist.redo} onClick={redo} title={`${t("common.redo")} (Ctrl+Shift+Z)`} aria-label={t("common.redo")}><Icon name="Redo2" size={15} /></button>
+          <button className="btn sm ghost icon" disabled={!hist.undo} onClick={undo} title={`${t("common.undo")} (Ctrl+Z)`} aria-label={t("common.undo")}><Icon name="Undo2" size={15} /></button>
+          <button className="btn sm ghost icon" disabled={!hist.redo} onClick={redo} title={`${t("common.redo")} (Ctrl+Shift+Z)`} aria-label={t("common.redo")}><Icon name="Redo2" size={15} /></button>
           <SafetyBadge flow={flow} library={library} />
           {(errors > 0 || warnings > 0) && <span className={`badge ${errors ? "err" : "warn"}`}><Icon name="Bug" size={13} /> {errors + warnings}</span>}
-          <button className="btn sm ghost" onClick={() => setPanel("explain")} title={t("editor.explain")}><Icon name="BookOpen" size={15} /></button>
-          <button className="btn sm ghost" onClick={() => setPanel("versions")} title={t("editor.versions")}><Icon name="History" size={15} /></button>
-          <button className="btn sm ghost" onClick={() => setPanel("json")} title="JSON"><Icon name="FileJson" size={15} /></button>
-          <button className="btn sm ghost" onClick={() => void shareLink(flow)} title={t("flows.share")}><Icon name="Share2" size={15} /></button>
-          <button className="btn sm ghost" onClick={() => void exportToFile(flow)} title={t("flows.export")}><Icon name="Download" size={15} /></button>
-          <button className="btn sm ghost" onClick={() => setPanel("shortcuts")} title={`${t("shortcuts.title")} (?)`} aria-label={t("shortcuts.title")}><Icon name="Keyboard" size={15} /></button>
-          <button className="btn sm" onClick={() => void mayLeave().then((ok) => ok && navigate(`/canvas?flow=${flow.id}`))}><Icon name="Target" size={15} /> {t("editor.practice")}</button>
+          <button className="btn sm ghost icon" onClick={() => setPanel("explain")} title={t("editor.explain")} aria-label={t("editor.explain")}><Icon name="BookOpen" size={15} /></button>
+          <button className="btn sm ghost icon" onClick={() => setPanel("versions")} title={t("editor.versions")} aria-label={t("editor.versions")}><Icon name="History" size={15} /></button>
+          <button className="btn sm ghost icon" onClick={() => setPanel("json")} title="JSON" aria-label="JSON"><Icon name="FileJson" size={15} /></button>
+          <button className="btn sm ghost icon" onClick={() => void shareLink(flow)} title={t("flows.share")} aria-label={t("flows.share")}><Icon name="Share2" size={15} /></button>
+          <button className="btn sm ghost icon" onClick={() => void exportToFile(flow)} title={t("flows.export")} aria-label={t("flows.export")}><Icon name="Download" size={15} /></button>
+          <button className="btn sm ghost icon" onClick={() => setPanel("shortcuts")} title={`${t("shortcuts.title")} (?)`} aria-label={t("shortcuts.title")}><Icon name="Keyboard" size={15} /></button>
+          <button className="btn sm" onClick={() => void mayLeave().then((ok) => ok && navigate(`/canvas?flow=${flow.id}`))} title={t("editor.practice")}><Icon name="Target" size={15} /> <span className="lbl">{t("editor.practice")}</span></button>
           <button
             className="btn sm primary"
             disabled={errors > 0}

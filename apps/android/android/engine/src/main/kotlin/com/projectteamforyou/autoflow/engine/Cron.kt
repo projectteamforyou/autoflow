@@ -92,6 +92,12 @@ class Cron private constructor(
                 t = t.plusMinutes(1)
                 continue
             }
+            // When the clocks go back, the same wall-clock minute comes round again (01:30 twice): a fixed-time
+            // schedule fires once, like the Windows engine (schedule.rs).
+            if (t.toLocalDateTime() == after.truncatedTo(ChronoUnit.MINUTES).toLocalDateTime()) {
+                t = t.plusMinutes(1)
+                continue
+            }
             return t
         }
         return null

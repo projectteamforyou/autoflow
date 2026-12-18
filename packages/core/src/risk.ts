@@ -49,20 +49,30 @@ function ipv6Hextets(h: string): number[] | null {
   return out.some((x) => Number.isNaN(x)) ? null : out;
 }
 
+/** Special-use / home-network DNS suffixes that only resolve inside a local network (RFC 6762, 8375; `.lan`, `.internal`). */
+const LOCAL_SUFFIXES = ["local", "home.arpa", "lan", "internal"];
+/** Schemes whose URLs carry a real network host (the WHATWG "special" schemes, minus file:). */
+const NETWORK_SCHEMES = new Set(["http:", "https:", "ws:", "wss:", "ftp:"]);
+
 /**
  * True when an http URL points at this machine or a private / link-local network
- * (localhost, 127/8, 10/8, 172.16/12, 192.168/16, 169.254/16, ::1, fc00::/7, fe80::/10):
+ * (localhost, 127/8, 10/8, 172.16/12, 192.168/16, 169.254/16, ::1, fc00::/7, fe80::/10, the
+ * `.local` / `.home.arpa` / `.lan` / `.internal` suffixes and single-label names such as
+ * `http://router/` or `http://nas:8080/`, which only resolve through the local network's DNS):
  * routers, NAS boxes and local admin APIs a shared flow could poke. Uses the WHATWG URL parser,
  * the same one the Rust `url` crate implements, so `http://2130706433/` counts as 127.0.0.1.
  */
 export function isLocalNetworkUrl(url: string): boolean {
   let host: string;
   try {
-    host = new URL(url).hostname.toLowerCase();
+    const u = new URL(url);
+    if (!NETWORK_SCHEMES.has(u.protocol)) return false;
+    host = u.hostname.toLowerCase();
   } catch {
     return false;
   }
-  if (host.endsWith(".")) host = host.slice(0, -1);
+  host = host.replace(/\.+$/, "");
+  if (host === "") return false;
   if (host === "localhost" || host.endsWith(".localhost")) return true;
   const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
   if (v4) return isLocalIpv4(v4.slice(1).map(Number));
@@ -73,8 +83,11 @@ export function isLocalNetworkUrl(url: string): boolean {
     if (h.slice(0, 7).every((x) => x === 0) && (h7 === 0 || h7 === 1)) return true; // :: and ::1
     if ((h0 & 0xfe00) === 0xfc00 || (h0 & 0xffc0) === 0xfe80) return true; // unique local, link-local
     if (h.slice(0, 5).every((x) => x === 0) && h5 === 0xffff) return isLocalIpv4([h6 >> 8, h6 & 0xff, h7 >> 8, h7 & 0xff]); // ::ffff:a.b.c.d
+    return false;
   }
-  return false;
+  if (LOCAL_SUFFIXES.some((sfx) => host === sfx || host.endsWith(`.${sfx}`))) return true;
+  // A single DNS label (no dot): resolved through the local search domain. `{{host}}` placeholders are not names.
+  return !host.includes(".") && /^[\p{L}\p{N}_-]+$/u.test(host);
 }
 
 function stepFindings(s: Step): RiskFinding[] {

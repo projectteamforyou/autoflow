@@ -39,4 +39,11 @@ describe("lazy page loader", () => {
     expect(reload).not.toHaveBeenCalled();
     await expect(loadPageChunk("X", () => Promise.resolve(1), broken)).resolves.toBe(1);
   });
+
+  test("offline: no reload (it would only show the browser's error page); the error reaches the boundary", async () => {
+    const e = { ...env(), online: () => false };
+    await expect(loadPageChunk("LedgerPage", () => Promise.reject(new Error("Failed to fetch")), e)).rejects.toThrow("Failed to fetch");
+    expect(e.reload).not.toHaveBeenCalled();
+    expect(e.data.size).toBe(0);
+  });
 });

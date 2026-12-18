@@ -67,6 +67,7 @@ pub fn set_text(text: &str) -> Result<(), BackendError> {
         let hg = GlobalAlloc(GMEM_MOVEABLE, bytes).map_err(|e| fail("out of memory", e))?;
         let p = GlobalLock(hg).cast::<u16>();
         if p.is_null() {
+            let _freed = GlobalFree(Some(hg));
             return Err(BackendError::new(ErrorCategory::Environment, "cannot lock clipboard memory"));
         }
         std::ptr::copy_nonoverlapping(units.as_ptr(), p, units.len());

@@ -80,6 +80,15 @@
       var band = row.parentNode && row.parentNode.querySelector(".play-band");
       if (band) row.parentNode.insertBefore(band, row);
     });
+    // Download page: the Android card comes before the Windows card (each card has its own CTA row).
+    var andCard = d.querySelector('#downloads .grid-3 > .card [data-os="android"]');
+    andCard = andCard && andCard.closest(".card");
+    if (andCard && andCard.parentNode.firstElementChild !== andCard) {
+      var first = andCard.parentNode.firstElementChild;
+      andCard.parentNode.insertBefore(andCard, first);
+      first.classList.remove("card-glow");
+      andCard.classList.add("card-glow");
+    }
   }
 
   /* Download buttons: ask "personal or work?" first (personal is free; work needs a Business license). */
