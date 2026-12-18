@@ -118,10 +118,17 @@ export function formatDuration(ms: number): string {
   return `${Math.floor(m / 60)} h ${m % 60} min`;
 }
 
+// Creating an Intl formatter costs far more than using one: a Library of 500 cards built one per card per render.
+let rtfCache: { locale: string; rtf: Intl.RelativeTimeFormat } | null = null;
+function relativeFormat(): Intl.RelativeTimeFormat {
+  if (rtfCache?.locale !== current) rtfCache = { locale: current, rtf: new Intl.RelativeTimeFormat(current, { numeric: "auto" }) };
+  return rtfCache.rtf;
+}
+
 export function formatRelative(ts: number): string {
   const diff = ts - Date.now();
   const abs = Math.abs(diff);
-  const rtf = new Intl.RelativeTimeFormat(current, { numeric: "auto" });
+  const rtf = relativeFormat();
   if (abs < 60_000) return rtf.format(Math.round(diff / 1000), "second");
   if (abs < 3_600_000) return rtf.format(Math.round(diff / 60_000), "minute");
   if (abs < 86_400_000) return rtf.format(Math.round(diff / 3_600_000), "hour");

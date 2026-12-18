@@ -925,6 +925,9 @@ try {
     await box.getByPlaceholder("game.exe").fill("mygame.exe");
     await box.getByRole("button", { name: "Add", exact: true }).click();
     await box.getByRole("button", { name: "Remove mygame.exe" }).waitFor();
+    // Reloading within milliseconds of the click can abort the IndexedDB write still in flight (Chromium
+    // drops it on navigation): wait until the settings are stored, as any person's pause would allow.
+    await until(async () => (await idb("kv")).some((v) => v?.gestures?.excludedApps?.includes("mygame.exe") && v.gestures.enabled === false), "the excluded app and the switch to be stored");
     await page.reload();
     await page.locator("section#gestures").getByRole("button", { name: "Remove mygame.exe" }).waitFor();
     assert(!(await page.locator("section#gestures").getByRole("checkbox", { name: "Use mouse gestures" }).isChecked()), "the switch should stay off after a reload");
@@ -1190,6 +1193,46 @@ try {
     assert(!/\n\s*\/\s/.test(body) && body.includes("공유 코드가 없습니다"), `import error dialog: ${body}`);
     await page.keyboard.press("Escape");
     step("Hardening: palette names keep their width in Korean, an edit made right before a reload is kept, Copilot vendors translated, the no-code import message has no stray path");
+  });
+
+  // --- 17. Hardening round 2 (1.3.5): Keyforge edits before a reload, one-row editor bar, cron check, big library ----
+  await section("17 hardening 2", async () => {
+    await page.setViewportSize(DESKTOP);
+    await go("/");
+    await page.locator("select[aria-label]").first().selectOption("en");
+    await page.getByText("Home").first().waitFor();
+    // (a) A Keyforge profile renamed right before a reload keeps the new name (500 ms debounce; lib/pendingEdit.ts).
+    await go("/keyforge");
+    await page.getByRole("button", { name: "New profile" }).first().click();
+    await page.waitForURL(/#\/keyforge\/p/);
+    const pid = /#\/keyforge\/([^?/]+)/.exec(page.url())[1];
+    await page.getByLabel("Flow name").first().fill("smoke-profile-fast");
+    await page.reload();
+    await until(async () => (await idb("profiles")).find((p) => p.id === pid)?.name === "smoke-profile-fast", "the profile name typed right before the reload to be saved");
+    assert((await page.getByLabel("Flow name").first().inputValue()) === "smoke-profile-fast", "the Keyforge editor does not show the recovered name");
+    // (b) The flow editor's top bar is one row at 1400×900 in English (the language menu used to drop to a second row).
+    const pro = (await idb("flows")).find((f) => f.mode === "pro");
+    for (const width of [1280, 1366, DESKTOP.width]) {
+      await page.setViewportSize({ width, height: DESKTOP.height });
+      await openFlow(pro.id);
+      const rows = await page.evaluate(() => {
+        const els = [...document.querySelectorAll("header.topbar :is(button, select, input, a)")].filter((e) => e.getClientRects().length);
+        return [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2) >> 4))].length;
+      });
+      assert(rows === 1, `editor top bar at ${width}px wraps to ${rows} rows`);
+    }
+    await page.setViewportSize(DESKTOP);
+    // (c) An invalid cron expression is flagged in the trigger editor.
+    await openFlow(pro.id);
+    await select("__flow");
+    await field("Start when").locator("select").selectOption("schedule");
+    const cron = field("cron").locator("input");
+    await cron.fill("0 25 * * *");
+    await inspector().getByText(/Not a valid schedule/).waitFor();
+    await cron.fill("0 9 * * 1-5");
+    await inspector().getByText(/Not a valid schedule/).waitFor({ state: "detached" });
+    await field("Start when").locator("select").selectOption("manual");
+    step("Hardening 2: a Keyforge edit made right before a reload is kept, the editor bar is one row at 1280–1400 px, an invalid cron is flagged");
   });
 
   if (errors.length) await fail(`console errors: ${errors.join(" | ")}`);

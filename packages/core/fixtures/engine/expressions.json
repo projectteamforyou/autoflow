@@ -162,6 +162,36 @@
       }
     },
     {
+      "expr": "1e400",
+      "expect": {
+        "error": "number out of range"
+      }
+    },
+    {
+      "expr": "-1e400",
+      "expect": {
+        "error": "number out of range"
+      }
+    },
+    {
+      "expr": "1 < 1e400",
+      "expect": {
+        "error": "number out of range"
+      }
+    },
+    {
+      "expr": "1.7976931348623157e308",
+      "expect": {
+        "value": 1.7976931348623157e+308
+      }
+    },
+    {
+      "expr": "num(\"1e400\")",
+      "expect": {
+        "error": "number out of range"
+      }
+    },
+    {
       "expr": "7 % -3",
       "expect": {
         "value": 1

@@ -23,10 +23,23 @@ const IMG: Record<string, [number, number]> = {
   "safety-shield": [1024, 1024],
   "android-automation": [1024, 1024],
 };
+/**
+ * Smaller copies made at build time (`copyPublic`) for phones: `<name>-<width>.webp`.
+ *
+ * The hero art covers an 860 px tall band (`object-fit: cover`), so a phone would always pick the
+ * full 1536 px file through `srcset` (~160 KB for a faded, masked backdrop). The phone copy is
+ * chosen with a media query instead (~30 KB), whatever the screen density.
+ */
+export const IMG_VARIANTS: Record<string, { width: number; media: string }> = {
+  "hero-universe": { width: 768, media: "(max-width: 600px)" },
+};
+
 /** Decorative illustrations: empty alt, explicit size, lazy unless above the fold. */
 function img(name: string, eager = false, sizes = "(max-width: 880px) 100vw, 560px") {
   const [w, h] = IMG[name]!;
-  return `<img src="/img/${name}.webp" width="${w}" height="${h}" alt="" sizes="${sizes}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
+  const v = IMG_VARIANTS[name];
+  const tag = `<img src="/img/${name}.webp" width="${w}" height="${h}" alt="" sizes="${sizes}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
+  return v ? `<picture><source media="${v.media}" srcset="/img/${name}-${v.width}.webp" type="image/webp">${tag}</picture>` : tag;
 }
 
 /** Direct downloads stay in the same tab (a new tab would be left blank once the file starts). */

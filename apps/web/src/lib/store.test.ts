@@ -118,3 +118,42 @@ describe("wipeLocalData", () => {
     expect(localStorage.getItem("af.editor.clip")).toBeNull();
   });
 });
+
+describe("bulk saves and deletes (Library tag / move / delete / undo, backup restore)", () => {
+  test("saveFlows stores every valid flow, reports the invalid one, and updates the library in batches", async () => {
+    const st = useStore.getState();
+    const many = Array.from({ length: 120 }, (_, i) => flow(`f_${i}`, [wait(`s${i}`)]));
+    const bad = flow("f_bad", [wait("x"), wait("x")]);
+    let updates = 0;
+    const off = useStore.subscribe((s, prev) => { if (s.flows !== prev.flows) updates++; });
+    const r = await st.saveFlows([...many.slice(0, 60), bad, ...many.slice(60)], { snapshot: false });
+    off();
+    expect(r.saved).toHaveLength(120);
+    expect(r.failed.map((f) => f.name)).toEqual(["f_bad"]);
+    expect(updates).toBeLessThanOrEqual(3);
+    expect(useStore.getState().flows).toHaveLength(120);
+    await useStore.getState().init();
+    expect(useStore.getState().flows).toHaveLength(120);
+  });
+
+  test("a second save of the same flow in one batch bumps its revision and keeps a version", async () => {
+    const st = useStore.getState();
+    await st.saveFlow(flow("f_v", [wait("a")]));
+    const r = await st.saveFlows([flow("f_v", [wait("b")]), flow("f_v", [wait("c")])]);
+    expect(r.saved.map((f) => f.revision)).toEqual([1, 2]);
+    expect((await st.versions("f_v")).map((v) => v.revision).sort()).toEqual([0, 1]);
+  });
+
+  test("deleteFlows removes them and their versions with one library update", async () => {
+    const st = useStore.getState();
+    await st.saveFlows([flow("f_1"), flow("f_2"), flow("f_3")]);
+    await st.saveFlow(flow("f_1", [wait("w")]));
+    let updates = 0;
+    const off = useStore.subscribe((s, prev) => { if (s.flows !== prev.flows) updates++; });
+    await useStore.getState().deleteFlows(["f_1", "f_2"]);
+    off();
+    expect(updates).toBe(1);
+    expect(useStore.getState().flows.map((f) => f.id)).toEqual(["f_3"]);
+    expect(await st.versions("f_1")).toEqual([]);
+  });
+});

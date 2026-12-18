@@ -6,6 +6,7 @@ import { Field, HotkeyInput, Seg, keyFromEvent } from "../../components/ui";
 import { formatDuration, useT } from "../../i18n";
 import { hasNativeBridge, invoke } from "../../platform";
 import { NumberInput } from "../../components/DraftInput";
+import { AccessibilityCallout } from "../../components/AccessibilityNeeded";
 
 export function EasyEditor({ flow, onChange }: { flow: Flow; onChange: (f: Flow) => void }) {
   const t = useT();
@@ -112,6 +113,7 @@ export function EasyEditor({ flow, onChange }: { flow: Flow; onChange: (f: Flow)
             <HotkeyInput value={model.stopHotkey} onChange={(h) => h && set({ stopHotkey: h })} />
           </Field>
         </div>
+        <AccessibilityCallout flow={flow} />
       </section>
 
       <section className="card pad-lg stack" style={{ background: "linear-gradient(135deg, rgba(124,92,255,.12), rgba(34,195,166,.08))" }}>

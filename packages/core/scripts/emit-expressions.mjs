@@ -45,6 +45,12 @@ const exprs = [
   // arithmetic guards and JavaScript semantics
   `1e400 / 1e400`,
   `1e308 / 0.1`,
+  // number literals that overflow to Infinity are refused like overflowing results
+  `1e400`,
+  `-1e400`,
+  `1 < 1e400`,
+  `1.7976931348623157e308`,
+  `num("1e400")`,
   `7 % -3`,
   `-7 % 3`,
   `"5" * "2"`,

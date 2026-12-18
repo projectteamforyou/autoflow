@@ -139,7 +139,12 @@ fn tokenize(src: &str) -> Result<Vec<Tok>, ExprError> {
                 }
             }
             let text: String = chars[start..i].iter().collect();
-            out.push(Tok { kind: TokKind::Num(crate::value::js_string_to_number(&text)), p: p16[start] });
+            let v = crate::value::js_string_to_number(&text);
+            // `1e400` would silently become Infinity: refused like an overflowing arithmetic result.
+            if !v.is_finite() {
+                return Err(ExprError::at("number out of range", p16[start]));
+            }
+            out.push(Tok { kind: TokKind::Num(v), p: p16[start] });
             continue;
         }
         if c == '"' || c == '\'' {
@@ -1399,6 +1404,11 @@ mod tests {
         assert_eq!(ev("len(range(100000))").expect("ok"), Value::Num(100_000.0));
         assert_eq!(ev("range(100001)").expect_err("big").message, "range too large");
         assert_eq!(ev("range(1e17, 1e17 + 32)").expect_err("huge").message, "range() bounds out of range");
+        // Literals that overflow to Infinity are refused like overflowing results (expr.ts tokenize).
+        for e in ["1e400", "-1e400", "1 < 1e400"] {
+            assert_eq!(ev(e).expect_err(e).message, "number out of range", "{e}");
+        }
+        assert!(ev("1.7976931348623157e308").is_ok());
         assert_eq!(ev("len(range(0.5, 3))").expect("fractional range"), Value::Num(3.0));
     }
 

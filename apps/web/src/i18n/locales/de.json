@@ -1713,5 +1713,11 @@
   "settings.gestures.outcome.skipped": "Übersprungen",
   "settings.gestures.reason.excluded": "ausgeschlossene App",
   "settings.gestures.reason.fullscreen": "Vollbild-App",
-  "settings.gestures.reason.elevated": "läuft als Administrator"
+  "settings.gestures.reason.elevated": "läuft als Administrator",
+  "triggers.a11y.badge": "Bedienungshilfen aus",
+  "triggers.a11y.body": "Unter Android funktionieren Tastenkürzel und App-Auslöser nur, solange der AutoFlow-Dienst in den Bedienungshilfen aktiv ist. Bis dahin startet dieser Ablauf nicht von selbst.",
+  "triggers.a11y.turnOn": "Bedienungshilfen aktivieren",
+  "editor.cronInvalid": "Kein gültiger Zeitplan ({issue}) – dieser Auslöser wird nie ausgeführt. Fünf Felder: Minute Stunde Tag Monat Wochentag.",
+  "keyforge.addLayer": "Ebene hinzufügen",
+  "sync.wrongKey": "Mit dieser Passphrase lassen sich die bereits synchronisierten Abläufe deines Kontos nicht entschlüsseln. Entsperre die Synchronisierung erneut mit der Passphrase, die du auf deinen anderen Geräten verwendest."
 }

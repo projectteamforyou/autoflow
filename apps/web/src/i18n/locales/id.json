@@ -1713,5 +1713,11 @@
   "settings.gestures.outcome.skipped": "Dilewati",
   "settings.gestures.reason.excluded": "aplikasi dikecualikan",
   "settings.gestures.reason.fullscreen": "aplikasi layar penuh",
-  "settings.gestures.reason.elevated": "berjalan sebagai administrator"
+  "settings.gestures.reason.elevated": "berjalan sebagai administrator",
+  "triggers.a11y.badge": "Aksesibilitas mati",
+  "triggers.a11y.body": "Di Android, tombol pintas dan pemicu aplikasi hanya berfungsi saat layanan aksesibilitas AutoFlow aktif. Sampai saat itu, alur ini tidak akan berjalan sendiri.",
+  "triggers.a11y.turnOn": "Aktifkan aksesibilitas",
+  "editor.cronInvalid": "Jadwal tidak valid ({issue}) — pemicu ini tidak akan berjalan. Lima kolom: menit jam tanggal bulan hari.",
+  "keyforge.addLayer": "Tambah layer",
+  "sync.wrongKey": "Frasa sandi ini tidak dapat mendekripsi alur yang sudah disinkronkan di akun Anda. Buka kunci sinkronisasi lagi dengan frasa sandi yang Anda gunakan di perangkat lain."
 }

@@ -1713,5 +1713,11 @@
   "settings.gestures.outcome.skipped": "已跳过",
   "settings.gestures.reason.excluded": "已排除的应用",
   "settings.gestures.reason.fullscreen": "全屏应用",
-  "settings.gestures.reason.elevated": "以管理员身份运行"
+  "settings.gestures.reason.elevated": "以管理员身份运行",
+  "triggers.a11y.badge": "辅助功能已关闭",
+  "triggers.a11y.body": "在 Android 上，只有开启 AutoFlow 辅助功能服务后，快捷键和应用触发器才会生效。在此之前，此流程不会自动启动。",
+  "triggers.a11y.turnOn": "开启辅助功能",
+  "editor.cronInvalid": "不是有效的计划（{issue}），此触发器不会运行。五个字段：分 时 日 月 星期。",
+  "keyforge.addLayer": "添加分层",
+  "sync.wrongKey": "此密码短语无法解密您账户中已同步的流程。请使用您在其他设备上使用的密码短语重新解锁同步。"
 }

@@ -26,7 +26,7 @@ vi.mock("./api", async (orig) => {
 const { kv } = await import("./db");
 const { seal } = await import("./crypto");
 const { useStore } = await import("./store");
-const { setSyncKey, syncNow } = await import("./sync");
+const { SyncKeyError, setSyncKey, syncNow } = await import("./sync");
 
 const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 
@@ -104,5 +104,16 @@ describe("sync conflicts", () => {
     expect(useStore.getState().flows).toEqual([]);
     expect(report.deleted).toBe(1);
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+  });
+
+  test("a passphrase that cannot decrypt the account's items stops the sync before anything is pushed", async () => {
+    await useStore.getState().saveFlow(createFlow({ name: "Local only", id: "f_local" }));
+    pullItems = [await remote("flow", createFlow({ name: "From the other device", id: "f_remote" }), 3)];
+    await useStore.getState().updateSettings({ sync: { ...useStore.getState().settings.sync, cursor: "0" } });
+    setSyncKey(await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]));
+    await expect(syncNow()).rejects.toBeInstanceOf(SyncKeyError);
+    expect(calls.filter((c) => c.method !== "GET")).toEqual([]);
+    expect(useStore.getState().flows.some((f) => f.id === "f_remote")).toBe(false);
+    expect(useStore.getState().settings.sync.cursor).toBe("0");
   });
 });

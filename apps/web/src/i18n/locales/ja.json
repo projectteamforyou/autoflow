@@ -1713,5 +1713,11 @@
   "settings.gestures.outcome.skipped": "スキップ",
   "settings.gestures.reason.excluded": "除外アプリ",
   "settings.gestures.reason.fullscreen": "全画面アプリ",
-  "settings.gestures.reason.elevated": "管理者として実行中"
+  "settings.gestures.reason.elevated": "管理者として実行中",
+  "triggers.a11y.badge": "アクセシビリティがオフ",
+  "triggers.a11y.body": "Android では、AutoFlow のアクセシビリティサービスがオンのときだけホットキーとアプリのトリガーが動作します。オンにするまで、このフローは自動では開始しません。",
+  "triggers.a11y.turnOn": "アクセシビリティをオンにする",
+  "editor.cronInvalid": "有効なスケジュールではありません（{issue}）。このトリガーは実行されません。5 つのフィールド: 分 時 日 月 曜日。",
+  "keyforge.addLayer": "レイヤーを追加",
+  "sync.wrongKey": "このパスフレーズでは、アカウントに同期済みのフローを復号できません。ほかのデバイスで使っているパスフレーズで同期のロックを解除し直してください。"
 }

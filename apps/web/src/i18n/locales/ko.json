@@ -1713,5 +1713,11 @@
   "settings.gestures.outcome.skipped": "건너뜀",
   "settings.gestures.reason.excluded": "제외된 앱",
   "settings.gestures.reason.fullscreen": "전체 화면 앱",
-  "settings.gestures.reason.elevated": "관리자 권한 앱"
+  "settings.gestures.reason.elevated": "관리자 권한 앱",
+  "triggers.a11y.badge": "접근성 꺼짐",
+  "triggers.a11y.body": "Android에서는 AutoFlow 접근성 서비스가 켜져 있어야 단축키와 앱 트리거가 작동합니다. 켜기 전에는 이 흐름이 저절로 시작되지 않습니다.",
+  "triggers.a11y.turnOn": "접근성 켜기",
+  "editor.cronInvalid": "올바른 일정이 아닙니다({issue}). 이 트리거는 실행되지 않습니다. 다섯 필드: 분 시 일 월 요일.",
+  "keyforge.addLayer": "레이어 추가",
+  "sync.wrongKey": "이 암호 구문으로는 계정에 이미 동기화된 흐름을 복호화할 수 없습니다. 다른 기기에서 쓰는 암호 구문으로 동기화 잠금을 다시 해제하세요."
 }

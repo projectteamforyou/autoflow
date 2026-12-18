@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
@@ -136,6 +137,16 @@ class ConformanceTest {
             e["vars"]?.let { want ->
                 assertEquals("$name: vars", norm(want), norm(JsonObject(r.vars.mapValues { it.value.toJson() })))
             }
+        }
+    }
+
+    /** fixtures/engine/local-network.json: the TypeScript isLocalNetworkUrl answer for every URL. */
+    @Test fun localNetworkUrlsMatchTheTypeScriptEngine() {
+        val cases = Json.parseToJsonElement(File(file.parentFile, "local-network.json").readText()).jsonArray.map { it.jsonObject }
+        assertTrue(cases.size >= 40)
+        for (c in cases) {
+            val url = c["url"]!!.jsonPrimitive.content
+            assertEquals(url, c["local"]!!.jsonPrimitive.boolean, isLocalNetworkUrl(url))
         }
     }
 

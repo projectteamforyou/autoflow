@@ -1744,7 +1744,8 @@ impl FlowRun {
                     if self.holds(condition)? {
                         return Ok(());
                     }
-                    if self.now() >= deadline {
+                    let left = deadline.saturating_sub(self.now());
+                    if left == 0 {
                         return Err(Signal::Fail(RunError {
                             step_id: Some(s.id.clone()),
                             path: Some(path.to_owned()),
@@ -1752,7 +1753,8 @@ impl FlowRun {
                             category: ErrorCategory::Target,
                         }));
                     }
-                    self.sleep(*poll_ms)?;
+                    // Never sleep past the deadline: timeout 1 s with pollMs 60 s fails after 1 s.
+                    self.sleep((*poll_ms).min(left))?;
                 }
             }
             StepKind::SetVar { name, value } => {
@@ -1873,17 +1875,16 @@ impl FlowRun {
                     if matched != (*not == Some(true)) {
                         return Ok(());
                     }
-                    if let Some(d) = deadline {
-                        if self.now() >= d {
-                            return Err(Signal::Fail(RunError {
-                                step_id: Some(s.id.clone()),
-                                path: Some(path.to_owned()),
-                                message: format!("pixel condition not met within {} ms", timeout_ms.unwrap_or(0)),
-                                category: ErrorCategory::Target,
-                            }));
-                        }
+                    let left = deadline.map_or(*poll_ms, |d| d.saturating_sub(self.now()));
+                    if left == 0 {
+                        return Err(Signal::Fail(RunError {
+                            step_id: Some(s.id.clone()),
+                            path: Some(path.to_owned()),
+                            message: format!("pixel condition not met within {} ms", timeout_ms.unwrap_or(0)),
+                            category: ErrorCategory::Target,
+                        }));
                     }
-                    self.sleep(*poll_ms)?;
+                    self.sleep((*poll_ms).min(left))?;
                 }
             }
             StepKind::MatchScene { scenes, min_similarity, result_var, similarity_var } => {

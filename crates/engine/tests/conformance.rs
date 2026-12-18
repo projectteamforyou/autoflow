@@ -9,6 +9,7 @@ mod common;
 
 use autoflow_engine::display::{dhash_bytes, hash_similarity, DisplayInfo};
 use autoflow_engine::engine::{BackendError, ErrorCategory, InputAction, RunEvent, RunOptions};
+use autoflow_engine::risk::is_local_network_url;
 use autoflow_engine::schema::{normalize_numbers, retry_delay_ms, Mulberry32, OnError, Target};
 use autoflow_engine::{parse_flow, MockBackend, Platform};
 use common::{fixtures_dir, run_with};
@@ -163,6 +164,19 @@ fn dhash_matches_the_typescript_engine_bit_for_bit() {
     for p in fx["pairs"].as_array().unwrap() {
         let (a, b) = (&hashes[p["a"].as_str().unwrap()], &hashes[p["b"].as_str().unwrap()]);
         assert!((hash_similarity(a, b) - p["similarity"].as_f64().unwrap()).abs() < f64::EPSILON, "{p}");
+    }
+}
+
+/// `fixtures/engine/local-network.json`: the TypeScript `isLocalNetworkUrl` answer for every URL.
+#[test]
+fn local_network_urls_match_the_typescript_engine() {
+    let path = fixtures_dir().join("engine/local-network.json");
+    let fx: Json = serde_json::from_str(&std::fs::read_to_string(path).expect("local-network.json")).expect("JSON");
+    let cases = fx.as_array().expect("array");
+    assert!(cases.len() >= 40);
+    for c in cases {
+        let url = c["url"].as_str().unwrap();
+        assert_eq!(is_local_network_url(url), c["local"].as_bool().unwrap(), "{url}");
     }
 }
 

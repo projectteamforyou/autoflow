@@ -516,6 +516,104 @@
     }
   },
   {
+    "name": "wait-for-poll-longer-than-timeout",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "wf",
+          "type": "waitFor",
+          "condition": {
+            "expr": "false"
+          },
+          "timeoutMs": 1000,
+          "pollMs": 60000
+        }
+      ]
+    },
+    "expect": {
+      "status": "failed",
+      "error": {
+        "category": "target",
+        "stepId": "wf",
+        "message": "condition not met within 1000 ms"
+      },
+      "durationMs": 1000,
+      "actions": 0,
+      "iterations": 0,
+      "steps": 1,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [],
+      "targets": [],
+      "typed": []
+    }
+  },
+  {
+    "name": "wait-for-poll-not-a-divisor",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "wf",
+          "type": "waitFor",
+          "condition": {
+            "expr": "false"
+          },
+          "timeoutMs": 1000,
+          "pollMs": 300,
+          "onError": {
+            "strategy": "continue"
+          }
+        },
+        {
+          "id": "after",
+          "type": "click",
+          "target": {
+            "kind": "point",
+            "x": 100,
+            "y": 100,
+            "space": "screen"
+          }
+        }
+      ]
+    },
+    "expect": {
+      "status": "completed",
+      "error": null,
+      "durationMs": 1000,
+      "actions": 1,
+      "iterations": 0,
+      "steps": 2,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [
+        "step failed and was skipped: condition not met within 1000 ms"
+      ],
+      "targets": [
+        [
+          100,
+          100
+        ]
+      ],
+      "typed": []
+    }
+  },
+  {
     "name": "max-steps",
     "random": 0,
     "failFirst": null,
@@ -1870,6 +1968,128 @@
         [
           1984,
           -149
+        ]
+      ]
+    }
+  },
+  {
+    "name": "wait-for-pixel-final-check-at-deadline",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "displays": [
+      {
+        "id": "MAIN",
+        "name": "MAIN",
+        "primary": true,
+        "bounds": {
+          "x": 0,
+          "y": 0,
+          "w": 1920,
+          "h": 1080
+        },
+        "workArea": {
+          "x": 0,
+          "y": 0,
+          "w": 1920,
+          "h": 1040
+        },
+        "scale": 1,
+        "orientation": "landscape"
+      }
+    ],
+    "pixels": {
+      "10,10": [
+        "#000000",
+        "#000000",
+        "#ff0000"
+      ],
+      "20,20": [
+        "#000000"
+      ]
+    },
+    "sceneHashes": {},
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "hit",
+          "type": "waitForPixel",
+          "at": {
+            "kind": "point",
+            "x": 10,
+            "y": 10,
+            "space": "screen"
+          },
+          "color": "#ff0000",
+          "tolerance": 0,
+          "pollMs": 700,
+          "timeoutMs": 1000
+        },
+        {
+          "id": "miss",
+          "type": "waitForPixel",
+          "at": {
+            "kind": "point",
+            "x": 20,
+            "y": 20,
+            "space": "screen"
+          },
+          "color": "#ff0000",
+          "tolerance": 0,
+          "pollMs": 60000,
+          "timeoutMs": 500,
+          "onError": {
+            "strategy": "continue"
+          }
+        },
+        {
+          "id": "log",
+          "type": "log",
+          "message": "done"
+        }
+      ]
+    },
+    "expect": {
+      "status": "completed",
+      "error": null,
+      "durationMs": 1500,
+      "actions": 0,
+      "iterations": 0,
+      "steps": 3,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [
+        "step failed and was skipped: pixel condition not met within 500 ms",
+        "done"
+      ],
+      "targets": [],
+      "typed": [],
+      "vars": {},
+      "probes": [
+        [
+          10,
+          10
+        ],
+        [
+          10,
+          10
+        ],
+        [
+          10,
+          10
+        ],
+        [
+          20,
+          20
+        ],
+        [
+          20,
+          20
         ]
       ]
     }

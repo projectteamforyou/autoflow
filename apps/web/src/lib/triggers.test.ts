@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createFlow, type Flow, type Hotkey } from "@autoflow/core";
-import { armedFlows, comboKey, hasTrigger, hotkeyConflicts } from "./triggers";
+import { armedFlows, comboKey, cronProblem, hasTrigger, hotkeyConflicts, needsAccessibility } from "./triggers";
 
 const hk = (key: string, ...modifiers: Hotkey["modifiers"]): Hotkey => ({ key, modifiers });
 const flow = (id: string, patch: Partial<Flow> = {}): Flow => ({ ...createFlow({ name: id, id }), ...patch });
@@ -16,6 +16,16 @@ describe("hasTrigger / armedFlows", () => {
     expect(hasTrigger(sched)).toBe(true);
     expect(armedFlows([manual, start, sched]).map((f) => f.id)).toEqual(["f_start", "f_sched"]);
     expect(armedFlows([manual, start, sched], ["f_sched"]).map((f) => f.id)).toEqual(["f_start"]);
+  });
+});
+
+describe("needsAccessibility (Android)", () => {
+  it("lists key presses (hotkey trigger or start hotkey) and app triggers, nothing for schedules or manual flows", () => {
+    expect(needsAccessibility(flow("a"))).toEqual([]);
+    expect(needsAccessibility(flow("b", { trigger: { type: "schedule", everyMs: 60_000 } as Flow["trigger"] }))).toEqual([]);
+    expect(needsAccessibility(flow("c", { trigger: hotkeyTrigger(hk("K", "ctrl")) }))).toEqual(["hotkey"]);
+    expect(needsAccessibility(flow("d", { hotkeys: { stop: hk("Escape", "ctrl", "alt"), start: hk("F6") } }))).toEqual(["hotkey"]);
+    expect(needsAccessibility(flow("e", { trigger: { type: "appEvent", event: "launched", app: "com.x" } as Flow["trigger"], hotkeys: { stop: hk("Escape"), start: hk("F7") } }))).toEqual(["hotkey", "appEvent"]);
   });
 });
 
@@ -71,3 +81,15 @@ describe("hotkeyConflicts", () => {
     expect(Object.keys(hotkeyConflicts([a, g])).sort()).toEqual(["f_a", "f_g"]);
   });
 });
+
+describe("cronProblem (same grammar as the native schedulers)", () => {
+  it("accepts what the engines parse", () => {
+    for (const ok of ["* * * * *", "0 9 * * 1-5", "*/15 8-18 * * MON-FRI", "0 0 1,15 * *", "30 6 * JAN-MAR sun", "5 4 * * 7", "0 0 ? * ?", "10-50/10 * * * *", " 0  9 * * 1 "]) expect(cronProblem(ok), ok).toBeNull();
+  });
+  it("refuses what they would refuse", () => {
+    for (const bad of ["", "0 9 * *", "0 9 * * 1 2", "60 * * * *", "* 24 * * *", "* * 0 * *", "* * * 13 *", "* * * * 8", "*/0 * * * *", "a * * * *", "5-1 * * * *", "1-2-3 * * * *", "1,,2 * * * *", "*/x * * * *", "@daily"]) expect(cronProblem(bad), bad).not.toBeNull();
+    expect(cronProblem("@daily", true)).toBeNull();
+    expect(cronProblem("@sometimes", true)).not.toBeNull();
+  });
+});
+

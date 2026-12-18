@@ -32,7 +32,11 @@ const NAV2 = [
   { to: "/settings", icon: "Settings", key: "nav.settings" },
 ];
 
-export function Shell({ children, flush, title, actions }: { children: ReactNode; flush?: boolean; title?: ReactNode; actions?: ReactNode }) {
+/**
+ * `dense`: a page with many top-bar controls (the flow editor) — tighter spacing and an icon-sized language
+ * menu, so title, actions and the global controls stay on one row at common desktop widths (1280–1440 px).
+ */
+export function Shell({ children, flush, title, actions, dense }: { children: ReactNode; flush?: boolean; title?: ReactNode; actions?: ReactNode; dense?: boolean }) {
   const t = useT();
   const flows = useStore((s) => s.flows.length);
   const [cmd, setCmd] = useState(false);
@@ -81,12 +85,12 @@ export function Shell({ children, flush, title, actions }: { children: ReactNode
         </div>
       </aside>
       <div className="main">
-        <header className="topbar">
+        <header className={`topbar${dense ? " dense" : ""}`}>
           <div className="topbar-title row">{title}</div>
           {actions && <div className="topbar-actions">{actions}</div>}
           <TrialChip />
           <PinToggle />
-          <LangMenu />
+          <LangMenu compact={dense} />
           <ThemeToggle />
         </header>
         <main id="main" tabIndex={-1} className={`content${flush ? " flush" : ""}`}>{children}</main>
@@ -162,13 +166,14 @@ function PlatformChip() {
   );
 }
 
-function LangMenu() {
+function LangMenu({ compact }: { compact?: boolean }) {
   const t = useT();
   const loc = useLocale();
+  // Compact: only the icon shows; the (transparent) select covers it, so a click or a key opens the usual list.
   return (
-    <label className="row" style={{ gap: 6 }} title={t("settings.language")}>
+    <label className={compact ? "lang-compact" : "row"} style={compact ? undefined : { gap: 6 }} title={compact ? `${t("settings.language")}: ${LOCALES.find((l) => l.code === loc)?.name ?? loc}` : t("settings.language")}>
       <Icon name="Languages" size={16} />
-      <select className="select" style={{ height: 32, width: "auto", paddingRight: 8 }} value={loc} onChange={(e) => void setLocale(e.target.value as LocaleCode).then((ok) => ok || useStore.getState().toast("error", t("err.network")))} aria-label={t("settings.language")}>
+      <select className="select" style={compact ? undefined : { height: 32, width: "auto", paddingRight: 8 }} value={loc} onChange={(e) => void setLocale(e.target.value as LocaleCode).then((ok) => ok || useStore.getState().toast("error", t("err.network")))} aria-label={t("settings.language")}>
         {LOCALES.map((l) => (
           <option key={l.code} value={l.code}>
             {l.name}

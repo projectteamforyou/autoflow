@@ -1713,5 +1713,11 @@
   "settings.gestures.outcome.skipped": "Bỏ qua",
   "settings.gestures.reason.excluded": "ứng dụng bị loại trừ",
   "settings.gestures.reason.fullscreen": "ứng dụng toàn màn hình",
-  "settings.gestures.reason.elevated": "chạy với quyền quản trị"
+  "settings.gestures.reason.elevated": "chạy với quyền quản trị",
+  "triggers.a11y.badge": "Trợ năng đang tắt",
+  "triggers.a11y.body": "Trên Android, phím tắt và trình kích hoạt ứng dụng chỉ hoạt động khi dịch vụ trợ năng AutoFlow đang bật. Cho đến lúc đó, luồng này sẽ không tự chạy.",
+  "triggers.a11y.turnOn": "Bật trợ năng",
+  "editor.cronInvalid": "Lịch không hợp lệ ({issue}) — trình kích hoạt này sẽ không chạy. Năm trường: phút giờ ngày tháng thứ.",
+  "keyforge.addLayer": "Thêm lớp",
+  "sync.wrongKey": "Cụm mật khẩu này không giải mã được các luồng đã đồng bộ trong tài khoản của bạn. Hãy mở khóa đồng bộ lại bằng cụm mật khẩu bạn dùng trên các thiết bị khác."
 }

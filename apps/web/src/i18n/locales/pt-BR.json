@@ -1713,5 +1713,11 @@
   "settings.gestures.outcome.skipped": "Ignorado",
   "settings.gestures.reason.excluded": "app excluído",
   "settings.gestures.reason.fullscreen": "app em tela cheia",
-  "settings.gestures.reason.elevated": "executado como administrador"
+  "settings.gestures.reason.elevated": "executado como administrador",
+  "triggers.a11y.badge": "Acessibilidade desativada",
+  "triggers.a11y.body": "No Android, atalhos e gatilhos de app só funcionam com o serviço de acessibilidade do AutoFlow ativado. Até lá, este fluxo não vai iniciar sozinho.",
+  "triggers.a11y.turnOn": "Ativar acessibilidade",
+  "editor.cronInvalid": "Agendamento inválido ({issue}): este gatilho não vai disparar. Cinco campos: minuto hora dia mês dia-da-semana.",
+  "keyforge.addLayer": "Adicionar camada",
+  "sync.wrongKey": "Esta senha não consegue descriptografar os fluxos já sincronizados na sua conta. Desbloqueie a sincronização novamente com a senha usada nos seus outros dispositivos."
 }

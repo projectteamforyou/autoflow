@@ -278,6 +278,7 @@ function EditorInner() {
   return (
     <Shell
       flush
+      dense
       title={
         <div className="editor-bar grow">
           <button className="btn ghost icon sm" onClick={() => void mayLeave().then((ok) => {
@@ -313,22 +314,22 @@ function EditorInner() {
             }}
             options={[{ value: "easy", label: t("mode.easy"), icon: "Sparkles" }, { value: "pro", label: t("mode.pro"), icon: "Workflow" }]}
           />
-          {!easyOk && flow.mode === "pro" && flow.steps.length > 0 && <span className="badge primary" title={t("editor.advancedHint")}>{t("editor.advanced")}</span>}
+          {!easyOk && flow.mode === "pro" && flow.steps.length > 0 && <span className="badge primary" title={t("editor.advancedHint")}><Icon name="Workflow" size={12} /><span className="lbl">{t("editor.advanced")}</span></span>}
         </div>
       }
       actions={
         <div className="row">
-          <button className="btn sm ghost" disabled={!hist.undo} onClick={undo} title={`${t("common.undo")} (Ctrl+Z)`} aria-label={t("common.undo")}><Icon name="Undo2" size={15} /></button>
-          <button className="btn sm ghost" disabled={!hist.redo} onClick={redo} title={`${t("common.redo")} (Ctrl+Shift+Z)`} aria-label={t("common.redo")}><Icon name="Redo2" size={15} /></button>
+          <button className="btn sm ghost icon" disabled={!hist.undo} onClick={undo} title={`${t("common.undo")} (Ctrl+Z)`} aria-label={t("common.undo")}><Icon name="Undo2" size={15} /></button>
+          <button className="btn sm ghost icon" disabled={!hist.redo} onClick={redo} title={`${t("common.redo")} (Ctrl+Shift+Z)`} aria-label={t("common.redo")}><Icon name="Redo2" size={15} /></button>
           <SafetyBadge flow={flow} library={library} />
           {(errors > 0 || warnings > 0) && <span className={`badge ${errors ? "err" : "warn"}`}><Icon name="Bug" size={13} /> {errors + warnings}</span>}
-          <button className="btn sm ghost" onClick={() => setPanel("explain")} title={t("editor.explain")}><Icon name="BookOpen" size={15} /></button>
-          <button className="btn sm ghost" onClick={() => setPanel("versions")} title={t("editor.versions")}><Icon name="History" size={15} /></button>
-          <button className="btn sm ghost" onClick={() => setPanel("json")} title="JSON"><Icon name="FileJson" size={15} /></button>
-          <button className="btn sm ghost" onClick={() => void shareLink(flow)} title={t("flows.share")}><Icon name="Share2" size={15} /></button>
-          <button className="btn sm ghost" onClick={() => void exportToFile(flow)} title={t("flows.export")}><Icon name="Download" size={15} /></button>
-          <button className="btn sm ghost" onClick={() => setPanel("shortcuts")} title={`${t("shortcuts.title")} (?)`} aria-label={t("shortcuts.title")}><Icon name="Keyboard" size={15} /></button>
-          <button className="btn sm" onClick={() => void mayLeave().then((ok) => ok && navigate(`/canvas?flow=${flow.id}`))}><Icon name="Target" size={15} /> {t("editor.practice")}</button>
+          <button className="btn sm ghost icon" onClick={() => setPanel("explain")} title={t("editor.explain")} aria-label={t("editor.explain")}><Icon name="BookOpen" size={15} /></button>
+          <button className="btn sm ghost icon" onClick={() => setPanel("versions")} title={t("editor.versions")} aria-label={t("editor.versions")}><Icon name="History" size={15} /></button>
+          <button className="btn sm ghost icon" onClick={() => setPanel("json")} title="JSON" aria-label="JSON"><Icon name="FileJson" size={15} /></button>
+          <button className="btn sm ghost icon" onClick={() => void shareLink(flow)} title={t("flows.share")} aria-label={t("flows.share")}><Icon name="Share2" size={15} /></button>
+          <button className="btn sm ghost icon" onClick={() => void exportToFile(flow)} title={t("flows.export")} aria-label={t("flows.export")}><Icon name="Download" size={15} /></button>
+          <button className="btn sm ghost icon" onClick={() => setPanel("shortcuts")} title={`${t("shortcuts.title")} (?)`} aria-label={t("shortcuts.title")}><Icon name="Keyboard" size={15} /></button>
+          <button className="btn sm" onClick={() => void mayLeave().then((ok) => ok && navigate(`/canvas?flow=${flow.id}`))} title={t("editor.practice")}><Icon name="Target" size={15} /> <span className="lbl">{t("editor.practice")}</span></button>
           <button
             className="btn sm primary"
             disabled={errors > 0}

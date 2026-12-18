@@ -54,7 +54,11 @@ function tokenize(src: string): Tok[] {
     }
     if (/[0-9]/.test(c) || (c === "." && /[0-9]/.test(src[i + 1] ?? ""))) {
       const m = /^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.exec(src.slice(i))!;
-      out.push({ t: "num", v: Number(m[0]), p: i });
+      const v = Number(m[0]);
+      // A literal such as 1e400 would silently become Infinity; arithmetic results that overflow are
+      // already refused by guard(), so the literal is refused the same way (all three engines agree).
+      if (!Number.isFinite(v)) throw new ExprError("number out of range", i);
+      out.push({ t: "num", v, p: i });
       i += m[0].length;
       continue;
     }

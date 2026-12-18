@@ -60,11 +60,11 @@ pub fn permissions_status() -> Vec<PermissionStatus> {
 }
 
 /// `permission_request` — Windows has no runtime permission prompts; reports the status and
-/// opens the matching Settings page for notifications.
+/// opens the matching Settings page for notifications (`async`: see `open_settings`).
 #[tauri::command]
-pub fn permission_request(app: AppHandle, permission: NativePermission) -> PermissionStatus {
+pub async fn permission_request(app: AppHandle, permission: NativePermission) -> PermissionStatus {
     if permission == NativePermission::Notifications {
-        let _opened = platform::open_settings("notifications");
+        let _opened = off_ui_thread("opening Settings", || platform::open_settings("notifications")).await;
     }
     let s = status(permission);
     emit(&app, &BridgeEvent::Permission { permission, granted: s.granted });
@@ -146,26 +146,52 @@ pub fn triggers_sync(
     triggers::sync(&app, &flows, emergency_stop, gestures.unwrap_or_default())
 }
 
+/// Runs blocking platform work on the runtime's blocking pool.
+///
+/// Synchronous Tauri commands run on the main (UI) thread. Anything that can wait on another
+/// process — UI Automation, the recorder worker, the shell — therefore freezes the AutoFlow window
+/// for as long as that process is hung. Commands that do such work are `async` and hand it here.
+async fn off_ui_thread<T: Send + 'static>(what: &str, work: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work).await.map_err(|e| format!("{what} failed: {e}"))
+}
+
 /// `record_start` — a recording left running (the page that started it went away without
 /// `record_stop`) is stopped and replaced; its events are dropped.
+///
+/// `async`: stopping a stale recording joins its worker (see `record_stop`).
 #[tauri::command]
-pub fn record_start(app: AppHandle, state: State<'_, AppState>, mask_sensitive: bool) -> Result<(), String> {
-    let mut slot = lock(&state.recorder);
-    if let Some(stale) = slot.take() {
-        let _dropped = stale.stop();
-    }
-    let emitter = app.clone();
-    let cb = Arc::new(move |e: &RecordedEvent| emit(&emitter, &BridgeEvent::Recording { event: e.clone() }));
-    *slot = Some(platform::Recorder::start(mask_sensitive, cb)?);
-    Ok(())
+pub async fn record_start(app: AppHandle, mask_sensitive: bool) -> Result<(), String> {
+    off_ui_thread("recording", move || {
+        let state = app.state::<AppState>();
+        let _op = lock(&state.recording_op);
+        let stale = lock(&state.recorder).take();
+        if let Some(stale) = stale {
+            let _dropped = stale.stop();
+        }
+        let emitter = app.clone();
+        let cb = Arc::new(move |e: &RecordedEvent| emit(&emitter, &BridgeEvent::Recording { event: e.clone() }));
+        let recorder = platform::Recorder::start(mask_sensitive, cb)?;
+        *lock(&state.recorder) = Some(recorder);
+        Ok(())
+    })
+    .await?
 }
 
 /// `record_stop`
+///
+/// `async`: stopping joins the recorder worker, which may be inside a UI Automation call
+/// (password-field check) to a hung app. As a synchronous command that wait froze the AutoFlow
+/// window; now only this call waits.
 #[tauri::command]
-pub fn record_stop(state: State<'_, AppState>) -> Result<RecordingResult, String> {
-    let rec = lock(&state.recorder).take().ok_or("no recording is in progress")?;
-    let (events, screen) = rec.stop();
-    Ok(RecordingResult { events, screen })
+pub async fn record_stop(app: AppHandle) -> Result<RecordingResult, String> {
+    off_ui_thread("recording", move || {
+        let state = app.state::<AppState>();
+        let _op = lock(&state.recording_op);
+        let rec = lock(&state.recorder).take().ok_or("no recording is in progress")?;
+        let (events, screen) = rec.stop();
+        Ok(RecordingResult { events, screen })
+    })
+    .await?
 }
 
 /// `pick_point` — hides AutoFlow, shows the crosshair overlay and restores the window.
@@ -305,9 +331,11 @@ pub fn image_delete(state: State<'_, AppState>, r#ref: String) -> Result<(), Str
 const MAX_LISTED_WINDOWS: usize = 200;
 
 /// `windows_list` — visible titled windows (topmost first, de-duplicated) for window pickers.
+///
+/// `async`: reads the title and process of every top-level window, so it stays off the UI thread.
 #[tauri::command]
-pub fn windows_list() -> Vec<WindowEntry> {
-    platform::windows_list(MAX_LISTED_WINDOWS)
+pub async fn windows_list() -> Result<Vec<WindowEntry>, String> {
+    off_ui_thread("listing windows", || platform::windows_list(MAX_LISTED_WINDOWS)).await
 }
 
 /// Emits `BridgeEvent::Displays` whenever monitors are added, removed, moved or rescaled.
@@ -377,19 +405,20 @@ pub fn secret_list() -> Vec<String> {
     platform::secret_list()
 }
 
-/// `open_settings`
+/// `open_settings` — `async`: the shell call can take seconds (or wait on a busy Explorer).
 #[tauri::command]
-pub fn open_settings(page: String) -> Result<(), String> {
-    platform::open_settings(&page)
+pub async fn open_settings(page: String) -> Result<(), String> {
+    off_ui_thread("opening Settings", move || platform::open_settings(&page)).await?
 }
 
 /// `open_external` — https only, so a compromised page cannot launch local files or other schemes.
+/// `async`: starting the browser goes through the shell, which can take seconds.
 #[tauri::command]
-pub fn open_external(url: String) -> Result<(), String> {
+pub async fn open_external(url: String) -> Result<(), String> {
     if !url.starts_with("https://") || url.len() > 2048 {
         return Err("only https links can be opened".into());
     }
-    platform::open_external(&url)
+    off_ui_thread("opening the link", move || platform::open_external(&url)).await?
 }
 
 /// `autostart_set`

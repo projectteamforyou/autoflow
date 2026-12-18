@@ -1,6 +1,7 @@
 import { describeTrigger, hotkeyToString, type Flow, type Hotkey } from "@autoflow/core";
 import { Icon } from "./Icon";
 import { Switch } from "./ui";
+import { AccessibilityBadge } from "./AccessibilityNeeded";
 import { useStore } from "../lib/store";
 import { hasTrigger, hotkeyConflicts, type HotkeyConflict } from "../lib/triggers";
 import { tp, useT } from "../i18n";
@@ -46,6 +47,7 @@ export function TriggerBadge({ flow }: { flow: Flow }) {
           <Icon name="TriangleAlert" size={12} /> {t("triggers.conflict")}
         </button>
       )}
+      {!off && <AccessibilityBadge flow={flow} />}
       {failure && !off && (
         <button type="button" className="badge err" title={failure} onClick={() => toast("error", `${flow.name}: ${failure}`)}>
           <Icon name="TriangleAlert" size={12} /> <span className="truncate">{t("triggers.failed", { reason: failure })}</span>

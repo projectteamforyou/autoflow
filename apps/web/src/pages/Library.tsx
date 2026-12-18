@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type DragEvent } from "react";
+import { useDeferredValue, useMemo, useRef, useState, type DragEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { decodeShareCode, importFlow, walkSteps, type Flow } from "@autoflow/core";
 import { Shell } from "../components/Shell";
@@ -10,7 +10,7 @@ import { useStore } from "../lib/store";
 import { confirmDialog, promptDialog } from "../lib/dialog";
 import { downloadBackup, exportToFile, importFileTooLarge, restoreBackupFile, shareLink, startFlow, toastRestored } from "../lib/actions";
 import { blockImeSubmit } from "../lib/ime";
-import { formatRelative, useT } from "../i18n";
+import { formatRelative, useLocale, useT } from "../i18n";
 import { ImportReview } from "../components/ImportReview";
 import { errorText } from "../lib/errorText";
 
@@ -50,10 +50,12 @@ function haystack(f: Flow): string {
 
 export function Library() {
   const t = useT();
+  const locale = useLocale();
   const navigate = useNavigate();
   const flows = useStore((s) => s.flows);
   const runs = useStore((s) => s.runs);
-  const del = useStore((s) => s.deleteFlow);
+  const delMany = useStore((s) => s.deleteFlows);
+  const saveMany = useStore((s) => s.saveFlows);
   const dup = useStore((s) => s.duplicateFlow);
   const saveFlow = useStore((s) => s.saveFlow);
   const toast = useStore((s) => s.toast);
@@ -76,7 +78,12 @@ export function Library() {
   const dragDepth = useRef(0);
 
   const tags = useMemo(() => [...new Set(flows.flatMap((f) => f.tags))].sort(), [flows]);
-  const folders = useMemo(() => [...new Set(flows.map((f) => f.folder).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b)), [flows]);
+  const folderCount = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const f of flows) if (f.folder) m.set(f.folder, (m.get(f.folder) ?? 0) + 1);
+    return m;
+  }, [flows]);
+  const folders = useMemo(() => [...folderCount.keys()].sort((a, b) => a.localeCompare(b)), [folderCount]);
   const unfiled = useMemo(() => flows.filter((f) => !f.folder).length, [flows]);
   const lastRun = useMemo(() => {
     const m = new Map<string, number>();
@@ -85,8 +92,10 @@ export function Library() {
   }, [runs]);
   // Built once per library change, not per keystroke: walking every step of every flow is the costly part.
   const texts = useMemo(() => new Map(flows.map((f) => [f.id, haystack(f)])), [flows]);
+  // The box updates at once; the (possibly long) list follows when React has time (500+ flows: no typing lag).
+  const query = useDeferredValue(q);
   const list = useMemo(() => {
-    const needle = q.trim().toLowerCase().replace(/^#/, "");
+    const needle = query.trim().toLowerCase().replace(/^#/, "");
     const out = flows.filter(
       (f) =>
         (filter === "all" || (filter === "favorites" ? f.favorite : f.mode === filter)) &&
@@ -99,7 +108,7 @@ export function Library() {
     else if (sort === "created") out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     else if (sort === "lastRun") out.sort((a, b) => (lastRun.get(b.id) ?? 0) - (lastRun.get(a.id) ?? 0)); // never-run flows last, in store order
     return out;
-  }, [flows, texts, q, filter, folder, tag, sort, lastRun]);
+  }, [flows, texts, query, filter, folder, tag, sort, lastRun]);
   const picked = useMemo(() => (selected ? flows.filter((f) => selected.has(f.id)) : []), [flows, selected]);
 
   const importFile = async (file: File) => {
@@ -144,6 +153,11 @@ export function Library() {
     void importFile(file);
   };
 
+  /** Flows a bulk save could not store (the rest were saved). */
+  const reportFailed = (failed: { name: string; issue: string }[]) => {
+    if (failed.length) toast("error", t("import.someFailed", { n: failed.length, issue: `${failed[0]!.name}: ${failed[0]!.issue}` }));
+  };
+
   const removeMany = async (list: Flow[]) => {
     if (!list.length) return;
     const one = list.length === 1 ? list[0]! : null;
@@ -160,10 +174,10 @@ export function Library() {
     const base = one ? t("flows.deleteBody", { name: one.name }) : t("flows.bulk.deleteBody");
     const body = callers.length ? `${base} ${t("flows.deleteCallers", { names: callers.slice(0, 5).map((f) => `“${f.name.trim() || t("flows.new")}”`).join(", ") + (callers.length > 5 ? " …" : "") })}` : base;
     if (!(await confirmDialog({ title: one ? t("flows.deleteTitle") : t("flows.bulk.deleteTitle", { n: list.length }), body, tone: "danger", confirmLabel: t("common.delete") }))) return;
-    for (const f of list) await del(f.id);
+    await delMany(list.map((f) => f.id));
     setSelected((s) => (s ? new Set([...s].filter((id) => !list.some((f) => f.id === id))) : s));
     // Undo re-saves the flows as they were (their version history is gone, as with a single delete).
-    toast("info", one ? t("flows.deleted") : t("flows.bulk.deleted", { n: list.length }), { label: t("common.undo"), run: () => void (async () => { for (const f of list) await saveFlow(f, { snapshot: false }); })().catch((e) => toast("error", errorText(e))) });
+    toast("info", one ? t("flows.deleted") : t("flows.bulk.deleted", { n: list.length }), { label: t("common.undo"), run: () => void saveMany(list, { snapshot: false }).then((r) => reportFailed(r.failed), (e) => toast("error", errorText(e))) });
   };
 
   const rename = async (f: Flow) => {
@@ -175,9 +189,11 @@ export function Library() {
   const moveTo = async (list: Flow[], name: string | undefined) => {
     const target = name?.trim().slice(0, MAX_FOLDER) || undefined;
     const changed = list.filter((f) => (f.folder ?? undefined) !== target);
-    for (const f of changed) await saveFlow({ ...f, folder: target }, { snapshot: false });
+    const r = await saveMany(changed.map((f) => ({ ...f, folder: target })), { snapshot: false });
     setMoving(null);
-    if (changed.length) toast("success", target ? t("flows.folder.moved", { n: changed.length, folder: target }) : t("flows.folder.cleared", { n: changed.length }));
+    const n = r.saved.length;
+    if (n) toast("success", target ? t("flows.folder.moved", { n, folder: target }) : t("flows.folder.cleared", { n }));
+    reportFailed(r.failed);
   };
 
   const addTag = async (list: Flow[]) => {
@@ -185,8 +201,9 @@ export function Library() {
     const name = raw?.trim().replace(/^#+/, "").slice(0, MAX_TAG);
     if (!name) return;
     const changed = list.filter((f) => !f.tags.includes(name) && f.tags.length < MAX_TAGS);
-    for (const f of changed) await saveFlow({ ...f, tags: [...f.tags, name] }, { snapshot: false });
-    toast("success", t("flows.bulk.tagged", { n: changed.length, tag: name }));
+    const r = await saveMany(changed.map((f) => ({ ...f, tags: [...f.tags, name] })), { snapshot: false });
+    toast("success", t("flows.bulk.tagged", { n: r.saved.length, tag: name }));
+    reportFailed(r.failed);
   };
 
   const onImportCode = async () => {
@@ -206,6 +223,81 @@ export function Library() {
   const menuFlow = menu ? flows.find((f) => f.id === menu) : undefined;
   const moreBtn = (f: Flow) => (
     <button className="btn ghost icon sm" title={t("flows.more")} aria-label={t("flows.more")} aria-haspopup="dialog" onClick={() => setMenu(f.id)}><Icon name="Ellipsis" size={14} /></button>
+  );
+
+  // The cards / rows are rebuilt only when what they show changes, not on every keystroke in the search box
+  // (the deferred query catches up separately) or when a dialog opens: with 500 flows that was ~0.5 s per key.
+  // Everything they call is stable (store actions, state setters) or reads its flow argument.
+  const body = useMemo(
+    () => (
+      list.length === 0 ? (
+        <div className="card">
+          <Empty icon="Workflow" title={flows.length ? t("common.noResults") : t("flows.empty")} body={flows.length ? undefined : t("flows.emptyBody")} action={!flows.length ? <button className="btn primary" onClick={() => navigate("/atlas")}><Icon name="Map" size={16} /> {t("nav.atlas")}</button> : undefined} />
+        </div>
+      ) : view === "grid" ? (
+        <div className="grid auto">
+          {list.map((f) => (
+            <FlowCard
+              key={f.id}
+              id={f.id}
+              select={selected ? { checked: selected.has(f.id), onToggle: () => toggle(f.id) } : undefined}
+              actions={
+                <>
+                  <button className="btn ghost icon sm" title={t("flows.duplicate")} aria-label={t("flows.duplicate")} onClick={() => void dup(f.id)}><Icon name="Copy" size={14} /></button>
+                  {moreBtn(f)}
+                </>
+              }
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="card" style={{ padding: 0, overflowX: "auto" }}>
+          <table className="table">
+            <thead>
+              <tr>
+                {selected && <th />}
+                <th>{t("flows.col.name")}</th>
+                <th>{t("editor.trigger")}</th>
+                <th>{t("flows.col.mode")}</th>
+                <th>{t("flows.col.safety")}</th>
+                <th>{sort === "lastRun" ? t("flows.sort.lastRun") : t("flows.col.updated")}</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((f) => (
+                <tr key={f.id} className={selected?.has(f.id) ? "selected" : undefined}>
+                  {selected && <td style={{ width: 1 }}><input type="checkbox" className="check" checked={selected.has(f.id)} onChange={() => toggle(f.id)} aria-label={t("flows.select.one", { name: f.name })} /></td>}
+                  <td>
+                    <button className="row btn ghost" style={{ height: "auto", padding: 0 }} onClick={() => navigate(`/flows/${f.id}`)}>
+                      <FlowIcon flow={f} size={30} />
+                      <span className="truncate" style={{ maxWidth: 320 }}>{f.name}</span>
+                    </button>
+                    {f.folder && folder === null && <div className="small subtle row" style={{ gap: 4, marginTop: 2 }}><Icon name="Folder" size={12} /> <span className="truncate" style={{ maxWidth: 260 }}>{f.folder}</span></div>}
+                  </td>
+                  <td><TriggerBadge flow={f} /></td>
+                  <td><span className="badge">{t(`mode.${f.mode}`)}</span></td>
+                  <td><SafetyBadge flow={f} library={flows} /></td>
+                  <td className="small muted">{sort === "lastRun" ? (lastRun.has(f.id) ? formatRelative(lastRun.get(f.id)!) : "—") : formatRelative(Date.parse(f.updatedAt))}</td>
+                  <td>
+                    <div className="row end">
+                      <button className="btn sm primary" aria-label={t("flows.run")} onClick={() => void startFlow(f, navigate)}><Icon name="Play" size={14} /></button>
+                      <button className="btn sm ghost" title={t("flows.rename")} aria-label={t("flows.rename")} onClick={() => void rename(f)}><Icon name="Pen" size={14} /></button>
+                      <button className="btn sm ghost" title={t("flows.duplicate")} aria-label={t("flows.duplicate")} onClick={() => void dup(f.id)}><Icon name="Copy" size={14} /></button>
+                      <button className="btn sm ghost" title={t("flows.share")} aria-label={t("flows.share")} onClick={() => void shareLink(f)}><Icon name="Share2" size={14} /></button>
+                      <button className="btn sm ghost" title={t("flows.export")} aria-label={t("flows.export")} onClick={() => void exportToFile(f)}><Icon name="Download" size={14} /></button>
+                      {moreBtn(f)}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )
+    ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [list, selected, view, sort, folder, lastRun, flows, locale, navigate],
   );
 
   return (
@@ -239,7 +331,7 @@ export function Library() {
             <Icon name="Folder" size={15} className="subtle" />
             <button className={`badge chip${folder === null ? " primary" : ""}`} aria-pressed={folder === null} onClick={() => setFolder(null)}>{t("flows.all")} · {flows.length}</button>
             {folders.map((x) => (
-              <button key={x} className={`badge chip${folder === x ? " primary" : ""}`} aria-pressed={folder === x} onClick={() => setFolder(folder === x ? null : x)}><span className="truncate" style={{ maxWidth: 180 }}>{x}</span> · {flows.filter((f) => f.folder === x).length}</button>
+              <button key={x} className={`badge chip${folder === x ? " primary" : ""}`} aria-pressed={folder === x} onClick={() => setFolder(folder === x ? null : x)}><span className="truncate" style={{ maxWidth: 180 }}>{x}</span> · {folderCount.get(x) ?? 0}</button>
             ))}
             {unfiled > 0 && <button className={`badge chip${folder === "" ? " primary" : ""}`} aria-pressed={folder === ""} onClick={() => setFolder(folder === "" ? null : "")}>{t("flows.folder.none")} · {unfiled}</button>}
           </div>
@@ -267,71 +359,7 @@ export function Library() {
             <button className="btn sm ghost" onClick={() => setSelected(null)}>{t("flows.select.done")}</button>
           </div>
         )}
-        {list.length === 0 ? (
-          <div className="card">
-            <Empty icon="Workflow" title={flows.length ? t("common.noResults") : t("flows.empty")} body={flows.length ? undefined : t("flows.emptyBody")} action={!flows.length ? <button className="btn primary" onClick={() => navigate("/atlas")}><Icon name="Map" size={16} /> {t("nav.atlas")}</button> : undefined} />
-          </div>
-        ) : view === "grid" ? (
-          <div className="grid auto">
-            {list.map((f) => (
-              <FlowCard
-                key={f.id}
-                id={f.id}
-                select={selected ? { checked: selected.has(f.id), onToggle: () => toggle(f.id) } : undefined}
-                actions={
-                  <>
-                    <button className="btn ghost icon sm" title={t("flows.duplicate")} aria-label={t("flows.duplicate")} onClick={() => void dup(f.id)}><Icon name="Copy" size={14} /></button>
-                    {moreBtn(f)}
-                  </>
-                }
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="card" style={{ padding: 0, overflowX: "auto" }}>
-            <table className="table">
-              <thead>
-                <tr>
-                  {selected && <th />}
-                  <th>{t("flows.col.name")}</th>
-                  <th>{t("editor.trigger")}</th>
-                  <th>{t("flows.col.mode")}</th>
-                  <th>{t("flows.col.safety")}</th>
-                  <th>{sort === "lastRun" ? t("flows.sort.lastRun") : t("flows.col.updated")}</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {list.map((f) => (
-                  <tr key={f.id} className={selected?.has(f.id) ? "selected" : undefined}>
-                    {selected && <td style={{ width: 1 }}><input type="checkbox" className="check" checked={selected.has(f.id)} onChange={() => toggle(f.id)} aria-label={t("flows.select.one", { name: f.name })} /></td>}
-                    <td>
-                      <button className="row btn ghost" style={{ height: "auto", padding: 0 }} onClick={() => navigate(`/flows/${f.id}`)}>
-                        <FlowIcon flow={f} size={30} />
-                        <span className="truncate" style={{ maxWidth: 320 }}>{f.name}</span>
-                      </button>
-                      {f.folder && folder === null && <div className="small subtle row" style={{ gap: 4, marginTop: 2 }}><Icon name="Folder" size={12} /> <span className="truncate" style={{ maxWidth: 260 }}>{f.folder}</span></div>}
-                    </td>
-                    <td><TriggerBadge flow={f} /></td>
-                    <td><span className="badge">{t(`mode.${f.mode}`)}</span></td>
-                    <td><SafetyBadge flow={f} library={flows} /></td>
-                    <td className="small muted">{sort === "lastRun" ? (lastRun.has(f.id) ? formatRelative(lastRun.get(f.id)!) : "—") : formatRelative(Date.parse(f.updatedAt))}</td>
-                    <td>
-                      <div className="row end">
-                        <button className="btn sm primary" aria-label={t("flows.run")} onClick={() => void startFlow(f, navigate)}><Icon name="Play" size={14} /></button>
-                        <button className="btn sm ghost" title={t("flows.rename")} aria-label={t("flows.rename")} onClick={() => void rename(f)}><Icon name="Pen" size={14} /></button>
-                        <button className="btn sm ghost" title={t("flows.duplicate")} aria-label={t("flows.duplicate")} onClick={() => void dup(f.id)}><Icon name="Copy" size={14} /></button>
-                        <button className="btn sm ghost" title={t("flows.share")} aria-label={t("flows.share")} onClick={() => void shareLink(f)}><Icon name="Share2" size={14} /></button>
-                        <button className="btn sm ghost" title={t("flows.export")} aria-label={t("flows.export")} onClick={() => void exportToFile(f)}><Icon name="Download" size={14} /></button>
-                        {moreBtn(f)}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {body}
       </div>
       {pending && <ImportReview result={pending} onClose={() => setPending(null)} />}
       {menuFlow && (

@@ -9,8 +9,10 @@ import { platform } from "../../platform";
 import { isoToLocalInput, localInputToIso } from "../../lib/datetime";
 import { AppInput } from "./NativePickers";
 import { GestureEditor } from "./GestureEditor";
+import { AccessibilityCallout } from "../../components/AccessibilityNeeded";
 import { useStore } from "../../lib/store";
 import { parseListInitial, retypeVariable, showListInitial } from "../../lib/variables";
+import { cronProblem } from "../../lib/triggers";
 
 const TRIGGERS: Trigger["type"][] = ["manual", "hotkey", "gesture", "schedule", "appEvent", "deviceEvent", "location", "notification"];
 const DEVICE_EVENTS = ["charging", "batteryLow", "wifiConnected", "wifiDisconnected", "bluetoothConnected", "headsetPlugged", "bootCompleted", "deviceConnected", "deviceDisconnected"] as const;
@@ -36,6 +38,7 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
   // Includes the flows this one calls: the same report the pre-run approval shows.
   const risk = analyzeRiskWithCalls(flow, (id) => library.find((f) => f.id === id));
   const setTrigger = (trigger: Trigger) => onChange({ ...flow, trigger });
+  const cronIssue = tr.type === "schedule" && tr.cron ? cronProblem(tr.cron, platform === "android") : null;
   const setLimits = (patch: Partial<Flow["limits"]>) => onChange({ ...flow, limits: { ...flow.limits, ...patch } });
   const setVars = (variables: VariableDef[]) => onChange({ ...flow, variables });
 
@@ -60,6 +63,7 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
         </select>
       </Field>
       {TRIGGER_CAPABILITIES[tr.type][platform].noteKey && <p className="hint">{t(TRIGGER_CAPABILITIES[tr.type][platform].noteKey!)}</p>}
+      <AccessibilityCallout flow={flow} />
       {tr.type === "hotkey" && (
         <div className="row wrap">
           <HotkeyInput value={tr.hotkey} onChange={(h) => h && setTrigger({ ...tr, hotkey: h })} />
@@ -79,8 +83,8 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
               <span className="small muted">{t("common.minutes")}</span>
             </div>
           </Field>
-          <Field label="cron" hint={t("editor.cronHint")}>
-            <input className="input mono" value={tr.cron ?? ""} placeholder="0 9 * * 1-5" onChange={(e) => setTrigger({ ...tr, cron: e.target.value || undefined, everyMs: e.target.value ? undefined : tr.everyMs })} />
+          <Field label="cron" hint={t("editor.cronHint")} error={cronIssue && t("editor.cronInvalid", { issue: cronIssue })}>
+            <input className="input mono" aria-invalid={cronIssue ? true : undefined} value={tr.cron ?? ""} placeholder="0 9 * * 1-5" onChange={(e) => setTrigger({ ...tr, cron: e.target.value || undefined, everyMs: e.target.value ? undefined : tr.everyMs })} />
           </Field>
           {/* Optional active window. The picker works in local time; the flow stores UTC instants. */}
           <div className="grid cols-2">

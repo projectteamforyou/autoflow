@@ -41,7 +41,8 @@ internal fun whatwgHostname(url: String): String? {
     } else authority.substringBeforeLast(':')
     if (host.isEmpty() || host.any { it <= ' ' }) return null
     if (host.startsWith("[")) return host.lowercase()
-    return percentDecode(host).lowercase()
+    // UTS 46 mapping, approximately: full-width letters and dots fold to ASCII (`ＲＯＵＴＥＲ．ＬＡＮ`, `a。lan`).
+    return java.text.Normalizer.normalize(percentDecode(host), java.text.Normalizer.Form.NFKC).replace('\u3002', '.').lowercase()
 }
 
 private fun percentDecode(s: String): String {
@@ -106,25 +107,36 @@ internal fun whatwgIpv4(host: String): List<Int>? {
     return listOf((ipv4 shr 24).toInt() and 255, (ipv4 shr 16).toInt() and 255, (ipv4 shr 8).toInt() and 255, ipv4.toInt() and 255)
 }
 
+/** Special-use / home-network DNS suffixes that only resolve inside a local network (`LOCAL_SUFFIXES` in risk.ts). */
+private val LOCAL_SUFFIXES = listOf("local", "home.arpa", "lan", "internal")
+
 /**
  * Same rule as isLocalNetworkUrl in packages/core/src/risk.ts: localhost, 127/8, 10/8, 172.16/12, 192.168/16,
- * 169.254/16, 0/8, ::1, fc00::/7, fe80::/10 and IPv4-mapped IPv6. Hosts are read the WHATWG way (`new URL` in TS,
- * the `url` crate in Rust), so every spelling of an IPv4 literal is caught. Never resolves DNS.
+ * 169.254/16, 0/8, ::1, fc00::/7, fe80::/10, IPv4-mapped IPv6, the `.local` / `.home.arpa` / `.lan` / `.internal`
+ * suffixes and single-label names (`http://router/`, `http://nas:8080/`). Hosts are read the WHATWG way (`new URL`
+ * in TS, the `url` crate in Rust), so every spelling of an IPv4 literal is caught. Never resolves DNS.
  */
 fun isLocalNetworkUrl(url: String): Boolean {
     var host = whatwgHostname(url) ?: return false
     host = host.trimEnd('.')
+    if (host.isEmpty()) return false
     if (host == "localhost" || host.endsWith(".localhost")) return true
     whatwgIpv4(host)?.let { return isLocalIpv4(it) }
     if (host.startsWith("[") && host.endsWith("]")) {
-        val bytes = runCatching { java.net.InetAddress.getByName(host.substring(1, host.length - 1)).address }.getOrNull() ?: return false
+        val literal = host.substring(1, host.length - 1)
+        // Only an address literal reaches InetAddress: `[router]` would otherwise be looked up in DNS.
+        if (literal.isEmpty() || !literal.all { it in '0'..'9' || it in 'a'..'f' || it == ':' || it == '.' }) return false
+        val bytes = runCatching { java.net.InetAddress.getByName(literal).address }.getOrNull() ?: return false
         if (bytes.size == 4) return isLocalIpv4(bytes.map { it.toInt() and 255 })
         val u = bytes.map { it.toInt() and 255 }
         if (u.subList(0, 15).all { it == 0 } && (u[15] == 0 || u[15] == 1)) return true
         if ((u[0] and 0xfe) == 0xfc || (u[0] == 0xfe && (u[1] and 0xc0) == 0x80)) return true
         if (u.subList(0, 10).all { it == 0 } && u[10] == 0xff && u[11] == 0xff) return isLocalIpv4(u.subList(12, 16))
+        return false
     }
-    return false
+    if (LOCAL_SUFFIXES.any { host == it || host.endsWith(".$it") }) return true
+    // A single DNS label: resolved through the local search domain. `{{host}}` placeholders are not names.
+    return '.' !in host && host.all { it.isLetterOrDigit() || it == '-' || it == '_' }
 }
 
 private fun stepFindings(s: Step): List<RiskFinding> {

@@ -13,6 +13,7 @@ import { Home } from "../pages/Home";
 import { Library } from "../pages/Library";
 import { Onboarding } from "../pages/Onboarding";
 import { ErrorBoundary } from "../components/ErrorBoundary";
+import { useAccessibilityWatch } from "../components/AccessibilityNeeded";
 import { loadPageChunk } from "../lib/lazyPage";
 import { startWindowPrefs } from "../lib/windowPrefs";
 
@@ -92,6 +93,8 @@ function Effects() {
     };
   }, []);
   const ready = useStore((s) => s.ready);
+  // Android: hotkey / app triggers need the accessibility service; the badges and the editor say so when it is off.
+  useAccessibilityWatch(ready);
   // Runs that triggers start natively show in the run bar and the Ledger like the app's own.
   useEffect(() => {
     if (hasNativeBridge && ready) attachRunBridge();

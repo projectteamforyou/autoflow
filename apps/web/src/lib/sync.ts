@@ -34,6 +34,11 @@ type SyncState = Record<string, { rev: number; hash: string | null }>;
 
 let syncKey: CryptoKey | null = null;
 
+/** The unlocked passphrase cannot decrypt what is already synced to this account. */
+export class SyncKeyError extends Error {
+  override name = "SyncKeyError";
+}
+
 export function setSyncKey(k: CryptoKey | null): void {
   syncKey = k;
 }
@@ -83,7 +88,15 @@ async function applyRemote(item: RemoteItem, state: SyncState, report: SyncRepor
     state[key] = { rev: item.revision, hash: item.contentHash };
     return;
   }
-  const plain = await open({ iv: item.iv, data: item.ciphertext }, syncKey!);
+  let plain: string;
+  try {
+    plain = await open({ iv: item.iv, data: item.ciphertext }, syncKey!);
+  } catch {
+    // AES-GCM refuses data sealed with another key: this passphrase is not the account's. Stop before
+    // anything is pushed with it (other devices could not read those items) and say what is wrong,
+    // instead of a bare "OperationError" on every sync.
+    throw new SyncKeyError(t("sync.wrongKey"));
+  }
   let remote: Flow | InputProfile;
   if (kind === "flow") {
     const parsed = parseFlow(JSON.parse(plain));

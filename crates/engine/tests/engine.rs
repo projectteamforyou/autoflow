@@ -679,3 +679,16 @@ fn run_flow_initialises_the_callees_declared_variables() {
     assert_eq!(err.message, "variable \"n\": \"abc\" is not a number");
     assert_eq!(err.category, ErrorCategory::Expression);
 }
+
+/// A poll interval longer than the timeout must not overshoot it (timeout 1 s, pollMs 60 s → fails at 1 s).
+#[test]
+fn polling_waits_never_overshoot_their_timeout() {
+    let r = run(mk(json!([{ "id": "wf", "type": "waitFor", "condition": { "expr": "false" }, "pollMs": 60000, "timeoutMs": 1000 }])));
+    assert_eq!(r.result.error.as_ref().map(|e| e.message.as_str()), Some("condition not met within 1000 ms"));
+    assert_eq!(r.result.duration_ms, 1000);
+    let r = run(mk(
+        json!([{ "id": "p", "type": "waitForPixel", "at": { "kind": "point", "x": 1, "y": 1 }, "color": "#123456", "tolerance": 0, "pollMs": 60000, "timeoutMs": 1000 }]),
+    ));
+    assert_eq!(r.result.error.as_ref().map(|e| e.message.as_str()), Some("pixel condition not met within 1000 ms"));
+    assert_eq!(r.result.duration_ms, 1000);
+}

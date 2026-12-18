@@ -7,7 +7,7 @@ import { Field, HotkeyInput, Seg, Switch, download, pickFile } from "../componen
 import { DEFAULT_API_URL, useStore } from "../lib/store";
 import { ApiError, auth, type User } from "../lib/api";
 import { deriveSyncKey, keyCheck } from "../lib/crypto";
-import { hasSyncKey, resetSyncState, setSyncKey, syncNow } from "../lib/sync";
+import { SyncKeyError, hasSyncKey, resetSyncState, setSyncKey, syncNow } from "../lib/sync";
 import { confirmDialog, promptDialog } from "../lib/dialog";
 import { downloadBackup, restoreBackupFile, toastRestored } from "../lib/actions";
 import { SecretsCard } from "./SecretsCard";
@@ -370,8 +370,14 @@ function AccountSection() {
       if (pass !== null) toast("error", t("sync.passTooShort"));
       return;
     }
-    const key = await deriveSyncKey(pass, user.id);
-    const check = await keyCheck(key);
+    let key: CryptoKey, check: string;
+    try {
+      key = await deriveSyncKey(pass, user.id);
+      check = await keyCheck(key);
+    } catch (e) {
+      // No Web Crypto (a page served over plain http on the network): say so instead of doing nothing.
+      return toast("error", errorText(e));
+    }
     if (sync.keyCheck && sync.keyCheck !== check && !(await confirmDialog({ title: t("sync.mismatchTitle"), body: t("sync.mismatchBody"), tone: "warning" }))) return;
     setSyncKey(key);
     setUnlocked(true);
@@ -385,7 +391,14 @@ function AccountSection() {
       toast("success", t("sync.done", { up: r.uploaded, down: r.downloaded, conflicts: r.conflicts }));
     } catch (e) {
       if (e instanceof ApiError && e.code === "business_plan_required") toast("warning", t("billing.requiredBody"));
-      else toast("error", errorText(e));
+      else if (e instanceof SyncKeyError) {
+        // Lock again and forget this passphrase's fingerprint, so the next try asks afresh (no "different passphrase?" warning about the wrong one).
+        setSyncKey(null);
+        setUnlocked(false);
+        const s = useStore.getState().settings.sync;
+        await update({ sync: { ...s, enabled: false, keyCheck: undefined } });
+        toast("error", e.message);
+      } else toast("error", errorText(e));
     } finally {
       setBusy(false);
     }

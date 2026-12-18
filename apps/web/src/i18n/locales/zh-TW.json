@@ -1713,5 +1713,11 @@
   "settings.gestures.outcome.skipped": "已略過",
   "settings.gestures.reason.excluded": "已排除的應用程式",
   "settings.gestures.reason.fullscreen": "全螢幕應用程式",
-  "settings.gestures.reason.elevated": "以系統管理員身分執行"
+  "settings.gestures.reason.elevated": "以系統管理員身分執行",
+  "triggers.a11y.badge": "無障礙已關閉",
+  "triggers.a11y.body": "在 Android 上，只有開啟 AutoFlow 無障礙服務後，快速鍵和應用程式觸發條件才會生效。在此之前，此流程不會自動啟動。",
+  "triggers.a11y.turnOn": "開啟無障礙",
+  "editor.cronInvalid": "不是有效的排程（{issue}），此觸發條件不會執行。五個欄位：分 時 日 月 星期。",
+  "keyforge.addLayer": "新增層",
+  "sync.wrongKey": "此密語無法解密您帳戶中已同步的流程。請使用您在其他裝置上使用的密語重新解鎖同步。"
 }

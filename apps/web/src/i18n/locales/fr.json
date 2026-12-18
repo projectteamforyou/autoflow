@@ -1713,5 +1713,11 @@
   "settings.gestures.outcome.skipped": "Ignoré",
   "settings.gestures.reason.excluded": "app exclue",
   "settings.gestures.reason.fullscreen": "app en plein écran",
-  "settings.gestures.reason.elevated": "lancée en administrateur"
+  "settings.gestures.reason.elevated": "lancée en administrateur",
+  "triggers.a11y.badge": "Accessibilité désactivée",
+  "triggers.a11y.body": "Sur Android, les raccourcis et les déclencheurs d’application ne fonctionnent que si le service d’accessibilité AutoFlow est activé. D’ici là, ce flux ne démarrera pas tout seul.",
+  "triggers.a11y.turnOn": "Activer l’accessibilité",
+  "editor.cronInvalid": "Planification non valide ({issue}) : ce déclencheur ne se lancera pas. Cinq champs : minute heure jour mois jour-de-la-semaine.",
+  "keyforge.addLayer": "Ajouter une couche",
+  "sync.wrongKey": "Cette phrase secrète ne permet pas de déchiffrer les flux déjà synchronisés sur votre compte. Déverrouillez à nouveau la synchronisation avec la phrase secrète utilisée sur vos autres appareils."
 }
