@@ -148,6 +148,11 @@ pub fn keys_up(keys: &[KeySpec]) -> Result<(), BackendError> {
     send(&keys.iter().map(|k| key_event(*k, true)).collect::<Vec<_>>())
 }
 
+/// Sends a key-down for each of `keys`, in order (pressing again what a pause let go of).
+pub fn keys_down(keys: &[KeySpec]) -> Result<(), BackendError> {
+    send(&keys.iter().map(|k| key_event(*k, false)).collect::<Vec<_>>())
+}
+
 /// Releases (`up = true`) or re-presses physically held modifiers around a remapped key.
 pub fn modifiers_transition(modifiers: &[Modifier], up: bool) -> Result<(), BackendError> {
     send(&modifiers.iter().map(|m| key_event(modifier_vk(*m), up)).collect::<Vec<_>>())
@@ -155,6 +160,17 @@ pub fn modifiers_transition(modifiers: &[Modifier], up: bool) -> Result<(), Back
 
 /// Types text with `KEYEVENTF_UNICODE` (layout independent). `\n` and `\t` become Enter / Tab.
 pub fn type_text(text: &str, per_char_delay_ms: u64, control: &RunControl) -> Result<(), BackendError> {
+    type_text_pausable(text, per_char_delay_ms, control, &mut || Ok(()))
+}
+
+/// [`type_text`] that stops typing while the run is paused: what is already queued is sent,
+/// then `hold` waits out the pause (it returns an error when the run is stopped meanwhile).
+pub fn type_text_pausable(
+    text: &str,
+    per_char_delay_ms: u64,
+    control: &RunControl,
+    hold: &mut dyn FnMut() -> Result<(), BackendError>,
+) -> Result<(), BackendError> {
     let mut batch = Vec::new();
     let flush = |batch: &mut Vec<INPUT>| -> Result<(), BackendError> {
         let r = send(batch);
@@ -163,6 +179,10 @@ pub fn type_text(text: &str, per_char_delay_ms: u64, control: &RunControl) -> Re
     };
     let mut prev_cr = false;
     for c in text.chars() {
+        if control.is_paused() {
+            flush(&mut batch)?;
+            hold()?;
+        }
         if control.interrupted() {
             return Err(BackendError::aborted());
         }

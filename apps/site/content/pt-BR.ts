@@ -126,7 +126,7 @@ export const ptBR: Content = {
     },
     eyebrow: "Novo na 1.3 · Gestos do mouse no Windows",
     newTag: "NOVO",
-    news: "1.3.4: teclas e botão Voltar mais estáveis no Android, Keyforge sempre executa o fluxo mais recente, entrada de tempo mais precisa",
+    news: "1.3.5: três rodadas de caça a bugs — gravações mais seguras, sem edições perdidas, bibliotecas grandes mais rápidas, Windows e Android mais estáveis",
     h1a: "Automatize tudo o que você repete.",
     h1b: "Com segurança.",
     slogan: "Um novo mundo: o que você imagina, você constrói — e funciona.",

@@ -126,7 +126,7 @@ export const id: Content = {
     },
     eyebrow: "Baru di 1.3 · Gestur mouse di Windows",
     newTag: "BARU",
-    news: "1.3.4: tombol dan tombol Kembali di Android lebih stabil, Keyforge selalu menjalankan alur terbaru, input waktu lebih tepat",
+    news: "1.3.5: tiga putaran perburuan bug — rekaman lebih aman, suntingan tidak hilang, pustaka besar lebih cepat, Windows dan Android lebih stabil",
     h1a: "Otomatiskan semua yang Anda ulang.",
     h1b: "Dengan aman.",
     slogan: "Dunia baru: apa yang Anda bayangkan, Anda bangun — dan langsung berjalan.",

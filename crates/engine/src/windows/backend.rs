@@ -119,38 +119,87 @@ fn dismiss_message_box(tid: &AtomicU32, done: &mpsc::Receiver<bool>) {
 /// Keys pressed by `key` steps with `action: "down"` (and their modifiers) are remembered until
 /// the matching `up`; whatever is still held is released when the run is stopped and when the
 /// backend is dropped at the end of the run, so a halted flow never leaves Shift/Win/… stuck.
+/// A pause lets go of them too and the resume presses them again (see [`HeldKeys`]).
 pub struct WindowsBackend {
     host: Arc<dyn Host>,
-    held: Vec<KeySpec>,
+    held: HeldKeys,
+}
+
+/// Keys a run holds down, and whether a pause has let go of them for now.
+///
+/// Pure bookkeeping, so the pause / resume / stop sequence is testable without sending input:
+/// every method returns the key events to send (`(key, up)`, in order).
+#[derive(Debug, Default)]
+pub(crate) struct HeldKeys {
+    keys: Vec<KeySpec>,
+    /// A pause released `keys`; they are physically up until [`HeldKeys::resume`].
+    suspended: bool,
+}
+
+impl HeldKeys {
+    pub(crate) fn down(&mut self, keys: impl IntoIterator<Item = KeySpec>) {
+        for k in keys {
+            if !self.keys.iter().any(|h| h.vk == k.vk) {
+                self.keys.push(k);
+            }
+        }
+    }
+
+    pub(crate) fn up(&mut self, vks: &[u16]) {
+        self.keys.retain(|h| !vks.contains(&h.vk));
+    }
+
+    /// Pause: the key-ups to send (most recent first). The list is kept for the resume.
+    pub(crate) fn suspend(&mut self) -> Vec<KeySpec> {
+        if self.suspended || self.keys.is_empty() {
+            return Vec::new();
+        }
+        self.suspended = true;
+        self.keys.iter().rev().copied().collect()
+    }
+
+    /// Resume: the key-downs to send again, in the order they were first pressed.
+    pub(crate) fn resume(&mut self) -> Vec<KeySpec> {
+        if !std::mem::take(&mut self.suspended) {
+            return Vec::new();
+        }
+        self.keys.clone()
+    }
+
+    /// Stop / end of the run: the key-ups to send (most recent first) and forget everything.
+    /// Keys a pause already let go of are not released a second time.
+    pub(crate) fn release_all(&mut self) -> Vec<KeySpec> {
+        let keys = std::mem::take(&mut self.keys);
+        if std::mem::take(&mut self.suspended) {
+            return Vec::new();
+        }
+        keys.into_iter().rev().collect()
+    }
 }
 
 impl WindowsBackend {
     /// A backend using `host` for notifications, questions, profiles and template images.
     pub fn new(host: Arc<dyn Host>) -> Self {
         super::init_process();
-        Self { host, held: Vec::new() }
+        Self { host, held: HeldKeys::default() }
     }
 
     fn track_down(&mut self, spec: KeySpec, modifiers: &[crate::schema::Modifier]) {
         let implied = input::all_modifiers(spec, modifiers);
-        for k in implied.iter().map(|m| modifier_vk(*m)).chain(std::iter::once(spec)) {
-            if !self.held.iter().any(|h| h.vk == k.vk) {
-                self.held.push(k);
-            }
-        }
+        self.held.down(implied.iter().map(|m| modifier_vk(*m)).chain(std::iter::once(spec)));
     }
 
     fn track_up(&mut self, spec: KeySpec, modifiers: &[crate::schema::Modifier]) {
         let released: Vec<u16> =
             input::all_modifiers(spec, modifiers).iter().map(|m| modifier_vk(*m).vk).chain(std::iter::once(spec.vk)).collect();
-        self.held.retain(|h| !released.contains(&h.vk));
+        self.held.up(&released);
     }
 
     /// Releases every key still held down by this run (most recent first).
     pub fn release_all(&mut self) {
-        let held = std::mem::take(&mut self.held);
-        if !held.is_empty() {
-            let _ignored = input::keys_up(&held.into_iter().rev().collect::<Vec<_>>());
+        let up = self.held.release_all();
+        if !up.is_empty() {
+            let _ignored = input::keys_up(&up);
         }
     }
 
@@ -225,6 +274,40 @@ impl InputBackend for WindowsBackend {
     fn confirm(&mut self, message: &str, control: &RunControl) -> Result<bool, BackendError> {
         self.host.confirm(message, control)
     }
+
+    fn on_pause(&mut self) {
+        suspend_held(&mut self.held);
+    }
+
+    fn on_resume(&mut self) {
+        resume_held(&mut self.held);
+    }
+}
+
+fn suspend_held(held: &mut HeldKeys) {
+    let up = held.suspend();
+    if !up.is_empty() {
+        let _ignored = input::keys_up(&up);
+    }
+}
+
+fn resume_held(held: &mut HeldKeys) {
+    let down = held.resume();
+    if !down.is_empty() {
+        // Best effort, like the release: a locked or secure desktop rejects SendInput, and the
+        // keys stay listed so the stop / end of the run still releases them.
+        let _ignored = input::keys_down(&down);
+    }
+}
+
+/// Waits out a pause that lands in the middle of an action, letting go of held keys meanwhile.
+fn hold_for_pause(held: &mut HeldKeys, control: &RunControl) -> Result<(), BackendError> {
+    suspend_held(held);
+    if control.wait_while_paused().is_err() || control.is_stopped() {
+        return Err(BackendError::aborted());
+    }
+    resume_held(held);
+    Ok(())
 }
 
 impl Drop for WindowsBackend {
@@ -296,7 +379,11 @@ impl WindowsBackend {
                 }
                 None => return Err(BackendError::new(ErrorCategory::Validation, format!("unknown key \"{key}\""))),
             },
-            InputAction::Type { text, per_char_delay_ms } => input::type_text(text, *per_char_delay_ms, control)?,
+            InputAction::Type { text, per_char_delay_ms } => {
+                // A long (slow) text stops typing during a pause, like the interpreter between steps.
+                let held = &mut self.held;
+                input::type_text_pausable(text, *per_char_delay_ms, control, &mut || hold_for_pause(held, control))?;
+            }
             InputAction::LaunchApp { app, args } => shell::launch_app(app, args)?,
             InputAction::OpenUrl { url } => shell::open_url(url)?,
             InputAction::Window { op, match_, rect } => window::apply(*op, match_, rect.as_ref(), control)?,
@@ -330,5 +417,49 @@ impl WindowsBackend {
             InputAction::SwitchProfile { profile_id } => self.host.switch_profile(profile_id)?,
         }
         Ok(Value::Null)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{HeldKeys, KeySpec};
+
+    fn key(vk: u16) -> KeySpec {
+        KeySpec { vk, extended: false, implied: [false; 3] }
+    }
+    fn vks(keys: &[KeySpec]) -> Vec<u16> {
+        keys.iter().map(|k| k.vk).collect()
+    }
+
+    #[test]
+    fn a_pause_lets_go_and_the_resume_presses_again_in_order() {
+        let mut h = HeldKeys::default();
+        h.down([key(0x10), key(0x5B), key(0x57)]); // Shift, Win, W
+        h.down([key(0x10)]); // already held: not listed twice
+        assert_eq!(vks(&h.suspend()), [0x57, 0x5B, 0x10]);
+        assert!(h.suspend().is_empty(), "a second pause sends nothing");
+        assert_eq!(vks(&h.resume()), [0x10, 0x5B, 0x57]);
+        assert!(h.resume().is_empty(), "a second resume sends nothing");
+        h.up(&[0x57]);
+        assert_eq!(vks(&h.release_all()), [0x5B, 0x10]);
+        assert!(h.release_all().is_empty());
+    }
+
+    #[test]
+    fn a_stop_during_the_pause_never_presses_again_nor_releases_twice() {
+        let mut h = HeldKeys::default();
+        h.down([key(0x11), key(0x41)]);
+        assert_eq!(vks(&h.suspend()), [0x41, 0x11]);
+        // Stop / Halt while paused: the keys are already up.
+        assert!(h.release_all().is_empty());
+        assert!(h.resume().is_empty(), "nothing left to press after the stop");
+    }
+
+    #[test]
+    fn nothing_held_means_nothing_sent() {
+        let mut h = HeldKeys::default();
+        assert!(h.suspend().is_empty());
+        assert!(h.resume().is_empty());
+        assert!(h.release_all().is_empty());
     }
 }

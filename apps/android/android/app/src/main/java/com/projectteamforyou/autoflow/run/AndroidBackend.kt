@@ -335,7 +335,15 @@ class AndroidBackend(private val context: Context) : Backend {
     private suspend fun file(a: InputAction.FileOp): Value? = withContext(Dispatchers.IO) {
         val f = sandboxed(a.path)
         when (a.op) {
-            "read" -> Value.Str(if (f.isFile) f.readText() else throw BackendException("file not found: ${a.path}", ErrorCategory.TARGET))
+            "read" -> {
+                if (!f.isFile) throw BackendException("file not found: ${a.path}", ErrorCategory.TARGET)
+                // Same cap as the desktop engine (MAX_BODY in actions.rs): a huge file must fail the step, not run
+                // the process (and with it the accessibility service) out of memory.
+                if (f.length() > MAX_FILE_READ_BYTES) {
+                    throw BackendException("file is larger than ${MAX_FILE_READ_BYTES / 1024 / 1024} MB", ErrorCategory.ACTION)
+                }
+                Value.Str(f.readText())
+            }
             "write" -> { f.parentFile?.mkdirs(); f.writeText(a.content ?: ""); null }
             "append" -> { f.parentFile?.mkdirs(); f.appendText(a.content ?: ""); null }
             "exists" -> Value.of(f.exists())
@@ -352,3 +360,6 @@ class AndroidBackend(private val context: Context) : Backend {
         }
     }
 }
+
+/** Largest file a `file read` step loads (MAX_BODY in crates/engine/src/actions.rs). */
+private const val MAX_FILE_READ_BYTES = 10L * 1024 * 1024

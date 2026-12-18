@@ -84,12 +84,12 @@ describe("hotkeyConflicts", () => {
 
 describe("cronProblem (same grammar as the native schedulers)", () => {
   it("accepts what the engines parse", () => {
-    for (const ok of ["* * * * *", "0 9 * * 1-5", "*/15 8-18 * * MON-FRI", "0 0 1,15 * *", "30 6 * JAN-MAR sun", "5 4 * * 7", "0 0 ? * ?", "10-50/10 * * * *", " 0  9 * * 1 "]) expect(cronProblem(ok), ok).toBeNull();
+    for (const ok of ["*/05 * * * *", "0 9 * * 1-5/02", "+5 * * * *", "* * * * *", "0 9 * * 1-5", "*/15 8-18 * * MON-FRI", "0 0 1,15 * *", "30 6 * JAN-MAR sun", "5 4 * * 7", "0 0 ? * ?", "10-50/10 * * * *", " 0  9 * * 1 "]) expect(cronProblem(ok), ok).toBeNull();
   });
   it("refuses what they would refuse", () => {
-    for (const bad of ["", "0 9 * *", "0 9 * * 1 2", "60 * * * *", "* 24 * * *", "* * 0 * *", "* * * 13 *", "* * * * 8", "*/0 * * * *", "a * * * *", "5-1 * * * *", "1-2-3 * * * *", "1,,2 * * * *", "*/x * * * *", "@daily"]) expect(cronProblem(bad), bad).not.toBeNull();
-    expect(cronProblem("@daily", true)).toBeNull();
-    expect(cronProblem("@sometimes", true)).not.toBeNull();
+    for (const bad of ["", "0 9 * *", "0 9 * * 1 2", "60 * * * *", "* 24 * * *", "* * 0 * *", "* * * 13 *", "* * * * 8", "*/0 * * * *", "a * * * *", "5-1 * * * *", "1-2-3 * * * *", "1,,2 * * * *", "*/x * * * *", "@sometimes", "@daily 9", "@"]) expect(cronProblem(bad), bad).not.toBeNull();
+    // The shortcuts are understood on every platform (Android Cron.kt and the Rust scheduler share the table).
+    for (const m of ["@hourly", "@daily", "@midnight", "@weekly", "@monthly", "@yearly", "@annually", " @DAILY ", "@Weekly"]) expect(cronProblem(m), m).toBeNull();
   });
 });
 

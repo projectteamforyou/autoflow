@@ -8,7 +8,7 @@ import { runInCanvas, runNative } from "./runner";
 import { useStore } from "./store";
 import { download } from "../components/ui";
 import { confirmDialog, promptDialog } from "./dialog";
-import { MAX_BACKUP_FILE_BYTES, MAX_FLOW_FILE_BYTES, backupFileName, buildBackup, importSizeLimit, mergePausedTriggers, parseBackup } from "./backup";
+import { MAX_BACKUP_FILE_BYTES, MAX_FLOW_FILE_BYTES, backupFileName, buildBackup, importSizeLimit, looksLikeBackup, mergePausedTriggers, parseBackup } from "./backup";
 import { t } from "../i18n";
 import { errorText } from "./errorText";
 import { SITE_URL } from "./site";
@@ -154,8 +154,14 @@ async function askConflict(names: string[]): Promise<"replace" | "copy"> {
  */
 export async function restoreBackupFile(file: File): Promise<RestoreResult | null> {
   if (await importFileTooLarge(file)) throw new Error(t("import.tooLarge"));
-  const backup = parseBackup(await file.text());
-  if (!backup) return null;
+  const text = await file.text();
+  const backup = parseBackup(text);
+  if (!backup) {
+    // Starts like a backup but cannot be read (cut-off download, partial copy): say so here, instead of
+    // falling through to the single-flow import and its "ask the sender for a new link".
+    if (looksLikeBackup(text.slice(0, 4096))) throw new Error(t("import.backupDamaged"));
+    return null;
+  }
   const st = useStore.getState();
   const have = new Map(st.flows.map((f) => [f.id, f.name]));
   const clashes = backup.flows.filter((f) => have.has(f.id)).map((f) => have.get(f.id)!);

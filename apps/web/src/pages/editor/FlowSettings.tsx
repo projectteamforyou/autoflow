@@ -38,7 +38,7 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
   // Includes the flows this one calls: the same report the pre-run approval shows.
   const risk = analyzeRiskWithCalls(flow, (id) => library.find((f) => f.id === id));
   const setTrigger = (trigger: Trigger) => onChange({ ...flow, trigger });
-  const cronIssue = tr.type === "schedule" && tr.cron ? cronProblem(tr.cron, platform === "android") : null;
+  const cronIssue = tr.type === "schedule" && tr.cron ? cronProblem(tr.cron) : null;
   const setLimits = (patch: Partial<Flow["limits"]>) => onChange({ ...flow, limits: { ...flow.limits, ...patch } });
   const setVars = (variables: VariableDef[]) => onChange({ ...flow, variables });
 
@@ -155,10 +155,10 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
         <Field label={t("editor.maxActions")}><NumberInput className="input" integer min={1} max={100_000_000} value={flow.limits.maxActions} onChange={(v) => setLimits({ maxActions: v })} /></Field>
         <Field label={t("editor.maxIterations")}><NumberInput className="input" integer min={1} max={100_000_000} value={flow.limits.maxIterations} onChange={(v) => setLimits({ maxIterations: v })} /></Field>
         <Field label={t("editor.countdown")}>
-          <div className="input-group"><NumberInput className="input" min={0} max={60} value={flow.limits.countdownMs / 1000} onChange={(v) => setLimits({ countdownMs: Math.round(v * 1000) })} /><span className="small muted">s</span></div>
+          <div className="input-group"><NumberInput className="input" min={0} max={60} value={flow.limits.countdownMs / 1000} onChange={(v) => setLimits({ countdownMs: Math.round(v * 1000) })} /><span className="small muted">{t("duration.unit.s")}</span></div>
         </Field>
         <Field label={t("editor.cooldown")}>
-          <div className="input-group"><NumberInput className="input" min={0} max={86_400} value={flow.limits.cooldownMs / 1000} onChange={(v) => setLimits({ cooldownMs: Math.round(v * 1000) })} /><span className="small muted">s</span></div>
+          <div className="input-group"><NumberInput className="input" min={0} max={86_400} value={flow.limits.cooldownMs / 1000} onChange={(v) => setLimits({ cooldownMs: Math.round(v * 1000) })} /><span className="small muted">{t("duration.unit.s")}</span></div>
         </Field>
         {/* Optional watchdog on executed steps of any type; empty = no limit (the field stays unset). */}
         <Field label={t("editor.maxSteps")}>

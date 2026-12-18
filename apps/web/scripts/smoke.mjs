@@ -11,11 +11,11 @@
 // The first block of steps stops at the first failure; each numbered 1.2.0 section reports its own
 // ✓ / ✗ and the script carries on, so one broken feature does not hide the others. Exit code 1 if any failed.
 import { chromium } from "playwright-core";
-import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const argUrl = process.argv.includes("--url") ? process.argv[process.argv.indexOf("--url") + 1] : null;
 /** A free local port, so a leftover preview server on a fixed port can't serve a stale build. */
@@ -29,11 +29,20 @@ const freePort = () =>
     });
   });
 const port = argUrl ? 0 : await freePort();
+// The preview server runs inside this process (vite's preview API), not as an `npx vite preview` child:
+// killing `npx` left `vite preview` running, and a crashed run left it behind. In-process it ends with
+// the script however the script ends (finish, failure, uncaught error, Ctrl+C).
 let server;
 if (!argUrl) {
-  server = spawn("npx", ["vite", "preview", "--port", String(port), "--strictPort"], { cwd: new URL("..", import.meta.url).pathname, stdio: "ignore" });
-  await new Promise((r) => setTimeout(r, 2500));
+  const { preview } = await import("vite");
+  server = await preview({ root: fileURLToPath(new URL("..", import.meta.url)), logLevel: "warn", preview: { port, strictPort: true, host: "localhost", open: false } });
 }
+const stopServer = async () => {
+  const s = server;
+  server = undefined;
+  await s?.close().catch(() => undefined);
+};
+for (const sig of ["SIGINT", "SIGTERM"]) process.once(sig, () => void stopServer().finally(() => process.exit(130)));
 const base = argUrl ?? `http://localhost:${port}/`;
 const SHOTS = process.env.SMOKE_SHOTS ?? join(tmpdir(), "autoflow-smoke-shots");
 mkdirSync(SHOTS, { recursive: true });
@@ -58,7 +67,7 @@ const fail = async (msg) => {
   console.error(`✗ ${msg}`);
   await page.screenshot({ path: join(SHOTS, "smoke-failure.png") }).catch(() => undefined);
   await browser.close();
-  server?.kill();
+  await stopServer();
   process.exit(1);
 };
 
@@ -1239,7 +1248,7 @@ try {
   if (failures.length) {
     console.error(`SMOKE FAILED: ${failures.length} section(s) failed: ${failures.join(", ")}`);
     await browser.close();
-    server?.kill();
+    await stopServer();
     process.exit(1);
   }
   console.log("SMOKE OK");
@@ -1247,4 +1256,4 @@ try {
   await fail(String(e));
 }
 await browser.close();
-server?.kill();
+await stopServer();

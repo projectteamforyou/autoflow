@@ -105,23 +105,24 @@ const CRON_MACROS: Record<string, string> = { "@hourly": "0 * * * *", "@daily": 
 /**
  * Why the native schedulers would refuse this cron expression (same grammar as crates/engine schedule.rs
  * and the Android engine's Cron.kt: 5 fields, `*`/`?`, lists, ranges, steps, JAN–DEC / SUN–SAT, weekday
- * 0–7), or null when it is fine. `@daily`-style shortcuts are only understood by the Android app.
+ * 0–7), or null when it is fine. `@hourly`/`@daily`-style shortcuts are accepted everywhere (Android's
+ * Cron.kt and the Rust scheduler expand the same table, case-insensitively).
  * Without this an invalid expression was saved silently and the trigger never fired (the web app runs
  * no schedules; the desktop app only reported it after the next trigger sync).
  */
-export function cronProblem(expr: string, allowMacros = false): string | null {
+export function cronProblem(expr: string): string | null {
   const trimmed = expr.trim();
-  const src = allowMacros ? (CRON_MACROS[trimmed.toLowerCase()] ?? trimmed) : trimmed;
+  const src = CRON_MACROS[trimmed.toLowerCase()] ?? trimmed;
   const fields = src.split(/\s+/).filter(Boolean);
   if (fields.length !== 5) return `5 fields needed, got ${fields.length}`;
   const spec: Array<[number, number, string[], number]> = [[0, 59, [], 0], [0, 23, [], 0], [1, 31, [], 0], [1, 12, CRON_MONTHS, 1], [0, 7, CRON_DAYS, 0]];
   for (let i = 0; i < 5; i++) {
     const [min, max, names, base] = spec[i]!;
-    const value = (v: string): number | null => (/^\d+$/.test(v) ? Number(v) : names.indexOf(v.toLowerCase()) >= 0 ? names.indexOf(v.toLowerCase()) + base : null);
+    const value = (v: string): number | null => (/^\+?\d+$/.test(v) ? Number(v) : names.indexOf(v.toLowerCase()) >= 0 ? names.indexOf(v.toLowerCase()) + base : null);
     for (const part of fields[i]!.split(",")) {
       if (!part) return `empty item in "${fields[i]}"`;
       const [range, step, extra] = part.split("/");
-      if (extra !== undefined || (step !== undefined && !/^[1-9]\d*$/.test(step))) return `invalid step in "${part}"`;
+      if (extra !== undefined || (step !== undefined && (!/^\+?\d+$/.test(step) || Number(step) === 0))) return `invalid step in "${part}"`;
       let lo: number | null, hi: number | null;
       if (range === "*" || range === "?") [lo, hi] = [min, max];
       else if (range!.includes("-")) {

@@ -1,6 +1,6 @@
 import { SITE_URL } from "../lib/site";
 import { useEffect, useState } from "react";
-import { LOCALES, type LocaleCode } from "@autoflow/core";
+import { LOCALES, importFlow, type LocaleCode } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
 import { Field, HotkeyInput, Seg, Switch, download, pickFile } from "../components/ui";
@@ -23,6 +23,7 @@ import { Link } from "react-router-dom";
 import { BillingPolicy, BillingSection } from "./Billing";
 import { EditionNote } from "../components/Edition";
 import { errorText } from "../lib/errorText";
+import { importProblemText, importWhere } from "../lib/importProblems";
 import { NumberInput } from "../components/DraftInput";
 
 export function SettingsPage() {
@@ -76,7 +77,7 @@ export function SettingsPage() {
           </Field>
           <div className="grid cols-2">
             <Field label={t("editor.countdown")}>
-              <div className="input-group"><NumberInput className="input" min={0} max={60} value={s.countdownMs / 1000} onChange={(v) => void update({ countdownMs: Math.round(v * 1000) })} /><span className="small muted">s</span></div>
+              <div className="input-group"><NumberInput className="input" min={0} max={60} value={s.countdownMs / 1000} onChange={(v) => void update({ countdownMs: Math.round(v * 1000) })} /><span className="small muted">{t("duration.unit.s")}</span></div>
             </Field>
             <Field label={t("editor.maxDuration")}>
               <div className="input-group"><NumberInput className="input" min={1} max={10080} value={s.maxDurationMs / 60_000} onChange={(v) => void update({ maxDurationMs: Math.round(v * 60_000) })} /><span className="small muted">{t("common.minutes")}</span></div>
@@ -108,7 +109,11 @@ export function SettingsPage() {
               try {
                 const r = await restoreBackupFile(file);
                 if (r) toastRestored(r);
-                else useStore.getState().toast("error", t("import.invalid"));
+                else {
+                  // Not a backup: say what it is instead (a single flow belongs in the Library import).
+                  const single = await importFlow(await file.text());
+                  useStore.getState().toast("error", single.ok ? t("import.notBackup.flow", { where: importWhere() }) : t("import.notBackup.other", { reason: importProblemText(single.issues) }));
+                }
               } catch (e) {
                 useStore.getState().toast("error", errorText(e));
               }

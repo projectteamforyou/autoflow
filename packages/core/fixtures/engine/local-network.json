@@ -140,6 +140,14 @@
     "local": true
   },
   {
+    "url": "http://☃/",
+    "local": true
+  },
+  {
+    "url": "http://हिन्दी/",
+    "local": true
+  },
+  {
     "url": "http://%72outer/",
     "local": true
   },

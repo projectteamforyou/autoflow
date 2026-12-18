@@ -64,7 +64,9 @@ export function EasyEditor({ flow, onChange }: { flow: Flow; onChange: (f: Flow)
         <div className="row wrap">
           <Seg
             value={preset}
-            onChange={(v) => v !== "custom" && set({ intervalMs: INTERVAL_PRESETS[v] })}
+            // "Custom" has nothing to set by itself: it moves the cursor into the interval field next to it
+            // (clicking it used to do nothing at all).
+            onChange={(v) => (v === "custom" ? document.querySelector<HTMLInputElement>(".easy-interval input")?.focus() : set({ intervalMs: INTERVAL_PRESETS[v] }))}
             options={[
               { value: "fast", label: t("easy.fast") },
               { value: "normal", label: t("easy.normal") },
@@ -72,7 +74,7 @@ export function EasyEditor({ flow, onChange }: { flow: Flow; onChange: (f: Flow)
               { value: "custom", label: t("easy.custom") },
             ]}
           />
-          <div style={{ width: 220 }}>
+          <div className="easy-interval" style={{ width: 220 }}>
             <DurationInput min={10} max={3_600_000} step={100} value={model.intervalMs} onChange={(v) => set({ intervalMs: v })} aria-label={t("easy.intervalMs")} />
           </div>
         </div>

@@ -149,7 +149,7 @@ export function Library() {
     setDragging(false);
     const file = e.dataTransfer.files[0];
     if (!file) return;
-    if (!/\.json$/i.test(file.name) && file.type !== "application/json") return toast("error", t("import.invalid"));
+    if (!/\.json$/i.test(file.name) && file.type !== "application/json") return toast("error", t("import.err.json"));
     void importFile(file);
   };
 

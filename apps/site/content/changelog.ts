@@ -14,6 +14,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.3.5",
+    date: "2026-12-18",
+    platforms: ["windows", "android", "web"],
+    items: [
+      "Three rounds of bug hunting across every part of AutoFlow. Your edits are no longer lost when the window closes right after a change (flows and Keyforge profiles); a large library (hundreds of flows) searches, tags, moves and restores in seconds instead of minutes.",
+      "Recording: pauses before shortcuts like Ctrl+S are kept, long scrolls and a lost mouse release no longer produce broken or dangerous steps. Waits never run past their time limit; flows that reach your home network (router, nas.local, .lan) ask before running; a run that is paused releases held keys and presses them again on resume (Windows).",
+      "Windows: AutoFlow can no longer hang on quit or freeze while stopping a recording; OCR works on 4K and ultra-wide areas; element search is faster on big windows; schedules made on Android (@daily and similar) run on Windows; a fixed-time schedule runs once when the clocks go back.",
+      "Android: HTTP steps never follow redirects into your network; a run no longer waits forever when Accessibility is turned off; the keyboard or notification shade no longer counts as switching apps; password fields are always masked when recording; OCR memory is freed; flows that need Accessibility are flagged while it is off.",
+      "Clearer messages for damaged, empty or newer-version files and a wrong sync passphrase; invalid schedules are flagged; time units in your language; the Practice Canvas and editor header no longer jump or squeeze on phones; the site's language menu fits phones and the privacy policy lists exactly what the app does.",
+    ],
+  },
+  {
     version: "1.3.4",
     date: "2026-12-17",
     platforms: ["windows", "android", "web"],

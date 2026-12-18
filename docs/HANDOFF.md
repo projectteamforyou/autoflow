@@ -278,6 +278,17 @@ scripts/        release/publish-r2.mjs, play/publish.mjs, play/demo-video.mjs, w
 - **익명 퍼널 정확도**: 기존 사용자의 재방문을 신규 코호트에서 제외(재방문률 수백 % 방지), 첫 플로우를 모든 생성 경로(템플릿·가져오기·녹화·복제)에서 세고 소개가 자동으로 여는 시작 플로우는 제외, 재방문 날짜를 현지 달력 기준으로, 백그라운드에서 leave가 유실된 뒤 돌아온 탭은 세션 두 개로 분리(API `touchPresence`)
 - **미확인(실기기)**: Windows 트레이로 숨긴 창이 WebView2에서 hidden으로 보고되는지(아니면 '지금 접속'·30분+ 세션에 계속 잡힘) — 트레이로 숨기고 3분 뒤 관리자 '이용 현황'의 Windows 접속 수 확인
 
+## 7-21. 지속 버그 탐색·업그레이드 3회 → 1.3.5 (2026-12-18)
+- **방식**: 매 회차 영역별 에이전트(웹 실브라우저·core+API·Android·Windows·사이트/스토어)가 찾고 검증하고 고침 → 다음 회차 첫 에이전트가 직전 커밋을 독립 재검토(1·2회차 커밋 모두 "회귀 없음") → 회차마다 전체 검증. 커밋: 1회차 b5abcdb(32건), 2회차 0afa90a, 3회차(본 PR)
+- **데이터 안전**: 닫기 직전 편집이 IndexedDB 쓰기 유실로 사라지던 문제 → `lib/pendingEdit.ts`(localStorage에 동기 보관, `store.init`이 준비 전에 반영, 더 새 저장·삭제된 항목은 무시) — 플로우·Keyforge 프로필 둘 다
+- **엔진 3종(TS·Rust·Kotlin, 공용 fixture)**: 폴링 대기(waitFor/waitForPixel) 마감 초과 없음, 로컬망 판정에 `.local/.lan/.home.arpa/.internal`·단일 레이블 호스트(IDN 포함), 숫자 리터럴 오버플로 오류, 일시정지 시 눌린 키 해제·재개 시 다시 누름(Windows 백엔드), cron `@daily` 등 단축형(Rust·웹 추가), 서머타임 종료 시 고정 시각 1회(Rust·Kotlin)
+- **녹화**: 수정키 단축키 앞 대기 보존, 긴 스크롤 분할, 놓침 이벤트를 드래그 대신 클릭
+- **Windows**: 종료 교착(`InternalGetWindowText`), 녹화 정지·창 목록·셸 열기를 UI 스레드 밖으로, 4K OCR 축소, UIA 서버측 조건, 제스처 오른쪽 버튼·트레일 훅, 클립보드 누수, cron 오버플로·시계 되돌림
+- **Android**: HTTP 리디렉션 미추적(데스크톱과 동일), 접근성 꺼짐 시 대기 중 제스처 실패 처리, 키보드·시스템 UI를 앱 전환으로 안 봄, 비밀번호 항상 마스킹, 핫키 반복 소비, OCR 비트맵 회수, 파일 읽기 10MB 제한, 알림 그룹 요약 무시, 한글 내보내기 파일명. 앱 모듈 컴파일 하네스: scratchpad `hardening/android/compile`(실제 Android 36 jar + Capacitor/AndroidX AAR, SDK 없이 타입 검사)
+- **웹**: 500개 라이브러리 검색 600→40ms·일괄 태그 104→3초·복원 36→2초(HashLink·일괄 저장), 잘못된 동기화 암호 즉시 감지, cron 오류 표시, 접근성 꺼짐 시 단축키·앱 트리거 경고(Android), 편집기 상단 한 줄, Practice Canvas·편집기 헤더 휴대폰 레이아웃, 언어별 시간 단위, 가져오기·복원 오류 문구(`IMPORT_PROBLEMS`), smoke가 vite를 남기지 않음(preview API), 오프라인 청크 오류 카드
+- **사이트·스토어**: 휴대폰 언어 메뉴 잘림, 개인정보처리방침(다운로드 서버·Android 알림/화면캡처/정확한 알람·저장 항목) 12개 언어, 휴대폰용 768px 히어로, Play 등록정보(접근성 용도·알림 트리거·화면 확인·익명 횟수) 12개 언어 — **Play Console 등록정보는 `play-listing`(이미지 off)로 올리고, 데이터 보안 양식은 오너가 `docs/PLAY_RELEASE.md` 2.4대로 직접 갱신**
+- **실기기 확인 목록**: Windows — 종료 20회, 녹화 중 멈춘 앱에서 정지, 4K OCR, 일시정지 중 눌린 키, 제스처 오른쪽 버튼, 서머타임; Android — 접근성 끈 채 실행, 키보드 열기 시 앱 트리거, OCR 반복 메모리
+
 ## 8. 러너 메모
 - 회사 PC 러너(FELIXLEE*)는 2026-11-25 현재 **`ghrunner` 계정**으로 동작(예전엔 LocalSystem). WiX ICE 검사는 LocalSystem에서만 되므로 `windows.yml`이 그 외 계정에서는 `-sval`로 MSI를 만듦(7-10). 전체 ICE 검사를 되살리려면 러너 서비스를 LocalSystem으로 바꾸면 됨. Rust는 `CARGO_HOME=C:\Rust\cargo`
 - 집 PC 러너는 C 드라이브가 가득 참 → 정리 전까지 Windows 릴리스는 `runner_label: OFFICE`

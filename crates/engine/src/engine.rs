@@ -266,6 +266,12 @@ pub trait InputBackend: Send {
     fn pointer_position(&mut self) -> Option<(f64, f64)> {
         None
     }
+    /// The run is about to wait in a pause or at a breakpoint: let go of anything the backend
+    /// holds down (keys from key-down steps) but remember it. Called on the run thread.
+    fn on_pause(&mut self) {}
+    /// The run continues after a pause: press again, in the original order, whatever
+    /// [`InputBackend::on_pause`] let go of. Never called when the run was stopped meanwhile.
+    fn on_resume(&mut self) {}
 }
 
 /* -------------------------------------------------------------------- clock */
@@ -659,6 +665,11 @@ impl RunControl {
     pub(crate) fn arm_deadline(&self, at: Option<Instant>) {
         // 0 means "none", so a deadline at or before the epoch is stored as 1 (already passed).
         self.deadline.store(at.map_or(0, |t| nanos_since_epoch(t).max(1)), Ordering::SeqCst);
+    }
+
+    /// True while a pause (or a breakpoint) holds the run.
+    pub fn is_paused(&self) -> bool {
+        self.lock().paused
     }
 
     /// Blocks while paused; returns [`Aborted`] when stopped.
@@ -1372,7 +1383,7 @@ impl FlowRun {
         Ok(())
     }
 
-    fn gate(&self) -> Flowing {
+    fn gate(&mut self) -> Flowing {
         let control = &self.shared.control;
         if control.is_stopped() {
             return Err(Signal::Abort);
@@ -1387,7 +1398,18 @@ impl FlowRun {
             )));
         }
         self.check_deadlines()?;
+        if !control.is_paused() {
+            return Ok(());
+        }
+        // Keys held by earlier key-down steps must not stay down while the user has the keyboard:
+        // the backend lets go of them for the pause and presses them again only when the run
+        // really continues (never after a stop / Halt during the pause).
+        self.backend.on_pause();
         control.wait_while_paused()?;
+        if control.is_stopped() {
+            return Err(Signal::Abort);
+        }
+        self.backend.on_resume();
         Ok(())
     }
 
@@ -1406,7 +1428,7 @@ impl FlowRun {
         self.deadlines.iter().map(|d| (d.at + 1).saturating_sub(now)).min().unwrap_or(u64::MAX).max(1)
     }
 
-    fn sleep(&self, ms: u64) -> Flowing {
+    fn sleep(&mut self, ms: u64) -> Flowing {
         let mut remaining = ms;
         while remaining > 0 {
             self.gate()?;

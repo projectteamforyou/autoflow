@@ -310,7 +310,7 @@ const urls = [
   "http://localhost:8080/x", "http://a.localhost/", "http://LOCALHOST./", "https://localhost.example.com/",
   "http://printer.local/", "http://printer.local./", "http://router.home.arpa/", "http://home.arpa/", "http://nas.lan:5000/",
   "http://metadata.google.internal/computeMetadata/v1/", "http://LAN/", "http://example.local.com/", "http://notlan/x",
-  "http://router/", "http://nas:8080/", "http://NAS/", "http://router./", "http://router../", "http://my_box/", "http://0x7g/",
+  "http://router/", "http://nas:8080/", "http://NAS/", "http://router./", "http://router../", "http://my_box/", "http://0x7g/", "http://☃/", "http://हिन्दी/",
   "http://%72outer/", "http://ＲＯＵＴＥＲ．ＬＡＮ/", "http://a\u3002lan/",
   "http://example.com/", "https://api.example.co.kr/v1", "http://{{host}}/", "http://{{host}}.local/", "ftp://nas/", "ws://router:81/",
   "foo://router/", "mailto:root@localhost", "file://nas/share", "not a url", "http://[::1",

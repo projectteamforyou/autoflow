@@ -17,6 +17,7 @@ import {
   exportFlow,
   findConflicts,
   importFlow,
+  IMPORT_PROBLEMS,
   interpolate,
   lintFlow,
   matchLocale,
@@ -367,6 +368,36 @@ describe("sharing", () => {
     const tampered = file.replace("Submit", "Send");
     expect((await importFlow(tampered)).hashMatches).toBe(false);
     expect((await decodeShareCode("!!!")).ok).toBe(false);
+  });
+
+  it("names whole-file import problems instead of raw validation text", async () => {
+    const only = async (text: string) => {
+      const r = await importFlow(text);
+      expect(r.ok).toBe(false);
+      expect(r.issues).toHaveLength(1);
+      expect(r.issues[0]!.path).toBe("");
+      return r.issues[0]!.message;
+    };
+    expect(await only("")).toBe(IMPORT_PROBLEMS.empty);
+    expect(await only(" \n\uFEFF")).toBe(IMPORT_PROBLEMS.empty);
+    expect(await only("\uFEFF")).toBe(IMPORT_PROBLEMS.empty);
+    for (const v of ["null", "42", "[]", "[1,2]", '"flow"', "true"]) expect(await only(v)).toBe(IMPORT_PROBLEMS.notFlow);
+    expect(await only('{"format":"autoflow.flow","version":1,"flow":null}')).toBe(IMPORT_PROBLEMS.notFlow);
+    expect(await only("hello world")).toBe(IMPORT_PROBLEMS.notJson);
+    const file = await exportFlow(TEMPLATES[4]!.flow);
+    expect(await only(file.slice(0, file.length / 2))).toBe(IMPORT_PROBLEMS.truncated);
+    expect(await only('{"format":"autoflow.backup","version":1,"flows":[]}')).toBe(IMPORT_PROBLEMS.backup);
+    // A flow from a newer app: an unknown step type (also nested) or trigger type.
+    const env = JSON.parse(file) as { flow: Flow };
+    const withStep = (s: unknown) => JSON.stringify({ ...env, flow: { ...env.flow, steps: [...env.flow.steps, s] } });
+    expect(await only(withStep({ id: "s_new", type: "teleport", to: 3 }))).toBe(IMPORT_PROBLEMS.newer);
+    expect(await only(withStep({ id: "s_g", type: "group", name: "g", body: [{ id: "s_n", type: "hologram" }] }))).toBe(IMPORT_PROBLEMS.newer);
+    expect(await only(JSON.stringify({ ...env.flow, trigger: { type: "nfcTag", tag: "x" } }))).toBe(IMPORT_PROBLEMS.newer);
+    // A BOM in front of a valid file is accepted; ordinary field errors keep their path.
+    expect((await importFlow("\uFEFF" + file)).ok).toBe(true);
+    const bad = await importFlow(withStep({ id: "s_w", type: "wait", ms: -5 }));
+    expect(bad.ok).toBe(false);
+    expect(bad.issues.some((i) => i.path.startsWith("steps."))).toBe(true);
   });
 });
 

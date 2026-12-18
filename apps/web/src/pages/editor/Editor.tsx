@@ -294,7 +294,12 @@ function EditorInner() {
           {saveError ? (
             <span className="small truncate save-error" role="status" title={t("editor.notSaved", { issue: saveError })}>{t("editor.notSaved", { issue: saveError })}</span>
           ) : (
-            <span className="small subtle">{dirty ? t("editor.saving") : t("editor.savedShort")}</span>
+            // Both labels share one grid cell, so "Saved" ↔ "Saving…" never changes the width: on a phone the
+            // longer label pushed the mode switch to a new row and back on every edit (the header jumped).
+            <span className="small subtle save-state">
+              <span aria-hidden={dirty || undefined} style={dirty ? { visibility: "hidden" } : undefined}>{t("editor.savedShort")}</span>
+              <span aria-hidden={!dirty || undefined} style={dirty ? undefined : { visibility: "hidden" }}>{t("editor.saving")}</span>
+            </span>
           )}
           <Seg
             value={flow.mode}

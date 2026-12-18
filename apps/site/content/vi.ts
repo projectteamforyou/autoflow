@@ -126,7 +126,7 @@ export const vi: Content = {
     },
     eyebrow: "Mới trong 1.3 · Cử chỉ chuột trên Windows",
     newTag: "MỚI",
-    news: "1.3.4: phím và nút Quay lại trên Android ổn định hơn, Keyforge luôn chạy luồng mới nhất, nhập thời gian chính xác hơn",
+    news: "1.3.5: ba vòng săn lỗi — ghi an toàn hơn, không mất chỉnh sửa, thư viện lớn nhanh hơn, Windows và Android ổn định hơn",
     h1a: "Tự động hóa mọi việc bạn lặp lại.",
     h1b: "Một cách an toàn.",
     slogan: "Một thế giới mới: tưởng tượng gì, tạo nấy — và chạy ngay.",

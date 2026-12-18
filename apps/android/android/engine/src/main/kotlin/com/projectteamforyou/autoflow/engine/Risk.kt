@@ -136,7 +136,7 @@ fun isLocalNetworkUrl(url: String): Boolean {
     }
     if (LOCAL_SUFFIXES.any { host == it || host.endsWith(".$it") }) return true
     // A single DNS label: resolved through the local search domain. `{{host}}` placeholders are not names.
-    return '.' !in host && host.all { it.isLetterOrDigit() || it == '-' || it == '_' }
+    return '.' !in host && host.isNotEmpty() && host.none { it.isWhitespace() || it in "{}%/?#@[]\\:<>^|" }
 }
 
 private fun stepFindings(s: Step): List<RiskFinding> {
