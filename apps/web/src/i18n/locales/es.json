@@ -1734,5 +1734,8 @@
   "run.a11y.title": "Primero activa la accesibilidad",
   "run.a11y.body": "Android solo deja que AutoFlow toque, deslice y escriba mediante su servicio de accesibilidad, que está desactivado. Actívalo, vuelve y pulsa Ejecutar otra vez.",
   "app.startFailed": "AutoFlow no pudo iniciarse: {error}",
-  "record.a11yOff": "Para grabar se necesita el servicio de accesibilidad de AutoFlow, que está desactivado. Actívalo, vuelve y empieza a grabar otra vez."
+  "record.a11yOff": "Para grabar se necesita el servicio de accesibilidad de AutoFlow, que está desactivado. Actívalo, vuelve y empieza a grabar otra vez.",
+  "lint.typeEmpty": "Este paso no escribe nada: introduce el texto que debe escribir.",
+  "lint.imageMissing": "Elige la imagen que se debe buscar: los flujos compartidos no incluyen imágenes.",
+  "import.imagesMissing": "{n} paso(s) buscan una imagen. Los flujos compartidos no incluyen imágenes: después de guardar, abre esos pasos y elige la imagen que se debe buscar."
 }

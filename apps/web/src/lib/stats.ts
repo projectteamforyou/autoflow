@@ -22,7 +22,8 @@ const base = () => useStore.getState().settings.apiUrl.replace(/\/+$/, "");
 export function isAutomated(): boolean {
   if (typeof navigator === "undefined") return true;
   if (navigator.webdriver) return true;
-  if (/HeadlessChrome|Lighthouse|bot\b|crawler|spider/i.test(navigator.userAgent)) return true;
+  // "CUBOT" is a phone brand in Android user agents (e.g. "Android 12; CUBOT P50"), not a crawler.
+  if (/HeadlessChrome|Lighthouse|bot\b|crawler|spider/i.test(navigator.userAgent.replace(/cubot/gi, ""))) return true;
   return import.meta.env.DEV && import.meta.env.MODE !== "test";
 }
 

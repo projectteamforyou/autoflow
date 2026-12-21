@@ -124,6 +124,27 @@ export function easyLimits(limits: Flow["limits"], m: EasyModel): Flow["limits"]
   return out;
 }
 
+/** Schema defaults of the limits Easy mode raises: what an Easy flow saved before `easyLimits` (≤ 1.3.5) still carries. */
+const DEFAULT_RUN_LIMITS = { maxDurationMs: 10 * 60_000, maxActions: 100_000, maxIterations: 1_000_000 } as const;
+
+/**
+ * Brings an Easy flow saved before `easyLimits` existed up to date (on load and import): "repeat 10 000 every
+ * 250 ms" saved by 1.3.5 still stopped at the 10-minute default until it was edited again. Only a limit that
+ * still has its default value is raised — one the user changed (Flow settings) is kept — and none is ever
+ * lowered. Returns the same object when nothing changes.
+ */
+export function upgradeEasyLimits(flow: Flow): Flow {
+  if (flow.mode !== "easy") return flow;
+  const m = toEasy(flow);
+  if (!m) return flow;
+  const fit = easyLimits(flow.limits, m);
+  let limits: Flow["limits"] | undefined;
+  for (const k of Object.keys(DEFAULT_RUN_LIMITS) as (keyof typeof DEFAULT_RUN_LIMITS)[]) {
+    if (flow.limits[k] === DEFAULT_RUN_LIMITS[k] && fit[k] > flow.limits[k]) (limits ??= { ...flow.limits })[k] = fit[k];
+  }
+  return limits ? { ...flow, limits } : flow;
+}
+
 /** Applies an Easy model to a flow, keeping every other property (and id) intact; limits are raised to fit the model. */
 export function applyEasy(flow: Flow, m: EasyModel): Flow {
   const steps = easyToSteps(m);

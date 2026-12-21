@@ -1734,5 +1734,8 @@
   "run.a11y.title": "Aktifkan aksesibilitas dulu",
   "run.a11y.body": "Android hanya mengizinkan AutoFlow mengetuk, menggeser, dan mengetik melalui layanan aksesibilitasnya, yang sedang nonaktif. Aktifkan, kembali, lalu tekan Jalankan lagi.",
   "app.startFailed": "AutoFlow tidak dapat dimulai: {error}",
-  "record.a11yOff": "Perekaman memerlukan layanan aksesibilitas AutoFlow, yang sedang nonaktif. Aktifkan, kembali, lalu mulai rekam lagi."
+  "record.a11yOff": "Perekaman memerlukan layanan aksesibilitas AutoFlow, yang sedang nonaktif. Aktifkan, kembali, lalu mulai rekam lagi.",
+  "lint.typeEmpty": "Langkah ini tidak mengetik apa pun: masukkan teks yang akan diketik.",
+  "lint.imageMissing": "Pilih gambar yang dicari — flow yang dibagikan tidak menyertakan gambar.",
+  "import.imagesMissing": "{n} langkah mencari gambar. Flow yang dibagikan tidak menyertakan gambar: setelah menyimpan, buka langkah-langkah ini dan pilih gambar yang dicari."
 }

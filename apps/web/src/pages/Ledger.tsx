@@ -33,7 +33,10 @@ export function LedgerPage() {
     for (const r of runs) if (!m.has(r.flowId)) m.set(r.flowId, r.flowName);
     return [...m].sort((a, b) => a[1].localeCompare(b[1]));
   }, [runs]);
-  const list = useMemo(() => runs.filter((r) => (filter === "all" || r.status === filter) && (!flowId || r.flowId === flowId)), [runs, filter, flowId]);
+  // A chosen flow whose runs were all deleted (or expired) no longer filters: the picker hides with one flow left,
+  // and the list would stay empty with no way to clear it.
+  const shownFlow = ran.some(([fid]) => fid === flowId) ? flowId : "";
+  const list = useMemo(() => runs.filter((r) => (filter === "all" || r.status === filter) && (!shownFlow || r.flowId === shownFlow)), [runs, filter, shownFlow]);
   const run = id ? runs.find((r) => r.id === id) : undefined;
 
   // /ledger/<id> that no longer resolves (deleted, expired): say so and go back to the list.
@@ -55,7 +58,7 @@ export function LedgerPage() {
           </div>
           <div className="row wrap">
             {ran.length > 1 && (
-              <select className="select" style={{ width: "auto", maxWidth: 240 }} value={flowId} onChange={(e) => setFlowId(e.target.value)} aria-label={t("ledger.allFlows")}>
+              <select className="select" style={{ width: "auto", maxWidth: 240 }} value={shownFlow} onChange={(e) => setFlowId(e.target.value)} aria-label={t("ledger.allFlows")}>
                 <option value="">{t("ledger.allFlows")}</option>
                 {ran.map(([fid, name]) => <option key={fid} value={fid}>{name}</option>)}
               </select>

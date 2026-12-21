@@ -1734,5 +1734,8 @@
   "run.a11y.title": "Hãy bật trợ năng trước",
   "run.a11y.body": "Android chỉ cho AutoFlow chạm, vuốt và gõ thông qua dịch vụ trợ năng, mà dịch vụ này đang tắt. Hãy bật nó, quay lại rồi nhấn Chạy lần nữa.",
   "app.startFailed": "Không thể khởi động AutoFlow: {error}",
-  "record.a11yOff": "Ghi lại cần dịch vụ trợ năng của AutoFlow, mà dịch vụ này đang tắt. Hãy bật nó, quay lại rồi bắt đầu ghi lại lần nữa."
+  "record.a11yOff": "Ghi lại cần dịch vụ trợ năng của AutoFlow, mà dịch vụ này đang tắt. Hãy bật nó, quay lại rồi bắt đầu ghi lại lần nữa.",
+  "lint.typeEmpty": "Bước này không gõ gì cả: hãy nhập văn bản cần gõ.",
+  "lint.imageMissing": "Hãy chọn hình ảnh cần tìm — flow được chia sẻ không kèm hình ảnh.",
+  "import.imagesMissing": "{n} bước tìm một hình ảnh. Flow được chia sẻ không kèm hình ảnh: sau khi lưu, hãy mở các bước này và chọn hình ảnh cần tìm."
 }

@@ -89,6 +89,8 @@ export function lintFlow(flow: Flow, opts: { knownFlowIds?: string[] } = {}): Li
           break;
         case "type":
           checkText(s, s.text);
+          // Runs every time and types nothing: the run "works" and nothing visible happens.
+          if (s.text === "") out.push({ severity: "warning", stepId: s.id, key: "lint.typeEmpty" });
           if (/password|passwd|비밀번호|パスワード|密码|contraseña|mot de passe|passwort|пароль|senha|mật khẩu|kata sandi/i.test(s.label ?? "") && !/\{\{\s*secret:/.test(s.text)) out.push({ severity: "warning", stepId: s.id, key: "lint.plainPassword" });
           break;
         case "log":
@@ -113,6 +115,10 @@ export function lintFlow(flow: Flow, opts: { knownFlowIds?: string[] } = {}): Li
         default:
           break;
       }
+      // Shared flows (links, Atlas, exports) never carry the author's template images (share.ts sanitizeForSharing):
+      // without this the first run failed inside the backend with "template image is empty". A warning, not an
+      // error: the Atlas gate refuses errors, and every shared flow that looks for an image has an empty ref.
+      if (imageTargets(s).some((t) => !t.ref.trim())) out.push({ severity: "warning", stepId: s.id, key: "lint.imageMissing" });
       if (s.onError?.strategy === "goto" && (!s.onError.gotoStepId || !topIds.has(s.onError.gotoStepId))) out.push({ severity: "error", stepId: s.id, key: "lint.badGoto" });
       const loopish = s.type === "loop" || s.type === "forEach";
       for (const child of childLists(s)) visit(child, inLoop || loopish);
@@ -133,6 +139,20 @@ export function lintFlow(flow: Flow, opts: { knownFlowIds?: string[] } = {}): Li
   for (const h of hotkeys) if (h && !isSafeGlobalHotkey(h)) out.push({ severity: "error", key: "lint.hotkeyNoModifier", params: { hotkey: [...h.modifiers, h.key].join("+") } });
   if (flow.trigger.type === "schedule" && !flow.trigger.cron && !flow.trigger.everyMs) out.push({ severity: "error", key: "lint.scheduleEmpty" });
   if (flow.trigger.type === "gesture" && flow.trigger.scope === "app" && !flow.trigger.app?.trim()) out.push({ severity: "error", key: "lint.gestureNoApp" });
+  return out;
+}
+
+/** The image targets of one step (findImage, click / move / scroll on an image, drag from / to an image). */
+function imageTargets(s: Step): Extract<Target, { kind: "image" }>[] {
+  const out: Extract<Target, { kind: "image" }>[] = [];
+  const add = (t: Target | undefined) => {
+    if (t?.kind === "image") out.push(t);
+  };
+  if (s.type === "findImage" || s.type === "click" || s.type === "move" || s.type === "scroll") add(s.target);
+  if (s.type === "drag") {
+    add(s.from);
+    add(s.to);
+  }
   return out;
 }
 

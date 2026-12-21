@@ -36,7 +36,7 @@ export function createDb(url: string, opts: DbOptions = {}): Sql {
  */
 export function isDroppedConnection(err: unknown): boolean {
   const code = (err as { code?: unknown } | null)?.code;
-  return code === "ECONNRESET" || code === "EPIPE" || code === "CONNECTION_CLOSED" || code === "CONNECTION_ENDED";
+  return code === "ECONNRESET" || code === "EPIPE" || code === "CONNECTION_CLOSED";
 }
 
 /**

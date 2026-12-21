@@ -67,6 +67,8 @@ test("a tapping flow is not started while the accessibility service is off; the 
 test("flows without input, a disabled tap, or an unknown service state run as before", async () => {
   useStore.getState().setAccessibilityOn(false);
   expect(await runNative(createFlow({ name: "Waits", steps: [wait, { ...click, disabled: true }] }))).not.toBeNull();
+  // Taps inside a disabled group never run (also how "Run only this step" skips the other steps).
+  expect(await runNative(createFlow({ name: "Waits", steps: [wait, { id: "g", type: "group", name: "G", body: [click], disabled: true }] }))).not.toBeNull();
   useStore.getState().setAccessibilityOn(null);
   expect(await runNative(createFlow({ name: "Tapper", steps: [click] }))).not.toBeNull();
   expect(asked).toEqual([]);

@@ -190,7 +190,7 @@
     };
     // Automated browsers (our own HeadlessChrome smoke tests, Lighthouse, crawlers) are not visitors: they still see the
     // totals but send no visit, heartbeat or leave — the same rule as the app's isAutomated() (apps/web/src/lib/stats.ts).
-    var automated = !!navigator.webdriver || /HeadlessChrome|Lighthouse|bot\b|crawler|spider/i.test(navigator.userAgent || "");
+    var automated = !!navigator.webdriver || /HeadlessChrome|Lighthouse|bot\b|crawler|spider/i.test((navigator.userAgent || "").replace(/cubot/gi, "")); // "CUBOT": a phone brand
     if (automated) { load(); return; }
     hit(isNew).then(load);
     setInterval(function () { if (d.visibilityState === "visible") { hit(false); load(); } }, 60000);

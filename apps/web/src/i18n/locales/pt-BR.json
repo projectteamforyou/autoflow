@@ -1734,5 +1734,8 @@
   "run.a11y.title": "Ative a acessibilidade primeiro",
   "run.a11y.body": "O Android só deixa o AutoFlow tocar, deslizar e digitar pelo serviço de acessibilidade, que está desativado. Ative-o, volte e toque em Executar de novo.",
   "app.startFailed": "Não foi possível iniciar o AutoFlow: {error}",
-  "record.a11yOff": "A gravação precisa do serviço de acessibilidade do AutoFlow, que está desativado. Ative-o, volte e comece a gravar de novo."
+  "record.a11yOff": "A gravação precisa do serviço de acessibilidade do AutoFlow, que está desativado. Ative-o, volte e comece a gravar de novo.",
+  "lint.typeEmpty": "Esta etapa não digita nada: informe o texto a digitar.",
+  "lint.imageMissing": "Escolha a imagem a procurar — fluxos compartilhados não incluem imagens.",
+  "import.imagesMissing": "{n} etapa(s) procuram uma imagem. Fluxos compartilhados não incluem imagens: depois de salvar, abra essas etapas e escolha a imagem a procurar."
 }

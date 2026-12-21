@@ -1734,5 +1734,8 @@
   "run.a11y.title": "请先开启无障碍",
   "run.a11y.body": "在 Android 上，AutoFlow 只能通过其无障碍服务进行点按、滑动和输入，而该服务目前已关闭。请开启后返回，再点一次“运行”。",
   "app.startFailed": "AutoFlow 无法启动：{error}",
-  "record.a11yOff": "录制需要 AutoFlow 的无障碍服务，而该服务目前已关闭。请开启后返回，再重新开始录制。"
+  "record.a11yOff": "录制需要 AutoFlow 的无障碍服务，而该服务目前已关闭。请开启后返回，再重新开始录制。",
+  "lint.typeEmpty": "此步骤不会输入任何内容：请填写要输入的文本。",
+  "lint.imageMissing": "请选择要查找的图片——共享的流程不包含图片。",
+  "import.imagesMissing": "{n} 个步骤会查找图片。共享的流程不包含图片：保存后请打开这些步骤并选择要查找的图片。"
 }

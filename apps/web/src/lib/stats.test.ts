@@ -78,6 +78,19 @@ describe("anonymous funnel", () => {
     }
   });
 
+  it("tells crawlers from phones whose model name ends in \"bot\"", async () => {
+    const { isAutomated } = await load();
+    const ua = (v: string) => Object.defineProperty(navigator, "userAgent", { configurable: true, get: () => v });
+    try {
+      ua("Mozilla/5.0 (Linux; Android 12; CUBOT P50 Build/SP1A.210812.016; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36");
+      expect(isAutomated()).toBe(false);
+      ua("Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)");
+      expect(isAutomated()).toBe(true);
+    } finally {
+      delete (navigator as { userAgent?: string }).userAgent;
+    }
+  });
+
   it("caps run results per device per day", async () => {
     const s = await load();
     for (let i = 0; i < 40; i++) s.track(i % 2 ? "run_ok" : "run_failed");

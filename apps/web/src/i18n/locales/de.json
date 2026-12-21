@@ -1734,5 +1734,8 @@
   "run.a11y.title": "Zuerst Bedienungshilfen aktivieren",
   "run.a11y.body": "Unter Android kann AutoFlow nur über seinen Bedienungshilfen-Dienst tippen, wischen und schreiben – und der ist aus. Aktiviere ihn, kehre zurück und tippe erneut auf Ausführen.",
   "app.startFailed": "AutoFlow konnte nicht starten: {error}",
-  "record.a11yOff": "Für die Aufnahme braucht AutoFlow seinen Bedienungshilfen-Dienst, und der ist aus. Aktiviere ihn, kehre zurück und starte die Aufnahme erneut."
+  "record.a11yOff": "Für die Aufnahme braucht AutoFlow seinen Bedienungshilfen-Dienst, und der ist aus. Aktiviere ihn, kehre zurück und starte die Aufnahme erneut.",
+  "lint.typeEmpty": "Dieser Schritt tippt nichts: Gib den Text ein, der getippt werden soll.",
+  "lint.imageMissing": "Wähle das Bild, nach dem gesucht werden soll – geteilte Flows enthalten keine Bilder.",
+  "import.imagesMissing": "{n} Schritt(e) suchen nach einem Bild. Geteilte Flows enthalten keine Bilder: Öffne diese Schritte nach dem Speichern und wähle das gesuchte Bild."
 }

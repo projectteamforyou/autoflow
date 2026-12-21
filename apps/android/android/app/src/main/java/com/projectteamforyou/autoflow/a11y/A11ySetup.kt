@@ -33,7 +33,7 @@ object A11ySetup {
         "com.amazon.venezia",
     )
 
-    /** [sentAt] is the elapsedRealtime of Agree (0 = none pending); true while the round trip is still fresh. */
+    /** [sentAt] is the wall-clock time of Agree (0 = none pending); true while the round trip is still fresh. */
     fun fresh(sentAt: Long, now: Long): Boolean = sentAt > 0 && now >= sentAt && now - sentAt <= RETURN_WINDOW_MS
 
     /** The service just connected: bring the app back to the front when the user turned it on from our request. */

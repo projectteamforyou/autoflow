@@ -5,7 +5,6 @@ import android.app.AlertDialog
 import android.content.Context
 import android.content.res.Configuration
 import android.content.res.Resources
-import android.os.SystemClock
 import com.projectteamforyou.autoflow.R
 import com.projectteamforyou.autoflow.system.DeviceState
 import com.projectteamforyou.autoflow.system.Intents
@@ -22,7 +21,7 @@ object AccessibilityDisclosure {
     private const val PREFS = "autoflow.a11y"
     private const val KEY_ACCEPTED = "disclosure_accepted_v1"
     private const val KEY_FIRST_RUN_SHOWN = "disclosure_first_run_shown_v1"
-    /** elapsedRealtime of the last Agree that opened Settings; cleared when the round trip ends. */
+    /** Wall-clock time (survives a reboot, unlike elapsedRealtime) of the last Agree that opened Settings; cleared when the round trip ends. */
     private const val KEY_SENT_AT = "settings_sent_at"
 
     @Volatile private var showing = false
@@ -70,7 +69,7 @@ object AccessibilityDisclosure {
                     val e = prefs(activity).edit().putBoolean(KEY_ACCEPTED, true)
                     // The round trip to Settings starts: bring the user back once the service is on ([onServiceConnected]),
                     // or explain a blocked switch when they come back without it ([onActivityResumed]).
-                    if (Intents.start(activity, Intents.settings(activity, "accessibility"))) e.putLong(KEY_SENT_AT, SystemClock.elapsedRealtime())
+                    if (Intents.start(activity, Intents.settings(activity, "accessibility"))) e.putLong(KEY_SENT_AT, System.currentTimeMillis())
                     e.apply()
                     deliver(true)
                 }
@@ -140,7 +139,7 @@ object AccessibilityDisclosure {
         val sentAt = p.getLong(KEY_SENT_AT, 0L)
         if (sentAt == 0L) return false
         p.edit().remove(KEY_SENT_AT).apply()
-        return A11ySetup.bringBackOnConnect(sentAt, SystemClock.elapsedRealtime())
+        return A11ySetup.bringBackOnConnect(sentAt, System.currentTimeMillis())
     }
 
     /**
@@ -152,7 +151,7 @@ object AccessibilityDisclosure {
         val p = prefs(activity)
         val sentAt = p.getLong(KEY_SENT_AT, 0L)
         if (sentAt == 0L) return
-        val now = SystemClock.elapsedRealtime()
+        val now = System.currentTimeMillis()
         // Cheap checks first: the app-op / installer lookup only when the service is still off.
         val enabled = DeviceState.accessibilityEnabled(activity)
         val decision = A11ySetup.onReturn(sentAt, now, enabled, mayBeRestricted = !enabled && DeviceState.accessibilityMayBeRestricted(activity))

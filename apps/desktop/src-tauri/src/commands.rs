@@ -22,6 +22,7 @@ use indexmap::IndexMap;
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewUrl, WebviewWindowBuilder};
+#[cfg(not(windows))]
 use tauri_plugin_autostart::ManagerExt;
 
 /// `device_info`
@@ -424,16 +425,26 @@ pub async fn open_external(url: String) -> Result<(), String> {
 /// `autostart_set`
 #[tauri::command]
 pub fn autostart_set(app: AppHandle, enabled: bool) -> Result<(), String> {
-    let launcher = app.autolaunch();
-    let r = if enabled { launcher.enable() } else { launcher.disable() };
+    #[cfg(windows)]
+    let r = crate::autostart::set(&app.package_info().name, enabled);
+    #[cfg(not(windows))]
+    let r = {
+        let launcher = app.autolaunch();
+        if enabled { launcher.enable() } else { launcher.disable() }.map_err(|e| e.to_string())
+    };
     r.map_err(|e| format!("cannot change start-up registration: {e}"))
 }
 
-/// `autostart_get`: whether AutoFlow is registered to start at sign-in (the registry is the truth;
-/// the user or another tool may have changed it in Task Manager → Startup apps).
+/// `autostart_get`: whether this AutoFlow starts at sign-in (the registry is the truth; the user or
+/// another tool may have changed it in Task Manager → Startup apps, and an entry left by an install
+/// in another folder does not count — see [`crate::autostart`]).
 #[tauri::command]
 pub fn autostart_get(app: AppHandle) -> Result<bool, String> {
-    app.autolaunch().is_enabled().map_err(|e| format!("cannot read start-up registration: {e}"))
+    #[cfg(windows)]
+    let r = crate::autostart::is_enabled(&app.package_info().name);
+    #[cfg(not(windows))]
+    let r = app.autolaunch().is_enabled().map_err(|e| e.to_string());
+    r.map_err(|e| format!("cannot read start-up registration: {e}"))
 }
 
 /// Sends the current window preferences to the web app (Settings → Window and the pin button

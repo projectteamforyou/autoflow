@@ -9,11 +9,13 @@
 //! - Single instance, start-up registration (autostart), window position memory (window-state).
 
 pub mod approvals;
+pub mod autostart;
 pub mod commands;
 pub mod crash;
 pub mod files;
 pub mod images;
 pub mod platform;
+pub mod run_window;
 pub mod runs;
 pub mod state;
 pub mod tray;
@@ -62,6 +64,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         Ok(g) => *lock(&app.state::<AppState>().gestures) = Some(g),
         Err(e) => eprintln!("autoflow: mouse gestures unavailable: {e}"),
     }
+    // Point an unquoted or stale start-at-sign-in entry (install moved) back at this AutoFlow.
+    #[cfg(windows)]
+    autostart::repair_at_startup(&app.package_info().name);
     triggers::spawn_watcher(handle.clone());
     commands::spawn_display_watcher(handle.clone());
     // Without a tray icon (Explorer not ready at sign-in, shell extension trouble) the app still works:

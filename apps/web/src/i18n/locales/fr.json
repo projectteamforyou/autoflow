@@ -1734,5 +1734,8 @@
   "run.a11y.title": "Activez d’abord l’accessibilité",
   "run.a11y.body": "Android ne permet à AutoFlow de toucher, balayer et taper que via son service d’accessibilité, qui est désactivé. Activez-le, revenez, puis appuyez de nouveau sur Exécuter.",
   "app.startFailed": "AutoFlow n’a pas pu démarrer : {error}",
-  "record.a11yOff": "L’enregistrement nécessite le service d’accessibilité d’AutoFlow, qui est désactivé. Activez-le, revenez, puis relancez l’enregistrement."
+  "record.a11yOff": "L’enregistrement nécessite le service d’accessibilité d’AutoFlow, qui est désactivé. Activez-le, revenez, puis relancez l’enregistrement.",
+  "lint.typeEmpty": "Cette étape ne tape rien : saisissez le texte à taper.",
+  "lint.imageMissing": "Choisissez l'image à rechercher — les flux partagés ne contiennent pas d'images.",
+  "import.imagesMissing": "{n} étape(s) recherchent une image. Les flux partagés ne contiennent pas d'images : après l'enregistrement, ouvrez ces étapes et choisissez l'image à rechercher."
 }
