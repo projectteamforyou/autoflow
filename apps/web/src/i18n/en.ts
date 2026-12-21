@@ -123,6 +123,10 @@ export const en = {
   "home.empty.body": "Start with an auto clicker or pick a verified template from Atlas.",
   "home.atlasPicks": "From Atlas",
   "home.lastRuns": "Latest runs",
+  "home.away.one": "“{name}” failed since you were last here",
+  "home.away.many": "{n} runs failed since you were last here",
+  "home.away.viewOne": "View run",
+  "home.away.view": "View in Ledger",
 
   "flows.new": "New flow",
   "flows.run": "Run",

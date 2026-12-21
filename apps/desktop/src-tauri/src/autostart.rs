@@ -116,6 +116,12 @@ fn current_exe() -> Option<String> {
     Some(exe.strip_prefix(r"\\?\").map(str::to_owned).unwrap_or(exe))
 }
 
+/// `RegGetValueW` flags for a string value: `RRF_RT_REG_SZ` alone. Without `RRF_NOEXPAND` a
+/// REG_EXPAND_SZ value is expanded and then counts as REG_SZ, so it is read too; adding
+/// `RRF_RT_REG_EXPAND_SZ` without `RRF_NOEXPAND` makes every call fail with ERROR_INVALID_PARAMETER.
+#[cfg_attr(not(windows), allow(dead_code))]
+const STRING_FLAGS: u32 = 0x0000_0002;
+
 #[cfg(windows)]
 mod reg {
     //! The few registry calls the Run entry needs (advapi32, no extra crate).
@@ -135,8 +141,6 @@ mod reg {
     pub const ERROR_FILE_NOT_FOUND: i32 = 2;
     pub const ERROR_ACCESS_DENIED: i32 = 5;
     const ERROR_MORE_DATA: i32 = 234;
-    const RRF_RT_REG_SZ: u32 = 0x0000_0002;
-    const RRF_RT_REG_EXPAND_SZ: u32 = 0x0000_0004;
     const RRF_RT_REG_BINARY: u32 = 0x0000_0008;
     const REG_SZ: u32 = 1;
     const REG_BINARY: u32 = 3;
@@ -185,7 +189,7 @@ mod reg {
 
     /// Reads a string value (REG_SZ, or REG_EXPAND_SZ with variables expanded).
     pub fn get_string(root: isize, key: &str, name: &str) -> Result<Option<String>, i32> {
-        Ok(get(root, key, name, RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ)?.map(|bytes| {
+        Ok(get(root, key, name, super::STRING_FLAGS)?.map(|bytes| {
             let units: Vec<u16> = bytes.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).take_while(|u| *u != 0).collect();
             String::from_utf16_lossy(&units)
         }))
@@ -212,6 +216,12 @@ mod reg {
     pub fn set_string(root: isize, key: &str, name: &str, value: &str) -> Result<(), i32> {
         let bytes: Vec<u8> = wide(value).into_iter().flat_map(u16::to_le_bytes).collect();
         set(root, key, name, REG_SZ, &bytes)
+    }
+
+    /// Writes a value of any type (tests only: REG_EXPAND_SZ entries written by older installers).
+    #[cfg(test)]
+    pub fn set_raw_for_test(root: isize, key: &str, name: &str, ty: u32, data: &[u8]) -> Result<(), i32> {
+        set(root, key, name, ty, data)
     }
 
     /// Writes a REG_BINARY value.
@@ -344,6 +354,18 @@ mod tests {
     }
 
     #[test]
+    fn string_reads_use_flags_registry_accepts() {
+        // RegGetValueW returns ERROR_INVALID_PARAMETER for RRF_RT_REG_EXPAND_SZ (4) without
+        // RRF_NOEXPAND (0x1000_0000), unless every type is allowed (as Wine's copy of it shows).
+        fn accepted(flags: u32) -> bool {
+            flags & 0x4 == 0 || flags & 0x1000_0000 != 0 || flags & 0xffff == 0xffff
+        }
+        assert!(!accepted(0x2 | 0x4), "what 1.3.6 round 2 passed");
+        assert!(accepted(STRING_FLAGS));
+        assert_eq!(STRING_FLAGS & 0xffff, 0x2, "REG_SZ (an expanded REG_EXPAND_SZ counts as one)");
+    }
+
+    #[test]
     fn task_manager_state() {
         assert!(startup_approved_on(None));
         assert!(startup_approved_on(Some(&[2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])));
@@ -367,5 +389,31 @@ mod tests {
         assert_eq!(repair_action(Some(&old), true, EXE, false), Repair::Rewrite);
         // Another copy that still exists keeps its sign-in start.
         assert_eq!(repair_action(Some(&old), true, EXE, true), Repair::Keep);
+    }
+
+    /// Real Windows registry round trip under a throwaway HKCU key (runs on the Windows CI runner): string, expandable
+    /// string, binary, missing value, delete. Catches flag combinations RegGetValueW refuses.
+    #[cfg(windows)]
+    #[test]
+    #[allow(clippy::unwrap_used)]
+    fn registry_round_trip_on_windows() {
+        let key = format!(r"Software\AutoFlowTest\autostart-{}", std::process::id());
+        assert_eq!(reg::get_string(reg::HKCU, &key, "missing"), Ok(None));
+        reg::set_string(reg::HKCU, &key, "plain", r#""C:\Program Files\Auto Flow\자동.exe" --autostart"#).unwrap();
+        assert_eq!(
+            reg::get_string(reg::HKCU, &key, "plain").unwrap().as_deref(),
+            Some(r#""C:\Program Files\Auto Flow\자동.exe" --autostart"#)
+        );
+        // REG_EXPAND_SZ (older entries) must be readable and expanded.
+        let expand: Vec<u8> = "%SystemRoot%\\x.exe\0".encode_utf16().flat_map(u16::to_le_bytes).collect();
+        reg::set_raw_for_test(reg::HKCU, &key, "expand", 2, &expand).unwrap();
+        let got = reg::get_string(reg::HKCU, &key, "expand").unwrap().unwrap();
+        assert!(!got.contains('%') && got.to_ascii_lowercase().ends_with(r"\x.exe"), "{got}");
+        reg::set_binary(reg::HKCU, &key, "bin", &reg::APPROVED_ON).unwrap();
+        assert_eq!(reg::get_binary(reg::HKCU, &key, "bin").unwrap().as_deref(), Some(&reg::APPROVED_ON[..]));
+        for n in ["plain", "expand", "bin", "missing"] {
+            reg::delete(reg::HKCU, &key, n).unwrap();
+        }
+        assert_eq!(reg::get_string(reg::HKCU, &key, "plain"), Ok(None));
     }
 }

@@ -11,6 +11,10 @@ import { TriggerBadge } from "../components/TriggerBadge";
 import { useStore } from "../lib/store";
 import { formatDuration, formatRelative, tp, useT } from "../i18n";
 import { startFlow } from "../lib/actions";
+import { dismissAway, installAwayTracking, useAwayFailures } from "../lib/awayFailures";
+import type { RunRecord } from "../lib/store";
+
+installAwayTracking();
 
 const QUICK = [
   { kind: "click", icon: "MousePointerClick", color: "#7C5CFF" },
@@ -39,6 +43,7 @@ export function Home() {
   return (
     <Shell title={<h2>{t("nav.home")}</h2>}>
       <div className="page">
+        <AwayFailures runs={runs} />
         <TrialHero />
         <section className="hero">
           <h1>
@@ -134,15 +139,17 @@ export function Home() {
               <h2>{t("home.lastRuns")}</h2>
               <Link className="btn sm ghost" to="/ledger">{t("nav.ledger")} <Icon name="ChevronRight" size={14} /></Link>
             </div>
-            <div className="card" style={{ padding: 0 }}>
+            {/* overflow + a name cell that takes the rest of the row (width 100%, max-width 0) and truncates: a long flow
+                name used to widen the whole page past a phone screen, clipping every card on Home. */}
+            <div className="card" style={{ padding: 0, overflowX: "auto" }}>
               <table className="table">
                 <tbody>
                   {runs.slice(0, 5).map((r) => (
                     <tr key={r.id}>
                       <td><RunStatus status={r.status} /></td>
-                      <td className="truncate" style={{ maxWidth: 260 }}><Link to={`/ledger/${r.id}`} style={{ color: "inherit" }}>{r.flowName}</Link></td>
-                      <td className="muted small">{formatRelative(r.startedAt)}</td>
-                      <td className="muted small">{formatDuration(r.durationMs)}</td>
+                      <td className="truncate" style={{ width: "100%", maxWidth: 0 }}><Link to={`/ledger/${r.id}`} style={{ color: "inherit" }}>{r.flowName}</Link></td>
+                      <td className="muted small" style={{ whiteSpace: "nowrap" }}>{formatRelative(r.startedAt)}</td>
+                      <td className="muted small" style={{ whiteSpace: "nowrap" }}>{formatDuration(r.durationMs)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -153,6 +160,30 @@ export function Home() {
         <StudioPromoCard />
       </div>
     </Shell>
+  );
+}
+
+/** Runs that failed while the user was away (see lib/awayFailures): the toast is long gone, so say it here. */
+export function AwayFailures({ runs }: { runs: readonly RunRecord[] }) {
+  const t = useT();
+  const failed = useAwayFailures(runs);
+  if (!failed.length) return null;
+  const one = failed.length === 1 ? failed[0]! : undefined;
+  return (
+    <div className="callout err" role="status" style={{ alignItems: "center", flexWrap: "wrap", minWidth: 0 }}>
+      <Icon name="OctagonX" size={18} />
+      <span className="grow" style={{ minWidth: 0, flexBasis: 180, overflowWrap: "anywhere" }}>
+        {one ? t("home.away.one", { name: one.flowName }) : t("home.away.many", { n: failed.length })}
+      </span>
+      <div className="row" style={{ gap: 6, marginLeft: "auto" }}>
+        <Link className="btn sm" to={one ? `/ledger/${one.id}` : "/ledger?status=failed"}>
+          {one ? t("home.away.viewOne") : t("home.away.view")} <Icon name="ChevronRight" size={14} />
+        </Link>
+        <button type="button" className="btn sm ghost icon" aria-label={t("common.dismiss")} title={t("common.dismiss")} onClick={() => dismissAway()}>
+          <Icon name="X" size={15} />
+        </button>
+      </div>
+    </div>
   );
 }
 

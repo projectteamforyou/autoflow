@@ -131,7 +131,7 @@ export const en = {
     },
     eyebrow: "New in 1.3 · Mouse gestures on Windows",
     newTag: "NEW",
-    news: "1.3.5: three rounds of bug hunting — safer recordings, no lost edits, faster big libraries, steadier Windows and Android",
+    news: "1.3.6: an easier start — clearer errors with a next step, Android Accessibility setup without dead ends, runs keep going when the screen would turn off, Windows start-at-sign-in repaired",
     h1a: "Automate anything you repeat.",
     h1b: "Safely.",
     slogan: "A new world where what you imagine is what you build — and it runs.",

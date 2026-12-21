@@ -126,7 +126,7 @@ export const zhTW: Content = {
     },
     eyebrow: "1.3 新功能 · Windows 滑鼠手勢",
     newTag: "新",
-    news: "1.3.5：三輪錯誤排查 — 錄製更安全、編輯不再遺失、大型資料庫更快、Windows 與 Android 更穩定",
+    news: "1.3.6：更容易上手 — 錯誤提示附帶下一步、Android 無障礙設定不再卡關、螢幕將關閉時執行不中斷、修復 Windows 開機自動啟動",
     h1a: "重複的事，全部自動化。",
     h1b: "而且安全。",
     slogan: "所想即所得、所建即所行的新世界。",

@@ -126,7 +126,7 @@ export const de: Content = {
     },
     eyebrow: "Neu in 1.3 · Mausgesten unter Windows",
     newTag: "NEU",
-    news: "1.3.5: drei Runden Fehlersuche — sicherere Aufnahmen, keine verlorenen Änderungen, schnelle große Bibliotheken, stabileres Windows und Android",
+    news: "1.3.6: leichter Einstieg — klarere Fehler mit nächstem Schritt, Android-Bedienungshilfe-Einrichtung ohne Sackgasse, Läufe stoppen nicht mehr bei Bildschirm aus, Windows-Autostart repariert",
     h1a: "Automatisiere alles, was du wiederholst.",
     h1b: "Sicher.",
     slogan: "Eine neue Welt: Was du dir vorstellst, baust du – und es läuft.",

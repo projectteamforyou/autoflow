@@ -60,3 +60,20 @@ test("deleting every run of the chosen flow shows the other runs again instead o
   expect(host.querySelector("select")).toBeNull();
   expect(rows()).toBe(2);
 });
+
+test("?status=failed opens the Ledger filtered to failed runs (Home's away-failures link)", () => {
+  act(() => useStore.setState({ runs: [...useStore.getState().runs, { ...run("r4", "f_a", "Alpha", 4), status: "completed" }] }));
+  expect(rows()).toBe(4);
+  act(() => root.unmount());
+  root = createRoot(host);
+  act(() =>
+    root.render(
+      <MemoryRouter initialEntries={["/ledger?status=failed"]}>
+        <Routes>
+          <Route path="/ledger" element={<LedgerPage />} />
+        </Routes>
+      </MemoryRouter>,
+    ),
+  );
+  expect(rows()).toBe(3);
+});

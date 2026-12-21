@@ -417,6 +417,7 @@ kbd {
 
 /* projectteamforyou.com cross-promotion */
 .studio-promo { display: flex; align-items: center; gap: 14px; text-decoration: none; color: inherit; flex-wrap: wrap; }
+.studio-promo > .grow { flex: 1 1 200px; }
 .studio-promo .tile-icon { background: linear-gradient(135deg, var(--af-primary), #8B5CF6); }
 .studio-promo:hover { border-color: color-mix(in oklab, var(--af-primary) 45%, var(--af-border)); }
 .studio-link { font-size: 13px; color: var(--af-muted); }

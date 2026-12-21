@@ -1,7 +1,8 @@
-AutoFlow 1.3.5
-• Sau khi đổi phông chữ hoặc giao diện, không còn bản sao ẩn chạy nền
-• Mở nhanh hơn và không còn treo khi khởi động
-• Nhập thời gian theo ms hoặc giây (cả “1,5 giây” hay “1 phút 30 giây”)
-• Phím tắt có thể bắt đầu và tạm dừng luồng; lượt chạy do kích hoạt được ghi vào lịch sử
-• Nhận dạng chữ (OCR) đã tìm đúng dịch vụ Google Play
-• Nút Quay lại, lưu và chia sẻ bản sao lưu, lịch chạy và nhiều cải thiện ổn định khác
+AutoFlow 1.3.6
+• Nút Chạy bị mờ giờ cho biết lý do
+• Lần chạy lỗi có nút Chi tiết và Bật Hỗ trợ tiếp cận
+• Android 13+: hướng dẫn mở khóa công tắc Hỗ trợ tiếp cận bị mờ (cài đặt bị hạn chế)
+• Bật Hỗ trợ tiếp cận xong sẽ quay lại AutoFlow
+• Màn hình luôn sáng khi đang chạy
+• Lặp lại dài ở chế độ Dễ không còn dừng sau 10 phút
+• Cảnh báo văn bản trống và thiếu hình ảnh

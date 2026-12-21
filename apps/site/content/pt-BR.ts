@@ -126,7 +126,7 @@ export const ptBR: Content = {
     },
     eyebrow: "Novo na 1.3 · Gestos do mouse no Windows",
     newTag: "NOVO",
-    news: "1.3.5: três rodadas de caça a bugs — gravações mais seguras, sem edições perdidas, bibliotecas grandes mais rápidas, Windows e Android mais estáveis",
+    news: "1.3.6: um começo mais fácil — erros mais claros com o próximo passo, configuração de Acessibilidade no Android sem becos sem saída, execuções continuam quando a tela apagaria, início com o Windows corrigido",
     h1a: "Automatize tudo o que você repete.",
     h1b: "Com segurança.",
     slogan: "Um novo mundo: o que você imagina, você constrói — e funciona.",

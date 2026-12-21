@@ -126,7 +126,7 @@ export const vi: Content = {
     },
     eyebrow: "Mới trong 1.3 · Cử chỉ chuột trên Windows",
     newTag: "MỚI",
-    news: "1.3.5: ba vòng săn lỗi — ghi an toàn hơn, không mất chỉnh sửa, thư viện lớn nhanh hơn, Windows và Android ổn định hơn",
+    news: "1.3.6: bắt đầu dễ hơn — lỗi rõ ràng kèm bước tiếp theo, thiết lập Hỗ trợ tiếp cận trên Android không bế tắc, lần chạy không dừng khi màn hình sắp tắt, sửa khởi động cùng Windows",
     h1a: "Tự động hóa mọi việc bạn lặp lại.",
     h1b: "Một cách an toàn.",
     slogan: "Một thế giới mới: tưởng tượng gì, tạo nấy — và chạy ngay.",

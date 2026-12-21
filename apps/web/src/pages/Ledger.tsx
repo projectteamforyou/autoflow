@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import type { Flow } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
@@ -25,7 +25,10 @@ export function LedgerPage() {
   const clear = useStore((s) => s.clearRuns);
   const deleteRun = useStore((s) => s.deleteRun);
   const toast = useStore((s) => s.toast);
-  const [filter, setFilter] = useState<"all" | "completed" | "stopped" | "failed">("all");
+  // "?status=failed" (Home's "runs failed while you were away") opens the Ledger already filtered.
+  const [sp] = useSearchParams();
+  const s0 = sp.get("status");
+  const [filter, setFilter] = useState<"all" | "completed" | "stopped" | "failed">(s0 === "completed" || s0 === "stopped" || s0 === "failed" ? s0 : "all");
   const [flowId, setFlowId] = useState("");
   // Flows that have runs, named as of their latest run (the flow itself may be renamed or deleted since).
   const ran = useMemo(() => {

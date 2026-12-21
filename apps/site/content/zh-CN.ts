@@ -126,7 +126,7 @@ export const zhCN: Content = {
     },
     eyebrow: "1.3 新功能 · Windows 鼠标手势",
     newTag: "新",
-    news: "1.3.5：三轮漏洞排查 — 录制更安全、编辑不再丢失、大型库更快、Windows 与 Android 更稳定",
+    news: "1.3.6：更容易上手 — 错误提示附带下一步、Android 无障碍设置不再卡住、屏幕将熄灭时运行不中断、修复 Windows 开机自启",
     h1a: "重复的事，统统自动化。",
     h1b: "安全地。",
     slogan: "所想即所得，所建即所行的新世界。",

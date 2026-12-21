@@ -126,7 +126,7 @@ export const es: Content = {
     },
     eyebrow: "Novedad en 1.3 · Gestos del ratón en Windows",
     newTag: "NUEVO",
-    news: "1.3.5: tres rondas de búsqueda de errores — grabaciones más seguras, sin cambios perdidos, bibliotecas grandes más rápidas, Windows y Android más estables",
+    news: "1.3.6: un inicio más fácil — errores más claros con el siguiente paso, configuración de Accesibilidad en Android sin callejones sin salida, las ejecuciones siguen aunque la pantalla se apagaría, inicio con Windows reparado",
     h1a: "Automatiza todo lo que repites.",
     h1b: "Con seguridad.",
     slogan: "Un mundo nuevo: lo que imaginas, lo construyes, y funciona.",

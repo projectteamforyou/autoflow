@@ -126,7 +126,7 @@ export const fr: Content = {
     },
     eyebrow: "Nouveau dans 1.3 · Gestes de souris sous Windows",
     newTag: "NOUVEAU",
-    news: "1.3.5 : trois passes de chasse aux bugs — enregistrements plus sûrs, aucune modification perdue, grandes bibliothèques plus rapides, Windows et Android plus stables",
+    news: "1.3.6 : un démarrage plus simple — erreurs plus claires avec l'étape suivante, configuration de l'Accessibilité Android sans impasse, les exécutions continuent quand l'écran s'éteindrait, démarrage avec Windows réparé",
     h1a: "Automatisez tout ce que vous répétez.",
     h1b: "En toute sécurité.",
     slogan: "Un nouveau monde : ce que vous imaginez, vous le construisez, et ça tourne.",
