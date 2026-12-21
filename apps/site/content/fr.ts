@@ -126,7 +126,7 @@ export const fr: Content = {
     },
     eyebrow: "Nouveau dans 1.3 · Gestes de souris sous Windows",
     newTag: "NOUVEAU",
-    news: "1.3.5 : trois passes de chasse aux bugs — enregistrements plus sûrs, aucune modification perdue, grandes bibliothèques plus rapides, Windows et Android plus stables",
+    news: "1.3.6 : un démarrage plus simple — erreurs plus claires avec l'étape suivante, configuration de l'Accessibilité Android sans impasse, les exécutions continuent quand l'écran s'éteindrait, démarrage avec Windows réparé",
     h1a: "Automatisez tout ce que vous répétez.",
     h1b: "En toute sécurité.",
     slogan: "Un nouveau monde : ce que vous imaginez, vous le construisez, et ça tourne.",
@@ -349,7 +349,7 @@ export const fr: Content = {
       { icon: "image", h3: "Scènes et tests de pixel", p: "Capturez une zone une fois et laissez les conditions la comparer à l’écran réel, ou attendez qu’un pixel prenne une couleur, via l’autorisation de capture d’Android, accordée une fois par lancement." },
       { icon: "text", h3: "Texte à l’écran (OCR)", p: "Lit le texte de l’écran avec la reconnaissance sur l’appareil (services Google Play) : latin, coréen, japonais et chinois." },
     ],
-    req: { h2: "Prérequis et configuration", items: ["Android 8.0 ou plus récent", "Autorisez une fois l’installation depuis le navigateur (Android le demande à l’ouverture de l’APK)", "Après le premier lancement, activez AutoFlow dans Paramètres › Accessibilité ; l’app explique ce que fait le service avant de vous y envoyer"] },
+    req: { h2: "Prérequis et configuration", items: ["Android 8.0 ou plus récent", "Autorisez une fois l’installation depuis le navigateur (Android le demande à l’ouverture de l’APK)", "Après le premier lancement, activez AutoFlow dans Paramètres › Accessibilité ; l’app explique ce que fait le service avant de vous y envoyer", "APK de ce site installé sur Android 13 ou plus récent et l’interrupteur AutoFlow est grisé (« Paramètre restreint ») ? Ouvrez Paramètres › Applications › AutoFlow, touchez ⋮ › « Autoriser les paramètres restreints », puis activez-le — la version Google Play n’a pas cette étape"] },
     access: {
       h2: "À propos de l’autorisation d’accessibilité",
       p: "Android ne permet à une app d’appuyer et de balayer à votre place que via un service d’accessibilité. AutoFlow l’utilise exactement pour cela — et rien de plus.",
@@ -503,7 +503,7 @@ export const fr: Content = {
       { q: "Comment mettre à jour AutoFlow ?", a: "Windows et l’app web vous préviennent quand une nouvelle version est prête ; vous pouvez aussi télécharger le dernier installateur depuis la page Téléchargement à tout moment : il s’installe par-dessus l’ancien et conserve vos flux. Sur Android, mettez à jour via Google Play, ou installez le nouvel APK par-dessus l’ancien (même signature). La page Nouveautés liste toutes les versions." },
       { q: "Les gestes de souris vont-ils casser mon clic droit ?", a: "Non. Un appui sans mouvement est un clic droit normal et le menu s’ouvre comme d’habitude. Le clic n’est retenu que si le tracé correspond à un geste configuré ; sinon, il est rendu." },
       { q: "Les gestes fonctionnent-ils dans les jeux, bureaux à distance ou applis administrateur ?", a: "Les applis plein écran (jeux, vidéos, présentations) sont ignorées par défaut, et les bureaux à distance et machines virtuelles figurent dans la liste d’exclusion pour que leur propre saisie passe. Windows n’autorise pas une appli normale à envoyer des gestes aux applis lancées en administrateur ; AutoFlow vous le signale au lieu de demander une élévation. Tout se règle dans Paramètres › Gestes de souris, y compris la sensibilité." },
-      { q: "Comment désinstaller AutoFlow ou désactiver le service d’accessibilité ?", a: "Windows : Paramètres › Applications › AutoFlow › Désinstaller ; vos flux restent dans le dossier de données de l’app sauf si vous le supprimez. Android : Paramètres › Accessibilité › AutoFlow automations › désactiver pour le mettre en pause, ou désinstallez l’app comme n’importe quelle autre. Rien ne reste sur un serveur : les flux sont sur votre appareil." },
+      { q: "Comment désinstaller AutoFlow ou désactiver le service d’accessibilité ?", a: "Windows : Paramètres › Applications › AutoFlow › Désinstaller ; vos flux restent dans le dossier de données de l’app sauf si vous le supprimez. Android : Paramètres › Accessibilité › Automatisations AutoFlow › désactiver pour le mettre en pause, ou désinstallez l’app comme n’importe quelle autre. Rien ne reste sur un serveur : les flux sont sur votre appareil." },
     ],
   },
   changelog: {

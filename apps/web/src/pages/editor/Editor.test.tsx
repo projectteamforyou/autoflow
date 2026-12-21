@@ -7,7 +7,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useNavigate, type NavigateFunction } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { createFlow, type Flow, type Step } from "@autoflow/core";
+import { applyEasy, createFlow, defaultEasyModel, type Flow, type Step } from "@autoflow/core";
 
 vi.mock("../../i18n", async (orig) => {
   const mod = await orig<typeof import("../../i18n")>();
@@ -205,5 +205,29 @@ describe("editor page", () => {
     await settle();
     expect(useDialogs.getState().stack).toHaveLength(0);
     expect(host.querySelector("#elsewhere")).not.toBeNull();
+  });
+});
+
+describe("Easy editor: a first flow never ends in a silent dead end", () => {
+  test("a start hotkey without a modifier disables Run and says why next to the hotkeys", async () => {
+    const m = { ...defaultEasyModel("click"), startHotkey: { key: "S", modifiers: [] } };
+    await realSave(applyEasy(createFlow({ name: "Clicker", id: "f_e" }), m), { snapshot: false });
+    await open("/flows/f_e");
+    expect(btn("flows.run").disabled).toBe(true);
+    const alert = host.querySelector(".easy-wrap [role=alert]");
+    expect(alert?.textContent).toContain("lint.hotkeyNoModifier");
+    expect(alert?.closest("section")?.textContent).toContain("easy.hotkeys");
+  });
+
+  test("Run with an empty text asks for the text instead of starting a run that types nothing", async () => {
+    await realSave(applyEasy(createFlow({ name: "Typer", id: "f_t" }), defaultEasyModel("text")), { snapshot: false });
+    await open("/flows/f_t");
+    expect(host.querySelector(".easy-wrap [role=status]")?.textContent).toContain("easy.textEmpty");
+    act(() => btn("flows.run").click());
+    await settle();
+    expect(useStore.getState().toasts.map((x) => x.text)).toContain("easy.textEmpty");
+    expect(document.activeElement?.tagName).toBe("TEXTAREA");
+    expect(host.querySelector("#elsewhere")).toBeNull(); // still in the editor, no run started
+    expect(useStore.getState().active).toBeNull();
   });
 });

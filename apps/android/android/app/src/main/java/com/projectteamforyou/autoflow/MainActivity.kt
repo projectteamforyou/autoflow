@@ -33,6 +33,12 @@ class MainActivity : BridgeActivity() {
         window.decorView.postDelayed({ if (!isDestroyed) AccessibilityDisclosure.maybeShowOnFirstRun(this) }, 700)
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Back from Android's Accessibility settings without the service on: explain a blocked ("Restricted") switch.
+        AccessibilityDisclosure.onActivityResumed(this)
+    }
+
     override fun onDestroy() {
         // A disclosure still on screen would otherwise stay "showing" forever and block every later request.
         AccessibilityDisclosure.onActivityDestroyed(this)

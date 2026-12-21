@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import type { Flow } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
@@ -25,7 +25,10 @@ export function LedgerPage() {
   const clear = useStore((s) => s.clearRuns);
   const deleteRun = useStore((s) => s.deleteRun);
   const toast = useStore((s) => s.toast);
-  const [filter, setFilter] = useState<"all" | "completed" | "stopped" | "failed">("all");
+  // "?status=failed" (Home's "runs failed while you were away") opens the Ledger already filtered.
+  const [sp] = useSearchParams();
+  const s0 = sp.get("status");
+  const [filter, setFilter] = useState<"all" | "completed" | "stopped" | "failed">(s0 === "completed" || s0 === "stopped" || s0 === "failed" ? s0 : "all");
   const [flowId, setFlowId] = useState("");
   // Flows that have runs, named as of their latest run (the flow itself may be renamed or deleted since).
   const ran = useMemo(() => {
@@ -33,7 +36,10 @@ export function LedgerPage() {
     for (const r of runs) if (!m.has(r.flowId)) m.set(r.flowId, r.flowName);
     return [...m].sort((a, b) => a[1].localeCompare(b[1]));
   }, [runs]);
-  const list = useMemo(() => runs.filter((r) => (filter === "all" || r.status === filter) && (!flowId || r.flowId === flowId)), [runs, filter, flowId]);
+  // A chosen flow whose runs were all deleted (or expired) no longer filters: the picker hides with one flow left,
+  // and the list would stay empty with no way to clear it.
+  const shownFlow = ran.some(([fid]) => fid === flowId) ? flowId : "";
+  const list = useMemo(() => runs.filter((r) => (filter === "all" || r.status === filter) && (!shownFlow || r.flowId === shownFlow)), [runs, filter, shownFlow]);
   const run = id ? runs.find((r) => r.id === id) : undefined;
 
   // /ledger/<id> that no longer resolves (deleted, expired): say so and go back to the list.
@@ -55,7 +61,7 @@ export function LedgerPage() {
           </div>
           <div className="row wrap">
             {ran.length > 1 && (
-              <select className="select" style={{ width: "auto", maxWidth: 240 }} value={flowId} onChange={(e) => setFlowId(e.target.value)} aria-label={t("ledger.allFlows")}>
+              <select className="select" style={{ width: "auto", maxWidth: 240 }} value={shownFlow} onChange={(e) => setFlowId(e.target.value)} aria-label={t("ledger.allFlows")}>
                 <option value="">{t("ledger.allFlows")}</option>
                 {ran.map(([fid, name]) => <option key={fid} value={fid}>{name}</option>)}
               </select>

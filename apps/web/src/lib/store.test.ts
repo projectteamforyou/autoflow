@@ -3,7 +3,7 @@
  * again in `init`, and a stored flow that `init` cannot load is reported — never dropped silently.
  */
 import { beforeEach, describe, expect, test } from "vitest";
-import { createFlow, type Flow, type Step } from "@autoflow/core";
+import { applyEasy, createFlow, defaultEasyModel, type Flow, type Step } from "@autoflow/core";
 import { db, kv } from "./db";
 import { DEFAULT_SETTINGS, remapRunFlow, useStore } from "./store";
 import { copyStep, readCopiedStep } from "./stepClipboard";
@@ -72,6 +72,37 @@ describe("init never drops a stored flow silently", () => {
     // Nothing was deleted, and only the id of a flow that is really gone was pruned.
     expect((await db.all("flows")).length).toBe(3);
     expect(st.settings.pausedTriggers.sort()).toEqual(["f_dup", "f_ok"]);
+  });
+});
+
+describe("Easy flows saved by 1.3.5 or older get run limits that fit them", () => {
+  // "Repeat 10 000 times every 250 ms" (~42 min) as 1.3.5 stored it: the default 10-minute limit.
+  const old = (id: string): Flow => {
+    const base = flow(id);
+    return { ...applyEasy(base, { ...defaultEasyModel("click"), repeat: { mode: "count", count: 10_000 } }), limits: base.limits, revision: 3 };
+  };
+
+  test("init raises them, stores the result and leaves revision / updatedAt alone", async () => {
+    const stored = old("f_easy");
+    const custom = { ...old("f_custom"), limits: { ...stored.limits, maxDurationMs: 5 * 60_000 } };
+    await db.put("flows", stored);
+    await db.put("flows", custom);
+    await useStore.getState().init();
+    const loaded = useStore.getState().flows.find((f) => f.id === "f_easy")!;
+    expect(loaded.limits.maxDurationMs).toBeGreaterThan(10_000 * 250);
+    expect(loaded.revision).toBe(3);
+    expect(loaded.updatedAt).toBe(stored.updatedAt);
+    expect((await db.get<Flow>("flows", "f_easy"))!.limits.maxDurationMs).toBe(loaded.limits.maxDurationMs);
+    // A limit the user set themselves is kept.
+    expect(useStore.getState().flows.find((f) => f.id === "f_custom")!.limits.maxDurationMs).toBe(5 * 60_000);
+  });
+
+  test("an imported one (shared link, file, backup) is raised when it is saved", async () => {
+    const saved = await useStore.getState().saveFlow(old("f_shared"), { snapshot: false, created: true });
+    expect(saved.limits.maxDurationMs).toBeGreaterThan(10_000 * 250);
+    const r = await useStore.getState().importFlows([old("f_backup")]);
+    expect(r.count).toBe(1);
+    expect(useStore.getState().flows.find((f) => f.id === "f_backup")!.limits.maxDurationMs).toBeGreaterThan(10_000 * 250);
   });
 });
 

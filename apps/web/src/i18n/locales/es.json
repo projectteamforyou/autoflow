@@ -219,6 +219,10 @@
   "home.empty.body": "Empieza con un auto clicker o elige una plantilla verificada de Atlas.",
   "home.atlasPicks": "De Atlas",
   "home.lastRuns": "Últimas ejecuciones",
+  "home.away.one": "«{name}» falló desde tu última visita",
+  "home.away.many": "{n} ejecuciones fallaron desde tu última visita",
+  "home.away.viewOne": "Ver ejecución",
+  "home.away.view": "Ver en Ledger",
   "flows.new": "Nuevo flujo",
   "flows.run": "Ejecutar",
   "flows.search": "Buscar por nombre, descripción o #etiqueta",
@@ -1728,5 +1732,14 @@
   "triggers.a11y.turnOn": "Activar accesibilidad",
   "editor.cronInvalid": "No es una programación válida ({issue}): este activador no se ejecutará. Cinco campos: minuto hora día mes día-de-la-semana.",
   "keyforge.addLayer": "Añadir capa",
-  "sync.wrongKey": "Esta frase de acceso no puede descifrar los flujos ya sincronizados en tu cuenta. Vuelve a desbloquear la sincronización con la frase de acceso que usas en tus otros dispositivos."
+  "sync.wrongKey": "Esta frase de acceso no puede descifrar los flujos ya sincronizados en tu cuenta. Vuelve a desbloquear la sincronización con la frase de acceso que usas en tus otros dispositivos.",
+  "easy.textEmpty": "Escribe el texto que se va a teclear: mientras esté vacío, cada ronda no escribe nada.",
+  "run.details": "Detalles",
+  "run.a11y.title": "Primero activa la accesibilidad",
+  "run.a11y.body": "Android solo deja que AutoFlow toque, deslice y escriba mediante su servicio de accesibilidad, que está desactivado. Actívalo, vuelve y pulsa Ejecutar otra vez.",
+  "app.startFailed": "AutoFlow no pudo iniciarse: {error}",
+  "record.a11yOff": "Para grabar se necesita el servicio de accesibilidad de AutoFlow, que está desactivado. Actívalo, vuelve y empieza a grabar otra vez.",
+  "lint.typeEmpty": "Este paso no escribe nada: introduce el texto que debe escribir.",
+  "lint.imageMissing": "Elige la imagen que se debe buscar: los flujos compartidos no incluyen imágenes.",
+  "import.imagesMissing": "{n} paso(s) buscan una imagen. Los flujos compartidos no incluyen imágenes: después de guardar, abre esos pasos y elige la imagen que se debe buscar."
 }

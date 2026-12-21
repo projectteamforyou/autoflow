@@ -230,6 +230,19 @@ impl BackendError {
     }
 }
 
+/// Why a click or key aimed at an app running as administrator did not happen, and what to do
+/// about it. Windows drops a non-elevated app's input to such an app without any error, so the
+/// Windows backend refuses the step with this message (category `permission`) instead of letting
+/// the run report success.
+pub fn elevated_target_message(app: &str) -> String {
+    let app = app.trim();
+    let who = if app.is_empty() { "That app".to_owned() } else { format!("\u{201c}{app}\u{201d}") };
+    format!(
+        "{who} is running as administrator, so Windows blocks AutoFlow's clicks and keys there. \
+         To automate it, quit AutoFlow and start it as administrator (right-click AutoFlow \u{2192} Run as administrator)."
+    )
+}
+
 impl std::fmt::Display for BackendError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(&self.message)
@@ -2128,4 +2141,17 @@ pub fn uses_screen_coordinates(steps: &[Step]) -> bool {
 /// Convenience: run a flow to completion on the current thread.
 pub fn run_flow(flow: Flow, backend: Box<dyn InputBackend>, opts: RunOptions) -> RunResult {
     FlowRun::new(flow, backend, opts).start()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::elevated_target_message;
+
+    #[test]
+    fn the_administrator_message_names_the_app_and_the_way_out() {
+        let m = elevated_target_message(" Game.exe ");
+        assert!(m.starts_with("\u{201c}Game.exe\u{201d} is running as administrator"), "{m}");
+        assert!(m.contains("Run as administrator"), "{m}");
+        assert!(elevated_target_message("").starts_with("That app is running as administrator"));
+    }
 }

@@ -26,6 +26,8 @@ import { confirmDialog } from "./dialog";
 import { vault } from "./crypto";
 import { t } from "../i18n";
 import { hasNativeBridge, invoke, onBridgeEvent, platform } from "../platform";
+import { drivesInput } from "./triggers";
+import { requestAccessibility } from "../components/AccessibilityNeeded";
 
 interface Live {
   runId: string;
@@ -102,7 +104,32 @@ async function end(l: Live, result: RunResult): Promise<void> {
   });
   if (result.status === "completed") st.toast("success", t("run.done", { name: l.record.flowName }));
   else if (result.status === "stopped") st.toast("info", t("run.stopped", { name: l.record.flowName }));
-  else st.toast("error", t("run.failed", { name: l.record.flowName, error: result.error?.message ?? "" }));
+  else failureToast(l.record, result);
+}
+
+/**
+ * A failed run: the toast leads to the fix. Android with the accessibility service off → turn it on; otherwise the
+ * Ledger entry, which names the failed step, says what to do about this kind of error and opens the step.
+ * The same failure again (a schedule firing every minute) replaces the earlier toast instead of piling up.
+ */
+function failureToast(record: RunRecord, result: RunResult): void {
+  const st = useStore.getState();
+  const err = result.error;
+  const text = t("run.failed", { name: record.flowName, error: err?.message || (err ? t(`errcat.${err.category}`) : "") });
+  for (const old of st.toasts) if (old.text === text) st.dismissToast(old.id);
+  const a11yOff = platform === "android" && record.where === "native" && err?.category === "permission" && st.accessibilityOn !== true;
+  st.toast(
+    "error",
+    text,
+    a11yOff
+      ? { label: t("triggers.a11y.turnOn"), run: () => void requestAccessibility() }
+      : {
+          label: t("run.details"),
+          run: () => {
+            location.hash = `#/ledger/${encodeURIComponent(record.id)}`;
+          },
+        },
+  );
 }
 
 export interface CanvasRunOptions {
@@ -231,6 +258,14 @@ export async function runNative(flow: Flow, inputs?: Record<string, unknown>, op
     useStore.getState().toast("error", t("run.unsupported", { n: blocked.length }));
     return null;
   }
+  // Android without the accessibility service: every tap, swipe or key fails. Ask for it now instead of counting
+  // down and failing at the first click (the most common way a first run on Android went wrong).
+  const called = calledFlows([flow], (id) => library.find((f) => f.id === id));
+  if (platform === "android" && useStore.getState().accessibilityOn === false && drivesInput([flow, ...called])) {
+    const turnOn = await confirmDialog({ title: t("run.a11y.title"), body: t("run.a11y.body"), tone: "warning", confirmLabel: t("triggers.a11y.turnOn") });
+    if (turnOn) void requestAccessibility();
+    return null;
+  }
   let approvedRisk = !risk.needsConfirm;
   if (risk.needsConfirm) approvedRisk = await askRisk(risk);
   if (!approvedRisk) return null;
@@ -256,8 +291,7 @@ export async function runNative(flow: Flow, inputs?: Record<string, unknown>, op
   }
   // `transient` (run from here / only this step): the temporary flow keeps the real flow's id, so the executor
   // must not store it as the copy that hotkeys and schedules start, nor remember its approval.
-  // The executor only knows flows with triggers: the flows this one calls travel with it.
-  const called = calledFlows([flow], (id) => library.find((f) => f.id === id));
+  // The executor only knows flows with triggers: the flows this one calls travel with it (`called`, above).
   const { runId } = await invoke("run_start", { flow, inputs, approvedRisk, approvedScreenChange, ...(opts.transient ? { transient: true } : {}), ...(called.length ? { library: called } : {}) });
   claimEarly(begin(flow, "native", runId, platform, opts.transient));
   return runId;

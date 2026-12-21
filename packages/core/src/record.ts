@@ -123,11 +123,12 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
       const moved = Math.hypot(up.x - e.x, up.y - e.y) > dragT;
       const held = up.t - e.t;
       const prevStep = steps[steps.length - 1];
-      const isSecondClick = !moved && prevStep?.type === "click" && prevStep.clicks === 1 && prevStep.target.kind === "point" && sameSpot(prevStep.target, point(e.x, e.y, e.displayId)) && lastT !== undefined && e.t - lastT < 350;
+      const isSecondClick = !moved && prevStep?.type === "click" && prevStep.clicks === 1 && prevStep.button === e.button && prevStep.holdMs === 0 && held < holdT && prevStep.target.kind === "point" && sameSpot(prevStep.target, point(e.x, e.y, e.displayId)) && lastT !== undefined && e.t - lastT < 350;
       if (!isSecondClick) pushWait(e.t);
       if (moved) steps.push({ id: newId(), type: "drag", from: point(e.x, e.y, e.displayId), to: point(up.x, up.y, up.displayId), durationMs: Math.max(50, Math.round(held / round) * round), button: e.button });
       else {
-        // merge quick second click at the same spot into a double click
+        // merge a quick second click of the same button at the same spot into a double click (a right click
+        // right after a left click, or a long press, stays its own step)
         if (isSecondClick && prevStep?.type === "click") {
           prevStep.clicks = 2;
         } else {

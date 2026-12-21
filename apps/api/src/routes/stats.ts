@@ -10,6 +10,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../deps.js";
 import { enforce, parseJson, parseParams, parseQuery, requireAdmin } from "../lib/http.js";
+import { retryOnDrop } from "../db/client.js";
 import * as stats from "../db/stats.js";
 
 export const DOWNLOAD_TARGETS: Record<stats.DownloadPlatform, string> = {
@@ -83,7 +84,7 @@ export function statsRoutes() {
   r.get("/", async (c) => {
     const deps = c.get("deps");
     const now = deps.now().getTime();
-    if (!cached || now - cached.at > CACHE_MS) cached = { at: now, value: await stats.snapshot(deps.sql) };
+    if (!cached || now - cached.at > CACHE_MS) cached = { at: now, value: await retryOnDrop(() => stats.snapshot(deps.sql)) };
     c.header("Cache-Control", "public, max-age=10");
     // The site shows the current Windows version next to its download button; same cached latest.json as the redirect.
     return c.json({ ...cached.value, updatedAt: new Date(cached.at).toISOString(), windowsVersion: peekLatestVersion(now) });
@@ -97,7 +98,8 @@ export function statsRoutes() {
       await stats.increment(deps.sql, "visits_total");
       await stats.increment(deps.sql, `visits_${body.surface}`);
     }
-    await stats.touchPresence(deps.sql, body.sid, body.surface);
+    // Repeating a ping is harmless: the second run finds no quiet stretch left to close.
+    await retryOnDrop(() => stats.touchPresence(deps.sql, body.sid, body.surface));
     return c.body(null, 204);
   });
 
@@ -106,7 +108,8 @@ export function statsRoutes() {
     await enforce(deps.limiters.stats, `stats:${c.get("clientIp")}`);
     const raw = await c.req.text();
     const parsed = z.object({ sid: Sid }).safeParse(safeJson(raw));
-    if (parsed.success) await stats.leave(deps.sql, parsed.data.sid);
+    // Both production db.unavailable errors (ECONNRESET) were this beacon. A repeat deletes nothing and counts nothing.
+    if (parsed.success) await retryOnDrop(() => stats.leave(deps.sql, parsed.data.sid));
     return c.body(null, 204);
   });
 

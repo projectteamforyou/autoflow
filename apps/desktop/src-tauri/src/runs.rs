@@ -11,12 +11,14 @@
 
 use crate::approvals;
 use crate::platform;
+use crate::run_window;
 use crate::state::{emit, lock, notify_flow_problem, AppState, Hooks, RunEntry};
 use autoflow_engine::bridge::{BridgeEvent, TriggerSource};
 use autoflow_engine::risk::RiskReport;
 use autoflow_engine::schema::{Flow, Platform};
 use autoflow_engine::{
-    ErrorCategory, FlowRun, InputBackend, MockBackend, RunControl, RunError, RunEvent, RunHandle, RunOptions, RunResult, RunStatus, Value,
+    ErrorCategory, FlowRun, InputBackend, MockBackend, RunControl, RunError, RunEvent, RunHandle, RunOptions, RunResult, RunState,
+    RunStatus, Value,
 };
 use indexmap::IndexMap;
 use std::collections::HashMap;
@@ -179,8 +181,16 @@ fn try_start(app: &AppHandle, flow: Flow, inputs: IndexMap<String, Value>, origi
         }
         Origin::Unattended => (Box::new(move |_| remembered), Box::new(|_, _| false)),
     };
+    // A real run from the app that clicks or reads the screen: AutoFlow's own window must not be
+    // under its pointer (see `run_window`). Minimized once the steps start, restored when it ends.
+    let run_window = (matches!(origin, Origin::Ui { .. }) && !dry_run && run_window::uses_screen(&flow, &library))
+        .then(|| run_window::RunWindow::new(app));
+    let sink_window = run_window.clone();
     let opts = RunOptions {
         on_event: Some(Arc::new(move |e: &RunEvent| {
+            if let (Some(w), RunEvent::State { state: RunState::Running, .. }) = (&sink_window, e) {
+                w.engage();
+            }
             if let Some(id) = sink_id.get() {
                 emit(&sink_app, &BridgeEvent::Run { run_id: id.clone(), event: e.clone() });
             }
@@ -223,6 +233,9 @@ fn try_start(app: &AppHandle, flow: Flow, inputs: IndexMap<String, Value>, origi
             Ok(result) => result,
             Err(payload) => panicked(payload.as_ref()),
         };
+        if let Some(w) = &run_window {
+            w.release();
+        }
         lock(&app2.state::<AppState>().runs).remove(&id2);
         // Nobody may be looking at the app when a trigger started the run: say that it failed.
         // Not for an answer the person at the keyboard just gave ("No" in the approval dialog), and not

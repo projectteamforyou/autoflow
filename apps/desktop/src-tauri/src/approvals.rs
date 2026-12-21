@@ -83,15 +83,10 @@ pub fn load(path: &Path) -> Approved {
 
 /// Writes `approved.json` through a temporary file, so a crash never leaves a half-written file.
 pub fn save(path: &Path, approved: &Approved) -> std::io::Result<()> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
     // Sorted keys keep the file stable between saves.
     let sorted: std::collections::BTreeMap<&String, &String> = approved.iter().collect();
     let json = serde_json::to_vec_pretty(&sorted).map_err(std::io::Error::other)?;
-    let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, json)?;
-    std::fs::rename(&tmp, path)
+    crate::files::replace(path, &path.with_extension("json.tmp"), &json)
 }
 
 #[cfg(test)]

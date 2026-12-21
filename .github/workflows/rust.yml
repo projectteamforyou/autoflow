@@ -130,6 +130,11 @@ jobs:
             cargo test -p autoflow_engine
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: cargo test (desktop lib, real registry/file APIs)
+        shell: powershell
+        run: |
+          cargo test -p autoflow-desktop --lib
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: cargo clippy (engine + desktop, Windows)
         run: cargo clippy -p autoflow_engine -p autoflow-desktop --all-targets -- -D warnings
       - name: cargo check (desktop)

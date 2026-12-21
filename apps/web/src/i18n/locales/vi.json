@@ -219,6 +219,10 @@
   "home.empty.body": "Bắt đầu với auto clicker hoặc chọn mẫu xác thực từ Atlas.",
   "home.atlasPicks": "Từ Atlas",
   "home.lastRuns": "Lượt chạy gần nhất",
+  "home.away.one": "“{name}” đã chạy thất bại kể từ lần cuối bạn ghé lại",
+  "home.away.many": "{n} lần chạy đã thất bại kể từ lần cuối bạn ghé lại",
+  "home.away.viewOne": "Xem lần chạy",
+  "home.away.view": "Xem trong Ledger",
   "flows.new": "Flow mới",
   "flows.run": "Chạy",
   "flows.search": "Tìm theo tên, mô tả hoặc #tag",
@@ -1728,5 +1732,14 @@
   "triggers.a11y.turnOn": "Bật trợ năng",
   "editor.cronInvalid": "Lịch không hợp lệ ({issue}) — trình kích hoạt này sẽ không chạy. Năm trường: phút giờ ngày tháng thứ.",
   "keyforge.addLayer": "Thêm lớp",
-  "sync.wrongKey": "Cụm mật khẩu này không giải mã được các luồng đã đồng bộ trong tài khoản của bạn. Hãy mở khóa đồng bộ lại bằng cụm mật khẩu bạn dùng trên các thiết bị khác."
+  "sync.wrongKey": "Cụm mật khẩu này không giải mã được các luồng đã đồng bộ trong tài khoản của bạn. Hãy mở khóa đồng bộ lại bằng cụm mật khẩu bạn dùng trên các thiết bị khác.",
+  "easy.textEmpty": "Nhập văn bản cần gõ — khi ô này còn trống, mỗi vòng sẽ không gõ gì.",
+  "run.details": "Chi tiết",
+  "run.a11y.title": "Hãy bật trợ năng trước",
+  "run.a11y.body": "Android chỉ cho AutoFlow chạm, vuốt và gõ thông qua dịch vụ trợ năng, mà dịch vụ này đang tắt. Hãy bật nó, quay lại rồi nhấn Chạy lần nữa.",
+  "app.startFailed": "Không thể khởi động AutoFlow: {error}",
+  "record.a11yOff": "Ghi lại cần dịch vụ trợ năng của AutoFlow, mà dịch vụ này đang tắt. Hãy bật nó, quay lại rồi bắt đầu ghi lại lần nữa.",
+  "lint.typeEmpty": "Bước này không gõ gì cả: hãy nhập văn bản cần gõ.",
+  "lint.imageMissing": "Hãy chọn hình ảnh cần tìm — flow được chia sẻ không kèm hình ảnh.",
+  "import.imagesMissing": "{n} bước tìm một hình ảnh. Flow được chia sẻ không kèm hình ảnh: sau khi lưu, hãy mở các bước này và chọn hình ảnh cần tìm."
 }

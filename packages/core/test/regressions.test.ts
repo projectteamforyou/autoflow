@@ -7,6 +7,9 @@ import {
   analyzeRiskWithCalls,
   calledFlows,
   applyEasy,
+  upgradeEasyLimits,
+  lintFlow,
+  defaultEasyModel,
   toEasy,
   createFlow,
   createVirtualClock,
@@ -386,5 +389,107 @@ describe("hardening: number literals out of range", () => {
       expect(() => evalExpr(e, { vars: { x: 1 } }), e).toThrow("number out of range");
     }
     expect(evalExpr("1.7976931348623157e308", { vars: {} })).toBe(1.7976931348623157e308);
+  });
+});
+
+describe("Easy mode: run limits fit what the model asks for", () => {
+  const easyFlow = (m: Partial<import("../src/index.js").EasyModel>) => {
+    const base = createFlow({ name: "e" }); // default limits: 10 min, 100 000 actions, 1 000 000 rounds
+    return applyEasy(base, { ...defaultEasyModel("click"), ...m });
+  };
+  const run = (flow: Flow) => new FlowRun(flow, new SandboxBackend(), { skipCountdown: true, clock: createVirtualClock() }).start();
+
+  it("repeat 10 000 times every 250 ms runs to the end instead of stopping at the 10-minute default", async () => {
+    const flow = easyFlow({ repeat: { mode: "count", count: 10_000 } });
+    expect(flow.limits.maxDurationMs).toBeGreaterThan(10_000 * 250);
+    const r = await run(flow);
+    expect(r.status).toBe("completed");
+    expect(r.actions).toBe(10_000);
+  });
+
+  it("a long count of a fast multi-point clicker is not cut by the action or round limits", () => {
+    const pts = [0.2, 0.4, 0.6].map((x) => ({ x, y: 0.5, button: "left" as const, clicks: 1 as const, holdMs: 0 }));
+    const flow = easyFlow({ kind: "multiClick", points: pts, intervalMs: 10, repeat: { mode: "count", count: 2_000_000 } });
+    expect(flow.limits.maxActions).toBeGreaterThanOrEqual(6_000_000);
+    expect(flow.limits.maxIterations).toBeGreaterThanOrEqual(2_000_000);
+    expect(parseFlow(flow).ok).toBe(true);
+  });
+
+  it("until stopped / for a while: the time limit, not the action count, ends a fast clicker", async () => {
+    const base = createFlow({ name: "e", limits: { maxDurationMs: 2 * 3_600_000 } });
+    const flow = applyEasy(base, { ...defaultEasyModel("click"), intervalMs: 50, repeat: { mode: "untilStopped" } });
+    expect(flow.limits.maxDurationMs).toBe(2 * 3_600_000);
+    expect(flow.limits.maxActions).toBeGreaterThanOrEqual((2 * 3_600_000) / 50);
+    const r = await run(flow);
+    expect(r.status).toBe("failed");
+    expect(r.reason).toMatch(/maximum run time/);
+    const d = applyEasy(createFlow({ name: "d" }), { ...defaultEasyModel("keys"), intervalMs: 50, repeat: { mode: "duration", ms: 3 * 3_600_000 } });
+    expect(d.limits.maxActions).toBeGreaterThanOrEqual((3 * 3_600_000) / 50);
+  });
+
+  it("limits are only raised, never lowered, and stay within the schema", () => {
+    const base = createFlow({ name: "e", limits: { maxDurationMs: 3_600_000, maxActions: 5_000_000, maxIterations: 9_000_000 } });
+    const small = applyEasy(base, { ...defaultEasyModel("click"), repeat: { mode: "count", count: 3 } });
+    expect(small.limits).toMatchObject({ maxDurationMs: 3_600_000, maxActions: 5_000_000, maxIterations: 9_000_000 });
+    const huge = applyEasy(base, { ...defaultEasyModel("click"), intervalMs: 3_600_000, repeat: { mode: "count", count: 10_000_000 } });
+    expect(huge.limits.maxDurationMs).toBe(7 * 86_400_000);
+    expect(parseFlow(huge).ok).toBe(true);
+  });
+});
+
+describe("Easy flows saved before the limits fix are brought up to date", () => {
+  // What 1.3.5 saved: the Easy steps with the default limits (10 min, 100 000 actions, 1 000 000 rounds).
+  const old = (m: Partial<import("../src/index.js").EasyModel>, limits: Partial<Flow["limits"]> = {}): Flow => {
+    const base = createFlow({ name: "e" });
+    const fresh = applyEasy(base, { ...defaultEasyModel("click"), ...m });
+    return { ...fresh, limits: { ...base.limits, ...limits } };
+  };
+
+  it("raises default limits that cut the run short, and the run then finishes", async () => {
+    const flow = old({ repeat: { mode: "count", count: 10_000 } });
+    expect(flow.limits.maxDurationMs).toBe(600_000);
+    const up = upgradeEasyLimits(flow);
+    expect(up.limits.maxDurationMs).toBeGreaterThan(10_000 * 250);
+    expect(up.revision).toBe(flow.revision);
+    expect(up.updatedAt).toBe(flow.updatedAt);
+    const r = await new FlowRun(up, new SandboxBackend(), { skipCountdown: true, clock: createVirtualClock() }).start();
+    expect(r.status).toBe("completed");
+  });
+
+  it("keeps a limit the user changed, Pro flows and flows that already fit (same object)", () => {
+    const custom = old({ repeat: { mode: "count", count: 10_000 } }, { maxDurationMs: 5 * 60_000 });
+    expect(upgradeEasyLimits(custom).limits.maxDurationMs).toBe(5 * 60_000);
+    const small = old({ repeat: { mode: "count", count: 3 } });
+    expect(upgradeEasyLimits(small)).toBe(small);
+    const pro = { ...old({ repeat: { mode: "count", count: 10_000 } }), mode: "pro" as const };
+    expect(upgradeEasyLimits(pro)).toBe(pro);
+    const fast = old({ intervalMs: 10, repeat: { mode: "count", count: 50_000 } });
+    const up = upgradeEasyLimits(fast);
+    expect(up.limits.maxActions).toBeGreaterThanOrEqual(50_000);
+    expect(parseFlow(up).ok).toBe(true);
+  });
+});
+
+describe("lint: steps that cannot do anything until the user fills them in", () => {
+  const img = (ref: string) => ({ kind: "image", ref, confidence: 0.9 });
+  it("warns about an empty Type text and about image targets without an image (shared flows)", () => {
+    const f = mk([
+      { id: "t", type: "type", text: "", perCharDelayMs: 0 },
+      { id: "fi", type: "findImage", target: img(""), resultVar: "found", timeoutMs: 1000 },
+      { id: "c", type: "click", target: img(" "), button: "left", clicks: 1, holdMs: 0, modifiers: [] },
+      { id: "d", type: "drag", from: { kind: "current" }, to: img(""), button: "left", durationMs: 100 },
+      { id: "ok", type: "findImage", target: img("img_1"), resultVar: "found2", timeoutMs: 1000 },
+    ]);
+    const issues = lintFlow(f);
+    expect(issues.filter((i) => i.key === "lint.typeEmpty").map((i) => i.stepId)).toEqual(["t"]);
+    const missing = issues.filter((i) => i.key === "lint.imageMissing");
+    expect(missing.map((i) => i.stepId)).toEqual(["fi", "c", "d"]);
+    expect(missing.every((i) => i.severity === "warning")).toBe(true);
+  });
+  it("a shared copy of a flow with images still has no lint errors (the Atlas gate refuses errors)", () => {
+    const f = mk([{ id: "fi", type: "findImage", target: img("img_1"), resultVar: "found", timeoutMs: 1000 }]);
+    const shared = sanitizeForSharing(f);
+    expect(lintFlow(shared).filter((i) => i.severity === "error")).toEqual([]);
+    expect(lintFlow(shared).map((i) => i.key)).toContain("lint.imageMissing");
   });
 });

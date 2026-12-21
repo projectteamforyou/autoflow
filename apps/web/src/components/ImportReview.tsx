@@ -44,6 +44,8 @@ export function ImportReview({ result, onClose }: { result: ImportResult; onClos
   }
   const flow = result.flow;
   const errors = result.lint?.filter((l) => l.severity === "error") ?? [];
+  // Shared flows never carry the author's images: say so before saving, not at the first failed run.
+  const imagesMissing = result.lint?.filter((l) => l.key === "lint.imageMissing").length ?? 0;
   const lines = explainFlow(flow);
   const onSave = async () => {
     // A flow that is already in the library asks "Replace / Keep both" (see saveImportedFlow) on top of
@@ -100,6 +102,7 @@ export function ImportReview({ result, onClose }: { result: ImportResult; onClos
           </div>
         )}
         {errors.length > 0 && <div className="callout err small"><Icon name="Bug" /> {t("import.lintErrors", { n: errors.length })}</div>}
+        {imagesMissing > 0 && <div className="callout warn small" role="status"><Icon name="Image" /> {t("import.imagesMissing", { n: imagesMissing })}</div>}
         <div className="card" style={{ background: "var(--af-bg-2)" }}>
           <span className="label">{t("editor.explain")}</span>
           <div className="stack-xs small" style={{ marginTop: 8 }}>

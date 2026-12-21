@@ -219,6 +219,10 @@
   "home.empty.body": "Commencez avec un auto-clic ou choisissez un modèle vérifié depuis Atlas.",
   "home.atlasPicks": "Sélection Atlas",
   "home.lastRuns": "Dernières exécutions",
+  "home.away.one": "« {name} » a échoué depuis votre dernière visite",
+  "home.away.many": "{n} exécutions ont échoué depuis votre dernière visite",
+  "home.away.viewOne": "Voir l’exécution",
+  "home.away.view": "Voir dans Ledger",
   "flows.new": "Nouveau flux",
   "flows.run": "Exécuter",
   "flows.search": "Rechercher par nom, description ou #tag",
@@ -1728,5 +1732,14 @@
   "triggers.a11y.turnOn": "Activer l’accessibilité",
   "editor.cronInvalid": "Planification non valide ({issue}) : ce déclencheur ne se lancera pas. Cinq champs : minute heure jour mois jour-de-la-semaine.",
   "keyforge.addLayer": "Ajouter une couche",
-  "sync.wrongKey": "Cette phrase secrète ne permet pas de déchiffrer les flux déjà synchronisés sur votre compte. Déverrouillez à nouveau la synchronisation avec la phrase secrète utilisée sur vos autres appareils."
+  "sync.wrongKey": "Cette phrase secrète ne permet pas de déchiffrer les flux déjà synchronisés sur votre compte. Déverrouillez à nouveau la synchronisation avec la phrase secrète utilisée sur vos autres appareils.",
+  "easy.textEmpty": "Saisissez le texte à taper : tant que ce champ est vide, chaque tour ne tape rien.",
+  "run.details": "Détails",
+  "run.a11y.title": "Activez d’abord l’accessibilité",
+  "run.a11y.body": "Android ne permet à AutoFlow de toucher, balayer et taper que via son service d’accessibilité, qui est désactivé. Activez-le, revenez, puis appuyez de nouveau sur Exécuter.",
+  "app.startFailed": "AutoFlow n’a pas pu démarrer : {error}",
+  "record.a11yOff": "L’enregistrement nécessite le service d’accessibilité d’AutoFlow, qui est désactivé. Activez-le, revenez, puis relancez l’enregistrement.",
+  "lint.typeEmpty": "Cette étape ne tape rien : saisissez le texte à taper.",
+  "lint.imageMissing": "Choisissez l'image à rechercher — les flux partagés ne contiennent pas d'images.",
+  "import.imagesMissing": "{n} étape(s) recherchent une image. Les flux partagés ne contiennent pas d'images : après l'enregistrement, ouvrez ces étapes et choisissez l'image à rechercher."
 }

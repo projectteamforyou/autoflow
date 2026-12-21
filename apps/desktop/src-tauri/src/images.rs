@@ -49,11 +49,7 @@ pub fn import(dir: &Path, reference: &str, data_url: &str) -> Result<(), String>
     std::fs::create_dir_all(dir).map_err(|e| format!("cannot create the images folder: {e}"))?;
     // Not a `.png` name, so a leftover temporary file never shows up in `list`.
     let tmp = dir.join(format!("{reference}.png.{}.tmp", NEXT_TMP.fetch_add(1, Ordering::Relaxed)));
-    let stored = std::fs::write(&tmp, &bytes).and_then(|()| std::fs::rename(&tmp, dir.join(format!("{reference}.png"))));
-    stored.map_err(|e| {
-        let _removed = std::fs::remove_file(&tmp);
-        format!("cannot save the image: {e}")
-    })
+    crate::files::replace(&dir.join(format!("{reference}.png")), &tmp, &bytes).map_err(|e| format!("cannot save the image: {e}"))
 }
 
 /// References of the stored template images (file stems of `*.png`), sorted.

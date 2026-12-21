@@ -131,7 +131,7 @@ export const en = {
     },
     eyebrow: "New in 1.3 · Mouse gestures on Windows",
     newTag: "NEW",
-    news: "1.3.5: three rounds of bug hunting — safer recordings, no lost edits, faster big libraries, steadier Windows and Android",
+    news: "1.3.6: an easier start — clearer errors with a next step, Android Accessibility setup without dead ends, runs keep going when the screen would turn off, Windows start-at-sign-in repaired",
     h1a: "Automate anything you repeat.",
     h1b: "Safely.",
     slogan: "A new world where what you imagine is what you build — and it runs.",
@@ -354,7 +354,7 @@ export const en = {
       { icon: "image", h3: "Scenes & pixel checks", p: "Capture a region once and let conditions compare the live screen with it, or wait for a pixel to turn a colour — through Android's screen-capture consent, granted once per app start." },
       { icon: "text", h3: "On-screen text (OCR)", p: "Read text from the screen with on-device recognition (Google Play services): Latin, Korean, Japanese and Chinese." },
     ],
-    req: { h2: "Requirements and setup", items: ["Android 8.0 or newer", "Allow installs from your browser once (Android asks when you open the APK)", "After the first launch, turn on AutoFlow in Settings › Accessibility — the app explains exactly what the service does before it sends you there"] },
+    req: { h2: "Requirements and setup", items: ["Android 8.0 or newer", "Allow installs from your browser once (Android asks when you open the APK)", "After the first launch, turn on AutoFlow in Settings › Accessibility — the app explains exactly what the service does before it sends you there", "Installed the APK from this site on Android 13 or newer and the AutoFlow switch is greyed out (“Restricted setting”)? Open Settings › Apps › AutoFlow, tap ⋮ › “Allow restricted settings”, then turn it on — the Google Play version skips this step"] },
     access: {
       h2: "About the Accessibility permission",
       p: "Android only allows apps to tap and swipe for you through an Accessibility service. AutoFlow uses it for exactly that — and nothing more.",

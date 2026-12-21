@@ -9,6 +9,7 @@ import {
   instantiateTemplate,
   newId,
   parseFlow,
+  upgradeEasyLimits,
   type Flow,
   type GestureReport,
   type GestureSettings,
@@ -251,14 +252,22 @@ export const useStore = create<State>((set, get) => ({
     // A stored flow that no longer validates is never dropped silently: it stays in IndexedDB and is
     // reported (toast with "Export" at start-up), so the user can get the raw JSON out.
     const unreadable: UnreadableFlow[] = [];
+    // Easy flows saved by 1.3.5 or older still carry the default limits that cut "repeat 10 000 every 250 ms"
+    // off at 10 minutes: raised here once (stored, so native backends and triggers see them too). Revision and
+    // updatedAt stay: nothing the user did changed, and the library order must not jump.
+    const upgraded: Flow[] = [];
     for (const f of rawFlows) {
       const p = parseFlow(f);
-      if (p.ok) flows.push(p.flow);
-      else {
+      if (p.ok) {
+        const up = upgradeEasyLimits(p.flow);
+        if (up !== p.flow) upgraded.push(up);
+        flows.push(up);
+      } else {
         const o = f && typeof f === "object" ? (f as { id?: unknown; name?: unknown }) : {};
         unreadable.push({ id: typeof o.id === "string" ? o.id : "", name: typeof o.name === "string" ? o.name.slice(0, 120) : undefined, issue: firstIssue(p.issues), raw: f });
       }
     }
+    for (const f of upgraded) await db.put("flows", f).catch((e: unknown) => console.warn("AutoFlow: could not store updated run limits", e));
     const profiles: InputProfile[] = [];
     for (const p of rawProfiles) {
       const r = InputProfileSchema.safeParse(p);
@@ -521,7 +530,8 @@ export const useStore = create<State>((set, get) => ({
 async function writeFlow(flow: Flow, prev: Flow | undefined, opts: { snapshot?: boolean; note?: string }): Promise<Flow> {
   const parsed = parseFlow({ ...flow, updatedAt: new Date().toISOString(), revision: (prev?.revision ?? flow.revision) + (prev ? 1 : 0) });
   if (!parsed.ok) throw new Error(firstIssue(parsed.issues));
-  const next: Flow = parsed.flow;
+  // A new flow (import, shared link, backup, sync from an older app) gets the same limit update `init` does.
+  const next: Flow = prev ? parsed.flow : upgradeEasyLimits(parsed.flow);
   await db.put("flows", next);
   if (opts.snapshot !== false && prev && JSON.stringify(prev.steps) !== JSON.stringify(next.steps)) {
     const v: Version = { key: `${prev.id}:${prev.revision}:${Date.now()}`, flowId: prev.id, at: Date.now(), revision: prev.revision, flow: prev, note: opts.note };

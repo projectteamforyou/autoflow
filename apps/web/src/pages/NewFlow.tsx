@@ -11,6 +11,7 @@ import { getLocale, useT } from "../i18n";
 import { hasNativeBridge, invoke, onBridgeEvent, platform } from "../platform";
 import { trimStopHotkey } from "../lib/recording";
 import { errorText } from "../lib/errorText";
+import { requestAccessibility } from "../components/AccessibilityNeeded";
 
 /** /new/:kind — creates a flow and opens it. "record" opens the native recorder or the canvas recorder. */
 export function NewFlowPage() {
@@ -26,8 +27,9 @@ export function NewFlowPage() {
     once.current = kind;
     createFromKind(kind, { fromIntro })
       .then((f) => navigate(`/flows/${f.id}`, { replace: true }))
-      .catch((e: Error) => {
-        useStore.getState().toast("error", e.message);
+      .catch((e: unknown) => {
+        // A refused save (full storage, schema) — in words, not a bare "QuotaExceededError" or an empty toast.
+        useStore.getState().toast("error", errorText(e));
         navigate("/flows", { replace: true });
       });
   }, [kind, navigate, fromIntro]);
@@ -78,7 +80,10 @@ function NativeRecorder() {
       setCount(0);
       setRecording(true);
     } catch (e) {
-      toast("error", errorText(e));
+      // Android records through the accessibility service: say so in the user's language, with the way to turn it on
+      // (the app's own rejection is an English sentence with code "permission").
+      if (platform === "android" && (e as { code?: unknown } | null)?.code === "permission") toast("error", t("record.a11yOff"), { label: t("triggers.a11y.turnOn"), run: () => void requestAccessibility() });
+      else toast("error", errorText(e));
     }
   };
   const stop = async (byHotkey = false) => {

@@ -1,7 +1,8 @@
-AutoFlow 1.3.5
-• Setelah mengganti font atau tema, tidak ada lagi salinan tersembunyi yang berjalan
-• Lebih cepat dibuka dan tidak lagi macet saat mulai
-• Ketik waktu dalam ms atau detik (juga “1,5 dtk” atau “1 mnt 30 dtk”)
-• Pintasan dapat memulai dan menjeda alur; jalannya alur dari pemicu tercatat di riwayat
-• Pengenalan teks (OCR) kini menemukan layanan Google Play
-• Tombol Kembali, simpan dan bagikan cadangan, jadwal, dan banyak perbaikan stabilitas lainnya
+AutoFlow 1.3.6
+• Tombol Jalankan yang nonaktif kini menjelaskan alasannya
+• Eksekusi gagal menawarkan Detail dan Aktifkan Aksesibilitas
+• Android 13+: cara membuka sakelar Aksesibilitas yang abu-abu (setelan terbatas)
+• Setelah Aksesibilitas aktif, Anda kembali ke AutoFlow
+• Layar tetap menyala selama eksekusi
+• Pengulangan panjang mode Mudah tidak lagi terputus di 10 menit
+• Peringatan untuk teks kosong dan gambar yang hilang

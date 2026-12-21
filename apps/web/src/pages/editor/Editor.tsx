@@ -199,16 +199,24 @@ function EditorInner() {
   }, [persist, t]);
 
   const lint = useMemo(() => (flow ? lintFlow(flow, { knownFlowIds: useStore.getState().flows.map((f) => f.id) }) : []), [flow]);
-  const easyOk = useMemo(() => (flow ? toEasy(flow) !== null : false), [flow]);
+  const easyModel = useMemo(() => (flow ? toEasy(flow) : null), [flow]);
+  const easyOk = easyModel !== null;
+  // An Easy "type text" flow with no text runs every round and types nothing: the first run looks broken.
+  const easyNoText = flow?.mode === "easy" && easyModel?.kind === "text" && easyModel.text === "";
   const blocked = useMemo(() => (flow ? FlowRun.preflight(flow, platform === "web" ? "web" : platform).blocked : []), [flow]);
   const hasErrors = lint.some((l) => l.severity === "error");
 
   const run = useCallback(async () => {
     if (!flow || hasErrors) return;
+    if (easyNoText) {
+      useStore.getState().toast("warning", t("easy.textEmpty"));
+      document.querySelector<HTMLTextAreaElement>(".easy-wrap textarea")?.focus();
+      return;
+    }
     clearTimeout(timer.current);
     const saved = await persist(flow, true);
     if (saved) await startFlow(saved, navigate);
-  }, [flow, hasErrors, persist, navigate]);
+  }, [flow, hasErrors, easyNoText, persist, navigate, t]);
 
   /** "Run from here" / "Run only this step": a temporary flow with the other steps disabled — never saved. */
   const runPartial = useCallback(
@@ -346,7 +354,7 @@ function EditorInner() {
         </div>
       }
     >
-      {flow.mode === "easy" && easyOk ? <EasyEditor flow={flow} onChange={update} /> : <ProEditor flow={flow} onChange={update} lint={lint} revealStep={stepParam} onRunPartial={(id, mode) => void runPartial(id, mode)} onShortcuts={() => setPanel("shortcuts")} />}
+      {flow.mode === "easy" && easyOk ? <EasyEditor flow={flow} onChange={update} errors={lint.filter((l) => l.severity === "error")} /> : <ProEditor flow={flow} onChange={update} lint={lint} revealStep={stepParam} onRunPartial={(id, mode) => void runPartial(id, mode)} onShortcuts={() => setPanel("shortcuts")} />}
       {panel === "explain" && <ExplainPanel flow={flow} onClose={() => setPanel(null)} />}
       {panel === "versions" && <VersionsPanel flow={flow} onRestore={(v) => { sessionSnap.current = false; update({ ...v.flow, id: flow.id, revision: flow.revision }, { own: true }); setPanel(null); }} onClose={() => setPanel(null)} />}
       {panel === "json" && <JsonPanel flow={flow} onApply={(f) => { update(f); setPanel(null); }} onClose={() => setPanel(null)} />}

@@ -4,7 +4,7 @@
  * A flow is "armed" when the native side has something to watch for it: a non-manual trigger or a
  * start hotkey. Pausing keeps the flow untouched and only leaves it out of `triggers_sync`.
  */
-import { hotkeyToString, type Flow, type Hotkey } from "@autoflow/core";
+import { childLists, hotkeyToString, type Flow, type Hotkey, type Step } from "@autoflow/core";
 
 /** Every new flow gets this stop hotkey, so sharing it is by design and never a conflict. */
 export const DEFAULT_STOP_HOTKEY: Hotkey = { key: "Escape", modifiers: ["ctrl", "alt"] };
@@ -35,6 +35,20 @@ export function needsAccessibility(flow: Pick<Flow, "trigger" | "hotkeys">): Arr
   if (flow.trigger.type === "hotkey" || flow.hotkeys.start) out.push("hotkey");
   if (flow.trigger.type === "appEvent") out.push("appEvent");
   return out;
+}
+
+/** Steps the Android app can only perform through its accessibility service (taps, swipes, keys, typing, Back/Home). */
+const ANDROID_INPUT_STEPS = new Set<Step["type"]>(["click", "drag", "scroll", "key", "type", "androidGlobal"]);
+
+/**
+ * Android: true when running these flows (a flow plus the flows it calls) drives input, so it fails at its
+ * first tap while the accessibility service is off. Disabled steps are skipped.
+ */
+export function drivesInput(flows: readonly Pick<Flow, "steps">[]): boolean {
+  // A disabled container skips its whole body (also how "Run only this step" leaves the other steps out), so its
+  // children do not count even though they are not marked disabled themselves.
+  const any = (steps: readonly Step[]): boolean => steps.some((s) => !s.disabled && (ANDROID_INPUT_STEPS.has(s.type) || childLists(s).some(any)));
+  return flows.some((f) => any(f.steps));
 }
 
 /** Flows handed to `triggers_sync`: armed and not paused by the user. */

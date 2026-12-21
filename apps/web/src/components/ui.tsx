@@ -176,6 +176,9 @@ export function HotkeyInput({ value, onChange, allowClear, label }: { value?: Ho
   useEffect(() => {
     if (!listening) return;
     const onKey = (e: KeyboardEvent) => {
+      // Plain Tab / Shift+Tab is never a usable global hotkey: it leaves the field (keyboard-only use) instead of
+      // becoming one that the flow then refuses.
+      if (e.key === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey) return setListening(false);
       e.preventDefault();
       e.stopPropagation();
       if (e.key === "Escape" && !e.ctrlKey && !e.altKey) return setListening(false);
@@ -193,7 +196,9 @@ export function HotkeyInput({ value, onChange, allowClear, label }: { value?: Ho
     return () => window.removeEventListener("keydown", onKey, true);
   }, [listening, allowClear, onChange]);
   return (
-    <button type="button" className={`btn sm capture${listening ? " listening" : ""}`} onClick={() => setListening((v) => !v)} aria-label={label}>
+    // Leaving the field stops listening: clicking into another field and typing used to turn the first letter into
+    // this hotkey (and swallow it).
+    <button type="button" className={`btn sm capture${listening ? " listening" : ""}`} onClick={() => setListening((v) => !v)} onBlur={() => setListening(false)} aria-label={label}>
       <Icon name="Keyboard" size={14} />
       {listening ? t("hotkey.listening") : value ? <kbd>{hotkeyToString(value)}</kbd> : t("hotkey.none")}
     </button>

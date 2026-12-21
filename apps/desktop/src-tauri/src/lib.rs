@@ -9,9 +9,13 @@
 //! - Single instance, start-up registration (autostart), window position memory (window-state).
 
 pub mod approvals;
+pub mod autostart;
 pub mod commands;
+pub mod crash;
+pub mod files;
 pub mod images;
 pub mod platform;
+pub mod run_window;
 pub mod runs;
 pub mod state;
 pub mod tray;
@@ -34,7 +38,9 @@ pub fn show_main(app: &tauri::AppHandle) {
 
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     platform::init();
+    accept_second_instance_from_lower_rights(&app.config().identifier);
     let data_dir = app.path().app_data_dir().unwrap_or_else(|_| std::env::temp_dir().join("autoflow"));
+    crash::set_log_dir(&data_dir);
     let images_dir = data_dir.join("images");
     let _created = std::fs::create_dir_all(&images_dir);
     app.manage(AppState::new(images_dir, data_dir.join("approved.json"), data_dir.join("window.json")));
@@ -58,6 +64,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         Ok(g) => *lock(&app.state::<AppState>().gestures) = Some(g),
         Err(e) => eprintln!("autoflow: mouse gestures unavailable: {e}"),
     }
+    // Point an unquoted or stale start-at-sign-in entry (install moved) back at this AutoFlow.
+    #[cfg(windows)]
+    autostart::repair_at_startup(&app.package_info().name);
     triggers::spawn_watcher(handle.clone());
     commands::spawn_display_watcher(handle.clone());
     // Without a tray icon (Explorer not ready at sign-in, shell extension trouble) the app still works:
@@ -76,7 +85,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // Started by Windows at sign-in: stay in the tray (only when there is one to come back from).
-    if tray_ok && std::env::args().any(|a| a == "--autostart") {
+    if tray_ok && std::env::args_os().any(|a| a == "--autostart") {
         if let Some(w) = app.get_webview_window("main") {
             let _hidden = w.hide();
         }
@@ -103,27 +112,93 @@ fn shutdown(app: &tauri::AppHandle) {
     }
 }
 
-/// Tells the user why AutoFlow could not open (most often a missing or broken WebView2 runtime).
+/// Shows a blocking error box (on a helper thread, so the caller's window messages are not pumped
+/// while it is open — the caller may be in the middle of a panic inside the event loop).
 #[cfg(windows)]
-fn startup_error(detail: &str) {
+fn error_box(text: &str) {
     #[link(name = "user32")]
     extern "system" {
         fn MessageBoxW(hwnd: *mut std::ffi::c_void, text: *const u16, caption: *const u16, utype: u32) -> i32;
     }
-    let text = format!(
-        "AutoFlow could not start.\n\n{detail}\n\nIf this keeps happening, install or repair the Microsoft Edge WebView2 Runtime (https://go.microsoft.com/fwlink/p/?LinkId=2124703), then start AutoFlow again.\n\nAutoFlow를 시작할 수 없습니다. Microsoft Edge WebView2 런타임을 설치하거나 복구한 뒤 다시 실행해 주세요."
-    );
     let wide = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
-    let (text, caption) = (wide(&text), wide("AutoFlow"));
-    const MB_OK_ICONERROR_SETFOREGROUND: u32 = 0x0000_0010 | 0x0001_0000;
-    // SAFETY: both pointers are NUL-terminated UTF-16 buffers that outlive the call; a null owner window is allowed.
-    unsafe {
-        MessageBoxW(std::ptr::null_mut(), text.as_ptr(), caption.as_ptr(), MB_OK_ICONERROR_SETFOREGROUND);
+    let (text, caption) = (wide(text), wide("AutoFlow"));
+    let shown = std::thread::Builder::new().name("autoflow-error-box".into()).spawn(move || {
+        const MB_OK_ICONERROR_SETFOREGROUND_TOPMOST: u32 = 0x0000_0010 | 0x0001_0000 | 0x0004_0000;
+        // SAFETY: both pointers are NUL-terminated UTF-16 buffers that outlive the call; a null owner window is allowed.
+        unsafe {
+            MessageBoxW(std::ptr::null_mut(), text.as_ptr(), caption.as_ptr(), MB_OK_ICONERROR_SETFOREGROUND_TOPMOST);
+        }
+    });
+    if let Ok(handle) = shown {
+        let _closed = handle.join();
     }
 }
 
 #[cfg(not(windows))]
-fn startup_error(_detail: &str) {}
+fn error_box(_text: &str) {}
+
+/// Tells the user why AutoFlow could not open (most often a missing or broken WebView2 runtime).
+fn startup_error(detail: &str) {
+    error_box(&format!(
+        "AutoFlow could not start.\n\n{detail}\n\nIf this keeps happening, install or repair the Microsoft Edge WebView2 Runtime (https://go.microsoft.com/fwlink/p/?LinkId=2124703), then start AutoFlow again.\n\nAutoFlow를 시작할 수 없습니다. Microsoft Edge WebView2 런타임을 설치하거나 복구한 뒤 다시 실행해 주세요."
+    ));
+}
+
+/// Tells the user about a panic that ends AutoFlow (see [`crash`]).
+pub(crate) fn show_fatal(notice: &crash::Notice, log: Option<&std::path::Path>) {
+    match notice {
+        crash::Notice::Startup(detail) => startup_error(detail),
+        crash::Notice::Crashed(detail) => {
+            let saved = log.map(|p| format!("\n\nDetails were saved to:\n{}", p.display())).unwrap_or_default();
+            error_box(&format!(
+                "AutoFlow ran into an unexpected problem and has to close.\n\n{detail}\n\nPlease start AutoFlow again. If this keeps happening, send us the details file below.{saved}\n\nAutoFlow에 예기치 않은 문제가 생겨 종료됩니다. 다시 실행해 주세요. 계속되면 위 파일을 보내 주세요."
+            ));
+        }
+    }
+}
+
+/// Lets a second start of AutoFlow reach this one when this one runs as administrator.
+///
+/// The single-instance plugin hands the second start's arguments over with `WM_COPYDATA` to a hidden
+/// window, then the second process exits. Windows drops that message when it comes from a process
+/// with lower rights (User Interface Privilege Isolation): with AutoFlow started "as administrator"
+/// and sitting in the tray, a normal click on the Start menu entry did nothing at all. The window
+/// only shows the main window on that message (the arguments are ignored), so accepting it from any
+/// process of this desktop is harmless.
+#[cfg(windows)]
+fn accept_second_instance_from_lower_rights(identifier: &str) {
+    use std::ffi::c_void;
+    #[link(name = "user32")]
+    extern "system" {
+        fn FindWindowW(class: *const u16, title: *const u16) -> *mut c_void;
+        fn GetWindowThreadProcessId(hwnd: *mut c_void, pid: *mut u32) -> u32;
+        fn ChangeWindowMessageFilterEx(hwnd: *mut c_void, message: u32, action: u32, info: *mut c_void) -> i32;
+    }
+    const WM_COPYDATA: u32 = 0x004A;
+    const MSGFLT_ALLOW: u32 = 1;
+    let wide = |s: String| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
+    // Same names as tauri-plugin-single-instance (without its optional `semver` feature).
+    let (class, title) = (wide(format!("{identifier}-sic")), wide(format!("{identifier}-siw")));
+    // SAFETY: NUL-terminated buffers that outlive the calls; the window is only changed when it
+    // belongs to this process (otherwise the filter call would fail anyway).
+    unsafe {
+        let hwnd = FindWindowW(class.as_ptr(), title.as_ptr());
+        if hwnd.is_null() {
+            return;
+        }
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        if pid != std::process::id() {
+            return;
+        }
+        if ChangeWindowMessageFilterEx(hwnd, WM_COPYDATA, MSGFLT_ALLOW, std::ptr::null_mut()) == 0 {
+            eprintln!("autoflow: a second start may not reach this elevated instance");
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn accept_second_instance_from_lower_rights(_identifier: &str) {}
 
 /// Builds and runs the app.
 pub fn run() {
@@ -219,7 +294,9 @@ pub fn run() {
             commands::window_prefs_get,
             commands::window_prefs_set,
         ]);
-    match builder.build(tauri::generate_context!()) {
+    let context = tauri::generate_context!();
+    crash::install(&context.config().identifier);
+    match builder.build(context) {
         Ok(app) => app.run(|handle, event| {
             if let RunEvent::Exit = event {
                 shutdown(handle);

@@ -14,6 +14,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.3.6",
+    date: "2026-12-21",
+    platforms: ["windows", "android", "web"],
+    items: [
+      "Three rounds focused on why people give up in their first minutes. A greyed-out Run button now says why; Easy mode warns about empty text before running; a failed run's message has a Details button (and on Android a Turn on Accessibility button); hotkey fields stop listening when you click away; a start-up failure shows a Reload button.",
+      "Android: if the Accessibility switch is greyed out (\"Restricted setting\" on Android 13+ for APK installs) the app explains how to unlock it; after you turn Accessibility on you are brought back to AutoFlow; the screen stays on while a run is going so taps keep landing; the setup dialog names the service exactly as Settings shows it.",
+      "Windows: a broken WebView2 or a crash at start shows a message and writes crash.log instead of vanishing; clicks and keys aimed at an app running as administrator fail with a clear explanation instead of silently doing nothing; Start at sign-in is repaired after a reinstall to another folder; runs that click or read the screen move AutoFlow's window out of the way; settings saves retry when antivirus holds the file.",
+      "Easy mode: long repeats (for example 10,000 times every 250 ms) are no longer cut off at 10 minutes, including flows saved with older versions; recording no longer merges a left and a right click into a double-click; condition errors suggest the fix (== instead of =, && instead of and). Shared flows that look for an image now remind you to choose it.",
+      "Fewer server errors after a dropped database connection, anonymous usage counts no longer include automated browsers, and the site explains the Android 13+ restricted-setting step in every language.",
+    ],
+  },
+  {
     version: "1.3.5",
     date: "2026-12-18",
     platforms: ["windows", "android", "web"],

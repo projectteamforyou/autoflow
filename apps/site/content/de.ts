@@ -126,7 +126,7 @@ export const de: Content = {
     },
     eyebrow: "Neu in 1.3 · Mausgesten unter Windows",
     newTag: "NEU",
-    news: "1.3.5: drei Runden Fehlersuche — sicherere Aufnahmen, keine verlorenen Änderungen, schnelle große Bibliotheken, stabileres Windows und Android",
+    news: "1.3.6: leichter Einstieg — klarere Fehler mit nächstem Schritt, Android-Bedienungshilfe-Einrichtung ohne Sackgasse, Läufe stoppen nicht mehr bei Bildschirm aus, Windows-Autostart repariert",
     h1a: "Automatisiere alles, was du wiederholst.",
     h1b: "Sicher.",
     slogan: "Eine neue Welt: Was du dir vorstellst, baust du – und es läuft.",
@@ -349,7 +349,7 @@ export const de: Content = {
       { icon: "image", h3: "Szenen & Pixelprüfungen", p: "Nimm einen Bereich einmal auf und lass Bedingungen ihn mit dem Live-Bildschirm vergleichen, oder warte, bis ein Pixel eine Farbe annimmt – über Androids Bildschirmaufnahme-Freigabe, einmal pro App-Start." },
       { icon: "text", h3: "Bildschirmtext (OCR)", p: "Liest Text vom Bildschirm mit Texterkennung auf dem Gerät (Google Play-Dienste): Lateinisch, Koreanisch, Japanisch und Chinesisch." },
     ],
-    req: { h2: "Voraussetzungen und Einrichtung", items: ["Android 8.0 oder neuer", "Installation aus dem Browser einmal erlauben (Android fragt beim Öffnen der APK)", "Nach dem ersten Start AutoFlow unter Einstellungen › Bedienungshilfen einschalten – die App erklärt vorher genau, was der Dienst tut"] },
+    req: { h2: "Voraussetzungen und Einrichtung", items: ["Android 8.0 oder neuer", "Installation aus dem Browser einmal erlauben (Android fragt beim Öffnen der APK)", "Nach dem ersten Start AutoFlow unter Einstellungen › Bedienungshilfen einschalten – die App erklärt vorher genau, was der Dienst tut", "APK von dieser Seite unter Android 13 oder neuer installiert und der AutoFlow-Schalter ist ausgegraut („Eingeschränkte Einstellung“)? Öffne Einstellungen › Apps › AutoFlow, tippe auf ⋮ › „Eingeschränkte Einstellungen zulassen“ und schalte ihn dann ein — die Google-Play-Version braucht diesen Schritt nicht"] },
     access: {
       h2: "Zur Bedienungshilfe-Berechtigung",
       p: "Android erlaubt Apps nur über einen Bedienungshilfe-Dienst, für dich zu tippen und zu wischen. AutoFlow nutzt ihn genau dafür – und für nichts anderes.",
@@ -503,7 +503,7 @@ export const de: Content = {
       { q: "Wie aktualisiere ich AutoFlow?", a: "Windows und die Web-App melden sich, wenn eine neue Version bereitsteht; du kannst auch jederzeit den neuesten Installer von der Download-Seite laden – er installiert sich über die alte Version und behält deine Abläufe. Unter Android über Google Play aktualisieren oder die neue APK über die alte installieren (gleiche Signatur). Die Seite „Neuigkeiten“ listet jede Version." },
       { q: "Funktioniert mein Rechtsklick mit Mausgesten noch?", a: "Ja. Ein Klick ohne Bewegung ist ein normaler Rechtsklick und das Menü öffnet sich wie gewohnt. Der Klick wird nur zurückgehalten, wenn der Strich zu einer eingerichteten Geste passt – sonst wird er weitergegeben." },
       { q: "Gehen Gesten in Spielen, Remotedesktops oder Admin-Apps?", a: "Vollbild-Apps wie Spiele, Videos und Präsentationen werden standardmäßig übersprungen, und Remotedesktops sowie virtuelle Maschinen stehen auf der Ausnahmeliste, damit ihre eigenen Eingaben durchgehen. Windows erlaubt einer normalen App keine Gesten an Apps, die als Administrator laufen; AutoFlow weist darauf hin, statt Adminrechte zu verlangen. Alles, auch die Empfindlichkeit, lässt sich unter Einstellungen › Mausgesten ändern." },
-      { q: "Wie deinstalliere ich AutoFlow oder schalte den Bedienungshilfen-Dienst aus?", a: "Windows: Einstellungen › Apps › AutoFlow › Deinstallieren; deine Abläufe bleiben im App-Datenordner, solange du ihn nicht löschst. Android: Einstellungen › Bedienungshilfen › AutoFlow automations › aus, um zu pausieren, oder die App wie jede andere deinstallieren. Auf keinem Server bleibt etwas zurück, weil Abläufe auf deinem Gerät liegen." },
+      { q: "Wie deinstalliere ich AutoFlow oder schalte den Bedienungshilfen-Dienst aus?", a: "Windows: Einstellungen › Apps › AutoFlow › Deinstallieren; deine Abläufe bleiben im App-Datenordner, solange du ihn nicht löschst. Android: Einstellungen › Bedienungshilfen › AutoFlow-Automationen › aus, um zu pausieren, oder die App wie jede andere deinstallieren. Auf keinem Server bleibt etwas zurück, weil Abläufe auf deinem Gerät liegen." },
     ],
   },
   changelog: {

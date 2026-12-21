@@ -126,7 +126,7 @@ export const es: Content = {
     },
     eyebrow: "Novedad en 1.3 · Gestos del ratón en Windows",
     newTag: "NUEVO",
-    news: "1.3.5: tres rondas de búsqueda de errores — grabaciones más seguras, sin cambios perdidos, bibliotecas grandes más rápidas, Windows y Android más estables",
+    news: "1.3.6: un inicio más fácil — errores más claros con el siguiente paso, configuración de Accesibilidad en Android sin callejones sin salida, las ejecuciones siguen aunque la pantalla se apagaría, inicio con Windows reparado",
     h1a: "Automatiza todo lo que repites.",
     h1b: "Con seguridad.",
     slogan: "Un mundo nuevo: lo que imaginas, lo construyes, y funciona.",
@@ -349,7 +349,7 @@ export const es: Content = {
       { icon: "image", h3: "Escenas y comprobaciones de píxel", p: "Captura una región una vez y deja que las condiciones la comparen con la pantalla en vivo, o espera a que un píxel cambie de color: con el permiso de captura de Android, concedido una vez por inicio." },
       { icon: "text", h3: "Texto en pantalla (OCR)", p: "Lee texto de la pantalla con reconocimiento en el dispositivo (servicios de Google Play): latino, coreano, japonés y chino." },
     ],
-    req: { h2: "Requisitos y configuración", items: ["Android 8.0 o superior", "Permite una vez la instalación desde el navegador (Android lo pregunta al abrir el APK)", "Tras el primer inicio, activa AutoFlow en Ajustes › Accesibilidad; la app explica qué hace el servicio antes de llevarte allí"] },
+    req: { h2: "Requisitos y configuración", items: ["Android 8.0 o superior", "Permite una vez la instalación desde el navegador (Android lo pregunta al abrir el APK)", "Tras el primer inicio, activa AutoFlow en Ajustes › Accesibilidad; la app explica qué hace el servicio antes de llevarte allí", "¿Instalaste el APK de este sitio en Android 13 o posterior y el interruptor de AutoFlow aparece en gris («Ajuste restringido»)? Abre Ajustes › Aplicaciones › AutoFlow, toca ⋮ › «Permitir ajustes restringidos» y actívalo — la versión de Google Play no necesita este paso"] },
     access: {
       h2: "Sobre el permiso de accesibilidad",
       p: "Android solo permite que una app toque y deslice por ti a través de un servicio de accesibilidad. AutoFlow lo usa exactamente para eso, y para nada más.",
@@ -503,7 +503,7 @@ export const es: Content = {
       { q: "¿Cómo actualizo AutoFlow?", a: "Windows y la app web avisan cuando hay una versión nueva; también puedes descargar el instalador más reciente desde la página de descarga cuando quieras: se instala encima del anterior y conserva tus flujos. En Android, actualiza desde Google Play o instala el APK nuevo encima del anterior (misma firma). La página Novedades lista todas las versiones." },
       { q: "¿Los gestos del ratón estropean el clic derecho?", a: "No. Una pulsación sin movimiento es un clic derecho normal y el menú se abre como siempre. El clic solo se retiene cuando el trazo coincide con un gesto que configuraste; si no coincide, se devuelve." },
       { q: "¿Funcionan los gestos en juegos, escritorios remotos o apps de administrador?", a: "Las apps a pantalla completa (juegos, vídeos, presentaciones) se omiten por defecto, y los escritorios remotos y máquinas virtuales están en la lista de exclusión para que su entrada pase tal cual. Windows no permite que una app normal envíe gestos a apps ejecutadas como administrador; AutoFlow te lo indica en lugar de pedir elevación. Todo, incluida la sensibilidad, se cambia en Ajustes › Gestos del ratón." },
-      { q: "¿Cómo desinstalo AutoFlow o desactivo el servicio de accesibilidad?", a: "Windows: Configuración › Aplicaciones › AutoFlow › Desinstalar; tus flujos siguen en la carpeta de datos de la app salvo que la borres. Android: Ajustes › Accesibilidad › AutoFlow automations › desactivar para pausarlo, o desinstala la app como cualquier otra. No queda nada en ningún servidor, porque los flujos viven en tu dispositivo." },
+      { q: "¿Cómo desinstalo AutoFlow o desactivo el servicio de accesibilidad?", a: "Windows: Configuración › Aplicaciones › AutoFlow › Desinstalar; tus flujos siguen en la carpeta de datos de la app salvo que la borres. Android: Ajustes › Accesibilidad › Automatizaciones de AutoFlow › desactivar para pausarlo, o desinstala la app como cualquier otra. No queda nada en ningún servidor, porque los flujos viven en tu dispositivo." },
     ],
   },
   changelog: {

@@ -219,6 +219,10 @@
   "home.empty.body": "Comece com um auto clicker ou escolha um template verificado no Atlas.",
   "home.atlasPicks": "Do Atlas",
   "home.lastRuns": "Últimas execuções",
+  "home.away.one": "“{name}” falhou desde a sua última visita",
+  "home.away.many": "{n} execuções falharam desde a sua última visita",
+  "home.away.viewOne": "Ver execução",
+  "home.away.view": "Ver no Ledger",
   "flows.new": "Novo fluxo",
   "flows.run": "Executar",
   "flows.search": "Buscar por nome, descrição ou #tag",
@@ -1728,5 +1732,14 @@
   "triggers.a11y.turnOn": "Ativar acessibilidade",
   "editor.cronInvalid": "Agendamento inválido ({issue}): este gatilho não vai disparar. Cinco campos: minuto hora dia mês dia-da-semana.",
   "keyforge.addLayer": "Adicionar camada",
-  "sync.wrongKey": "Esta senha não consegue descriptografar os fluxos já sincronizados na sua conta. Desbloqueie a sincronização novamente com a senha usada nos seus outros dispositivos."
+  "sync.wrongKey": "Esta senha não consegue descriptografar os fluxos já sincronizados na sua conta. Desbloqueie a sincronização novamente com a senha usada nos seus outros dispositivos.",
+  "easy.textEmpty": "Digite o texto a ser digitado — enquanto estiver vazio, cada rodada não digita nada.",
+  "run.details": "Detalhes",
+  "run.a11y.title": "Ative a acessibilidade primeiro",
+  "run.a11y.body": "O Android só deixa o AutoFlow tocar, deslizar e digitar pelo serviço de acessibilidade, que está desativado. Ative-o, volte e toque em Executar de novo.",
+  "app.startFailed": "Não foi possível iniciar o AutoFlow: {error}",
+  "record.a11yOff": "A gravação precisa do serviço de acessibilidade do AutoFlow, que está desativado. Ative-o, volte e comece a gravar de novo.",
+  "lint.typeEmpty": "Esta etapa não digita nada: informe o texto a digitar.",
+  "lint.imageMissing": "Escolha a imagem a procurar — fluxos compartilhados não incluem imagens.",
+  "import.imagesMissing": "{n} etapa(s) procuram uma imagem. Fluxos compartilhados não incluem imagens: depois de salvar, abra essas etapas e escolha a imagem a procurar."
 }

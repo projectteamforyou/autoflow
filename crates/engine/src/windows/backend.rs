@@ -1,7 +1,7 @@
 //! [`WindowsBackend`]: the real-input [`InputBackend`] for Windows.
 
 use super::keymap::{modifier_vk, KeySpec};
-use super::{capture, clipboard, input, ocr, screen, shell, uia, wide, window};
+use super::{capture, clipboard, input, ocr, process, screen, shell, uia, wide, window};
 use crate::actions::{file_action, http_action};
 use crate::display::DisplayInfo;
 use crate::engine::{BackendError, ErrorCategory, InputAction, InputBackend, RunControl, ScreenInfo};
@@ -9,11 +9,11 @@ use crate::expr::default_random;
 use crate::schema::{KeyAction, Platform, Target};
 use crate::value::Value;
 use ::windows::core::{BOOL, PCWSTR};
-use ::windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use ::windows::Win32::Foundation::{HWND, LPARAM, POINT, WPARAM};
 use ::windows::Win32::System::Threading::GetCurrentThreadId;
 use ::windows::Win32::UI::WindowsAndMessaging::{
-    EnumThreadWindows, MessageBoxW, PostMessageW, IDNO, IDYES, MB_ICONQUESTION, MB_SETFOREGROUND, MB_TOPMOST, MB_YESNO, WM_CLOSE,
-    WM_COMMAND,
+    EnumThreadWindows, GetForegroundWindow, MessageBoxW, PostMessageW, WindowFromPoint, IDNO, IDYES, MB_ICONQUESTION, MB_SETFOREGROUND,
+    MB_TOPMOST, MB_YESNO, WM_CLOSE, WM_COMMAND,
 };
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -239,6 +239,28 @@ impl WindowsBackend {
     }
 }
 
+/// Fails when Windows would silently drop AutoFlow's input to `hwnd` (an app running as
+/// administrator while AutoFlow is not): the run reports why instead of "succeeding" with nothing
+/// clicked or typed.
+fn check_reachable(hwnd: HWND) -> Result<(), BackendError> {
+    match process::elevated_owner(hwnd) {
+        Some(app) => Err(BackendError::new(ErrorCategory::Permission, crate::engine::elevated_target_message(&app))),
+        None => Ok(()),
+    }
+}
+
+/// [`check_reachable`] for the window under a point (where a click or wheel lands).
+fn check_reachable_at(x: i32, y: i32) -> Result<(), BackendError> {
+    // SAFETY: plain Win32 query; a point outside every window gives null (then nothing is checked).
+    check_reachable(unsafe { WindowFromPoint(POINT { x, y }) })
+}
+
+/// [`check_reachable`] for the foreground window (where keys and typed text go).
+fn check_reachable_focus() -> Result<(), BackendError> {
+    // SAFETY: plain Win32 query.
+    check_reachable(unsafe { GetForegroundWindow() })
+}
+
 impl InputBackend for WindowsBackend {
     fn platform(&self) -> Platform {
         Platform::Windows
@@ -334,6 +356,7 @@ impl WindowsBackend {
         match action {
             InputAction::Click { target, button, clicks, hold_ms, modifiers } => {
                 let (x, y) = self.resolve(target, control)?;
+                check_reachable_at(x, y)?;
                 input::move_to(x, y)?;
                 input::click(*button, *clicks, *hold_ms, modifiers, control)?;
             }
@@ -348,6 +371,7 @@ impl WindowsBackend {
             InputAction::Drag { from, to, duration_ms, button } => {
                 let a = self.resolve(from, control)?;
                 let b = self.resolve(to, control)?;
+                check_reachable_at(a.0, a.1)?;
                 input::move_to(a.0, a.1)?;
                 input::button(*button, false)?;
                 let guard = input::HeldGuard::new(Some(*button), &[]);
@@ -358,14 +382,21 @@ impl WindowsBackend {
             InputAction::Scroll { dx, dy, target } => {
                 if let Some(t) = target {
                     let (x, y) = self.resolve(t, control)?;
+                    check_reachable_at(x, y)?;
                     input::move_to(x, y)?;
+                } else if let Ok((x, y)) = screen::cursor_pos() {
+                    check_reachable_at(x, y)?;
                 }
                 input::wheel(*dx, *dy)?;
             }
             InputAction::Key { key, modifiers, action } => match super::keymap::key_spec(key) {
                 Some(spec) => match action {
-                    KeyAction::Press => input::key_press(spec, modifiers)?,
+                    KeyAction::Press => {
+                        check_reachable_focus()?;
+                        input::key_press(spec, modifiers)?;
+                    }
                     KeyAction::Down => {
+                        check_reachable_focus()?;
                         input::key_transition(spec, modifiers, false)?;
                         self.track_down(spec, modifiers);
                     }
@@ -375,11 +406,13 @@ impl WindowsBackend {
                     }
                 },
                 None if key.chars().count() == 1 && *action == KeyAction::Press && modifiers.is_empty() => {
+                    check_reachable_focus()?;
                     input::type_text(key, 0, control)?;
                 }
                 None => return Err(BackendError::new(ErrorCategory::Validation, format!("unknown key \"{key}\""))),
             },
             InputAction::Type { text, per_char_delay_ms } => {
+                check_reachable_focus()?;
                 // A long (slow) text stops typing during a pause, like the interpreter between steps.
                 let held = &mut self.held;
                 input::type_text_pausable(text, *per_char_delay_ms, control, &mut || hold_for_pause(held, control))?;

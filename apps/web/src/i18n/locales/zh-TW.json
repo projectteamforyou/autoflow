@@ -219,6 +219,10 @@
   "home.empty.body": "從自動點擊器開始，或在 Atlas 挑選驗證範本。",
   "home.atlasPicks": "Atlas 精選",
   "home.lastRuns": "最近執行",
+  "home.away.one": "自你上次查看以來，「{name}」執行失敗",
+  "home.away.many": "自你上次查看以來，有 {n} 次執行失敗",
+  "home.away.viewOne": "查看執行",
+  "home.away.view": "在 Ledger 中查看",
   "flows.new": "新增流程",
   "flows.run": "執行",
   "flows.search": "搜尋名稱、描述或 #標籤",
@@ -1728,5 +1732,14 @@
   "triggers.a11y.turnOn": "開啟無障礙",
   "editor.cronInvalid": "不是有效的排程（{issue}），此觸發條件不會執行。五個欄位：分 時 日 月 星期。",
   "keyforge.addLayer": "新增層",
-  "sync.wrongKey": "此密語無法解密您帳戶中已同步的流程。請使用您在其他裝置上使用的密語重新解鎖同步。"
+  "sync.wrongKey": "此密語無法解密您帳戶中已同步的流程。請使用您在其他裝置上使用的密語重新解鎖同步。",
+  "easy.textEmpty": "請輸入要鍵入的文字——留空時每一輪都不會輸入任何內容。",
+  "run.details": "詳細資訊",
+  "run.a11y.title": "請先開啟協助工具",
+  "run.a11y.body": "在 Android 上，AutoFlow 只能透過其協助工具服務進行輕觸、滑動和輸入，而該服務目前已關閉。請開啟後返回，再按一次「執行」。",
+  "app.startFailed": "AutoFlow 無法啟動：{error}",
+  "record.a11yOff": "錄製需要 AutoFlow 的協助工具服務，而該服務目前已關閉。請開啟後返回，再重新開始錄製。",
+  "lint.typeEmpty": "此步驟不會輸入任何內容：請填寫要輸入的文字。",
+  "lint.imageMissing": "請選擇要尋找的圖片——分享的流程不包含圖片。",
+  "import.imagesMissing": "{n} 個步驟會尋找圖片。分享的流程不包含圖片：儲存後請開啟這些步驟並選擇要尋找的圖片。"
 }
