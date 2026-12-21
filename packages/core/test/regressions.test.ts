@@ -7,6 +7,7 @@ import {
   analyzeRiskWithCalls,
   calledFlows,
   applyEasy,
+  defaultEasyModel,
   toEasy,
   createFlow,
   createVirtualClock,
@@ -386,5 +387,50 @@ describe("hardening: number literals out of range", () => {
       expect(() => evalExpr(e, { vars: { x: 1 } }), e).toThrow("number out of range");
     }
     expect(evalExpr("1.7976931348623157e308", { vars: {} })).toBe(1.7976931348623157e308);
+  });
+});
+
+describe("Easy mode: run limits fit what the model asks for", () => {
+  const easyFlow = (m: Partial<import("../src/index.js").EasyModel>) => {
+    const base = createFlow({ name: "e" }); // default limits: 10 min, 100 000 actions, 1 000 000 rounds
+    return applyEasy(base, { ...defaultEasyModel("click"), ...m });
+  };
+  const run = (flow: Flow) => new FlowRun(flow, new SandboxBackend(), { skipCountdown: true, clock: createVirtualClock() }).start();
+
+  it("repeat 10 000 times every 250 ms runs to the end instead of stopping at the 10-minute default", async () => {
+    const flow = easyFlow({ repeat: { mode: "count", count: 10_000 } });
+    expect(flow.limits.maxDurationMs).toBeGreaterThan(10_000 * 250);
+    const r = await run(flow);
+    expect(r.status).toBe("completed");
+    expect(r.actions).toBe(10_000);
+  });
+
+  it("a long count of a fast multi-point clicker is not cut by the action or round limits", () => {
+    const pts = [0.2, 0.4, 0.6].map((x) => ({ x, y: 0.5, button: "left" as const, clicks: 1 as const, holdMs: 0 }));
+    const flow = easyFlow({ kind: "multiClick", points: pts, intervalMs: 10, repeat: { mode: "count", count: 2_000_000 } });
+    expect(flow.limits.maxActions).toBeGreaterThanOrEqual(6_000_000);
+    expect(flow.limits.maxIterations).toBeGreaterThanOrEqual(2_000_000);
+    expect(parseFlow(flow).ok).toBe(true);
+  });
+
+  it("until stopped / for a while: the time limit, not the action count, ends a fast clicker", async () => {
+    const base = createFlow({ name: "e", limits: { maxDurationMs: 2 * 3_600_000 } });
+    const flow = applyEasy(base, { ...defaultEasyModel("click"), intervalMs: 50, repeat: { mode: "untilStopped" } });
+    expect(flow.limits.maxDurationMs).toBe(2 * 3_600_000);
+    expect(flow.limits.maxActions).toBeGreaterThanOrEqual((2 * 3_600_000) / 50);
+    const r = await run(flow);
+    expect(r.status).toBe("failed");
+    expect(r.reason).toMatch(/maximum run time/);
+    const d = applyEasy(createFlow({ name: "d" }), { ...defaultEasyModel("keys"), intervalMs: 50, repeat: { mode: "duration", ms: 3 * 3_600_000 } });
+    expect(d.limits.maxActions).toBeGreaterThanOrEqual((3 * 3_600_000) / 50);
+  });
+
+  it("limits are only raised, never lowered, and stay within the schema", () => {
+    const base = createFlow({ name: "e", limits: { maxDurationMs: 3_600_000, maxActions: 5_000_000, maxIterations: 9_000_000 } });
+    const small = applyEasy(base, { ...defaultEasyModel("click"), repeat: { mode: "count", count: 3 } });
+    expect(small.limits).toMatchObject({ maxDurationMs: 3_600_000, maxActions: 5_000_000, maxIterations: 9_000_000 });
+    const huge = applyEasy(base, { ...defaultEasyModel("click"), intervalMs: 3_600_000, repeat: { mode: "count", count: 10_000_000 } });
+    expect(huge.limits.maxDurationMs).toBe(7 * 86_400_000);
+    expect(parseFlow(huge).ok).toBe(true);
   });
 });

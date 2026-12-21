@@ -79,6 +79,13 @@ class AutoFlowAccessibilityService : AccessibilityService() {
         onRunsChanged()
         BridgeEvents.permission("accessibility", true)
         Log.i(TAG, "connected")
+        // Just switched on from AutoFlow's own request: back to the app, which now shows it on, instead of leaving
+        // the user in Settings. Never on a reconnect after a reboot or an update (nothing is pending then).
+        try {
+            if (AccessibilityDisclosure.onServiceConnected(this)) overlays.openApp()
+        } catch (e: Exception) {
+            Log.w(TAG, "could not return to the app: ${e.javaClass.simpleName}")
+        }
     }
 
     override fun onUnbind(intent: android.content.Intent?): Boolean {
@@ -173,7 +180,7 @@ class AutoFlowAccessibilityService : AccessibilityService() {
 
     fun onRunsChanged() {
         main.post {
-            if (::overlays.isInitialized) overlays.setHaltVisible(RunManager.hasActiveRuns())
+            if (::overlays.isInitialized) overlays.setHaltVisible(RunManager.hasActiveRuns(), keepScreenOn = RunManager.keepsScreenOn())
             // Running flows' stop/pause hotkeys and the emergency stop need key events only while something runs.
             updateKeyFiltering()
         }

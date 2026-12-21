@@ -1728,5 +1728,11 @@
   "triggers.a11y.turnOn": "Bedienungshilfen aktivieren",
   "editor.cronInvalid": "Kein gültiger Zeitplan ({issue}) – dieser Auslöser wird nie ausgeführt. Fünf Felder: Minute Stunde Tag Monat Wochentag.",
   "keyforge.addLayer": "Ebene hinzufügen",
-  "sync.wrongKey": "Mit dieser Passphrase lassen sich die bereits synchronisierten Abläufe deines Kontos nicht entschlüsseln. Entsperre die Synchronisierung erneut mit der Passphrase, die du auf deinen anderen Geräten verwendest."
+  "sync.wrongKey": "Mit dieser Passphrase lassen sich die bereits synchronisierten Abläufe deines Kontos nicht entschlüsseln. Entsperre die Synchronisierung erneut mit der Passphrase, die du auf deinen anderen Geräten verwendest.",
+  "easy.textEmpty": "Gib den Text ein, der getippt werden soll – solange das Feld leer ist, wird in jeder Runde nichts getippt.",
+  "run.details": "Details",
+  "run.a11y.title": "Zuerst Bedienungshilfen aktivieren",
+  "run.a11y.body": "Unter Android kann AutoFlow nur über seinen Bedienungshilfen-Dienst tippen, wischen und schreiben – und der ist aus. Aktiviere ihn, kehre zurück und tippe erneut auf Ausführen.",
+  "app.startFailed": "AutoFlow konnte nicht starten: {error}",
+  "record.a11yOff": "Für die Aufnahme braucht AutoFlow seinen Bedienungshilfen-Dienst, und der ist aus. Aktiviere ihn, kehre zurück und starte die Aufnahme erneut."
 }

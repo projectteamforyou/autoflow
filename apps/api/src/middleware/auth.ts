@@ -6,6 +6,7 @@
  */
 import type { MiddlewareHandler } from "hono";
 import type { AppEnv } from "../deps.js";
+import { retryOnDrop } from "../db/client.js";
 import { authenticate } from "../services/auth.js";
 
 export function sessionAuth(): MiddlewareHandler<AppEnv> {
@@ -14,7 +15,10 @@ export function sessionAuth(): MiddlewareHandler<AppEnv> {
     const header = c.req.header("authorization");
     const m = header ? /^Bearer\s+(\S{1,200})$/i.exec(header) : null;
     if (m) {
-      const auth = await authenticate(c.get("deps"), m[1]!);
+      // The first query of almost every signed-in request: a pooled connection the network dropped is met here, so a
+      // dropped connection is retried once on a fresh one (a lookup plus an idempotent "last used" touch).
+      const deps = c.get("deps");
+      const auth = await retryOnDrop(() => authenticate(deps, m[1]!));
       if (auth) c.set("auth", auth);
     }
     await next();

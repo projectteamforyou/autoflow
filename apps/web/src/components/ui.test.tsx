@@ -2,7 +2,8 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { Modal } from "./ui";
+import { HotkeyInput, Modal } from "./ui";
+import type { Hotkey } from "@autoflow/core";
 import { isTopModal, openModalCount, popModal, pushModal } from "../lib/modalStack";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -76,5 +77,34 @@ describe("modal stack", () => {
     show(true);
     esc();
     expect(closed).toEqual(["late"]);
+  });
+});
+
+describe("HotkeyInput", () => {
+  const key = (k: string, code: string, init: KeyboardEventInit = {}) => {
+    const e = new KeyboardEvent("keydown", { key: k, code, bubbles: true, cancelable: true, ...init });
+    act(() => void document.body.dispatchEvent(e));
+    return e;
+  };
+  test("leaving the field stops listening; Tab moves on instead of becoming the hotkey", () => {
+    const got: (Hotkey | undefined)[] = [];
+    act(() => root.render(<HotkeyInput onChange={(h) => got.push(h)} />));
+    const btn = host.querySelector("button")!;
+    act(() => btn.focus());
+    act(() => btn.click());
+    expect(btn.className).toContain("listening");
+    // The user clicks into another field and types: nothing is captured or swallowed.
+    act(() => btn.blur());
+    expect(btn.className).not.toContain("listening");
+    expect(key("m", "KeyM").defaultPrevented).toBe(false);
+    expect(got).toEqual([]);
+    // Keyboard only: Enter starts listening, Tab leaves (the browser moves focus), a real combo is taken.
+    act(() => btn.click());
+    expect(key("Tab", "Tab").defaultPrevented).toBe(false);
+    expect(got).toEqual([]);
+    expect(btn.className).not.toContain("listening");
+    act(() => btn.click());
+    key("k", "KeyK", { ctrlKey: true, altKey: true });
+    expect(got).toEqual([{ key: "K", modifiers: ["ctrl", "alt"] }]);
   });
 });

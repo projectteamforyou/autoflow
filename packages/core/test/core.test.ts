@@ -69,6 +69,26 @@ describe("expressions", () => {
     expect(checkExpr("1 +")).not.toBeNull();
     expect(checkExpr("a && (b || c)")).toBeNull();
   });
+  it("tells a beginner what to change in a condition that does not parse", () => {
+    const cases: [string, RegExp][] = [
+      ["count = 5", /use == to compare/],
+      ["x === 5", /use == or !=/],
+      ["count => 3", /use >= or <=/],
+      ["a & b", /use && /],
+      ["a | b", /use \|\| /],
+      ["a and b", /use && for and/],
+      ["not a", /! for not/],
+      ["x <> 1", /use != /],
+      ["\u201Chi\u201D == x", /straight quotes/],
+      ["count == 5;", /remove the ;/],
+    ];
+    for (const [src, hint] of cases) expect(checkExpr(src), src).toMatch(hint);
+    // the hint is only added to the parse error; text inside quotes never triggers one
+    expect(checkExpr("x == 'a = b' +")).toBe("unexpected token");
+    expect(checkExpr("a == 'and' && b")).toBeNull();
+    // run-time messages (shared with the Rust and Kotlin engines) are unchanged
+    expect(() => evalExpr("count = 5", env)).toThrow(/^unexpected character "="$/);
+  });
   it("interpolates text and resolves secrets without inlining them", () => {
     expect(interpolate("Hi {{ s }} x{{a*2}}", env)).toBe("Hi Hello x4");
     expect(interpolate("pw={{secret:main}}", env, (n) => (n === "main" ? "s3cret" : undefined))).toBe("pw=s3cret");
@@ -340,6 +360,21 @@ describe("recording", () => {
     expect(steps.every((s) => s.type === "scroll" && Math.abs(s.dy) <= 10_000)).toBe(true);
     expect(steps.reduce((a, s) => a + (s.type === "scroll" ? s.dy : 0), 0)).toBe(12_000);
     expect(parseFlow({ ...createFlow({ name: "r" }), steps }).ok).toBe(true);
+  });
+
+  it("merges only a quick second click of the same button into a double click", () => {
+    const steps = eventsToSteps([
+      { t: 0, kind: "mouseDown", x: 100, y: 100, button: "left" },
+      { t: 40, kind: "mouseUp", x: 100, y: 100, button: "left" },
+      { t: 150, kind: "mouseDown", x: 100, y: 100, button: "right" },
+      { t: 190, kind: "mouseUp", x: 100, y: 100, button: "right" },
+      { t: 1000, kind: "mouseDown", x: 300, y: 300, button: "left" },
+      { t: 1040, kind: "mouseUp", x: 300, y: 300, button: "left" },
+      { t: 1150, kind: "mouseDown", x: 300, y: 300, button: "left" },
+      { t: 1800, kind: "mouseUp", x: 300, y: 300, button: "left" },
+    ]);
+    const clicks = steps.filter((s) => s.type === "click");
+    expect(clicks.map((s) => [s.button, s.clicks, s.holdMs])).toEqual([["left", 1, 0], ["right", 1, 0], ["left", 1, 0], ["left", 1, 650]]);
   });
 
   it("turns a press whose release was lost into a click, never a drag to the next release", () => {

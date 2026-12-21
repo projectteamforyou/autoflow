@@ -18,18 +18,15 @@ use super::hooks::{self, HookSink, RawEvent};
 use super::{input, process, screen, wide};
 use crate::gesture::{Binding, Effect, GestureSettings, Machine, Report, Target};
 use ::windows::core::PCWSTR;
-use ::windows::Win32::Foundation::{CloseHandle, COLORREF, HANDLE, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use ::windows::Win32::Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use ::windows::Win32::Graphics::Gdi::{
     BeginPaint, CreateFontW, CreatePen, CreateSolidBrush, DeleteObject, DrawTextW, EndPaint, FillRect, GetMonitorInfoW, InvalidateRect,
     MonitorFromPoint, MonitorFromWindow, Polyline, RoundRect, SelectObject, SetBkMode, SetTextColor, CLEARTYPE_QUALITY,
     CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DT_CALCRECT, DT_NOPREFIX, DT_SINGLELINE, FW_SEMIBOLD, HGDIOBJ, MONITORINFO,
     MONITOR_DEFAULTTONEAREST, OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, TRANSPARENT,
 };
-use ::windows::Win32::Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY};
 use ::windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use ::windows::Win32::System::Threading::{
-    GetCurrentProcess, GetCurrentProcessId, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
-};
+use ::windows::Win32::System::Threading::GetCurrentProcessId;
 use ::windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use ::windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetAncestor, GetClassNameW, GetMessageW, GetWindowLongW,
@@ -40,7 +37,7 @@ use ::windows::Win32::UI::WindowsAndMessaging::{
 };
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicIsize, Ordering};
-use std::sync::{mpsc, Arc, Mutex, MutexGuard, OnceLock};
+use std::sync::{mpsc, Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -113,7 +110,7 @@ impl Shared {
                 Some((at, app, elevated)) if at.elapsed() < TARGET_TTL => (app.clone(), *elevated),
                 _ => {
                     let app = process::exe_name(pid);
-                    let elevated = !own && pid != 0 && is_elevated(pid) && !self_elevated();
+                    let elevated = !own && pid != 0 && process::is_elevated(pid).unwrap_or(true) && !process::self_elevated();
                     if cache.len() > 256 {
                         cache.clear();
                     }
@@ -124,39 +121,6 @@ impl Shared {
         };
         Target { app, own, fullscreen: is_fullscreen(root), elevated }
     }
-}
-
-/// Whether a process runs elevated. A process AutoFlow cannot inspect (protected, other session)
-/// counts as elevated: its input is out of reach either way.
-fn is_elevated(pid: u32) -> bool {
-    // SAFETY: the handles are closed before returning; the out-params are valid.
-    unsafe {
-        let Ok(process) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else { return true };
-        let elevated = token_elevated(process).unwrap_or(true);
-        let _closed = CloseHandle(process);
-        elevated
-    }
-}
-
-fn token_elevated(process: HANDLE) -> Option<bool> {
-    let mut token = HANDLE::default();
-    // SAFETY: `token` is a valid out-param and is closed below.
-    unsafe {
-        OpenProcessToken(process, TOKEN_QUERY, &mut token).ok()?;
-        let mut e = TOKEN_ELEVATION::default();
-        let mut len = 0u32;
-        let size = u32::try_from(std::mem::size_of::<TOKEN_ELEVATION>()).unwrap_or(4);
-        let ok = GetTokenInformation(token, TokenElevation, Some(std::ptr::from_mut(&mut e).cast()), size, &mut len).is_ok();
-        let _closed = CloseHandle(token);
-        ok.then_some(e.TokenIsElevated != 0)
-    }
-}
-
-/// AutoFlow itself runs as administrator (then elevated apps are reachable).
-fn self_elevated() -> bool {
-    static SELF: OnceLock<bool> = OnceLock::new();
-    // SAFETY: the pseudo handle needs no closing.
-    *SELF.get_or_init(|| token_elevated(unsafe { GetCurrentProcess() }).unwrap_or(false))
 }
 
 /// A borderless window covering its whole monitor (games, video players, slideshows). The desktop

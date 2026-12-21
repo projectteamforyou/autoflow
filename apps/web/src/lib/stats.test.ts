@@ -66,6 +66,18 @@ describe("anonymous funnel", () => {
     expect(sent()).toEqual(["first_open", "return_d1", "return_d7"]);
   });
 
+  it("never counts automated browsers (smoke tests, headless crawlers)", async () => {
+    Object.defineProperty(navigator, "webdriver", { configurable: true, get: () => true });
+    try {
+      const s = await load();
+      s.startPresence();
+      s.track("flow_created");
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      delete (navigator as { webdriver?: boolean }).webdriver;
+    }
+  });
+
   it("caps run results per device per day", async () => {
     const s = await load();
     for (let i = 0; i < 40; i++) s.track(i % 2 ? "run_ok" : "run_failed");

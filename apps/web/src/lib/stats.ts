@@ -15,6 +15,17 @@ export interface PublicStats {
 const surface = shell === "tauri" ? "windows" : shell === "capacitor" ? "android" : "app";
 const base = () => useStore.getState().settings.apiUrl.replace(/\/+$/, "");
 
+/**
+ * Automated browsers (smoke tests, link checkers, crawlers that run JS) and dev servers are not people: counting them
+ * fills "online now" and the funnel with sessions that never come back, which hides real drop-off.
+ */
+export function isAutomated(): boolean {
+  if (typeof navigator === "undefined") return true;
+  if (navigator.webdriver) return true;
+  if (/HeadlessChrome|Lighthouse|bot\b|crawler|spider/i.test(navigator.userAgent)) return true;
+  return import.meta.env.DEV && import.meta.env.MODE !== "test";
+}
+
 function sessionId(): { sid: string; isNew: boolean } {
   try {
     const existing = sessionStorage.getItem("af-sid");
@@ -74,7 +85,7 @@ function writeEv(s: EvState) {
 }
 
 function send(event: FunnelEvent): void {
-  if (typeof window === "undefined" || typeof fetch === "undefined") return;
+  if (typeof window === "undefined" || typeof fetch === "undefined" || isAutomated()) return;
   void fetch(`${base()}/v1/stats/event`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ surface, event }), keepalive: true }).catch(() => undefined);
 }
 
@@ -122,7 +133,7 @@ function trackOpen(): void {
 
 let started = false;
 export function startPresence(): void {
-  if (started || typeof window === "undefined") return;
+  if (started || typeof window === "undefined" || isAutomated()) return;
   started = true;
   // The funnel needs the saved settings (new install or not): wait until the library has loaded.
   if (useStore.getState().ready) trackOpen();

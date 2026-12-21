@@ -545,8 +545,28 @@ export function checkExpr(src: string): string | null {
     parse(src);
     return null;
   } catch (e) {
-    return (e as Error).message;
+    const msg = (e as Error).message;
+    const hint = exprHint(src);
+    return hint ? `${msg} (${hint})` : msg;
   }
+}
+
+/**
+ * What to change for the mistakes people make most when they write their first condition. Editor-only:
+ * the run-time error messages stay exactly as they are (all three engines share them).
+ */
+function exprHint(src: string): string | null {
+  const outside = src.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '""');
+  if (/[\u201C\u201D\u2018\u2019\u201E\u00AB\u00BB]/.test(outside)) return 'use straight quotes " or \' around text';
+  if (/===|!==/.test(outside)) return "use == or != to compare";
+  if (/=>|=</.test(outside)) return "use >= or <= to compare";
+  if (/(^|[^=!<>])=($|[^=])/.test(outside)) return "use == to compare; = does not assign here";
+  if (/<>/.test(outside)) return "use != for “not equal”";
+  if (/(^|[^&])&($|[^&])/.test(outside)) return "use && for “and”";
+  if (/(^|[^|])\|($|[^|])/.test(outside)) return "use || for “or”";
+  if (/(^|[^A-Za-z0-9_])(and|or|not|AND|OR|NOT)($|[^A-Za-z0-9_(])/.test(outside)) return "use && for and, || for or, ! for not";
+  if (/;\s*$/.test(outside)) return "remove the ; at the end";
+  return null;
 }
 
 /** Variables referenced by an expression (for lint "unknown variable" warnings). */

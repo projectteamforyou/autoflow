@@ -1,15 +1,25 @@
 import { DurationInput, durationText } from "../../components/DurationInput";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { INTERVAL_PRESETS, applyEasy, hotkeyToString, toEasy, type EasyModel, type EasyPoint, type Flow } from "@autoflow/core";
+import { INTERVAL_PRESETS, applyEasy, hotkeyToString, toEasy, type EasyModel, type EasyPoint, type Flow, type LintIssue } from "@autoflow/core";
 import { Icon } from "../../components/Icon";
 import { Field, HotkeyInput, Seg, keyFromEvent } from "../../components/ui";
 import { formatDuration, useT } from "../../i18n";
 import { hasNativeBridge, invoke } from "../../platform";
 import { NumberInput } from "../../components/DraftInput";
 import { AccessibilityCallout } from "../../components/AccessibilityNeeded";
+import { useStore } from "../../lib/store";
 
-export function EasyEditor({ flow, onChange }: { flow: Flow; onChange: (f: Flow) => void }) {
+/** Lint findings about the flow's own hotkeys: shown next to the hotkey fields. */
+const HOTKEY_ISSUES = new Set(["lint.hotkeyNoModifier", "lint.noStopHotkey"]);
+
+/**
+ * `errors`: the flow's lint errors. They disable Run, and the Easy editor has no problems list of its own:
+ * without them here a start hotkey like plain "S" left a greyed-out Run button and no reason anywhere.
+ */
+export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChange: (f: Flow) => void; errors?: LintIssue[] }) {
   const t = useT();
+  const hotkeyErrors = errors.filter((e) => HOTKEY_ISSUES.has(e.key));
+  const otherErrors = errors.filter((e) => !HOTKEY_ISSUES.has(e.key));
   const model = useMemo(() => toEasy(flow), [flow]);
   if (!model) return null;
   const set = (patch: Partial<EasyModel>) => onChange(applyEasy(flow, { ...model, ...patch }));
@@ -25,6 +35,7 @@ export function EasyEditor({ flow, onChange }: { flow: Flow; onChange: (f: Flow)
 
   return (
     <div className="easy-wrap">
+      {otherErrors.length > 0 && <LintCallout issues={otherErrors} />}
       <section className="card pad-lg stack">
         <div>
           <h2>{t("easy.what")}</h2>
@@ -54,8 +65,8 @@ export function EasyEditor({ flow, onChange }: { flow: Flow; onChange: (f: Flow)
       {kindUi === "text" && (
         <section className="card pad-lg stack">
           <h2>{t("easy.textTitle")}</h2>
-          <textarea className="textarea" rows={4} value={model.text} onChange={(e) => set({ text: e.target.value })} placeholder={t("easy.textPlaceholder")} />
-          <p className="hint">{t("easy.textHint")}</p>
+          <textarea className="textarea" rows={4} value={model.text} onChange={(e) => set({ text: e.target.value })} placeholder={t("easy.textPlaceholder")} aria-label={t("easy.textTitle")} />
+          {model.text === "" ? <div className="callout warn small" role="status"><Icon name="TriangleAlert" size={16} /> {t("easy.textEmpty")}</div> : <p className="hint">{t("easy.textHint")}</p>}
         </section>
       )}
 
@@ -115,6 +126,7 @@ export function EasyEditor({ flow, onChange }: { flow: Flow; onChange: (f: Flow)
             <HotkeyInput value={model.stopHotkey} onChange={(h) => h && set({ stopHotkey: h })} />
           </Field>
         </div>
+        {hotkeyErrors.length > 0 && <LintCallout issues={hotkeyErrors} />}
         <AccessibilityCallout flow={flow} />
       </section>
 
@@ -133,6 +145,18 @@ export function EasyEditor({ flow, onChange }: { flow: Flow; onChange: (f: Flow)
   );
 }
 
+function LintCallout({ issues }: { issues: LintIssue[] }) {
+  const t = useT();
+  return (
+    <div className="callout err small" role="alert">
+      <Icon name="OctagonX" size={16} />
+      <div className="stack-xs">
+        {issues.map((l, i) => <div key={i}>{t(l.key, l.params as Record<string, string | number>)}</div>)}
+      </div>
+    </div>
+  );
+}
+
 function PointsSection({ model, set }: { model: EasyModel; set: (p: Partial<EasyModel>) => void }) {
   const t = useT();
   const board = useRef<HTMLDivElement>(null);
@@ -140,6 +164,9 @@ function PointsSection({ model, set }: { model: EasyModel; set: (p: Partial<Easy
   const [drag, setDrag] = useState<number | null>(null);
   const pts = model.points;
   const sel = pts[selected];
+  // A real run clicks the real screen, and a new clicker's point is the middle of it — often this very board in the
+  // AutoFlow window. Each of those clicks used to add a point (up to 20) to the flow while it ran.
+  const nativeRun = useStore((s) => s.active?.where === "native");
 
   const toNorm = (e: { clientX: number; clientY: number }) => {
     const r = board.current!.getBoundingClientRect();
@@ -192,7 +219,7 @@ function PointsSection({ model, set }: { model: EasyModel; set: (p: Partial<Easy
         ref={board}
         className="point-board"
         onPointerDown={(e) => {
-          if (e.target !== board.current || pts.length >= 20) return;
+          if (e.target !== board.current || pts.length >= 20 || nativeRun) return;
           const p = toNorm(e);
           const next = [...pts, { ...p, button: "left" as const, clicks: 1 as const, holdMs: 0 }];
           set({ points: next, kind: next.length > 1 ? "multiClick" : "click" });
@@ -212,6 +239,8 @@ function PointsSection({ model, set }: { model: EasyModel; set: (p: Partial<Easy
               setDrag(i);
             }}
             tabIndex={0}
+            // Keyboard users reach a point with Tab: the button / clicks / hold row below must follow it.
+            onFocus={() => setSelected(i)}
             aria-label={t("easy.pointN", { n: i + 1 })}
             onKeyDown={(e) => {
               const step = e.shiftKey ? 0.05 : 0.01;
@@ -288,7 +317,7 @@ function KeysSection({ model, set }: { model: EasyModel; set: (p: Partial<EasyMo
             </button>
           </span>
         ))}
-        <button className={`btn sm capture${listening ? " listening" : ""}`} onClick={() => setListening(true)}>
+        <button className={`btn sm capture${listening ? " listening" : ""}`} onClick={() => setListening(true)} onBlur={() => setListening(false)}>
           <Icon name="Plus" size={14} /> {listening ? t("hotkey.listening") : t("easy.addKey")}
         </button>
       </div>

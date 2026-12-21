@@ -70,5 +70,18 @@ async function boot() {
 
 void boot().catch((e) => {
   console.error(e);
-  document.getElementById("root")!.innerHTML = `<div style="padding:24px;font-family:system-ui;color:#fff">AutoFlow could not start: ${String((e as Error).message).replace(/</g, "&lt;")}</div>`;
+  // Usually the local database could not be opened (another AutoFlow tab upgrading it, a storage hiccup in the
+  // WebView): a reload often fixes it, so offer one instead of leaving a dead page.
+  const box = document.createElement("div");
+  box.setAttribute("role", "alert");
+  box.style.cssText = "padding:24px;font-family:system-ui;color:#fff;display:grid;gap:12px;justify-items:start";
+  const msg = document.createElement("p");
+  msg.style.margin = "0";
+  msg.textContent = t("app.startFailed", { error: String((e as Error)?.message ?? e) });
+  const again = document.createElement("button");
+  again.textContent = t("app.reload");
+  again.style.cssText = "font:inherit;padding:8px 16px;border-radius:10px;border:0;background:#7C5CFF;color:#fff;cursor:pointer";
+  again.onclick = () => location.reload();
+  box.append(msg, again);
+  document.getElementById("root")!.replaceChildren(box);
 });

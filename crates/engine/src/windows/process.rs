@@ -2,14 +2,21 @@
 
 use super::from_wide;
 use ::windows::core::PWSTR;
-use ::windows::Win32::Foundation::{CloseHandle, HWND};
+use ::windows::Win32::Foundation::{CloseHandle, HANDLE, HWND};
+use ::windows::Win32::Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY};
 use ::windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
 };
 use ::windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
-use ::windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
-use ::windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, InternalGetWindowText};
+use ::windows::Win32::System::Threading::{
+    GetCurrentProcess, GetCurrentProcessId, OpenProcess, OpenProcessToken, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
+    PROCESS_QUERY_LIMITED_INFORMATION,
+};
+use ::windows::Win32::UI::WindowsAndMessaging::{
+    GetAncestor, GetForegroundWindow, GetWindowThreadProcessId, InternalGetWindowText, GA_ROOT,
+};
 use std::collections::HashSet;
+use std::sync::OnceLock;
 
 /// Executable file name (e.g. `msedge.exe`) of a process id.
 pub fn exe_name(pid: u32) -> Option<String> {
@@ -65,6 +72,57 @@ pub fn foreground() -> Option<(String, String)> {
     }
     let app = exe_name(window_pid(hwnd)).unwrap_or_default();
     Some((app, window_title(hwnd)))
+}
+
+fn token_elevated(process: HANDLE) -> Option<bool> {
+    let mut token = HANDLE::default();
+    // SAFETY: `token` is a valid out-param and is closed below.
+    unsafe {
+        OpenProcessToken(process, TOKEN_QUERY, &mut token).ok()?;
+        let mut e = TOKEN_ELEVATION::default();
+        let mut len = 0u32;
+        let size = u32::try_from(std::mem::size_of::<TOKEN_ELEVATION>()).unwrap_or(4);
+        let ok = GetTokenInformation(token, TokenElevation, Some(std::ptr::from_mut(&mut e).cast()), size, &mut len).is_ok();
+        let _closed = CloseHandle(token);
+        ok.then_some(e.TokenIsElevated != 0)
+    }
+}
+
+/// Whether a process runs elevated (as administrator); `None` when AutoFlow cannot tell
+/// (protected processes, other sessions).
+pub fn is_elevated(pid: u32) -> Option<bool> {
+    // SAFETY: the handle is closed before returning.
+    unsafe {
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let elevated = token_elevated(process);
+        let _closed = CloseHandle(process);
+        elevated
+    }
+}
+
+/// AutoFlow itself runs as administrator (then elevated apps are reachable).
+pub fn self_elevated() -> bool {
+    static SELF: OnceLock<bool> = OnceLock::new();
+    // SAFETY: the pseudo handle needs no closing.
+    *SELF.get_or_init(|| token_elevated(unsafe { GetCurrentProcess() }).unwrap_or(false))
+}
+
+/// The app (executable name) owning `hwnd` when Windows keeps AutoFlow's input away from it: it
+/// runs as administrator and AutoFlow does not (User Interface Privilege Isolation). Injected
+/// clicks and keys then vanish without any error, so a run would "succeed" while doing nothing.
+/// `None` when the input can reach the window, or when that cannot be told for sure.
+pub fn elevated_owner(hwnd: HWND) -> Option<String> {
+    if hwnd.is_invalid() || self_elevated() {
+        return None;
+    }
+    // SAFETY: plain Win32 query on a handle that may be stale (it then returns null).
+    let root = unsafe { GetAncestor(hwnd, GA_ROOT) };
+    let pid = window_pid(if root.is_invalid() { hwnd } else { root });
+    // SAFETY: no preconditions.
+    if pid == 0 || pid == unsafe { GetCurrentProcessId() } {
+        return None;
+    }
+    is_elevated(pid)?.then(|| exe_name(pid).unwrap_or_default())
 }
 
 /// Lower-cased executable names of all running processes.

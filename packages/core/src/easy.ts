@@ -84,11 +84,50 @@ export function easyToSteps(m: EasyModel): Step[] {
   ];
 }
 
-/** Applies an Easy model to a flow, keeping every other property (and id/limits) intact. */
+/** Schema maxima of the run limits (schema.ts Limits). */
+const MAX_LIMIT_DURATION_MS = 7 * 86_400_000;
+const MAX_LIMIT_COUNT = 100_000_000;
+/** Allowance per action for the input itself (pointer travel, key events, typing), on top of the interval. */
+const ACTION_ALLOWANCE_MS = 100;
+const TYPE_ALLOWANCE_PER_CHAR_MS = 20;
+
+/**
+ * Run limits that let the Easy model finish what it asks for. They are only ever raised, never lowered:
+ * "repeat 10 000 times every 250 ms" used to stop at the default 10-minute limit (and a fast clicker at
+ * 100 000 actions) although the summary promised the full run. "Until I stop it" keeps its time limit (the
+ * editor shows it) but no longer runs out of actions or rounds before that time is up.
+ */
+export function easyLimits(limits: Flow["limits"], m: EasyModel): Flow["limits"] {
+  const out = { ...limits };
+  const perRound = Math.max(1, m.kind === "keys" ? m.keys.length : m.kind === "text" ? 1 : m.points.length);
+  const interval = Math.max(0, m.intervalMs);
+  const raise = (k: "maxDurationMs" | "maxActions" | "maxIterations", v: number, cap: number) => {
+    if (Number.isFinite(v)) out[k] = Math.max(out[k], Math.min(cap, Math.ceil(v)));
+  };
+  if (m.repeat.mode === "count") {
+    const count = m.repeat.count;
+    const hold = m.kind === "click" || m.kind === "multiClick" ? m.points.reduce((a, p) => a + p.holdMs, 0) : 0;
+    const typing = m.kind === "text" ? m.text.length * TYPE_ALLOWANCE_PER_CHAR_MS : 0;
+    const roundMs = perRound * (interval + ACTION_ALLOWANCE_MS) + hold + typing;
+    raise("maxDurationMs", (count * roundMs) * 1.25 + 60_000, MAX_LIMIT_DURATION_MS);
+    raise("maxActions", count * perRound, MAX_LIMIT_COUNT);
+    raise("maxIterations", count, MAX_LIMIT_COUNT);
+    return out;
+  }
+  if (m.repeat.mode === "duration") raise("maxDurationMs", m.repeat.ms + 60_000, MAX_LIMIT_DURATION_MS);
+  // Every action is followed by a wait of `interval`, so the time limit bounds the actions and rounds.
+  if (interval > 0) {
+    const actions = Math.ceil(out.maxDurationMs / interval) + perRound;
+    raise("maxActions", actions, MAX_LIMIT_COUNT);
+    raise("maxIterations", Math.ceil(actions / perRound) + 1, MAX_LIMIT_COUNT);
+  }
+  return out;
+}
+
+/** Applies an Easy model to a flow, keeping every other property (and id) intact; limits are raised to fit the model. */
 export function applyEasy(flow: Flow, m: EasyModel): Flow {
   const steps = easyToSteps(m);
-  const limits = { ...flow.limits };
-  if (m.repeat.mode === "duration") limits.maxDurationMs = Math.max(limits.maxDurationMs, m.repeat.ms + 60_000);
+  const limits = easyLimits(flow.limits, m);
   return {
     ...flow,
     mode: "easy",

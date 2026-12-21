@@ -1728,5 +1728,11 @@
   "triggers.a11y.turnOn": "開啟無障礙",
   "editor.cronInvalid": "不是有效的排程（{issue}），此觸發條件不會執行。五個欄位：分 時 日 月 星期。",
   "keyforge.addLayer": "新增層",
-  "sync.wrongKey": "此密語無法解密您帳戶中已同步的流程。請使用您在其他裝置上使用的密語重新解鎖同步。"
+  "sync.wrongKey": "此密語無法解密您帳戶中已同步的流程。請使用您在其他裝置上使用的密語重新解鎖同步。",
+  "easy.textEmpty": "請輸入要鍵入的文字——留空時每一輪都不會輸入任何內容。",
+  "run.details": "詳細資訊",
+  "run.a11y.title": "請先開啟協助工具",
+  "run.a11y.body": "在 Android 上，AutoFlow 只能透過其協助工具服務進行輕觸、滑動和輸入，而該服務目前已關閉。請開啟後返回，再按一次「執行」。",
+  "app.startFailed": "AutoFlow 無法啟動：{error}",
+  "record.a11yOff": "錄製需要 AutoFlow 的協助工具服務，而該服務目前已關閉。請開啟後返回，再重新開始錄製。"
 }

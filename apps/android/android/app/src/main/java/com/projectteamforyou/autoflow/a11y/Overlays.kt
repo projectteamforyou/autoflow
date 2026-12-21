@@ -88,14 +88,28 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
     private var halt: View? = null
     private var haltParams: WindowManager.LayoutParams? = null
 
+    /**
+     * Shows or hides the Halt button. [keepScreenOn]: the screen must not time out while a flow runs (with the screen
+     * off its taps land nowhere, its waits stall with the CPU asleep and the lock screen then fails the run, so a long
+     * loop silently died at the display timeout). Off while every run is paused, so a run left paused cannot keep the
+     * display on for hours. It only keeps an already-on screen on: it never wakes the device or blocks the power key.
+     */
     @SuppressLint("ClickableViewAccessibility")
-    fun setHaltVisible(visible: Boolean) {
+    fun setHaltVisible(visible: Boolean, keepScreenOn: Boolean = visible) {
         if (!visible) {
             remove(halt)
             halt = null
             return
         }
-        if (halt != null) return
+        val shown = halt
+        val shownParams = haltParams
+        if (shown != null) {
+            if (shownParams != null && keepScreenOn != (shownParams.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0)) {
+                shownParams.flags = keepFlag(shownParams.flags, keepScreenOn)
+                update(shown, shownParams)
+            }
+            return
+        }
         val size = dp(56)
         val v = TextView(service).apply {
             text = "■"
@@ -111,6 +125,7 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
             elevation = dp(6).toFloat()
         }
         val p = params(size, size).apply {
+            flags = keepFlag(flags, keepScreenOn)
             gravity = Gravity.TOP or Gravity.END
             x = dp(12)
             y = (service.resources.displayMetrics.heightPixels * 0.35f).toInt()
@@ -145,6 +160,9 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
             haltParams = p
         }
     }
+
+    private fun keepFlag(flags: Int, on: Boolean) =
+        if (on) flags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON else flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON.inv()
 
     /** Center of the Halt button in screen px (for cancelling gestures), or null when hidden. */
     fun haltCenter(): Pair<Float, Float>? {

@@ -349,7 +349,7 @@ export const vi: Content = {
       { icon: "image", h3: "Cảnh & kiểm tra điểm ảnh", p: "Chụp một vùng một lần rồi để điều kiện so sánh nó với màn hình thật, hoặc chờ một điểm ảnh đổi sang màu mong muốn — qua quyền ghi màn hình của Android, cấp một lần mỗi khi mở ứng dụng." },
       { icon: "text", h3: "Chữ trên màn hình (OCR)", p: "Đọc chữ trên màn hình bằng nhận dạng trên thiết bị (dịch vụ Google Play): Latin, Hàn, Nhật và Trung." },
     ],
-    req: { h2: "Yêu cầu và thiết lập", items: ["Android 8.0 trở lên", "Cho phép cài đặt từ trình duyệt một lần (Android sẽ hỏi khi bạn mở APK)", "Sau lần mở đầu tiên, bật AutoFlow trong Cài đặt › Hỗ trợ tiếp cận — ứng dụng giải thích rõ dịch vụ làm gì trước khi đưa bạn đến đó"] },
+    req: { h2: "Yêu cầu và thiết lập", items: ["Android 8.0 trở lên", "Cho phép cài đặt từ trình duyệt một lần (Android sẽ hỏi khi bạn mở APK)", "Sau lần mở đầu tiên, bật AutoFlow trong Cài đặt › Hỗ trợ tiếp cận — ứng dụng giải thích rõ dịch vụ làm gì trước khi đưa bạn đến đó", "Đã cài APK từ trang này trên Android 13 trở lên mà công tắc AutoFlow bị mờ (“Chế độ cài đặt bị hạn chế”)? Mở Cài đặt › Ứng dụng › AutoFlow, nhấn ⋮ › “Cho phép chế độ cài đặt bị hạn chế”, rồi bật lên — bản trên Google Play không cần bước này"] },
     access: {
       h2: "Về quyền trợ năng",
       p: "Android chỉ cho phép ứng dụng chạm và vuốt thay bạn thông qua dịch vụ trợ năng. AutoFlow dùng nó đúng cho việc đó — và không gì khác.",
@@ -503,7 +503,7 @@ export const vi: Content = {
       { q: "Làm sao cập nhật AutoFlow?", a: "Windows và ứng dụng web sẽ báo khi có phiên bản mới; bạn cũng có thể tải trình cài đặt mới nhất từ trang Tải xuống bất cứ lúc nào — nó cài đè lên bản cũ và giữ nguyên các luồng. Trên Android, cập nhật qua Google Play hoặc cài APK mới đè lên bản cũ (cùng chữ ký). Trang Có gì mới liệt kê mọi bản phát hành." },
       { q: "Bật cử chỉ chuột có làm hỏng chuột phải không?", a: "Không. Nhấn mà không di chuyển là một lần nhấp chuột phải bình thường và menu vẫn mở như cũ. Chỉ khi nét vẽ khớp với cử chỉ bạn đã cài thì cú nhấp mới được giữ lại; nếu không khớp, nó được trả lại." },
       { q: "Cử chỉ có hoạt động trong game, máy tính từ xa hoặc ứng dụng quyền quản trị không?", a: "Ứng dụng toàn màn hình (game, video, trình chiếu) được bỏ qua theo mặc định, còn máy tính từ xa và máy ảo nằm trong danh sách loại trừ để thao tác của chúng đi qua nguyên vẹn. Windows không cho ứng dụng thường gửi cử chỉ tới ứng dụng chạy với quyền quản trị; AutoFlow sẽ báo cho bạn thay vì đòi nâng quyền. Mọi thứ, kể cả độ nhạy, đều chỉnh được trong Cài đặt › Cử chỉ chuột." },
-      { q: "Làm sao gỡ AutoFlow hoặc tắt dịch vụ hỗ trợ tiếp cận?", a: "Windows: Cài đặt › Ứng dụng › AutoFlow › Gỡ cài đặt; các luồng vẫn ở thư mục dữ liệu ứng dụng trừ khi bạn xóa. Android: Cài đặt › Hỗ trợ tiếp cận › AutoFlow automations › tắt để tạm dừng, hoặc gỡ ứng dụng như bình thường. Không có gì lưu trên máy chủ vì luồng nằm trên thiết bị của bạn." },
+      { q: "Làm sao gỡ AutoFlow hoặc tắt dịch vụ hỗ trợ tiếp cận?", a: "Windows: Cài đặt › Ứng dụng › AutoFlow › Gỡ cài đặt; các luồng vẫn ở thư mục dữ liệu ứng dụng trừ khi bạn xóa. Android: Cài đặt › Hỗ trợ tiếp cận › Tự động hóa AutoFlow › tắt để tạm dừng, hoặc gỡ ứng dụng như bình thường. Không có gì lưu trên máy chủ vì luồng nằm trên thiết bị của bạn." },
     ],
   },
   changelog: {

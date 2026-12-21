@@ -54,6 +54,8 @@ object RunManager {
     fun hasActiveRuns() = runs.isNotEmpty()
     fun isActiveRun(runId: String) = runs.containsKey(runId)
     fun isRunning(flowId: String) = runs.values.any { it.flow.id == flowId }
+    /** A run that is not paused needs the screen on (the Halt overlay keeps it from timing out). */
+    fun keepsScreenOn() = runs.values.any { it.state != RunState.PAUSED }
 
     class StartRequest(
         val flow: Flow,
@@ -165,8 +167,11 @@ object RunManager {
     private fun onEvent(context: Context, a: Active, e: RunEvent) {
         when (e) {
             is RunEvent.State -> {
+                val wasPaused = a.state == RunState.PAUSED
                 a.state = e.state
                 RunService.update(context)
+                // Paused / resumed: the screen may time out again, or must stay on again.
+                if (wasPaused != (e.state == RunState.PAUSED)) AutoFlowAccessibilityService.instance?.onRunsChanged()
             }
             is RunEvent.Countdown -> {
                 a.countdownMs = e.remainingMs

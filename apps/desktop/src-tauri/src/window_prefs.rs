@@ -165,13 +165,8 @@ pub fn load(path: &Path) -> WindowPrefs {
 
 /// Writes the preferences (temp file + rename, so a crash never leaves half a file).
 pub fn save(path: &Path, prefs: &WindowPrefs) -> std::io::Result<()> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
     let json = serde_json::to_vec_pretty(prefs).map_err(std::io::Error::other)?;
-    let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, json)?;
-    std::fs::rename(&tmp, path)
+    crate::files::replace(path, &path.with_extension("json.tmp"), &json)
 }
 
 #[cfg(test)]

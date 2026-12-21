@@ -3,6 +3,9 @@ package com.projectteamforyou.autoflow.a11y
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.content.res.Configuration
+import android.content.res.Resources
+import android.os.SystemClock
 import com.projectteamforyou.autoflow.R
 import com.projectteamforyou.autoflow.system.DeviceState
 import com.projectteamforyou.autoflow.system.Intents
@@ -19,6 +22,8 @@ object AccessibilityDisclosure {
     private const val PREFS = "autoflow.a11y"
     private const val KEY_ACCEPTED = "disclosure_accepted_v1"
     private const val KEY_FIRST_RUN_SHOWN = "disclosure_first_run_shown_v1"
+    /** elapsedRealtime of the last Agree that opened Settings; cleared when the round trip ends. */
+    private const val KEY_SENT_AT = "settings_sent_at"
 
     @Volatile private var showing = false
     /** The visible dialog and its activity (UI thread only); cleared when it is dismissed or the activity goes. */
@@ -59,11 +64,14 @@ object AccessibilityDisclosure {
             dialogActivity = activity
             dialog = AlertDialog.Builder(activity)
                 .setTitle(R.string.a11y_disclosure_title)
-                .setMessage(R.string.a11y_disclosure_body)
+                .setMessage(activity.getString(R.string.a11y_disclosure_body, settingsLabel(activity)))
                 .setCancelable(false)
                 .setPositiveButton(R.string.a11y_disclosure_agree) { _, _ ->
-                    prefs(activity).edit().putBoolean(KEY_ACCEPTED, true).apply()
-                    Intents.start(activity, Intents.settings(activity, "accessibility"))
+                    val e = prefs(activity).edit().putBoolean(KEY_ACCEPTED, true)
+                    // The round trip to Settings starts: bring the user back once the service is on ([onServiceConnected]),
+                    // or explain a blocked switch when they come back without it ([onActivityResumed]).
+                    if (Intents.start(activity, Intents.settings(activity, "accessibility"))) e.putLong(KEY_SENT_AT, SystemClock.elapsedRealtime())
+                    e.apply()
                     deliver(true)
                 }
                 .setNegativeButton(R.string.a11y_disclosure_decline) { _, _ -> deliver(false) }
@@ -108,6 +116,59 @@ object AccessibilityDisclosure {
         // Marked only once the dialog is on screen: an activity destroyed before that (a recreate right after
         // launch) must not lose the first-run explanation for good.
         request(activity, onShown = { p.edit().putBoolean(KEY_FIRST_RUN_SHOWN, true).apply() }) { }
+    }
+
+    /**
+     * The service's name exactly as Android Settings lists it: Settings shows it in the system language, which can
+     * differ from AutoFlow's own (per-app language). The dialog used to name an English "AutoFlow automations" in
+     * every language, so users looked for an entry that was not there.
+     */
+    private fun settingsLabel(context: Context): String = try {
+        val config = Configuration(context.resources.configuration)
+        config.setLocales(Resources.getSystem().configuration.locales)
+        context.createConfigurationContext(config).getString(R.string.accessibility_service_label)
+    } catch (_: Exception) {
+        context.getString(R.string.accessibility_service_label)
+    }
+
+    /**
+     * The accessibility service connected. When the user just switched it on after Agree, AutoFlow comes back to the
+     * front: otherwise they were left in Settings, several Backs away from the flow they were setting up.
+     */
+    fun onServiceConnected(context: Context): Boolean {
+        val p = prefs(context)
+        val sentAt = p.getLong(KEY_SENT_AT, 0L)
+        if (sentAt == 0L) return false
+        p.edit().remove(KEY_SENT_AT).apply()
+        return A11ySetup.bringBackOnConnect(sentAt, SystemClock.elapsedRealtime())
+    }
+
+    /**
+     * MainActivity.onResume: the user came back from Settings. If the service is still off where Android may have
+     * greyed out the switch ("Restricted setting", Android 13+ for apps installed outside an app store), say how to
+     * lift it instead of leaving a switch that cannot be turned on.
+     */
+    fun onActivityResumed(activity: Activity) {
+        val p = prefs(activity)
+        val sentAt = p.getLong(KEY_SENT_AT, 0L)
+        if (sentAt == 0L) return
+        val now = SystemClock.elapsedRealtime()
+        // Cheap checks first: the app-op / installer lookup only when the service is still off.
+        val enabled = DeviceState.accessibilityEnabled(activity)
+        val decision = A11ySetup.onReturn(sentAt, now, enabled, mayBeRestricted = !enabled && DeviceState.accessibilityMayBeRestricted(activity))
+        if (decision == A11ySetup.OnReturn.WAIT) return
+        p.edit().remove(KEY_SENT_AT).apply()
+        if (decision != A11ySetup.OnReturn.RESTRICTED_HELP || showing || activity.isFinishing || activity.isDestroyed) return
+        try {
+            AlertDialog.Builder(activity)
+                .setTitle(R.string.a11y_restricted_title)
+                .setMessage(activity.getString(R.string.a11y_restricted_body, settingsLabel(activity)))
+                .setPositiveButton(R.string.a11y_restricted_open) { _, _ -> Intents.start(activity, Intents.settings(activity, "app")) }
+                .setNegativeButton(R.string.action_cancel, null)
+                .show()
+        } catch (_: Exception) {
+            // A window that cannot be shown (activity going away) is only a missed hint.
+        }
     }
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

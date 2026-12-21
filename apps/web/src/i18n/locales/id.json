@@ -1728,5 +1728,11 @@
   "triggers.a11y.turnOn": "Aktifkan aksesibilitas",
   "editor.cronInvalid": "Jadwal tidak valid ({issue}) — pemicu ini tidak akan berjalan. Lima kolom: menit jam tanggal bulan hari.",
   "keyforge.addLayer": "Tambah layer",
-  "sync.wrongKey": "Frasa sandi ini tidak dapat mendekripsi alur yang sudah disinkronkan di akun Anda. Buka kunci sinkronisasi lagi dengan frasa sandi yang Anda gunakan di perangkat lain."
+  "sync.wrongKey": "Frasa sandi ini tidak dapat mendekripsi alur yang sudah disinkronkan di akun Anda. Buka kunci sinkronisasi lagi dengan frasa sandi yang Anda gunakan di perangkat lain.",
+  "easy.textEmpty": "Masukkan teks yang akan diketik — selama kosong, setiap putaran tidak mengetik apa pun.",
+  "run.details": "Detail",
+  "run.a11y.title": "Aktifkan aksesibilitas dulu",
+  "run.a11y.body": "Android hanya mengizinkan AutoFlow mengetuk, menggeser, dan mengetik melalui layanan aksesibilitasnya, yang sedang nonaktif. Aktifkan, kembali, lalu tekan Jalankan lagi.",
+  "app.startFailed": "AutoFlow tidak dapat dimulai: {error}",
+  "record.a11yOff": "Perekaman memerlukan layanan aksesibilitas AutoFlow, yang sedang nonaktif. Aktifkan, kembali, lalu mulai rekam lagi."
 }

@@ -1,18 +1,21 @@
 package com.projectteamforyou.autoflow.system
 
 import android.app.AlarmManager
+import android.app.AppOpsManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.hardware.input.InputManager
 import android.os.Build
 import android.os.PowerManager
+import android.os.Process
 import android.provider.Settings
 import android.util.DisplayMetrics
 import android.view.InputDevice
 import android.view.WindowManager
 import androidx.core.app.NotificationManagerCompat
 import com.projectteamforyou.autoflow.BuildConfig
+import com.projectteamforyou.autoflow.a11y.A11ySetup
 import com.projectteamforyou.autoflow.a11y.AutoFlowAccessibilityService
 import com.projectteamforyou.autoflow.engine.ScreenInfo
 import kotlinx.serialization.json.JsonArray
@@ -59,6 +62,27 @@ object DeviceState {
         val enabled = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
         val me = ComponentName(context, AutoFlowAccessibilityService::class.java)
         return enabled.split(':').any { ComponentName.unflattenFromString(it) == me }
+    }
+
+    /**
+     * Android 13+ may grey out AutoFlow's Accessibility switch ("Restricted setting") when the app was installed
+     * outside an app store, e.g. the APK from the website ([A11ySetup.mayBeRestricted]). Never throws.
+     */
+    fun accessibilityMayBeRestricted(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 33) return false
+        val pkg = context.packageName
+        val installer = try {
+            context.packageManager.getInstallSourceInfo(pkg).installingPackageName
+        } catch (_: Exception) {
+            null
+        }
+        // Hidden op name (AppOpsManager.OPSTR_ACCESS_RESTRICTED_SETTINGS); unknown on a device without it -> null.
+        val mode = try {
+            context.getSystemService(AppOpsManager::class.java)?.unsafeCheckOpNoThrow("android:access_restricted_settings", Process.myUid(), pkg)
+        } catch (_: Exception) {
+            null
+        }
+        return A11ySetup.mayBeRestricted(Build.VERSION.SDK_INT, installer, mode)
     }
 
     fun notificationListenerEnabled(context: Context): Boolean =
