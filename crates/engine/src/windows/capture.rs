@@ -50,8 +50,17 @@ pub fn capture(x: i32, y: i32, w: i32, h: i32) -> Result<Capture, BackendError> 
         }
         let mem = CreateCompatibleDC(Some(screen));
         let bmp = CreateCompatibleBitmap(screen, w, h);
+        if mem.is_invalid() || bmp.is_invalid() {
+            // Out of GDI handles or memory (deleting a null object is a harmless failure).
+            let _deleted = DeleteObject(HGDIOBJ(bmp.0));
+            let _deleted_dc = DeleteDC(mem);
+            ReleaseDC(None, screen);
+            return Err(fail("Windows is out of graphics memory"));
+        }
         let old = SelectObject(mem, HGDIOBJ(bmp.0));
         let blt = BitBlt(mem, 0, 0, w, h, Some(screen), x, y, SRCCOPY | CAPTUREBLT);
+        // GetDIBits requires a bitmap that is not selected into any device context.
+        SelectObject(mem, old);
         let mut info = BITMAPINFO {
             bmiHeader: BITMAPINFOHEADER {
                 biSize: u32::try_from(std::mem::size_of::<BITMAPINFOHEADER>()).unwrap_or(40),
@@ -65,7 +74,6 @@ pub fn capture(x: i32, y: i32, w: i32, h: i32) -> Result<Capture, BackendError> 
             ..Default::default()
         };
         let lines = GetDIBits(mem, bmp, 0, u32::try_from(h).unwrap_or(0), Some(bgra.as_mut_ptr().cast()), &mut info, DIB_RGB_COLORS);
-        SelectObject(mem, old);
         let _deleted = DeleteObject(HGDIOBJ(bmp.0));
         let _deleted_dc = DeleteDC(mem);
         ReleaseDC(None, screen);

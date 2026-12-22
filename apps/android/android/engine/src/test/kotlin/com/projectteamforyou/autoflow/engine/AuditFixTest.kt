@@ -179,4 +179,32 @@ class AuditFixTest {
         assertEquals("expression too deep", runCatching { eval("(".repeat(70) + "1" + ")".repeat(70)) }.exceptionOrNull()?.message)
         assertEquals("expression too deep", runCatching { eval("-".repeat(70) + "1") }.exceptionOrNull()?.message)
     }
+
+    private fun parses(extra: String): Boolean = runCatching {
+        FlowParser.parse("""{"schemaVersion":"1.0","id":"f","name":"n","steps":[],"createdAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-01T00:00:00Z"$extra}""")
+    }.isSuccess
+
+    @Test fun gestureTriggersAreCheckedLikeTheOtherEngines() {
+        fun g(body: String) = parses(""","trigger":{"type":"gesture",$body}""")
+        assertTrue(g(""""directions":["up","right"]"""))
+        assertTrue(g(""""directions":["upLeft"],"diagonals":true,"button":"x1","modifiers":["ctrl"]"""))
+        assertFalse(g(""""button":"right""""))
+        assertFalse(g(""""directions":[]"""))
+        assertFalse(g(""""directions":["up","up"]"""))
+        assertFalse(g(""""directions":["upLeft"]"""))
+        assertFalse(g(""""directions":["up"],"button":"left""""))
+        assertFalse(g(""""directions":["sideways"]"""))
+    }
+
+    @Test fun datetimesMustExist() {
+        fun s(v: String) = parses(""","trigger":{"type":"schedule","everyMs":60000,"startAt":"$v"}""")
+        assertTrue(s("2028-02-29T23:59:59.123Z"))
+        for (bad in listOf("2026-02-29T00:00:00Z", "2026-13-01T00:00:00Z", "2026-01-01T24:00:00Z", "2026-01-01T00:60:00Z", "2026-01-01T00:00:00")) assertFalse(bad, s(bad))
+    }
+
+    @Test fun numbersUseTheShortestText() {
+        for (t in listOf("5e-324", "5.684341886080802e-14", "2.2250738585072014e-308", "1.7976931348623157e+308", "0.18438315019011497", "1e+23", "9007199254740992", "0.1", "1e+21", "123456789012345680000")) {
+            assertEquals(t, jsNumberToString(t.toDouble()))
+        }
+    }
 }

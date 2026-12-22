@@ -13,7 +13,7 @@ export function shareRoutes() {
   r.post("/", async (c) => {
     const deps = c.get("deps");
     const viewer = c.get("auth");
-    await enforce(deps.limiters.shareIp, viewer ? `share:u:${viewer.user.id}` : `share:ip:${c.get("clientIp")}`);
+    await enforce(deps.limiters.shareIp, viewer ? `share:u:${viewer.user.id}` : `share:ip:${c.get("ipKey")}`);
     const body = await parseJson(c, z.object({ flow: z.record(z.unknown()), expiresInDays: z.number().int().min(1).max(deps.config.limits.shares.maxExpiryDays).optional() }));
     const share = await shares.create(deps, viewer, body);
     return c.json({ share: shares.toShareDto(deps, share, viewer?.user.id) }, 201);
@@ -24,14 +24,14 @@ export function shareRoutes() {
     const deps = c.get("deps");
     const list = await shares.mine(deps, a);
     return c.json({
-      shares: list.map((s) => ({ id: s.id, name: s.flow.name, views: s.views, createdAt: s.createdAt.toISOString(), expiresAt: s.expiresAt?.toISOString() ?? null })),
+      shares: list.map((s) => ({ id: s.id, name: s.name, views: s.views, createdAt: s.createdAt.toISOString(), expiresAt: s.expiresAt?.toISOString() ?? null })),
     });
   });
 
   r.get("/:id", async (c) => {
     const deps = c.get("deps");
     const { id } = parseParams(c, IdParams);
-    const share = await shares.view(deps, id);
+    const share = await shares.view(deps, id, c.req.method !== "HEAD");
     return c.json({ share: shares.toShareDto(deps, share, c.get("auth")?.user.id) });
   });
 

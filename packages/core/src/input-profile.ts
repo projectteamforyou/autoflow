@@ -163,13 +163,16 @@ function ruleMatches(r: ProfileRule, ctx: ProfileContext): boolean {
   }
   if (r.kind === "device") return !!ctx.device && ctx.device.toLowerCase().includes(r.name.toLowerCase());
   const d = ctx.date ?? new Date();
-  if (!r.days.includes(d.getDay())) return false;
   const cur = d.getHours() * 60 + d.getMinutes();
   const [fh, fm] = r.from.split(":").map(Number) as [number, number];
   const [th, tm] = r.to.split(":").map(Number) as [number, number];
   const from = fh * 60 + fm;
   const to = th * 60 + tm;
-  return from <= to ? cur >= from && cur < to : cur >= from || cur < to; // overnight windows
+  const today = r.days.includes(d.getDay());
+  if (from < to) return today && cur >= from && cur < to;
+  // Overnight window: the days say when it starts, so Friday 22:00–06:00 lasts until Saturday morning (it used to end at
+  // midnight and to cover Friday 00:00–06:00 instead). Equal times are a full day.
+  return (today && cur >= from) || (cur < to && r.days.includes((d.getDay() + 6) % 7));
 }
 
 /** Picks the active profile: enabled, all rules match (no rules = fallback), highest priority wins. */

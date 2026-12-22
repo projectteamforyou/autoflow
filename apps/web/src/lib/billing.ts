@@ -142,6 +142,9 @@ export type CheckoutOutcome =
 
 export async function startCheckout(provider: PaymentProvider, period: BillingPeriod): Promise<CheckoutOutcome> {
   const returnUrl = billingReturnUrl();
+  // The buyer came back from an unfinished checkout in this tab and starts another: the old order is
+  // superseded. Without this, five tries block the account's checkout ("too many pending orders").
+  await abandonOrder(takePendingOrder());
   const co = await api<CheckoutResponse>("/v1/billing/checkout", { method: "POST", json: { provider, period, returnUrl } });
   // Remembered across the redirect so the return page can cancel an order the buyer abandoned there.
   rememberPendingOrder(co.order.id);

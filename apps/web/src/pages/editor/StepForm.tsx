@@ -1,15 +1,18 @@
 import { DurationInput, OptionalDurationInput } from "../../components/DurationInput";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { FUNCTION_NAMES, STEP_CAPABILITIES, checkExpr, type Flow, type LintIssue, type OnError, type Step, type Target } from "@autoflow/core";
 import { Icon } from "../../components/Icon";
 import { Field, HotkeyInput, Seg, Switch } from "../../components/ui";
-import { DraftInput, DraftTextarea, parseHeaderLines, parseNumberDraft, NumberInput } from "../../components/DraftInput";
+import { DraftInput, parseNumberDraft, NumberInput } from "../../components/DraftInput";
+import { parseArgs, showArgs } from "../../lib/launchArgs";
+import { pickOnScreen } from "../../lib/pickPoint";
 import { STEP_BY_TYPE, type WrapKind } from "../../lib/steps";
 import type { PartialMode } from "../../lib/partialRun";
 import { useStore } from "../../lib/store";
 import { useT } from "../../i18n";
-import { hasNativeBridge, invoke, platform } from "../../platform";
+import { hasNativeBridge, platform } from "../../platform";
 import { ConditionEditor, DisplayPicker, MatchSceneFields, PixelCheckFields, WaitForPixelFields } from "./MultiMonitorFields";
+import { COORDS, Group, HeadersField, PAIR, UrlField, VarField } from "./fields";
 import { AppInput, ImageRefField, WindowMatchFields } from "./NativePickers";
 
 type Props = {
@@ -130,10 +133,9 @@ function OnErrorEditor({ step, set, flow }: { step: Step; set: (p: Record<string
           ))}
         </select>
         {oe.strategy === "retry" && (
-          <div className="row">
+          <div className="input-group">
             <NumberInput className="input" integer min={1} max={10} value={oe.retries} onChange={(v) => patch({ retries: v })} aria-label={t("editor.retries")} />
             <span className="small muted">{t("editor.retries")}</span>
-            <DurationInput step={100} value={oe.backoffMs} onChange={(v) => patch({ backoffMs: v })} aria-label={t("editor.backoff")} />
           </div>
         )}
         {oe.strategy === "goto" && (
@@ -145,7 +147,11 @@ function OnErrorEditor({ step, set, flow }: { step: Step; set: (p: Record<string
         {oe.strategy === "goto" && !gotoOk && <small className="hint" style={{ color: "var(--af-danger)" }}>{t("lint.badGoto")}</small>}
       </Field>
       {oe.strategy === "retry" && (
-        <div className="grid cols-2">
+        <div className="grid" style={PAIR}>
+          {/* A field of its own: next to the retry count it ran out of the panel and could not be reached. */}
+          <Field label={t("editor.backoff")}>
+            <DurationInput step={100} value={oe.backoffMs} onChange={(v) => patch({ backoffMs: v })} aria-label={t("editor.backoff")} />
+          </Field>
           <Field label={t("editor.backoffCurve")}>
             {/* Unset means linear in every executor, so "linear" is stored as no value. */}
             <select className="select" value={oe.backoff ?? "linear"} onChange={(e) => patch({ backoff: e.target.value === "linear" ? undefined : (e.target.value as OnError["backoff"]) })}>
@@ -172,7 +178,7 @@ function ExprInput({ value, onChange, label, hint }: { value: string; onChange: 
   const err = checkExpr(value);
   return (
     <Field label={label} error={err} hint={hint ?? t("editor.exprHint", { fns: FUNCTION_NAMES.slice(0, 12).join(", ") })}>
-      <input className={`input mono${err ? " invalid" : ""}`} value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false} />
+      <input className={`input mono${err ? " invalid" : ""}`} value={value} maxLength={2000} onChange={(e) => onChange(e.target.value)} spellCheck={false} />
     </Field>
   );
 }
@@ -197,6 +203,13 @@ function Num({ label, value, onChange, min = 0, max = 86_400_000, step = 1, suff
   );
 }
 
+/** Move / resize fail at run time without a rectangle: choosing them stores the one the fields show. */
+function windowRect(op: string, rect: { x: number; y: number; w: number; h: number } | undefined) {
+  if (op === "move") return { rect: rect ?? { x: 0, y: 0, w: 0, h: 0 } };
+  if (op === "resize") return { rect: rect && rect.w > 0 && rect.h > 0 ? rect : { x: rect?.x ?? 0, y: rect?.y ?? 0, w: 800, h: 600 } };
+  return {};
+}
+
 const KEYS = ["Enter", "Tab", "Escape", "Space", "Backspace", "Delete", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "MediaPlayPause", "MediaTrackNext", "AudioVolumeUp", "AudioVolumeDown"];
 
 function TypeFields({ step, set, flow }: { step: Step; set: (p: Record<string, unknown>) => void; flow: Flow }) {
@@ -208,10 +221,10 @@ function TypeFields({ step, set, flow }: { step: Step; set: (p: Record<string, u
       return (
         <>
           <TargetEditor target={step.target} onChange={(target) => set({ target })} />
-          <Field label={t("editor.button")}>
+          <Group label={t("editor.button")}>
             <Seg value={step.button} onChange={(button) => set({ button })} options={(["left", "right", "middle", "x1", "x2"] as const).map((b) => ({ value: b, label: t(`button.${b}`) }))} />
-          </Field>
-          <div className="grid cols-2">
+          </Group>
+          <div className="grid" style={PAIR}>
             <Num label={t("editor.clicks")} value={step.clicks} min={1} max={3} onChange={(clicks) => set({ clicks })} />
             <Dur label={t("easy.hold")} value={step.holdMs} max={60000} step={50} onChange={(holdMs) => set({ holdMs })} />
           </div>
@@ -245,18 +258,18 @@ function TypeFields({ step, set, flow }: { step: Step; set: (p: Record<string, u
     case "key":
       return (
         <>
-          <Field label={t("editor.key")}>
-            <div className="row">
+          <Group label={t("editor.key")}>
+            <div className="row wrap">
               <HotkeyInput value={{ key: step.key, modifiers: step.modifiers }} onChange={(h) => h && set({ key: h.key, modifiers: h.modifiers })} />
-              <select className="select" value={KEYS.includes(step.key) ? step.key : ""} onChange={(e) => e.target.value && set({ key: e.target.value })} aria-label={t("editor.key")}>
+              <select className="select" style={{ flex: "1 1 130px", width: "auto" }} value={KEYS.includes(step.key) ? step.key : ""} onChange={(e) => e.target.value && set({ key: e.target.value })} aria-label={t("editor.key")}>
                 <option value="">…</option>
                 {KEYS.map((k) => <option key={k}>{k}</option>)}
               </select>
             </div>
-          </Field>
-          <Field label={t("editor.keyAction")}>
+          </Group>
+          <Group label={t("editor.keyAction")}>
             <Seg value={step.action} onChange={(action) => set({ action })} options={[{ value: "press", label: t("editor.press") }, { value: "down", label: t("editor.down") }, { value: "up", label: t("editor.up") }]} />
-          </Field>
+          </Group>
           <Num label={t("editor.repeat")} value={step.repeat} min={1} max={1000} onChange={(repeat) => set({ repeat })} />
         </>
       );
@@ -264,7 +277,7 @@ function TypeFields({ step, set, flow }: { step: Step; set: (p: Record<string, u
       return (
         <>
           <Field label={t("editor.text")} hint={t("editor.textHint")}>
-            <textarea className="textarea" rows={5} value={step.text} onChange={(e) => set({ text: e.target.value })} />
+            <textarea className="textarea" rows={5} maxLength={10_000} value={step.text} onChange={(e) => set({ text: e.target.value })} />
           </Field>
           <Dur label={t("editor.perChar")} value={step.perCharDelayMs} max={2000} onChange={(perCharDelayMs) => set({ perCharDelayMs })} />
         </>
@@ -281,7 +294,7 @@ function TypeFields({ step, set, flow }: { step: Step; set: (p: Record<string, u
       return (
         <>
           <ConditionEditor value={step.condition} onChange={(condition) => set({ condition })} flow={flow} />
-          <div className="grid cols-2">
+          <div className="grid" style={PAIR}>
             <Dur label={t("editor.poll")} value={step.pollMs} min={50} max={60000} onChange={(pollMs) => set({ pollMs })} />
             <Dur label={t("editor.timeout")} value={step.timeoutMs} step={500} onChange={(timeoutMs) => set({ timeoutMs })} />
           </div>
@@ -290,31 +303,29 @@ function TypeFields({ step, set, flow }: { step: Step; set: (p: Record<string, u
     case "setVar":
       return (
         <>
-          <Field label={t("editor.varName")}>
-            <input className="input mono" value={step.name} onChange={(e) => set({ name: e.target.value.replace(/[^A-Za-z0-9_]/g, "").slice(0, 48) || "v" })} />
-          </Field>
+          <VarField required label={t("editor.varName")} value={step.name} onChange={(name) => set({ name })} />
           <ExprInput label={t("editor.value")} value={step.value} onChange={(value) => set({ value })} />
         </>
       );
     case "log":
       return (
         <>
-          <Field label={t("editor.message")}><input className="input" value={step.message} onChange={(e) => set({ message: e.target.value })} /></Field>
+          <Field label={t("editor.message")}><input className="input" value={step.message} maxLength={2000} onChange={(e) => set({ message: e.target.value })} /></Field>
           <Seg value={step.level} onChange={(level) => set({ level })} label={t("editor.logLevel")} options={[{ value: "info", label: t("editor.logLevel.info") }, { value: "warn", label: t("editor.logLevel.warn") }, { value: "error", label: t("editor.logLevel.error") }]} />
         </>
       );
     case "notify":
       return (
         <>
-          <Field label={t("editor.title")}><input className="input" value={step.title} onChange={(e) => set({ title: e.target.value })} /></Field>
-          <Field label={t("editor.body")}><textarea className="textarea" rows={3} value={step.body} onChange={(e) => set({ body: e.target.value })} /></Field>
+          <Field label={t("editor.title")}><input className="input" value={step.title} maxLength={120} onChange={(e) => set({ title: e.target.value })} /></Field>
+          <Field label={t("editor.body")}><textarea className="textarea" rows={3} value={step.body} maxLength={1000} onChange={(e) => set({ body: e.target.value })} /></Field>
         </>
       );
     case "confirm":
       return (
         <>
-          <Field label={t("editor.message")}><input className="input" value={step.message} onChange={(e) => set({ message: e.target.value })} /></Field>
-          <Field label={t("editor.resultVar")} hint={t("editor.confirmHint")}><input className="input mono" value={step.resultVar ?? ""} onChange={(e) => set({ resultVar: e.target.value.replace(/[^A-Za-z0-9_]/g, "") || undefined })} /></Field>
+          <Field label={t("editor.message")}><input className="input" value={step.message} maxLength={500} onChange={(e) => set({ message: e.target.value })} /></Field>
+          <VarField label={t("editor.resultVar")} hint={t("editor.confirmHint")} value={step.resultVar} onChange={(resultVar) => set({ resultVar })} />
         </>
       );
     case "clipboard":
@@ -322,9 +333,9 @@ function TypeFields({ step, set, flow }: { step: Step; set: (p: Record<string, u
         <>
           <Seg value={step.op} onChange={(op) => set({ op })} options={[{ value: "get", label: t("editor.clipGet") }, { value: "set", label: t("editor.clipSet") }]} />
           {step.op === "set" ? (
-            <Field label={t("editor.text")}><textarea className="textarea" rows={3} value={step.value ?? ""} onChange={(e) => set({ value: e.target.value })} /></Field>
+            <Field label={t("editor.text")}><textarea className="textarea" rows={3} value={step.value ?? ""} maxLength={10_000} onChange={(e) => set({ value: e.target.value })} /></Field>
           ) : (
-            <Field label={t("editor.resultVar")}><input className="input mono" value={step.var ?? ""} onChange={(e) => set({ var: e.target.value.replace(/[^A-Za-z0-9_]/g, "") || undefined })} /></Field>
+            <VarField label={t("editor.resultVar")} value={step.var} onChange={(v) => set({ var: v })} />
           )}
         </>
       );
@@ -332,27 +343,31 @@ function TypeFields({ step, set, flow }: { step: Step; set: (p: Record<string, u
       return (
         <>
           {/* Windows: program path or name; Android: the package name (picked by app label, the package is stored). */}
-          <Field label={t("editor.app")} hint={t("editor.appHint")}><AppInput value={step.app} onChange={(v) => set({ app: v || "app" })} label={t("editor.app")} /></Field>
-          <Field label={t("editor.args")}><DraftInput className="input mono" value={step.args} show={(a) => a.join(" ")} parse={(text) => text.split(/\s+/).filter(Boolean).slice(0, 16)} onChange={(args) => set({ args })} /></Field>
+          <LaunchAppField value={step.app} onChange={(app) => set({ app })} />
+          <Field label={t("editor.args")} hint={t("editor.argsHint")}><DraftInput className="input mono" spellCheck={false} value={step.args} show={showArgs} parse={parseArgs} onChange={(args) => set({ args })} /></Field>
         </>
       );
     case "openUrl":
-      return <UrlField value={step.url} onChange={(url) => set({ url })} />;
+      return <UrlField mailto value={step.url} onChange={(url) => set({ url })} />;
     case "window":
       return (
         <>
           <Field label={t("editor.windowOp")}>
-            <select className="select" value={step.op} onChange={(e) => set({ op: e.target.value })}>
+            <select className="select" value={step.op} onChange={(e) => set({ op: e.target.value, ...windowRect(e.target.value, step.rect) })}>
               {["focus", "minimize", "maximize", "restore", "close", "move", "resize"].map((o) => <option key={o} value={o}>{t(`explain.window.${o}`, { title: "" }).trim()}</option>)}
             </select>
           </Field>
           <WindowMatchFields title={step.match.title} app={step.match.app} onChange={(m) => set({ match: { ...step.match, ...m } })} labels={{ title: t("editor.windowTitle"), app: t("editor.app") }} />
           {(step.op === "move" || step.op === "resize") && (
-            <div className="grid cols-2">
-              {(["x", "y", "w", "h"] as const).map((k) => (
-                <Num key={k} label={k} value={step.rect?.[k] ?? 0} min={-10000} max={10000} onChange={(v) => set({ rect: { x: 0, y: 0, w: 800, h: 600, ...step.rect, [k]: v } })} />
-              ))}
-            </div>
+            <>
+              <div className="grid" style={COORDS}>
+                {/* Resize never moves the window, so it has no position to set. */}
+                {(step.op === "move" ? (["x", "y", "w", "h"] as const) : (["w", "h"] as const)).map((k) => (
+                  <Num key={k} label={k} value={step.rect?.[k] ?? 0} min={k === "x" || k === "y" ? -20000 : step.op === "resize" ? 1 : 0} max={20000} suffix="px" onChange={(v) => set({ rect: { x: 0, y: 0, w: 0, h: 0, ...step.rect, [k]: v } })} />
+                ))}
+              </div>
+              {step.op === "move" && <p className="hint">{t("editor.windowKeepSize")}</p>}
+            </>
           )}
         </>
       );
@@ -367,15 +382,13 @@ function TypeFields({ step, set, flow }: { step: Step; set: (p: Record<string, u
     case "http":
       return (
         <>
-          <Field label={t("editor.method")}>
+          <Group label={t("editor.method")}>
             <Seg value={step.method} onChange={(method) => set({ method })} options={(["GET", "POST", "PUT", "PATCH", "DELETE"] as const).map((m) => ({ value: m, label: m }))} />
-          </Field>
+          </Group>
           <UrlField value={step.url} onChange={(url) => set({ url })} />
-          <Field label={t("editor.headers")} hint={t("editor.headersHint")}>
-            <DraftTextarea className="textarea mono" rows={3} value={step.headers} show={(h) => Object.entries(h).map(([k, v]) => `${k}: ${v}`).join("\n")} parse={parseHeaderLines} onChange={(headers) => set({ headers })} />
-          </Field>
-          {step.method !== "GET" && <Field label={t("editor.body")}><textarea className="textarea mono" rows={4} value={step.body ?? ""} onChange={(e) => set({ body: e.target.value || undefined })} /></Field>}
-          <Field label={t("editor.resultVar")}><input className="input mono" value={step.resultVar ?? ""} onChange={(e) => set({ resultVar: e.target.value.replace(/[^A-Za-z0-9_]/g, "") || undefined })} /></Field>
+          <HeadersField value={step.headers} onChange={(headers) => set({ headers })} />
+          {step.method !== "GET" && <Field label={t("editor.body")}><textarea className="textarea mono" rows={4} value={step.body ?? ""} maxLength={100_000} onChange={(e) => set({ body: e.target.value || undefined })} /></Field>}
+          <VarField label={t("editor.resultVar")} value={step.resultVar} onChange={(resultVar) => set({ resultVar })} />
         </>
       );
     case "file":
@@ -386,22 +399,22 @@ function TypeFields({ step, set, flow }: { step: Step; set: (p: Record<string, u
               {["read", "write", "append", "copy", "move", "delete", "exists"].map((o) => <option key={o} value={o}>{t(`explain.file.${o}`, { path: "" }).trim()}</option>)}
             </select>
           </Field>
-          <Field label={t("editor.path")}><input className="input mono" value={step.path} onChange={(e) => set({ path: e.target.value })} /></Field>
-          {(step.op === "copy" || step.op === "move") && <Field label={t("editor.dest")}><input className="input mono" value={step.dest ?? ""} onChange={(e) => set({ dest: e.target.value })} /></Field>}
-          {(step.op === "write" || step.op === "append") && <Field label={t("editor.content")}><textarea className="textarea mono" rows={4} value={step.content ?? ""} onChange={(e) => set({ content: e.target.value })} /></Field>}
-          <Field label={t("editor.resultVar")}><input className="input mono" value={step.resultVar ?? ""} onChange={(e) => set({ resultVar: e.target.value.replace(/[^A-Za-z0-9_]/g, "") || undefined })} /></Field>
+          <Field label={t("editor.path")}><input className="input mono" value={step.path} maxLength={1024} onChange={(e) => set({ path: e.target.value })} /></Field>
+          {(step.op === "copy" || step.op === "move") && <Field label={t("editor.dest")}><input className="input mono" value={step.dest ?? ""} maxLength={1024} onChange={(e) => set({ dest: e.target.value })} /></Field>}
+          {(step.op === "write" || step.op === "append") && <Field label={t("editor.content")}><textarea className="textarea mono" rows={4} value={step.content ?? ""} maxLength={1_000_000} onChange={(e) => set({ content: e.target.value })} /></Field>}
+          <VarField label={t("editor.resultVar")} value={step.resultVar} onChange={(resultVar) => set({ resultVar })} />
         </>
       );
     case "ocr":
       return (
         <>
-          <div className="grid cols-2">
+          <div className="grid" style={COORDS}>
             {(["x", "y", "w", "h"] as const).map((k) => (
-              <Num key={k} label={k} value={step.region[k]} min={0} max={20000} onChange={(v) => set({ region: { ...step.region, [k]: v } })} />
+              <Num key={k} label={k} value={step.region[k]} min={k === "w" || k === "h" ? 1 : step.display === undefined ? -20000 : 0} max={20000} suffix="px" onChange={(v) => set({ region: { ...step.region, [k]: v } })} />
             ))}
           </div>
           <DisplayPicker value={step.display} onChange={(display) => set({ display })} label={t("display.scope")} />
-          <Field label={t("editor.resultVar")}><input className="input mono" value={step.resultVar} onChange={(e) => set({ resultVar: e.target.value.replace(/[^A-Za-z0-9_]/g, "") || "text" })} /></Field>
+          <VarField required label={t("editor.resultVar")} value={step.resultVar} onChange={(resultVar) => set({ resultVar })} />
         </>
       );
     case "pixelCheck":
@@ -417,7 +430,7 @@ function TypeFields({ step, set, flow }: { step: Step; set: (p: Record<string, u
           <Num label={t("editor.confidence")} value={Math.round(step.target.confidence * 100)} min={50} max={100} suffix="%" onChange={(v) => set({ target: { ...step.target, confidence: v / 100 } })} />
           <Dur label={t("editor.timeout")} value={step.timeoutMs} step={500} onChange={(timeoutMs) => set({ timeoutMs })} />
           <DisplayPicker value={step.target.display} onChange={(display) => set({ target: { ...step.target, display } })} label={t("display.scope")} />
-          <Field label={t("editor.resultVar")}><input className="input mono" value={step.resultVar} onChange={(e) => set({ resultVar: e.target.value.replace(/[^A-Za-z0-9_]/g, "") || "found" })} /></Field>
+          <VarField required label={t("editor.resultVar")} value={step.resultVar} onChange={(resultVar) => set({ resultVar })} />
         </>
       );
     case "runFlow":
@@ -439,18 +452,18 @@ function TypeFields({ step, set, flow }: { step: Step; set: (p: Record<string, u
         </Field>
       );
     case "stop":
-      return <Field label={t("editor.reason")}><input className="input" value={step.reason ?? ""} onChange={(e) => set({ reason: e.target.value || undefined })} /></Field>;
+      return <Field label={t("editor.reason")}><input className="input" value={step.reason ?? ""} maxLength={200} onChange={(e) => set({ reason: e.target.value || undefined })} /></Field>;
     case "if":
       return <ConditionEditor value={step.condition} onChange={(condition) => set({ condition })} flow={flow} />;
     case "loop":
       return (
         <>
-          <Field label={t("editor.loopMode")}>
+          <Group label={t("editor.loopMode")}>
             <Seg value={step.mode} onChange={(mode) => set({ mode, count: mode === "count" ? (step.count ?? 10) : step.count, condition: mode === "while" ? (step.condition ?? { expr: "true" }) : step.condition })} options={[{ value: "count", label: t("easy.repeat.count") }, { value: "while", label: t("editor.while") }, { value: "forever", label: t("easy.repeat.until") }]} />
-          </Field>
+          </Group>
           {step.mode === "count" && <Num label={t("easy.times")} value={step.count ?? 1} min={1} max={10_000_000} onChange={(count) => set({ count })} />}
           {step.mode === "while" && <ConditionEditor value={step.condition ?? { expr: "true" }} onChange={(condition) => set({ condition })} flow={flow} />}
-          <Field label={t("editor.indexVar")} hint={t("editor.indexVarHint")}><input className="input mono" value={step.indexVar ?? ""} onChange={(e) => set({ indexVar: e.target.value.replace(/[^A-Za-z0-9_]/g, "") || undefined })} /></Field>
+          <VarField label={t("editor.indexVar")} hint={t("editor.indexVarHint")} value={step.indexVar} onChange={(indexVar) => set({ indexVar })} />
           <Field label={t("editor.loopCooldown")} hint={t("editor.loopCooldownHint")}>
             <OptionalDurationInput step={500} value={step.cooldownMs} onChange={(cooldownMs) => set({ cooldownMs })} aria-label={t("editor.loopCooldown")} />
           </Field>
@@ -460,73 +473,42 @@ function TypeFields({ step, set, flow }: { step: Step; set: (p: Record<string, u
       return (
         <>
           <ExprInput label={t("editor.list")} value={step.list} onChange={(list) => set({ list })} hint={t("editor.listHint")} />
-          <Field label={t("editor.itemVar")}><input className="input mono" value={step.itemVar} onChange={(e) => set({ itemVar: e.target.value.replace(/[^A-Za-z0-9_]/g, "") || "item" })} /></Field>
+          <VarField required label={t("editor.itemVar")} value={step.itemVar} onChange={(itemVar) => set({ itemVar })} />
         </>
       );
     case "try":
-      return <Field label={t("editor.errorVar")}><input className="input mono" value={step.errorVar ?? ""} onChange={(e) => set({ errorVar: e.target.value.replace(/[^A-Za-z0-9_]/g, "") || undefined })} /></Field>;
+      return <VarField label={t("editor.errorVar")} value={step.errorVar} onChange={(errorVar) => set({ errorVar })} />;
     case "group":
-      return <Field label={t("editor.groupName")}><input className="input" value={step.name} onChange={(e) => set({ name: e.target.value })} /></Field>;
+      return <Field label={t("editor.groupName")}><input className="input" value={step.name} maxLength={120} onChange={(e) => set({ name: e.target.value })} /></Field>;
     case "break":
     case "continue":
       return null;
   }
 }
 
-/**
- * URL field: keeps what is being typed as a draft (an unfinished address is not written to the flow)
- * and follows outside changes — undo, redo, a restored version — whenever the field is not focused.
- */
-function UrlField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+/** The app must have a name in the flow, so an emptied field stays empty (with the reason) until something is typed. */
+function LaunchAppField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const t = useT();
-  const [draft, setDraft] = useState(value);
-  const focused = useRef(false);
-  useEffect(() => {
-    if (!focused.current) setDraft(value);
-  }, [value]);
-  const valid = isUrl(draft);
+  const [empty, setEmpty] = useState(false);
   return (
-    <Field label="URL" error={valid ? null : t("editor.badUrl")}>
-      <input
-        className={`input mono${valid ? "" : " invalid"}`}
-        value={draft}
-        spellCheck={false}
-        onFocus={() => { focused.current = true; }}
-        onBlur={() => {
-          focused.current = false;
-          // An address left unfinished stays visible (with its error); a valid one snaps to the flow's value.
-          if (isUrl(draft)) setDraft(value);
-        }}
-        onChange={(e) => {
-          setDraft(e.target.value);
-          if (isUrl(e.target.value)) onChange(e.target.value);
-        }}
-      />
+    <Field label={t("editor.app")} hint={t("editor.appHint")} error={empty ? t("editor.appRequired") : null}>
+      <AppInput value={empty ? "" : value} onChange={(v) => { setEmpty(!v); if (v) onChange(v); }} label={t("editor.app")} />
     </Field>
   );
-}
-
-function isUrl(text: string): boolean {
-  try {
-    new URL(text);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 function ModifierPicker({ value, onChange }: { value: string[]; onChange: (v: ("ctrl" | "alt" | "shift" | "meta")[]) => void }) {
   const t = useT();
   return (
-    <Field label={t("editor.modifiers")}>
+    <Group label={t("editor.modifiers")}>
       <div className="row wrap">
         {(["ctrl", "alt", "shift", "meta"] as const).map((m) => (
-          <button key={m} type="button" className={`btn sm${value.includes(m) ? " primary" : ""}`} onClick={() => onChange(value.includes(m) ? (value.filter((x) => x !== m) as ("ctrl" | "alt" | "shift" | "meta")[]) : [...(value as ("ctrl" | "alt" | "shift" | "meta")[]), m])}>
+          <button key={m} type="button" aria-pressed={value.includes(m)} className={`btn sm${value.includes(m) ? " primary" : ""}`} onClick={() => onChange(value.includes(m) ? (value.filter((x) => x !== m) as ("ctrl" | "alt" | "shift" | "meta")[]) : [...(value as ("ctrl" | "alt" | "shift" | "meta")[]), m])}>
             {m}
           </button>
         ))}
       </div>
-    </Field>
+    </Group>
   );
 }
 
@@ -534,15 +516,8 @@ export function TargetEditor({ target, onChange }: { target: Target; onChange: (
   const t = useT();
   const kinds: Target["kind"][] = ["point", "current", "region", "element", "image"];
   const pick = async () => {
-    try {
-      const r = await invoke("pick_point", {});
-      // With a display id the point is stored relative to that monitor (it then replays there even if monitors move).
-      const d = r.displayId ? (await invoke("displays_list", {}).catch(() => [])).find((m) => m.id === r.displayId) : undefined;
-      if (d) onChange({ kind: "point", x: +((r.x - d.bounds.x) / d.bounds.w).toFixed(4), y: +((r.y - d.bounds.y) / d.bounds.h).toFixed(4), space: "normalized", display: d.primary ? "primary" : d.id });
-      else onChange({ kind: "point", x: +(r.x / r.screen.width).toFixed(4), y: +(r.y / r.screen.height).toFixed(4), space: "normalized" });
-    } catch {
-      /* cancelled */
-    }
+    const at = await pickOnScreen();
+    if (at) onChange({ kind: "point", x: at.x, y: at.y, space: "normalized", ...(at.display ? { display: at.display.primary ? "primary" : at.display.id } : {}) });
   };
   return (
     <div className="card stack-sm" style={{ padding: 12, background: "var(--af-bg-2)" }}>
@@ -557,12 +532,17 @@ export function TargetEditor({ target, onChange }: { target: Target; onChange: (
       </div>
       {target.kind === "point" && (
         <>
-          <div className="grid cols-2">
+          <div className="grid" style={COORDS}>
             <Num label="x" value={target.space === "normalized" ? +(target.x * 100).toFixed(2) : target.x} min={target.space === "normalized" ? 0 : -20000} max={target.space === "normalized" ? 100 : 20000} step={target.space === "normalized" ? 0.5 : 1} suffix={target.space === "normalized" ? "%" : "px"} onChange={(v) => onChange({ ...target, x: target.space === "normalized" ? v / 100 : v })} />
             <Num label="y" value={target.space === "normalized" ? +(target.y * 100).toFixed(2) : target.y} min={target.space === "normalized" ? 0 : -20000} max={target.space === "normalized" ? 100 : 20000} step={target.space === "normalized" ? 0.5 : 1} suffix={target.space === "normalized" ? "%" : "px"} onChange={(v) => onChange({ ...target, y: target.space === "normalized" ? v / 100 : v })} />
           </div>
           <div className="row wrap">
-            <Seg value={target.space} onChange={(space) => onChange({ ...target, space, x: space === "normalized" ? 0.5 : 400, y: space === "normalized" ? 0.5 : 300 })} options={[{ value: "normalized", label: "%" }, { value: "display", label: t("editor.space.display") }, { value: "screen", label: t("editor.space.screen") }, { value: "window", label: t("editor.space.window") }]} />
+            <Seg value={target.space} onChange={(space) => {
+              if (space === target.space) return;
+              // px to px keeps the numbers; only % ↔ px has no meaning without the screen size.
+              const reset = space === "normalized" ? { x: 0.5, y: 0.5 } : target.space === "normalized" ? { x: 400, y: 300 } : {};
+              onChange({ ...target, space, ...reset });
+            }} options={[{ value: "normalized", label: "%" }, { value: "display", label: t("editor.space.display") }, { value: "screen", label: t("editor.space.screen") }, { value: "window", label: t("editor.space.window") }]} />
             {hasNativeBridge && <button className="btn sm" onClick={pick}><Icon name="Target" size={14} /> {t("easy.pickOnScreen")}</button>}
           </div>
           {target.space !== "window" && <DisplayPicker value={target.display} onChange={(display) => onChange({ ...target, display })} />}
@@ -570,7 +550,7 @@ export function TargetEditor({ target, onChange }: { target: Target; onChange: (
       )}
       {target.kind === "region" && (
         <>
-          <div className="grid cols-2">
+          <div className="grid" style={COORDS}>
             {(["x", "y", "w", "h"] as const).map((k) => (
               <Num key={k} label={k} value={target.space === "normalized" ? +(target[k] * 100).toFixed(2) : target[k]} min={target.space === "screen" && (k === "x" || k === "y") ? -20000 : 0} max={target.space === "normalized" ? 100 : 20000} step={0.5} suffix={target.space === "normalized" ? "%" : "px"} onChange={(v) => onChange({ ...target, [k]: target.space === "normalized" ? Math.max(k === "w" || k === "h" ? 0.001 : 0, v / 100) : k === "w" || k === "h" ? Math.max(1, v) : target.space === "screen" ? v : Math.max(0, v) })} />
             ))}
@@ -582,12 +562,16 @@ export function TargetEditor({ target, onChange }: { target: Target; onChange: (
       {target.kind === "element" && (
         <div className="grid cols-2">
           {(["app", "window", "name", "role", "automationId", "text"] as const).map((k) => (
-            <Field key={k} label={k}><input className="input" value={target.selector[k] ?? ""} onChange={(e) => onChange({ ...target, selector: { ...target.selector, [k]: e.target.value || undefined } })} /></Field>
+            <Field key={k} label={k === "app" ? t("editor.app") : k === "window" ? t("editor.windowTitle") : t(`editor.sel.${k}`)}><input className="input" maxLength={k === "role" ? 64 : 260} value={target.selector[k] ?? ""} onChange={(e) => onChange({ ...target, selector: { ...target.selector, [k]: e.target.value || undefined } })} /></Field>
           ))}
         </div>
       )}
       {target.kind === "image" && (
-        <ImageRefField value={target.ref} onChange={(ref) => onChange({ ...target, ref })} />
+        <>
+          <ImageRefField value={target.ref} onChange={(ref) => onChange({ ...target, ref })} />
+          <Num label={t("editor.confidence")} value={Math.round(target.confidence * 100)} min={50} max={100} suffix="%" onChange={(v) => onChange({ ...target, confidence: v / 100 })} />
+          <DisplayPicker value={target.display} onChange={(display) => onChange({ ...target, display })} label={t("display.scope")} />
+        </>
       )}
       {target.kind === "current" && <p className="hint">{t("editor.currentHint")}</p>}
     </div>

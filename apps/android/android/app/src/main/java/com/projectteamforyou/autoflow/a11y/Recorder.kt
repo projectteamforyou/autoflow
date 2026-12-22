@@ -97,13 +97,20 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
             true
         }
         val p = overlays.paramsFor(touchable = true)
-        if (overlays.add(root, p)) {
-            overlay = root
-            params = p
+        if (!overlays.add(root, p)) {
+            // Without the overlay nothing would ever be recorded, behind an app that says "Recording".
+            active = false
+            throw IllegalStateException("the recording overlay could not be shown")
         }
+        overlay = root
+        params = p
     }
 
-    /** Passes the recorded touch through: overlay untouchable → same gesture → touchable again. */
+    /**
+     * Passes the recorded touch through: overlay untouchable → same gesture → touchable again. The gesture waits until
+     * the change has reached the system's touch dispatch; sent at once it could land on this overlay instead of the app
+     * (and be recorded and replayed again).
+     */
     private fun replay(path: Path, durationMs: Long) {
         val v = overlay ?: return
         val p = params ?: return
@@ -116,15 +123,18 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
                 overlays.update(v, p)
             }
         }
-        val ok = service.dispatchGesture(
-            g,
-            object : android.accessibilityservice.AccessibilityService.GestureResultCallback() {
-                override fun onCompleted(d: GestureDescription?) = restore.run()
-                override fun onCancelled(d: GestureDescription?) = restore.run()
-            },
-            service.main,
-        )
-        if (!ok) restore.run()
+        service.main.postDelayed({
+            if (overlay !== v) return@postDelayed
+            val ok = service.dispatchGesture(
+                g,
+                object : android.accessibilityservice.AccessibilityService.GestureResultCallback() {
+                    override fun onCompleted(d: GestureDescription?) = restore.run()
+                    override fun onCancelled(d: GestureDescription?) = restore.run()
+                },
+                service.main,
+            )
+            if (!ok) restore.run()
+        }, Overlays.WINDOW_SETTLE_MS)
     }
 
     fun onTextChanged(e: AccessibilityEvent) {

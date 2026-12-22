@@ -281,7 +281,9 @@ class AutoFlowAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Cancels any in-flight gesture (Halt): a new 1 ms touch on our own Halt button supersedes it harmlessly.
+     * Cancels any in-flight gesture (Halt): a new 1 ms touch on our own Halt button supersedes it harmlessly (the
+     * button ignores that touch, [Overlays.expectOwnTouch]: taken for the user's, it would stop every run when only
+     * one run was stopped or a single step timed out).
      * With [onlyGesture] (a [gestureSeq] value) nothing happens unless that gesture is still the latest one sent.
      */
     fun cancelGestures(onlyGesture: Long? = null) {
@@ -290,6 +292,7 @@ class AutoFlowAccessibilityService : AccessibilityService() {
             if (!::overlays.isInitialized) return@post
             val c = overlays.haltCenter() ?: return@post
             val p = Path().apply { moveTo(c.first, c.second) }
+            overlays.expectOwnTouch(c)
             dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 1)).build(), null, null)
         }
     }

@@ -305,7 +305,7 @@ function windows(ctx: Ctx): PageOut {
   const main = html`${pageHero(ctx, "windows", w.h1, w.lead, `<div class="cta-row">${dlLink(LINKS.windows, `${brand("windows", 18)}<span>${esc(t.cta.windows)}</span>`, "btn btn-primary", "windows")}<a class="btn btn-secondary" href="${LINKS.app}">${icon("browser", 18)}<span>${esc(t.cta.web)}</span></a></div>`)}
 <section class="section-tight"><div class="wrap">
 <div class="hero-visual">${editorMock(t)}</div>
-${cards(w.items)}
+<h2 class="sr-only">${esc(t.nav.features)}</h2>${cards(w.items)}
 <div class="grid-2 mt-l">
 <div class="card"><h2 class="h2">${esc(w.install.h2)}</h2>${steps(w.install.steps)}<p class="small muted mt-m">${md(w.install.smartscreen)}</p></div>
 <div class="card"><h2 class="h2">${esc(w.req.h2)}</h2>${list(w.req.items)}<div class="note mt-l">${icon("shield", 18)}<span>${md(w.note)}</span></div></div>
@@ -320,7 +320,7 @@ function android(ctx: Ctx): PageOut {
   const a = t.android;
   const main = html`${pageHero(ctx, "android", a.h1, a.lead, `<div class="cta-row cta-row-android">${playBadge(ctx, "play-badge play-badge-lg")}${dlLink(LINKS.android, `${brand("android", 18)}<span>${esc(t.cta.android)}</span>`, "btn btn-secondary", "android")}<a class="btn btn-secondary" href="${LINKS.app}">${icon("browser", 18)}<span>${esc(t.cta.web)}</span></a></div>`)}
 <section class="section-tight"><div class="wrap">
-<div class="split"><div>${cards(a.items)}</div><div class="frame square">${img("android-automation")}</div></div>
+<div class="split"><div><h2 class="sr-only">${esc(t.nav.features)}</h2>${cards(a.items)}</div><div class="frame square">${img("android-automation")}</div></div>
 <div class="card mt-l"><h2 class="h2">${esc(a.req.h2)}</h2>${steps(a.req.items)}</div>
 <div class="card mt-l card-glow" id="accessibility"><span class="tile">${icon("shield", 20)}</span><h2 class="h2">${esc(a.access.h2)}</h2><p>${md(a.access.p)}</p>
 <div class="grid-2 mt-l"><div><h3>${esc(a.access.does)}</h3>${list(a.access.doesItems)}</div><div><h3>${esc(a.access.never)}</h3>${list(a.access.neverItems, false)}</div></div></div>
@@ -335,7 +335,7 @@ function keyforge(ctx: Ctx): PageOut {
   const main = html`${pageHero(ctx, "keyforge", k.h1, k.lead, ctaRow(ctx, false))}
 <section class="section-tight"><div class="wrap">
 <div class="frame">${img("keyforge", false, "(max-width: 1260px) 100vw, 1200px")}</div>
-<div class="mt-l">${cards(k.items)}</div>
+<div class="mt-l"><h2 class="sr-only">${esc(t.nav.features)}</h2>${cards(k.items)}</div>
 </div></section>
 ${shareSection(ctx, k.seo.title)}`;
   return { title: k.seo.title, description: k.seo.description, og: { kicker: "Keyforge", headline: k.h1, sub: k.lead }, main };
@@ -462,7 +462,7 @@ function changelog(ctx: Ctx): PageOut {
   // Release notes are English in every locale: mark them so screen readers and translators switch language.
   const notesLang = lang === "en" ? "" : ' lang="en"';
   const entries = CHANGELOG.map(
-    (e) => html`<article class="card release" id="${releaseId(e.version)}"><div class="release-head"><h2 class="h2">${esc(e.version)}</h2><time datetime="${e.date}">${esc(e.date)}</time><span class="release-plat">${e.platforms.map((p) => `<span class="chip">${esc(t.labels.platforms[p])}</span>`).join(" ")}</span></div><div${notesLang}>${list(e.items)}</div></article>`,
+    (e, i) => html`<article class="card release" id="${releaseId(e.version)}${CHANGELOG.findIndex((x) => x.version === e.version) < i ? `-${e.platforms.join("-")}` : ""}"><div class="release-head"><h2 class="h2">${esc(e.version)}</h2><time datetime="${e.date}">${esc(e.date)}</time><span class="release-plat">${e.platforms.map((p) => `<span class="chip">${esc(t.labels.platforms[p])}</span>`).join(" ")}</span></div><div${notesLang}>${list(e.items)}</div></article>`,
   );
   const main = html`${pageHero(ctx, "changelog", c.h1, c.lead, `<div class="cta-row">${dlLink(LINKS.windows, `${brand("windows", 18)}<span>${esc(t.cta.windows)}</span>`, "btn btn-primary", "windows")}${dlLink(LINKS.android, `${brand("android", 18)}<span>${esc(t.cta.android)}</span>`, "btn btn-secondary", "android")}</div>`)}
 <section class="section-tight"><div class="wrap releases">${entries.join("")}</div></section>

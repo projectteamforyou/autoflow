@@ -46,7 +46,7 @@ function render() {
 }
 const node = (id: string) => host.querySelector<HTMLElement>(`[data-step-id="${id}"]`);
 const press = (key: string, init: KeyboardEventInit = {}, target: EventTarget = document.body) => act(() => void target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init })));
-const selectedId = () => host.querySelector<HTMLElement>('.node[aria-selected="true"]')?.dataset.stepId;
+const selectedId = () => host.querySelector<HTMLElement>('.node[role="button"][aria-pressed="true"]')?.dataset.stepId;
 const button = (text: string) => [...host.querySelectorAll<HTMLButtonElement>(".inspector button")].find((b) => b.textContent?.includes(text))!;
 
 beforeEach(() => {
@@ -290,5 +290,37 @@ describe("ProEditor", () => {
     press("Enter", {}, search);
     expect(changes).toBe(1);
     expect(host.querySelector(".quick-add")).toBeNull();
+  });
+
+  test("undoing the step that is selected leaves nothing selected behind", () => {
+    act(() => node("z")!.click());
+    expect(selectedId()).toBe("z");
+    flow = { ...flow, steps: flow.steps.filter((x) => x.id !== "z") }; // what the editor's undo hands down
+    render();
+    flow = { ...flow, steps: [...flow.steps, click("z")] };
+    render();
+    expect(selectedId()).toBeUndefined();
+  });
+
+  test("the \"Step deleted\" toast lies over the Run button: it goes away by itself, with the next one and with the editor", () => {
+    vi.useFakeTimers();
+    try {
+      const toasts = () => useStore.getState().toasts.length;
+      act(() => node("z")!.click());
+      press("Delete");
+      expect(toasts()).toBe(1);
+      act(() => node("a")!.click());
+      press("Delete");
+      expect(toasts()).toBe(1);
+      act(() => void vi.advanceTimersByTime(8000));
+      expect(toasts()).toBe(0);
+      act(() => node("G")!.click());
+      press("Delete");
+      expect(toasts()).toBe(1);
+      act(() => root.render(null));
+      expect(toasts()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

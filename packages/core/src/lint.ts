@@ -15,6 +15,9 @@ export interface LintIssue {
   params?: Record<string, string | number>;
 }
 
+/** The editor's placeholder for a "run flow" step whose flow has not been chosen yet. */
+export const UNSET_FLOW_ID = "f_unset";
+
 const RESERVED_VARS = new Set(["__easyStart"]);
 
 export function lintFlow(flow: Flow, opts: { knownFlowIds?: string[] } = {}): LintIssue[] {
@@ -40,6 +43,10 @@ export function lintFlow(flow: Flow, opts: { knownFlowIds?: string[] } = {}): Li
     checkExprField(s, c.expr);
     if (c.scene) checkScene(s, c.scene.name);
   };
+
+  // Two variables with one name: the last one silently replaces the others at the start of the run.
+  const names = flow.variables.map((v) => v.name);
+  for (const name of new Set(names.filter((n, i) => names.indexOf(n) !== i))) out.push({ severity: "warning", key: "lint.duplicateVar", params: { name } });
 
   if (flow.steps.filter((s) => !s.disabled).length === 0) out.push({ severity: "warning", key: "lint.empty" });
 
@@ -107,7 +114,15 @@ export function lintFlow(flow: Flow, opts: { knownFlowIds?: string[] } = {}): Li
           break;
         case "runFlow":
           if (s.flowId === flow.id) out.push({ severity: "error", stepId: s.id, key: "lint.selfCall" });
+          else if (s.flowId === UNSET_FLOW_ID && !opts.knownFlowIds?.includes(s.flowId)) out.push({ severity: "error", stepId: s.id, key: "lint.flowUnset" });
           else if (opts.knownFlowIds && !opts.knownFlowIds.includes(s.flowId)) out.push({ severity: "error", stepId: s.id, key: "lint.unknownFlow", params: { id: s.flowId } });
+          break;
+        case "window":
+          // The backend refuses it: "rect is required for move/resize".
+          if ((s.op === "move" || s.op === "resize") && !s.rect) out.push({ severity: "error", stepId: s.id, key: "lint.windowNoRect" });
+          break;
+        case "launchApp":
+          if (!s.app.trim()) out.push({ severity: "error", stepId: s.id, key: "lint.launchNoApp" });
           break;
         case "stop":
           afterStop = true;
@@ -138,6 +153,9 @@ export function lintFlow(flow: Flow, opts: { knownFlowIds?: string[] } = {}): Li
   const hotkeys: Array<Hotkey | undefined> = [flow.trigger.type === "hotkey" ? flow.trigger.hotkey : undefined, flow.hotkeys.start, flow.hotkeys.pause, flow.hotkeys.stop];
   for (const h of hotkeys) if (h && !isSafeGlobalHotkey(h)) out.push({ severity: "error", key: "lint.hotkeyNoModifier", params: { hotkey: [...h.modifiers, h.key].join("+") } });
   if (flow.trigger.type === "schedule" && !flow.trigger.cron && !flow.trigger.everyMs) out.push({ severity: "error", key: "lint.scheduleEmpty" });
+  // These start nothing by themselves (the flow still runs by hand): a time window that is never open, no app to watch.
+  if (flow.trigger.type === "schedule" && flow.trigger.startAt && flow.trigger.endAt && Date.parse(flow.trigger.endAt) <= Date.parse(flow.trigger.startAt)) out.push({ severity: "warning", key: "lint.scheduleWindow" });
+  if ((flow.trigger.type === "appEvent" || flow.trigger.type === "notification" || (flow.trigger.type === "hotkey" && flow.trigger.scope === "app")) && !flow.trigger.app?.trim()) out.push({ severity: "warning", key: "lint.triggerNoApp" });
   if (flow.trigger.type === "gesture" && flow.trigger.scope === "app" && !flow.trigger.app?.trim()) out.push({ severity: "error", key: "lint.gestureNoApp" });
   return out;
 }

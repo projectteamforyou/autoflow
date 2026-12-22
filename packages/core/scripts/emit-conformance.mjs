@@ -97,6 +97,48 @@ const cases = [
     secrets: { api: "s3cr3t" },
     flow: flow([{ id: "l", type: "log", message: "key={{secret:api}} n={{1 + 1}}" }, { id: "t", type: "type", text: "{{secret:api}}" }]),
   },
+  // --- found by the differential fuzzer: every engine must agree on these
+  { name: "invalid-regex-is-an-expression-error", flow: flow([{ id: "v", type: "setVar", name: "x", value: `matches("a", "(")` }]) },
+  {
+    name: "invalid-regex-caught",
+    flow: flow([{ id: "t", type: "try", errorVar: "err", body: [{ id: "v", type: "setVar", name: "x", value: `matches("a", "[")` }], catch: [{ id: "l", type: "log", message: "caught: {{err}}" }] }]),
+  },
+  // A recording writes typed braces this way; U+0085 is not JavaScript whitespace, so it is not trimmed.
+  { name: "literal-braces-in-text", flow: flow([{ id: "ty", type: "type", text: '{{"{{"}}name}} {{ 1 + 1 }} {{}} { {3} }' }]) },
+  { name: "placeholder-with-nel", flow: flow([{ id: "ty", type: "type", text: "{{\u00851}}" }]) },
+  // Run inputs keep their JSON type: lists arrive as arrays, booleans as booleans; null means "not given".
+  {
+    name: "run-inputs-of-every-type",
+    inputs: { text: "a,b", items: ["x", 2, true, ["n"]], none: null, on: true, off: false, yes: "true", n: "12.5", flag: true, extra: 1 },
+    flow: flow([
+      { id: "e", type: "forEach", list: "items", itemVar: "it", body: [{ id: "l", type: "log", message: "{{it}}" }] },
+      { id: "i", type: "if", condition: { expr: "on && !off && yes" }, then: [{ id: "l2", type: "log", message: "{{text}} {{none}} {{n + flag}}" }] },
+    ], {
+      variables: [
+        { name: "text", type: "string", initial: "z" },
+        { name: "items", type: "list" },
+        { name: "none", type: "string", initial: "kept" },
+        { name: "on", type: "boolean" },
+        { name: "off", type: "boolean", initial: true },
+        { name: "yes", type: "boolean" },
+        { name: "n", type: "number", initial: 1 },
+        { name: "flag", type: "number" },
+      ],
+    }),
+  },
+  { name: "run-input-list-for-a-number", inputs: { n: [1, "a", null, false] }, flow: flow([click("c")], { variables: [{ name: "n", type: "number" }] }) },
+  { name: "variable-not-a-number", flow: flow([click("c")], { variables: [{ name: "n", type: "number", initial: ["a", 1e21, 0.1] }] }) },
+  {
+    name: "numbers-as-text",
+    flow: flow([{ id: "l", type: "log", message: "{{a}} {{b}} {{c}} {{d}}" }], {
+      variables: [
+        { name: "a", type: "number", initial: 0.18438315019011497 },
+        { name: "b", type: "number", initial: 5e-324 },
+        { name: "c", type: "number", initial: 1e21 },
+        { name: "d", type: "list", initial: [5.684341886080802e-14, -0, "x"] },
+      ],
+    }),
+  },
 ];
 
 /* ------------------------------------------------------------ multi-monitor */
@@ -261,6 +303,7 @@ for (const c of cases) {
   const run = new FlowRun(parsed.flow, backend, {
     clock: createVirtualClock(1_000_000),
     skipCountdown: true,
+    inputs: c.inputs,
     random: () => random,
     confirmRisk: async () => true,
     secret: (n) => c.secrets?.[n],
@@ -285,12 +328,14 @@ for (const c of cases) {
   };
   const multi = c.displays !== undefined;
   if (multi) Object.assign(expect, { vars: r.vars, probes: backend.probes });
+  if (c.inputs) expect.vars = r.vars;
   out.push({
     name: c.name,
     random,
     failFirst: c.failFirst ?? null,
     secrets: c.secrets ?? {},
     ...(multi ? { displays: c.displays, pixels: c.pixels ?? {}, sceneHashes: c.sceneHashes ?? {} } : {}),
+    ...(c.inputs ? { inputs: c.inputs } : {}),
     flow: c.flow,
     expect,
   });
@@ -314,6 +359,7 @@ const urls = [
   "http://%72outer/", "http://ＲＯＵＴＥＲ．ＬＡＮ/", "http://a\u3002lan/",
   "http://example.com/", "https://api.example.co.kr/v1", "http://{{host}}/", "http://{{host}}.local/", "ftp://nas/", "ws://router:81/",
   "foo://router/", "mailto:root@localhost", "file://nas/share", "not a url", "http://[::1",
+  "http://10.0.0.1:99999/", "http://router:x/", "http://nas:/", "http://nas:65535/", "http://nas:65536/",
 ];
 writeFileSync(new URL("local-network.json", dir), JSON.stringify(urls.map((url) => ({ url, local: isLocalNetworkUrl(url) })), null, 2) + "\n");
 console.log(`wrote ${urls.length} local-network URLs`);

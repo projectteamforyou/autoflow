@@ -160,8 +160,12 @@ export async function getTemplate(db: Db, id: string): Promise<AtlasTemplateWith
 }
 
 export async function listAuthorTemplates(db: Db, authorId: string): Promise<AtlasTemplate[]> {
+  // Without the flows: 100 templates of up to 512 KB would be read only to be dropped.
   const rows = await db<TemplateRow[]>`
-    SELECT t.*, u.display_name AS author_name FROM atlas_templates t JOIN users u ON u.id = t.author_id
+    SELECT t.id, t.author_id, u.display_name AS author_name, t.name, t.description, t.category, t.locale, t.platforms,
+           t.content_hash, t.risk_level, t.risk_score, t.permissions, t.status, t.installs, t.rating_sum, t.rating_count,
+           t.created_at, t.updated_at
+    FROM atlas_templates t JOIN users u ON u.id = t.author_id
     WHERE t.author_id = ${authorId} ORDER BY t.created_at DESC`;
   return rows.map(mapTemplate);
 }
@@ -186,8 +190,11 @@ export async function deleteTemplate(db: Db, id: string, authorId: string): Prom
   return rows[0].deleted ? "deleted" : "removed";
 }
 
-export async function setTemplateStatus(db: Db, id: string, status: TemplateStatus): Promise<boolean> {
-  const rows = await db`UPDATE atlas_templates SET status = ${status}, updated_at = now() WHERE id = ${id} RETURNING id`;
+/** `from` limits the change to a template still in that status (an automatic step must not undo a moderator's). */
+export async function setTemplateStatus(db: Db, id: string, status: TemplateStatus, from?: TemplateStatus): Promise<boolean> {
+  const rows = await db`
+    UPDATE atlas_templates SET status = ${status}, updated_at = now()
+    WHERE id = ${id} AND (${from ?? null}::text IS NULL OR status = ${from ?? null}) RETURNING id`;
   return rows.length === 1;
 }
 
@@ -278,4 +285,10 @@ export async function listUserReports(db: Db, userId: string): Promise<{ templat
 export async function listUserInstalls(db: Db, userId: string): Promise<{ templateId: string; createdAt: Date }[]> {
   const rows = await db<{ template_id: string; created_at: Date }[]>`SELECT template_id, created_at FROM atlas_installs WHERE user_id = ${userId} ORDER BY created_at DESC`;
   return rows.map((r) => ({ templateId: r.template_id, createdAt: r.created_at }));
+}
+
+/** The privacy policy keeps abuse reports for up to one year. */
+export async function purgeOldReports(db: Db, now: Date): Promise<number> {
+  const r = await db`DELETE FROM atlas_reports WHERE created_at < ${new Date(now.getTime() - 365 * 86_400_000)}`;
+  return r.count;
 }

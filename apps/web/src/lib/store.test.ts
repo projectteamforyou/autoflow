@@ -2,10 +2,10 @@
  * Store ↔ IndexedDB contract (real store, fake-indexeddb): whatever `saveFlow` accepts must load
  * again in `init`, and a stored flow that `init` cannot load is reported — never dropped silently.
  */
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { applyEasy, createFlow, defaultEasyModel, type Flow, type Step } from "@autoflow/core";
 import { db, kv } from "./db";
-import { DEFAULT_SETTINGS, remapRunFlow, useStore } from "./store";
+import { DEFAULT_SETTINGS, remapRunFlow, useStore, type RunRecord } from "./store";
 import { copyStep, readCopiedStep } from "./stepClipboard";
 
 const wait = (id: string): Step => ({ id, type: "wait", ms: 100, jitterMs: 0 });
@@ -186,5 +186,52 @@ describe("bulk saves and deletes (Library tag / move / delete / undo, backup res
     expect(updates).toBe(1);
     expect(useStore.getState().flows.map((f) => f.id)).toEqual(["f_3"]);
     expect(await st.versions("f_1")).toEqual([]);
+  });
+});
+
+describe("the Ledger's stored runs stay bounded", () => {
+  const run = (i: number, startedAt = Date.now() - i * 1000): RunRecord => ({ id: `r_${i}`, flowId: "f", flowName: "F", platform: "windows", where: "native", status: "completed", actions: 0, iterations: 1, durationMs: 1, startedAt, events: [] });
+
+  test("a run that falls out of the list is deleted from the device too", async () => {
+    useStore.setState({ runs: Array.from({ length: 300 }, (_, i) => run(i + 1)) });
+    for (const r of useStore.getState().runs) await db.put("runs", r);
+    await useStore.getState().recordRun(run(0));
+    expect(useStore.getState().runs).toHaveLength(300);
+    expect(await db.all("runs")).toHaveLength(300);
+    expect(await db.get("runs", "r_300")).toBeUndefined();
+  });
+
+  test("a start loads the newest 300 and drops the rest and the expired ones", async () => {
+    for (let i = 0; i < 340; i++) await db.put("runs", run(i));
+    await useStore.getState().init();
+    expect(useStore.getState().runs.map((r) => r.id)).toEqual(Array.from({ length: 300 }, (_, i) => `r_${i}`));
+    await vi.waitFor(async () => expect(await db.all("runs")).toHaveLength(300));
+    // Fewer than the limit: only the retention time counts.
+    await db.clear("runs");
+    await db.put("runs", run(1));
+    await db.put("runs", run(2, Date.now() - 31 * 86_400_000));
+    await useStore.getState().init();
+    expect(useStore.getState().runs.map((r) => r.id)).toEqual(["r_1"]);
+    await vi.waitFor(async () => expect(await db.all("runs")).toHaveLength(1));
+  });
+});
+
+describe("two tabs", () => {
+  test("a change made in another tab is read again: flows, deletes and settings", async () => {
+    await useStore.getState().init();
+    const st = useStore.getState();
+    await st.saveFlow(flow("f_here", [wait("s1")]));
+    await st.saveFlow(flow("f_gone", [wait("s1")]));
+    // What the other tab does: it writes to IndexedDB and announces it on its own channel.
+    const other = new BroadcastChannel("autoflow");
+    await db.put("flows", flow("f_there", [wait("s1")], "From the other tab"));
+    await db.delete("flows", "f_gone");
+    await db.put("kv", { ...useStore.getState().settings, haltHotkey: { key: "F9", modifiers: [] } }, "settings");
+    for (const [store, key] of [["flows", "f_there"], ["flows", "f_gone"], ["kv", "settings"]]) other.postMessage({ store, key });
+    await vi.waitFor(() => expect(useStore.getState().flows.map((f) => f.id).sort()).toEqual(["f_here", "f_there"]));
+    // This tab's next setting keeps the other tab's.
+    await useStore.getState().updateSettings({ countdownMs: 0 });
+    expect(await kv.get("settings")).toMatchObject({ countdownMs: 0, haltHotkey: { key: "F9" } });
+    other.close();
   });
 });

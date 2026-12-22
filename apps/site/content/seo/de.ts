@@ -32,7 +32,7 @@ export const de: SeoContent = {
     glance: [
       ["Plattformen", "Windows 10/11, Android, Web-App"],
       ["Preis", "Privat kostenlos · Business-Lizenz für die Arbeit"],
-      ["Editoren", "Einfacher Modus (ohne Code) und Profi-Modus mit 34 Schritttypen"],
+      ["Editoren", "Einfacher Modus (ohne Code) und Pro-Modus mit 34 Schritttypen"],
       ["Aufzeichnung", "Maus- und Tastatur-Rekorder mit bearbeitbaren Schritten"],
       ["Bildschirmerkennung", "Bildsuche, Pixelfarbe, OCR und Scenes"],
       ["Sicherheit", "Halt in unter 500 ms, Safety Score, Laufzeitlimits"],
@@ -54,13 +54,13 @@ export const de: SeoContent = {
     "auto-clicker": {
       kw: "Autoklicker",
       title: "Autoklicker kostenlos für Windows & Android | AutoFlow",
-      description: "Autoklicker in Sekunden einrichten: Punkt wählen, Intervall ab 50 ms, wiederholen nach Anzahl, Zeit oder bis zum Stopp. Für die private Nutzung kostenlos.",
+      description: "Autoklicker in Sekunden einrichten: Punkt wählen, Intervall ab 10 ms, wiederholen nach Anzahl, Zeit oder bis zum Stopp. Für die private Nutzung kostenlos.",
       h1: "Kostenloser Autoklicker für Windows und Android",
       intro: "Ein Autoklicker wiederholt einen Mausklick oder ein Antippen für Sie. In AutoFlow beantworten Sie vier Fragen – was, wo, wie schnell und wie oft – und schon klickt AutoFlow automatisch, mit einem Hotkey zum Starten und Halt zum sofortigen Stoppen.",
       steps: [
-        "Öffnen Sie den Einfachen Modus und wählen Sie „Klicken“ (Links-, Rechts- oder Doppelklick; Antippen unter Android).",
-        "Wählen Sie die Stelle: die aktuelle Cursorposition, einen festen Punkt oder einen Bereich für zufällige Punkte.",
-        "Legen Sie das Tempo (ab 50 ms) und die Häufigkeit fest: eine Anzahl Klicks, eine Dauer oder bis Sie stoppen.",
+        "Öffnen Sie den Einfachen Modus und wählen Sie „Klicks“ (unter Android: Antippen).",
+        "Setzen Sie einen oder mehrere Punkte auf der Bildschirmkarte und wählen Sie Taste sowie Einzelklick, Doppelklick oder Halten. Im Pro-Modus gehen auch die aktuelle Cursorposition oder zufällige Punkte in einem Bereich.",
+        "Legen Sie das Tempo (ab 10 ms) und die Häufigkeit fest: eine Anzahl Klicks, eine Dauer oder bis Sie stoppen.",
         "Weisen Sie einen Start-/Stopp-Hotkey zu, proben Sie auf Practice Canvas und starten Sie dann richtig.",
       ],
       tips: [
@@ -69,8 +69,8 @@ export const de: SeoContent = {
         "Strg+Alt+Esc unter Windows oder die schwebende Schaltfläche unter Android stoppt alles in unter einer halben Sekunde.",
       ],
       faq: [
-        { q: "Wie schnell kann er klicken?", a: "Intervalle beginnen bei 50 ms (20 Klicks pro Sekunde). Schnellere Raten sind bewusst gesperrt, weil viele Apps sie als Missbrauch werten." },
-        { q: "Kann er an mehreren Stellen klicken?", a: "Ja. Wählen Sie im Einfachen Modus mehrere Punkte oder fügen Sie im Profi-Modus weitere Klickschritte hinzu; AutoFlow klickt sie der Reihe nach." },
+        { q: "Wie schnell kann er klicken?", a: "Die Voreinstellung „Schnell“ klickt alle 50 ms. Ein eigenes Intervall kann bis auf 10 ms sinken – mit Warnung, weil sehr schnelle Klicks Apps überlasten können." },
+        { q: "Kann er an mehreren Stellen klicken?", a: "Ja. Wählen Sie im Einfachen Modus mehrere Punkte oder fügen Sie im Pro-Modus weitere Klickschritte hinzu; AutoFlow klickt sie der Reihe nach." },
       ],
     },
     "mouse-macro": {
@@ -82,7 +82,7 @@ export const de: SeoContent = {
       steps: [
         "Erstellen Sie einen Flow und fügen Sie aus der Palette Schritte für Klicken, Ziehen und Scrollen hinzu.",
         "Legen Sie jedes Ziel fest: einen Punkt, einen Bereich, ein Bild auf dem Bildschirm oder den aktuellen Cursor.",
-        "Fügen Sie Wartezeiten zwischen den Schritten ein oder warten Sie, bis ein Bild oder eine Farbe erscheint, statt Zeiten zu raten.",
+        "Fügen Sie Wartezeiten zwischen den Schritten ein, suchen Sie ein Bild oder warten Sie auf eine Farbe, statt Zeiten zu raten.",
         "Geben Sie dem Makro einen Hotkey und testen Sie es auf Practice Canvas, bevor es auf Ihrem Bildschirm läuft.",
       ],
       tips: [
@@ -104,7 +104,7 @@ export const de: SeoContent = {
       steps: [
         "Fügen Sie Tasten-Schritte für einzelne Tasten oder Kombinationen wie Strg+Umschalt+S hinzu.",
         "Fügen Sie Text-eingeben-Schritte für Wörter, Sätze oder Werte aus Variablen hinzu.",
-        "Nutzen Sie Wartezeiten oder „Auf Fenster warten“, damit die Tasten im richtigen Programm landen.",
+        "Nutzen Sie Wartezeiten oder einen Fenster-Schritt, der zuerst das richtige Programm nach vorne holt, damit die Tasten dort landen, wo sie sollen.",
         "Weisen Sie einen globalen Hotkey zu; AutoFlow warnt, wenn er mit einem anderen Shortcut kollidiert.",
       ],
       tips: [
@@ -114,7 +114,7 @@ export const de: SeoContent = {
       ],
       faq: [
         { q: "Kann ein Tastatur-Makro Tasten wiederholt drücken?", a: "Ja. Legen Sie den Tasten-Schritt in eine Schleife mit Anzahl, Dauer oder „bis zum Stopp“." },
-        { q: "Muss ich programmieren können?", a: "Nein. Der Einfache Modus und der visuelle Editor decken die meisten Makros ab; der Profi-Modus ergänzt Bedingungen und Variablen ohne Skripte." },
+        { q: "Muss ich programmieren können?", a: "Nein. Der Einfache Modus und der visuelle Editor decken die meisten Makros ab; der Pro-Modus ergänzt Bedingungen und Variablen ohne Skripte." },
       ],
     },
     "macro-recorder": {
@@ -158,7 +158,7 @@ export const de: SeoContent = {
       ],
       faq: [
         { q: "Kann er Sonderzeichen und andere Sprachen tippen?", a: "Ja. Text wird als Unicode gesendet, daher funktionieren Umlaute, Akzente, CJK-Zeichen und Emoji in Apps, die sie akzeptieren." },
-        { q: "Kann er Text aus einer Datei lesen?", a: "Ja. Der Profi-Modus hat Datei-Schritte, die Text in eine Variable lesen und ihn eintippen." },
+        { q: "Kann er Text aus einer Datei lesen?", a: "Ja. Der Pro-Modus hat Datei-Schritte, die Text in eine Variable lesen und ihn eintippen." },
       ],
     },
     "key-remapper": {
@@ -224,7 +224,7 @@ export const de: SeoContent = {
       ],
       faq: [
         { q: "Funktioniert es in jeder App?", a: "Es funktioniert in Apps, die normale Tastatureingaben annehmen – das sind die meisten Editoren, Browser und Chat-Apps." },
-        { q: "Kann ein Textbaustein einen ganzen Flow starten?", a: "Ja. Eine Taste oder ein Kürzel kann jeden AutoFlow-Flow starten." },
+        { q: "Kann ein Textbaustein einen ganzen Flow starten?", a: "Textbausteine fügen nur Text ein. Um einen Flow zu starten, geben Sie ihm einen Hotkey oder einen anderen Auslöser oder legen Sie ihn in Keyforge auf eine Taste." },
       ],
     },
     "android-auto-tapper": {
@@ -257,17 +257,17 @@ export const de: SeoContent = {
       intro: "Automatisches Wischen blättert Seiten um, scrollt Feeds und bewegt sich nach Timer durch Listen. Die Wisch-Schritte von AutoFlow legen Richtung, Strecke und Tempo fest, und ein Tippen genügt zum Stoppen.",
       steps: [
         "Erstellen Sie einen Flow und fügen Sie einen Wisch-Schritt hinzu.",
-        "Zeichnen Sie die Wischbewegung oder legen Sie Start- und Endpunkt als Prozent des Bildschirms fest.",
+        "Legen Sie Start- und Endpunkt als Prozent des Bildschirms fest.",
         "Wählen Sie die Wischdauer und die Pause zwischen den Wischbewegungen.",
         "Wiederholen Sie nach Anzahl oder Zeit und starten Sie aus der App oder einer Routine.",
       ],
       tips: [
         "Längere Wischdauern wirken fingerähnlicher und funktionieren in manchen Apps besser.",
-        "Kombinieren Sie es mit einem Auf-Text-warten-Schritt, um am Ende einer Liste anzuhalten.",
+        "Lesen Sie in der Schleife den Text auf dem Bildschirm, um am Ende einer Liste anzuhalten.",
         "Atlas bietet fertige Vorlagen für Wisch-Reader, die Sie anpassen können.",
       ],
       faq: [
-        { q: "Kann es für E-Books nach links und rechts wischen?", a: "Ja. Stellen Sie die Richtung auf horizontal und wählen Sie ein Intervall zum Umblättern." },
+        { q: "Kann es für E-Books nach links und rechts wischen?", a: "Ja. Setzen Sie den Endpunkt links oder rechts vom Startpunkt und wählen Sie ein Intervall zum Umblättern." },
         { q: "Braucht es Root?", a: "Nein. Es nutzt den Bedienungshilfen-Dienst von Android." },
       ],
     },
@@ -284,7 +284,7 @@ export const de: SeoContent = {
         "Lassen Sie AutoFlow im Infobereich laufen (Windows) oder erlauben Sie die Ausführung im Hintergrund (Android).",
       ],
       tips: [
-        "Fügen Sie einen Auf-Fenster-warten-Schritt hinzu, damit der Flow wartet, bis die Ziel-App bereit ist.",
+        "Fügen Sie einen Fenster-Schritt hinzu: Unter Windows wartet er bis zu 5 Sekunden, bis die Ziel-App erscheint.",
         "Nutzen Sie am Ende eines Flows eine Benachrichtigung als Bestätigung, dass er gelaufen ist.",
         "Der Ledger protokolliert jeden geplanten Lauf.",
       ],
@@ -352,7 +352,7 @@ export const de: SeoContent = {
       tips: [
         "Wählen Sie einen engen Bereich um den Text für bessere Genauigkeit.",
         "Bereinigen Sie Zahlen mit der Ausdruckssprache, bevor Sie sie vergleichen.",
-        "Kombinieren Sie es mit „Auf Text warten“, um zu pausieren, bis eine Meldung erscheint.",
+        "Wiederholen Sie den Leseschritt in einer Schleife, um zu warten, bis eine Meldung erscheint.",
       ],
       faq: [
         { q: "Welche Sprachen kann es lesen?", a: "Es liest die Schriften, die die OCR-Engine des Systems unterstützt, auf den meisten Systemen auch lateinische und CJK-Schrift." },
@@ -373,7 +373,7 @@ export const de: SeoContent = {
       ],
       tips: [
         "Zeichnen Sie das Formular einmal auf, um die Feldreihenfolge zu erhalten, und ersetzen Sie dann Werte durch Variablen.",
-        "Fügen Sie nach dem Absenden ein „Auf Bild warten“ hinzu, damit der nächste Eintrag nicht zu früh startet.",
+        "Fügen Sie nach dem Absenden den Schritt „Bild finden“ hinzu, damit der nächste Eintrag nicht zu früh startet.",
         "Automatisieren Sie keine Formulare, die das verbieten, etwa CAPTCHA-geschützte Registrierungen.",
       ],
       faq: [
@@ -499,9 +499,9 @@ export const de: SeoContent = {
       intro: "Fenster nach jedem Neustart neu anzuordnen kostet Minuten. AutoFlow kann Apps starten, fokussieren und jedes Fenster an Position und Größe auf dem Monitor Ihrer Wahl bringen.",
       steps: [
         "Fügen Sie App-starten-Schritte für die Programme hinzu, die Sie nutzen.",
-        "Fügen Sie Fenster-verschieben/skalieren-Schritte mit Positionen für jeden Monitor hinzu.",
-        "Fügen Sie Wartezeiten auf Fenster hinzu, damit jede App bereit ist, bevor sie verschoben wird.",
-        "Weisen Sie einen Hotkey zu oder lassen Sie den Flow bei der Anmeldung laufen.",
+        "Fügen Sie Fenster-Schritte hinzu, die jede App auf einen beliebigen Monitor verschieben oder ihre Größe ändern.",
+        "Jeder Fenster-Schritt wartet bis zu 5 Sekunden, damit die App fertig geöffnet ist, bevor sie verschoben wird.",
+        "Weisen Sie einen Hotkey zu, um die ganze Anordnung mit einem Tastendruck wiederherzustellen.",
       ],
       tips: [
         "Legen Sie getrennte Layouts für Monitor-Setups zu Hause und im Büro an.",
@@ -509,8 +509,8 @@ export const de: SeoContent = {
         "Kombinieren Sie es mit Keyforge-Profilen, die mit der App im Vordergrund wechseln.",
       ],
       faq: [
-        { q: "Funktioniert es über mehrere Monitore?", a: "Ja. Positionen werden pro Monitor festgelegt." },
-        { q: "Kann es bei der Anmeldung automatisch laufen?", a: "Ja, mit einem App-Start- oder Zeitplan-Auslöser, während AutoFlow im Infobereich läuft." },
+        { q: "Funktioniert es über mehrere Monitore?", a: "Ja. Fensterpositionen nutzen ein gemeinsames Koordinatensystem über alle Monitore, ein Fenster kann also auf jeden davon." },
+        { q: "Kann es bei der Anmeldung automatisch laufen?", a: "AutoFlow selbst kann bei der Anmeldung starten, sodass Ihre Hotkeys sofort bereit sind. Einen Anmelde-Auslöser gibt es noch nicht, aber ein Zeitplan oder App-Auslöser kann den Flow starten." },
       ],
     },
     "clipboard-automation": {
@@ -542,7 +542,7 @@ export const de: SeoContent = {
       h1: "Einen Tastendruck automatisch wiederholen",
       intro: "Manche Aufgaben verlangen, dass eine Taste immer wieder gedrückt wird. AutoFlow wiederholt jede Taste im gewählten Intervall, und Keyforge ergänzt die Modi „Wiederholen solange gedrückt“ und Umschalten.",
       steps: [
-        "Wählen Sie im Einfachen Modus „Taste drücken“ und dann die Taste.",
+        "Wählen Sie im Einfachen Modus „Tasten“ und fügen Sie die Taste hinzu.",
         "Legen Sie Intervall und Wiederholungsdauer fest.",
         "Weisen Sie einen Start-/Stopp-Hotkey zu.",
         "Oder stellen Sie in Keyforge eine Taste so ein, dass sie sich beim Halten wiederholt oder ein- und ausschaltet.",
@@ -564,8 +564,8 @@ export const de: SeoContent = {
       h1: "No-Code-Desktop-Automatisierung für die tägliche Arbeit",
       intro: "Robotergestützte Prozessautomatisierung muss kein Großprojekt sein. AutoFlow bietet 34 Schritttypen – Bedingungen, Schleifen, Variablen, Dateien, HTTP, OCR und Bildsuche – in einem visuellen Editor, mit einem Protokoll jedes Laufs.",
       steps: [
-        "Beschreiben Sie die Aufgabe im Einfachen Modus oder zeichnen Sie sie einmal auf.",
-        "Im Profi-Modus fügen Sie Bedingungen, Schleifen, Variablen und Fehlerbehandlung hinzu.",
+        "Richten Sie eine einfache Wiederholung im Einfachen Modus ein oder zeichnen Sie die Aufgabe einmal auf.",
+        "Im Pro-Modus fügen Sie Bedingungen, Schleifen, Variablen und Fehlerbehandlung hinzu.",
         "Proben Sie auf Practice Canvas mit Haltepunkten und Live-Variablen.",
         "Planen Sie die Aufgabe oder starten Sie sie per Hotkey und prüfen Sie die Ergebnisse im Ledger.",
       ],
@@ -587,13 +587,13 @@ export const de: SeoContent = {
       h1: "Eine OP-Auto-Clicker-Alternative, die mehr kann als klicken",
       intro: "OP Auto Clicker ist ein beliebter kostenloser Autoklicker für Windows, der Klicks im festen Intervall wiederholt. Wenn Sie denselben einfachen Klicker plus Bildziele, Aufzeichnung, Zeitpläne und eine passende Android-App möchten, deckt AutoFlow das ab.",
       points: [
-        "Der Einfache Modus richtet einen Klicker in vier Fragen ein – Intervall ab 50 ms, Anzahl, Zeit oder bis zum Stopp.",
-        "Klicken Sie auf Bilder oder Farben statt auf feste Koordinaten, wenn sich Fenster verschieben.",
+        "Der Einfache Modus richtet einen Klicker in vier Fragen ein – Intervall ab 10 ms, Anzahl, Zeit oder bis zum Stopp.",
+        "Klicken Sie auf Bilder oder Bildschirmelemente statt auf feste Koordinaten, wenn sich Fenster verschieben.",
         "Dieselben Flows laufen unter Windows, Android und auf einer Probe-Leinwand im Browser.",
         "Halt stoppt jeden Lauf in unter einer halben Sekunde, und ein Safety Score erklärt jeden Flow.",
       ],
       faq: [
-        { q: "Ist AutoFlow so einfach wie ein einfacher Autoklicker?", a: "Der Einfache Modus schon: Klick wählen, wo, wie schnell und wie oft. Den Profi-Modus brauchen Sie nur, wenn Sie mehr wollen." },
+        { q: "Ist AutoFlow so einfach wie ein einfacher Autoklicker?", a: "Der Einfache Modus schon: Klick wählen, wo, wie schnell und wie oft. Den Pro-Modus brauchen Sie nur, wenn Sie mehr wollen." },
         { q: "Kann ich zufällige Intervalle nutzen?", a: "Ja. Fügen Sie Timing und Position Zufall hinzu." },
       ],
     },
@@ -601,7 +601,7 @@ export const de: SeoContent = {
       title: "GS Auto Clicker Alternative für Windows & Android | AutoFlow",
       description: "Alternative zu GS Auto Clicker: AutoFlow wiederholt Klicks per Hotkey und bietet Mehrpunkt-Klicks, Aufzeichnung und eine Android-App. Privat kostenlos.",
       h1: "Eine GS-Auto-Clicker-Alternative für Windows und Android",
-      intro: "GS Auto Clicker ist ein schlankes Windows-Tool, das Mausklicks per Hotkey wiederholt. AutoFlow erledigt dasselbe und bietet zusätzlich Mehrpunkt-Abläufe, Bild- und Farbziele, Aufzeichnung und eine Android-Version.",
+      intro: "GS Auto Clicker ist ein schlankes Windows-Tool, das Mausklicks per Hotkey wiederholt. AutoFlow erledigt dasselbe und bietet zusätzlich Mehrpunkt-Abläufe, Bildziele, Farbprüfung, Aufzeichnung und eine Android-Version.",
       points: [
         "Start und Stopp per globalem Hotkey, mit Konfliktprüfung.",
         "Mehrere Punkte der Reihe nach klicken oder zufällige Punkte in einem Bereich.",
@@ -615,18 +615,18 @@ export const de: SeoContent = {
     },
     "speed-autoclicker": {
       title: "Speed AutoClicker Alternative – kontrolliert | AutoFlow",
-      description: "Eine Alternative zu Speed AutoClicker? AutoFlow klickt ab 50 ms mit Zufall, Limits und sofortigem Halt, dazu Bildziele und Android.",
+      description: "Eine Alternative zu Speed AutoClicker? AutoFlow klickt ab 10 ms mit Zufall, Limits und sofortigem Halt, dazu Bildziele und Android.",
       h1: "Eine Speed-AutoClicker-Alternative mit Fokus auf Kontrolle",
-      intro: "Speed AutoClicker ist für sehr hohe Klickraten unter Windows bekannt. AutoFlow geht kontrollierter vor: Intervalle ab 50 ms, Zufallsvariation, Laufzeitlimits und sofortiger Stopp, dazu Bildziele und eine Android-App.",
+      intro: "Speed AutoClicker ist für sehr hohe Klickraten unter Windows bekannt. AutoFlow geht kontrollierter vor: Intervalle ab 10 ms, Zufallsvariation, Laufzeitlimits und sofortiger Stopp, dazu Bildziele und eine Android-App.",
       points: [
-        "Intervalle ab 50 ms (20 Klicks pro Sekunde) mit optionalem Zufall.",
+        "Intervalle ab 10 ms mit optionalem Zufall.",
         "Maximale Laufzeit, Schleifenlimits und Abklingzeiten für jeden Flow.",
         "Bild-, Farb- und OCR-Bedingungen für intelligenteres Klicken.",
         "Halt mit Strg+Alt+Esc stoppt alles in unter 500 ms.",
       ],
       faq: [
-        { q: "Warum gibt es ein Minimum von 50 ms?", a: "Schnellere Raten werten viele Apps als Missbrauch, und sie können langsame Programme einfrieren lassen. 50 ms reichen für fast jede echte Aufgabe." },
-        { q: "Kann es die Maustaste gedrückt halten?", a: "Ja. Maus-Schritte unterstützen Drücken, Halten und Loslassen." },
+        { q: "Wie kurz kann das Intervall sein?", a: "Ein eigenes Intervall kann bis auf 10 ms sinken. Unter 50 ms warnt AutoFlow, weil sehr schnelle Klicks langsame Programme einfrieren lassen können. Für die meisten Aufgaben reichen 50 ms." },
+        { q: "Kann es die Maustaste gedrückt halten?", a: "Ja. Stellen Sie beim Klick eine Haltezeit ein oder nutzen Sie einen Ziehen-Schritt." },
       ],
     },
     "murgaa-auto-clicker": {
@@ -636,13 +636,13 @@ export const de: SeoContent = {
       intro: "Murgaa Auto Clicker ist ein altbewährter Klicker und Rekorder für Windows. AutoFlow bietet beides ebenfalls und macht aus Aufzeichnungen bearbeitbare Schritte mit Bedingungen, Zeitplänen und Sicherheitsprüfungen.",
       points: [
         "Maus und Tastatur aufzeichnen und jeden Schritt bearbeiten.",
-        "Klicken per festem Punkt, Bereich, Bild oder Farbe.",
+        "Klicken per festem Punkt, Bereich, Bild oder Bildschirmelement.",
         "Ausführen nach Zeitplan, per Hotkey oder beim Öffnen einer App.",
         "Privat kostenlos, mit passender Android-App.",
       ],
       faq: [
         { q: "Kann ich Aufzeichnungen aus anderen Tools importieren?", a: "Nicht direkt; die Aufgabe einmal in AutoFlow aufzuzeichnen dauert meist nur eine Minute." },
-        { q: "Gibt es eine portable Version?", a: "Ja. Eine portable Windows-Version gibt es auf der Download-Seite." },
+        { q: "Gibt es eine portable Version?", a: "Einen portablen Download gibt es nicht. Das Installationsprogramm richtet AutoFlow nur für Ihr Windows-Konto ein, Administratorrechte sind daher nicht nötig." },
       ],
     },
     autohotkey: {
@@ -658,7 +658,7 @@ export const de: SeoContent = {
       ],
       faq: [
         { q: "Kann AutoFlow AutoHotkey-Skripte ausführen?", a: "Nein. AutoFlow nutzt ein eigenes Flow-Format; viele gängige Skripte lassen sich in Minuten visuell nachbauen." },
-        { q: "Ist es so flexibel wie eine Skriptsprache?", a: "Der Profi-Modus bietet Bedingungen, Variablen, Schleifen, HTTP, Dateien und Ausdrücke – das deckt die meisten Alltagsskripte ab." },
+        { q: "Ist es so flexibel wie eine Skriptsprache?", a: "Der Pro-Modus bietet Bedingungen, Variablen, Schleifen, HTTP, Dateien und Ausdrücke – das deckt die meisten Alltagsskripte ab." },
       ],
     },
     autoit: {
@@ -674,7 +674,7 @@ export const de: SeoContent = {
       ],
       faq: [
         { q: "Kann AutoFlow zu einer .exe kompilieren?", a: "Nein. Flows laufen in AutoFlow und lassen sich als Links oder Dateien teilen." },
-        { q: "Unterstützt es Variablen und Schleifen?", a: "Ja, im Profi-Modus, mit einer Ausdruckssprache." },
+        { q: "Unterstützt es Variablen und Schleifen?", a: "Ja, im Pro-Modus, mit einer Ausdruckssprache." },
       ],
     },
     tinytask: {
@@ -731,7 +731,7 @@ export const de: SeoContent = {
       h1: "Eine moderne Macro-Express-Alternative",
       intro: "Macro Express ist ein seit Langem etabliertes, kostenpflichtiges Makro-Tool für Windows. AutoFlow bietet Makros, Textersetzung und Hotkeys in einem modernen Editor – privat kostenlos und auch für Android verfügbar.",
       points: [
-        "Einfacher Modus und Profi-Modus für einfache und anspruchsvolle Makros.",
+        "Einfacher Modus und Pro-Modus für einfache und anspruchsvolle Makros.",
         "Textersetzung und Tastenbelegung mit Keyforge.",
         "Auslöser per Hotkey, Zeitplan und App-Start.",
         "12 Sprachen und eine helle/dunkle Oberfläche.",
@@ -749,7 +749,7 @@ export const de: SeoContent = {
       points: [
         "Startet schnell und läuft unauffällig im Infobereich.",
         "Kein Konto nötig; funktioniert vollständig offline.",
-        "Einfacher Modus für einfache Aufgaben, Profi-Modus für Bedingungen und Daten.",
+        "Einfacher Modus für einfache Aufgaben, Pro-Modus für Bedingungen und Daten.",
         "Führt dieselben Flows unter Android aus.",
       ],
       faq: [
@@ -829,7 +829,7 @@ export const de: SeoContent = {
       points: [
         "Textbausteine mit Datum und dynamischen Werten.",
         "Profile für berufliche und private Textbausteine.",
-        "Jedes Kürzel kann einen ganzen Flow starten.",
+        "Ein Hotkey oder eine umbelegte Taste kann einen ganzen Flow starten.",
         "Funktioniert offline, kein Konto nötig.",
       ],
       faq: [
@@ -843,7 +843,7 @@ export const de: SeoContent = {
       h1: "Eine einfachere Tasker-Alternative für Antippen und Routinen",
       intro: "Tasker ist eine leistungsstarke, altbewährte Android-Automatisierungs-App mit tiefgehenden System-Auslösern. Wenn Sie vor allem Antippen, Wischen und einfache Routinen mit weniger Einrichtung automatisieren möchten, ist AutoFlow die leichtere Option.",
       points: [
-        "Der Einfache Modus erstellt Tipp- und Wisch-Flows in vier Fragen.",
+        "Der Einfache Modus erstellt einen Tipp-Flow in vier Fragen; der Pro-Modus ergänzt Wischgesten.",
         "Routinen zu einer Uhrzeit oder wenn das Laden beginnt.",
         "Eine schwebende Stopp-Schaltfläche, sobald ein Flow läuft.",
         "Dieselben Flows unter Windows und im Browser.",
@@ -875,8 +875,8 @@ export const de: SeoContent = {
       h1: "Eine Alternative zu Automate von LlamaLab",
       intro: "Automate von LlamaLab baut Android-Automatisierungen als Flussdiagramme aus Blöcken. AutoFlow bietet einen einfacheren Editor für Antippen, Wischen und Routinen, und dieselben Flows laufen unter Windows und im Browser.",
       points: [
-        "Einfacher Modus für schnelle Tipp- und Wisch-Flows.",
-        "Profi-Modus mit Bedingungen, Schleifen und Variablen.",
+        "Einfacher Modus für schnelle Tipp-Flows.",
+        "Pro-Modus mit Bedingungen, Schleifen und Variablen.",
         "Safety Score und Limits vor jedem Lauf.",
         "Ein Flow-Format für Android, Windows und Web.",
       ],

@@ -7,11 +7,12 @@ import { useCallback, useEffect, useState } from "react";
 import { CURRENCIES, formatPrice, fromDecimalAmount, toDecimalAmount, type BillingPeriod, type Currency, type PriceTable } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
-import { Empty, Field, Seg, Switch, download } from "../components/ui";
+import { Empty, Field, Group, Seg, Switch, download } from "../components/ui";
 import { api, auth, type User } from "../lib/api";
 import { useStore } from "../lib/store";
 import { getLocale, useLocale, useT } from "../i18n";
 import { errorText } from "../lib/errorText";
+import { confirmDialog } from "../lib/dialog";
 import { UsageCard } from "./AdminUsage";
 
 interface SecretView {
@@ -58,14 +59,18 @@ const when = (iso: string) => new Intl.DateTimeFormat(getLocale(), { dateStyle: 
 export function AdminPage() {
   const t = useT();
   const [me, setMe] = useState<User | null | undefined>(undefined);
-  useEffect(() => {
-    auth.me().then(setMe).catch(() => setMe(null));
+  // The server could not be asked (offline, 5xx): that is not "you are not an operator", so no sign-in form.
+  const [error, setError] = useState<string | null>(null);
+  const check = useCallback(() => {
+    setError(null);
+    auth.me().then(setMe).catch((e) => setError(errorText(e)));
   }, []);
+  useEffect(check, [check]);
   return (
     <Shell title={<h2>{t("admin.title")}</h2>}>
       <div className="page" style={{ maxWidth: 980 }}>
         {me === undefined ? (
-          <p className="muted small">{t("common.loading")}</p>
+          error ? <LoadError text={error} retry={check} /> : <p className="muted small">{t("common.loading")}</p>
         ) : !me?.isAdmin ? (
           <>
             <Empty icon="Shield" title={t("admin.forbidden")} />
@@ -83,6 +88,17 @@ export function AdminPage() {
         )}
       </div>
     </Shell>
+  );
+}
+
+/** A card whose data could not be loaded says why and can be asked again; it never looks like "nothing there". */
+function LoadError({ text, retry }: { text: string; retry: () => void }) {
+  const t = useT();
+  return (
+    <div className="callout err small row between" role="alert">
+      <span className="grow">{text}</span>
+      <button className="btn sm" onClick={retry}><Icon name="RotateCcw" size={14} /> {t("common.refresh")}</button>
+    </div>
   );
 }
 
@@ -167,6 +183,7 @@ function KeysCard() {
   const [clear, setClear] = useState<{ apiSecret?: boolean; clientSecret?: boolean }>({});
   const [prices, setPrices] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback((v: AdminSettings) => {
     setS(v);
@@ -177,11 +194,13 @@ function KeysCard() {
     setPrices(p);
   }, []);
 
-  useEffect(() => {
-    api<{ settings: AdminSettings }>("/v1/admin/billing/settings").then((r) => load(r.settings)).catch((e) => toast("error", errorText(e)));
-  }, [load, toast]);
+  const fetchSettings = useCallback(() => {
+    setError(null);
+    api<{ settings: AdminSettings }>("/v1/admin/billing/settings").then((r) => load(r.settings)).catch((e) => setError(errorText(e)));
+  }, [load]);
+  useEffect(fetchSettings, [fetchSettings]);
 
-  if (!s) return <p className="muted small">{t("common.loading")}</p>;
+  if (!s) return error ? <section className="card stack"><h3><Icon name="KeyRound" size={16} /> {t("admin.keys")}</h3><LoadError text={error} retry={fetchSettings} /></section> : <p className="muted small">{t("common.loading")}</p>;
 
   const save = async () => {
     const pricePatch: Record<string, Record<string, number>> = {};
@@ -226,7 +245,7 @@ function KeysCard() {
         <div className="stack-sm">
           <div className="row between"><b>PayPal (USD)</b>{readyBadge(s.paypal.ready)}</div>
           <div className="row between"><span className="label">{t("admin.enabled")}</span><Switch checked={form.paypalEnabled} onChange={f("paypalEnabled")} label={t("admin.enabled")} /></div>
-          <Field label={t("admin.env")}><Seg value={form.env} onChange={f("env")} options={[{ value: "sandbox", label: "Sandbox" }, { value: "live", label: "Live" }]} /></Field>
+          <Group label={t("admin.env")}><Seg value={form.env} onChange={f("env")} options={[{ value: "sandbox", label: "Sandbox" }, { value: "live", label: "Live" }]} /></Group>
           <Field label={t("admin.clientId")}><input className="input mono" value={form.clientId} onChange={(e) => f("clientId")(e.target.value.trim())} /></Field>
           <SecretInput label={t("admin.clientSecret")} view={clear.clientSecret ? { set: false, last4: null } : s.paypal.clientSecret} value={form.clientSecret} onChange={f("clientSecret")} onClear={() => setClear((c) => ({ ...c, clientSecret: true }))} />
         </div>
@@ -254,19 +273,21 @@ function EntitlementCard() {
   const [note, setNote] = useState("");
   const [found, setFound] = useState<Lookup | null>(null);
 
-  const lookup = async () => {
+  const lookup = async (who: string) => {
     try {
-      setFound(await api<Lookup>(`/v1/admin/billing/users?email=${encodeURIComponent(email)}`));
+      setFound(await api<Lookup>(`/v1/admin/billing/users?email=${encodeURIComponent(who)}`));
     } catch (e) {
       setFound(null);
       toast("error", errorText(e));
     }
   };
-  const change = async (action: "grant" | "revoke") => {
+  /** Acts on the account that is shown, not on whatever has been typed into the search field since. */
+  const change = async (who: string, action: "grant" | "revoke") => {
+    if (action === "revoke" && !(await confirmDialog({ title: t("admin.revoke"), body: who, tone: "danger", confirmLabel: t("admin.revoke") }))) return;
     try {
-      await api("/v1/admin/billing/entitlements", { method: "POST", json: { email, action, ...(action === "grant" ? { months } : {}), ...(note ? { note } : {}) } });
+      await api("/v1/admin/billing/entitlements", { method: "POST", json: { email: who, action, ...(action === "grant" ? { months } : {}), ...(note ? { note } : {}) } });
       toast("success", t(action === "grant" ? "admin.granted" : "admin.revoked"));
-      await lookup();
+      await lookup(who);
     } catch (e) {
       toast("error", errorText(e));
     }
@@ -275,7 +296,7 @@ function EntitlementCard() {
   return (
     <section className="card stack">
       <h3><Icon name="BadgeCheck" size={16} /> {t("admin.entitlements")}</h3>
-      <form className="row wrap" onSubmit={(e) => { e.preventDefault(); void lookup(); }}>
+      <form className="row wrap" onSubmit={(e) => { e.preventDefault(); void lookup(email); }}>
         <input className="input grow" type="email" required placeholder={t("admin.email")} aria-label={t("admin.email")} value={email} onChange={(e) => setEmail(e.target.value)} />
         <button className="btn"><Icon name="Search" size={15} /> {t("admin.lookup")}</button>
       </form>
@@ -290,8 +311,8 @@ function EntitlementCard() {
           <div className="row wrap">
             <label className="row small">{t("admin.months")} <input className="input" type="number" min={1} max={120} value={months} onChange={(e) => setMonths(Math.max(1, Math.min(120, Number(e.target.value) || 1)))} style={{ width: 90 }} /></label>
             <input className="input grow" placeholder={t("admin.note")} aria-label={t("admin.note")} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
-            <button className="btn primary" onClick={() => void change("grant")}>{t("admin.grant")}</button>
-            <button className="btn danger" onClick={() => void change("revoke")}>{t("admin.revoke")}</button>
+            <button className="btn primary" onClick={() => void change(found.user.email, "grant")}>{t("admin.grant")}</button>
+            <button className="btn danger" onClick={() => void change(found.user.email, "revoke")}>{t("admin.revoke")}</button>
           </div>
         </div>
       )}
@@ -321,9 +342,10 @@ function LicenseKeysCard() {
   const [fresh, setFresh] = useState<{ keys: string[]; at: Date; period: BillingPeriod; note: string } | null>(null);
   const [status, setStatus] = useState("");
   const [keys, setKeys] = useState<AdminLicense[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
-    api<{ keys: AdminLicense[] }>(`/v1/admin/billing/license-keys?limit=100${status ? `&status=${status}` : ""}`).then((r) => setKeys(r.keys)).catch(() => setKeys([]));
+    api<{ keys: AdminLicense[] }>(`/v1/admin/billing/license-keys?limit=100${status ? `&status=${status}` : ""}`).then((r) => { setKeys(r.keys); setError(null); }).catch((e) => setError(errorText(e)));
   }, [status]);
   useEffect(load, [load]);
 
@@ -341,7 +363,8 @@ function LicenseKeysCard() {
     }
   };
 
-  const revoke = async (id: string) => {
+  const revoke = async (id: string, key: string) => {
+    if (!(await confirmDialog({ title: t("admin.revoke"), body: key, tone: "danger", confirmLabel: t("admin.revoke") }))) return;
     try {
       await api(`/v1/admin/billing/license-keys/${id}/revoke`, { method: "POST" });
       toast("success", t("admin.licenses.revokedToast"));
@@ -384,7 +407,9 @@ function LicenseKeysCard() {
           </div>
         </div>
       )}
-      {!keys ? (
+      {error ? (
+        <LoadError text={error} retry={load} />
+      ) : !keys ? (
         <p className="muted small">{t("common.loading")}</p>
       ) : !keys.length ? (
         <p className="muted small">{t("admin.licenses.none")}</p>
@@ -411,7 +436,7 @@ function LicenseKeysCard() {
                   <td><span className={`badge ${k.status === "redeemed" ? "ok" : k.status === "revoked" ? "err" : ""}`}>{t(`admin.licenses.status.${k.status}`)}</span></td>
                   <td>{k.redeemedByEmail ?? ""}</td>
                   <td className="muted">{k.note ?? ""}</td>
-                  <td>{k.status === "issued" && <button className="btn sm danger" onClick={() => void revoke(k.id)}>{t("admin.revoke")}</button>}</td>
+                  <td>{k.status === "issued" && <button className="btn sm danger" onClick={() => void revoke(k.id, k.key)}>{t("admin.revoke")}</button>}</td>
                 </tr>
               ))}
             </tbody>
@@ -427,8 +452,9 @@ function OrdersCard() {
   const loc = useLocale();
   const [status, setStatus] = useState("");
   const [orders, setOrders] = useState<AdminOrder[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => {
-    api<{ orders: AdminOrder[] }>(`/v1/admin/billing/orders?limit=100${status ? `&status=${status}` : ""}`).then((r) => setOrders(r.orders)).catch(() => setOrders([]));
+    api<{ orders: AdminOrder[] }>(`/v1/admin/billing/orders?limit=100${status ? `&status=${status}` : ""}`).then((r) => { setOrders(r.orders); setError(null); }).catch((e) => setError(errorText(e)));
   }, [status]);
   useEffect(load, [load]);
   return (
@@ -443,7 +469,9 @@ function OrdersCard() {
           <button className="btn ghost icon sm" onClick={load} aria-label={t("common.refresh")}><Icon name="RotateCcw" size={15} /></button>
         </div>
       </div>
-      {!orders ? (
+      {error ? (
+        <LoadError text={error} retry={load} />
+      ) : !orders ? (
         <p className="muted small">{t("common.loading")}</p>
       ) : !orders.length ? (
         <p className="muted small">{t("admin.noOrders")}</p>
@@ -482,13 +510,18 @@ function OrdersCard() {
 function AuditCard() {
   const t = useT();
   const [entries, setEntries] = useState<AuditEntry[] | null>(null);
-  useEffect(() => {
-    api<{ entries: AuditEntry[] }>("/v1/admin/billing/audit?limit=50").then((r) => setEntries(r.entries)).catch(() => setEntries([]));
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(() => {
+    setError(null);
+    api<{ entries: AuditEntry[] }>("/v1/admin/billing/audit?limit=50").then((r) => setEntries(r.entries)).catch((e) => setError(errorText(e)));
   }, []);
+  useEffect(load, [load]);
   return (
     <section className="card stack-sm">
       <h3><Icon name="ScrollText" size={16} /> {t("admin.audit")}</h3>
-      {!entries ? (
+      {error ? (
+        <LoadError text={error} retry={load} />
+      ) : !entries ? (
         <p className="muted small">{t("common.loading")}</p>
       ) : (
         <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>

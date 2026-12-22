@@ -10,7 +10,9 @@ import { useStore } from "../lib/store";
 import { liveEvents, runInCanvas, stepRun, stopRun } from "../lib/runner";
 import { practiceWorld, renderPractice, usePracticeCount } from "../lib/displays";
 import { collectInputs } from "../lib/actions";
+import { recordingRunLimit } from "../lib/recording";
 import { formatDuration, useT } from "../i18n";
+import { errorText } from "../lib/errorText";
 
 /** Classic single practice screen; with 2–4 simulated monitors each one is 1280×720 (see lib/displays). */
 const SINGLE = { w: 1600, h: 1000 };
@@ -112,11 +114,13 @@ export function CanvasPage() {
     if (!flow || myActive) return;
     const inputs = await collectInputs(flow);
     if (inputs === null) return;
+    // One run at a time, also when the second one was asked for behind the input question.
+    if (useStore.getState().active) return useStore.getState().toast("warning", t("run.alreadyRunning"));
     setEvents([]);
     setTyped("");
     setHits({});
     setNotif(null);
-    const { run, done, backend } = await runInCanvas(flow, {
+    const started = await runInCanvas(flow, {
       onEffect,
       screen: world ? { width: 1280, height: 720, scale: 1 } : { width: W, height: H, scale: 1 },
       debug,
@@ -127,14 +131,19 @@ export function CanvasPage() {
         setTimeout(() => setNotif(null), 3500);
       },
       ...(world ? { world, displays: world.displays } : {}),
+    }).catch((e: unknown) => {
+      useStore.getState().toast("error", errorText(e));
+      return null;
     });
+    if (!started) return;
+    const { run, done, backend } = started;
     runRef.current = run;
     backendRef.current = backend;
     void done.finally(() => {
       runRef.current = null;
       backendRef.current = null;
     });
-  }, [flow, myActive, onEffect, debug, speed, world, W, H]);
+  }, [flow, myActive, onEffect, debug, speed, world, W, H, t]);
 
   /** Moves the virtual pointer onto monitor 1 as if you grabbed the mouse (Stage takeover guard). */
   const simulateTakeover = () => {
@@ -187,13 +196,20 @@ export function CanvasPage() {
     setRecording(false);
     const steps = eventsToSteps(recEvents.current, world ? { displays: world.displays } : { screen: { width: W, height: H } });
     if (!steps.length) return useStore.getState().toast("info", t("canvas.recordEmpty"));
-    const f = createFlow({ name: t("canvas.recordedName", { date: new Date().toLocaleString() }), id: newId("f"), mode: "pro", icon: "sparkles", color: "#EF4444", steps: [{ id: newId(), type: "group", name: t("canvas.recording"), body: steps }], ...(world ? {} : { screen: { width: W, height: H, scale: 1 } }) });
-    const saved = await save(f, { snapshot: false, created: true });
-    navigate(`/flows/${saved.id}`);
+    const f = createFlow({ name: t("canvas.recordedName", { date: new Date().toLocaleString() }), id: newId("f"), mode: "pro", icon: "sparkles", color: "#EF4444", limits: { maxDurationMs: recordingRunLimit(recEvents.current, useStore.getState().settings.maxDurationMs) }, steps: [{ id: newId(), type: "group", name: t("canvas.recording"), body: steps }], ...(world ? {} : { screen: { width: W, height: H, scale: 1 } }) });
+    try {
+      const saved = await save(f, { snapshot: false, created: true });
+      navigate(`/flows/${saved.id}`);
+    } catch (e) {
+      // Full storage: said out loud — the recording is not in the library.
+      useStore.getState().toast("error", errorText(e));
+    }
   };
   const recHandlers = recording
     ? {
         onPointerDown: (e: React.PointerEvent) => {
+          // The release counts too when the drag ends outside the stage: without it the drag was lost.
+          e.currentTarget.setPointerCapture?.(e.pointerId);
           const p = toVirtual(e);
           setCursor(p);
           recEvents.current.push({ t: performance.now(), kind: "mouseDown", ...p, button: e.button === 2 ? "right" : e.button === 1 ? "middle" : "left" });

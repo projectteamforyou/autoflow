@@ -54,13 +54,13 @@ export const id: SeoContent = {
     "auto-clicker": {
       kw: "Auto clicker",
       title: "Auto clicker gratis untuk Windows & Android | AutoFlow",
-      description: "Siapkan klik otomatis dalam hitungan detik: pilih titik, interval mulai 50 ms, ulangi per jumlah, waktu, atau sampai dihentikan. Gratis untuk pribadi.",
+      description: "Siapkan klik otomatis dalam hitungan detik: pilih titik, interval mulai 10 ms, ulangi per jumlah, waktu, atau sampai dihentikan. Gratis untuk pribadi.",
       h1: "Auto clicker gratis untuk Windows dan Android",
       intro: "Auto clicker mengulang klik mouse atau ketukan layar untuk Anda. Di AutoFlow Anda cukup menjawab empat pertanyaan — apa, di mana, seberapa cepat, dan seberapa sering — dan clicker siap, dengan hotkey untuk memulai dan Halt untuk menghentikannya seketika.",
       steps: [
-        "Buka Mode Mudah dan pilih “Klik” (klik kiri, kanan, atau ganda; ketuk di Android).",
-        "Pilih lokasinya: posisi kursor saat ini, titik tetap yang Anda pilih, atau area untuk titik acak.",
-        "Atur kecepatan (mulai 50 ms) dan seberapa sering: jumlah klik, durasi, atau sampai Anda menghentikannya.",
+        "Buka Mode Mudah dan pilih “Klik” (ketuk di Android).",
+        "Tambahkan satu atau beberapa titik di peta layar, lalu pilih tombol serta klik tunggal, klik ganda, atau tahan. Di mode Pro, Anda juga bisa memakai posisi kursor saat ini atau titik acak dalam suatu area.",
+        "Atur kecepatan (mulai 10 ms) dan seberapa sering: jumlah klik, durasi, atau sampai Anda menghentikannya.",
         "Pasang hotkey mulai/berhenti, uji coba di Practice Canvas, lalu jalankan sungguhan.",
       ],
       tips: [
@@ -69,7 +69,7 @@ export const id: SeoContent = {
         "Ctrl+Alt+Esc di Windows atau tombol melayang di Android menghentikan semuanya dalam kurang dari setengah detik.",
       ],
       faq: [
-        { q: "Seberapa cepat bisa mengklik?", a: "Interval dimulai dari 50 ms (20 klik per detik). Kecepatan lebih tinggi sengaja diblokir karena banyak aplikasi menganggapnya penyalahgunaan." },
+        { q: "Seberapa cepat bisa mengklik?", a: "Preset “Cepat” mengklik setiap 50 ms. Interval kustom bisa turun hingga 10 ms, disertai peringatan, karena klik yang terlalu cepat dapat membebani aplikasi." },
         { q: "Bisakah mengklik di beberapa tempat?", a: "Bisa. Pilih beberapa titik di Mode Mudah atau tambahkan langkah klik di Mode Pro; AutoFlow mengkliknya secara berurutan." },
       ],
     },
@@ -82,7 +82,7 @@ export const id: SeoContent = {
       steps: [
         "Buat alur dan tambahkan langkah Klik, Seret, dan Gulir dari palet.",
         "Atur setiap target sebagai titik, area, gambar di layar, atau kursor saat ini.",
-        "Sisipkan jeda antar langkah, atau tunggu sampai gambar atau warna muncul alih-alih menebak waktu.",
+        "Sisipkan jeda antar langkah, cari gambar, atau tunggu sampai warna muncul alih-alih menebak waktu.",
         "Beri makro sebuah hotkey dan uji di Practice Canvas sebelum menjalankannya di layar Anda.",
       ],
       tips: [
@@ -104,7 +104,7 @@ export const id: SeoContent = {
       steps: [
         "Tambahkan langkah Tombol untuk tombol tunggal atau kombinasi seperti Ctrl+Shift+S.",
         "Tambahkan langkah Ketik teks untuk kata, kalimat, atau nilai dari variabel.",
-        "Gunakan jeda atau “tunggu jendela” agar tombol masuk ke program yang tepat.",
+        "Gunakan jeda, atau langkah Jendela yang lebih dulu membawa program yang tepat ke depan, agar tombol masuk ke tempat yang benar.",
         "Pasang hotkey global; AutoFlow memperingatkan jika bentrok dengan pintasan lain.",
       ],
       tips: [
@@ -224,7 +224,7 @@ export const id: SeoContent = {
       ],
       faq: [
         { q: "Apakah berfungsi di semua aplikasi?", a: "Berfungsi di aplikasi yang menerima input keyboard biasa, yang mencakup sebagian besar editor, browser, dan aplikasi chat." },
-        { q: "Bisakah snippet menjalankan alur penuh?", a: "Bisa. Sebuah tombol atau pemicu dapat memulai alur AutoFlow apa pun." },
+        { q: "Bisakah snippet menjalankan alur penuh?", a: "Snippet hanya menyisipkan teks. Untuk menjalankan alur, beri hotkey atau pemicu lain, atau petakan alur ke sebuah tombol di Keyforge." },
       ],
     },
     "android-auto-tapper": {
@@ -257,17 +257,17 @@ export const id: SeoContent = {
       intro: "Auto swipe membalik halaman, menggulir feed, dan menelusuri daftar sesuai timer. Langkah usap AutoFlow mengatur arah, jarak, dan kecepatan, dan Anda bisa menghentikannya dengan satu ketukan.",
       steps: [
         "Buat alur dan tambahkan langkah Usap.",
-        "Gambar usapannya atau atur titik awal dan akhir sebagai persentase layar.",
+        "Atur titik awal dan akhir sebagai persentase layar.",
         "Pilih durasi usapan dan jeda antar usapan.",
         "Ulangi berdasarkan jumlah atau waktu, dan mulai dari aplikasi atau rutinitas.",
       ],
       tips: [
         "Durasi usapan yang lebih panjang lebih mirip jari dan bekerja lebih baik di beberapa aplikasi.",
-        "Gabungkan dengan langkah tunggu-teks untuk berhenti di akhir daftar.",
+        "Baca teks di layar di dalam perulangan untuk berhenti di akhir daftar.",
         "Atlas punya templat pembaca dengan usapan siap pakai yang bisa Anda sesuaikan.",
       ],
       faq: [
-        { q: "Bisakah mengusap kiri dan kanan untuk e-book?", a: "Bisa. Atur arah ke horizontal dan pilih interval balik halaman." },
+        { q: "Bisakah mengusap kiri dan kanan untuk e-book?", a: "Bisa. Letakkan titik akhir di kiri atau kanan titik awal dan pilih interval balik halaman." },
         { q: "Apakah perlu root?", a: "Tidak. Ia menggunakan layanan Aksesibilitas Android." },
       ],
     },
@@ -284,7 +284,7 @@ export const id: SeoContent = {
         "Biarkan AutoFlow berjalan di tray (Windows) atau izinkan berjalan di latar belakang (Android).",
       ],
       tips: [
-        "Tambahkan langkah tunggu-jendela agar alur menunggu sampai aplikasi tujuan siap.",
+        "Tambahkan langkah Jendela: di Windows, langkah ini menunggu hingga 5 detik sampai aplikasi tujuan muncul.",
         "Gunakan notifikasi di akhir alur untuk memastikan alur sudah berjalan.",
         "Ledger mencatat setiap eksekusi terjadwal.",
       ],
@@ -352,7 +352,7 @@ export const id: SeoContent = {
       tips: [
         "Pilih area yang rapat di sekitar teks untuk akurasi lebih baik.",
         "Bersihkan angka dengan bahasa ekspresi sebelum membandingkannya.",
-        "Gabungkan dengan tunggu-teks untuk berhenti sejenak sampai sebuah pesan muncul.",
+        "Ulangi langkah pembacaan untuk menunggu sampai sebuah pesan muncul.",
       ],
       faq: [
         { q: "Bahasa apa saja yang bisa dibaca?", a: "Ia membaca aksara yang didukung mesin OCR sistem, termasuk teks Latin dan CJK di sebagian besar pengaturan." },
@@ -373,7 +373,7 @@ export const id: SeoContent = {
       ],
       tips: [
         "Rekam formulir sekali untuk mendapatkan urutan kolom, lalu ganti nilainya dengan variabel.",
-        "Tambahkan tunggu-gambar setelah mengirim agar entri berikutnya tidak dimulai terlalu cepat.",
+        "Tambahkan langkah Cari gambar setelah mengirim agar entri berikutnya tidak dimulai terlalu cepat.",
         "Jangan mengotomatiskan formulir yang melarangnya, seperti pendaftaran yang dilindungi CAPTCHA.",
       ],
       faq: [
@@ -499,9 +499,9 @@ export const id: SeoContent = {
       intro: "Menata ulang jendela setiap kali restart membuang waktu. AutoFlow bisa membuka aplikasi, memfokuskannya, dan memindahkan setiap jendela ke posisi dan ukuran tertentu di monitor pilihan Anda.",
       steps: [
         "Tambahkan langkah Buka aplikasi untuk program yang Anda pakai.",
-        "Tambahkan langkah Pindah/ubah ukuran jendela dengan posisi untuk setiap monitor.",
-        "Tambahkan tunggu-jendela agar setiap aplikasi siap sebelum dipindahkan.",
-        "Pasang hotkey atau jalankan alur saat masuk (sign-in).",
+        "Tambahkan langkah Jendela untuk memindahkan atau mengubah ukuran tiap aplikasi di monitor mana pun.",
+        "Setiap langkah Jendela menunggu hingga 5 detik agar aplikasi selesai terbuka sebelum dipindahkan.",
+        "Pasang hotkey untuk memulihkan seluruh tata letak dengan sekali tekan.",
       ],
       tips: [
         "Buat tata letak terpisah untuk susunan monitor di rumah dan kantor.",
@@ -509,8 +509,8 @@ export const id: SeoContent = {
         "Gabungkan dengan profil Keyforge yang berganti sesuai aplikasi di depan.",
       ],
       faq: [
-        { q: "Apakah berfungsi di beberapa monitor?", a: "Ya. Posisi diatur per monitor." },
-        { q: "Bisakah berjalan otomatis saat saya masuk?", a: "Bisa, dengan pemicu saat aplikasi dibuka atau jadwal selama AutoFlow berjalan di tray." },
+        { q: "Apakah berfungsi di beberapa monitor?", a: "Ya. Posisi jendela memakai satu sistem koordinat untuk semua monitor, jadi jendela bisa dipindahkan ke monitor mana pun." },
+        { q: "Bisakah berjalan otomatis saat saya masuk?", a: "AutoFlow sendiri bisa mulai saat Anda masuk ke Windows, sehingga hotkey langsung siap. Belum ada pemicu saat masuk, tetapi jadwal atau pemicu aplikasi bisa menjalankan alurnya." },
       ],
     },
     "clipboard-automation": {
@@ -542,7 +542,7 @@ export const id: SeoContent = {
       h1: "Ulangi tekan tombol secara otomatis",
       intro: "Beberapa tugas perlu satu tombol ditekan lagi dan lagi. AutoFlow mengulang tombol apa pun dengan interval pilihan Anda, dan Keyforge menambahkan mode ulangi-saat-ditahan dan toggle.",
       steps: [
-        "Di Mode Mudah, pilih “Tekan tombol” lalu pilih tombolnya.",
+        "Di Mode Mudah, pilih “Tombol” lalu tambahkan tombolnya.",
         "Atur interval dan berapa lama diulang.",
         "Pasang hotkey mulai/berhenti.",
         "Atau, di Keyforge, atur tombol agar berulang saat ditahan atau toggle hidup dan mati.",
@@ -564,7 +564,7 @@ export const id: SeoContent = {
       h1: "Otomatisasi desktop tanpa kode untuk pekerjaan sehari-hari",
       intro: "Robotic process automation tidak harus berarti proyek perusahaan. AutoFlow memberi Anda 34 jenis langkah — kondisi, loop, variabel, file, HTTP, OCR, dan pencarian gambar — dalam editor visual, dengan log setiap eksekusi.",
       steps: [
-        "Jelaskan tugas di Mode Mudah atau rekam sekali.",
+        "Siapkan pengulangan sederhana di Mode Mudah, atau rekam tugasnya sekali.",
         "Beralih ke Mode Pro untuk menambahkan kondisi, loop, variabel, dan penanganan error.",
         "Uji coba di Practice Canvas dengan breakpoint dan variabel langsung.",
         "Jadwalkan atau picu dari hotkey, dan tinjau hasilnya di Ledger.",
@@ -587,8 +587,8 @@ export const id: SeoContent = {
       h1: "Alternatif OP Auto Clicker yang bisa lebih dari sekadar klik",
       intro: "OP Auto Clicker adalah auto clicker gratis populer di Windows untuk mengulang klik dengan interval tertentu. Jika Anda ingin clicker sederhana yang sama plus target gambar, perekaman, jadwal, dan aplikasi Android yang serasi, AutoFlow menyediakannya.",
       points: [
-        "Mode Mudah menyiapkan clicker dengan empat pertanyaan — interval mulai 50 ms, jumlah, waktu, atau sampai dihentikan.",
-        "Klik pada gambar atau warna, bukan koordinat tetap, saat jendela berpindah.",
+        "Mode Mudah menyiapkan clicker dengan empat pertanyaan — interval mulai 10 ms, jumlah, waktu, atau sampai dihentikan.",
+        "Klik pada gambar atau elemen layar, bukan koordinat tetap, saat jendela berpindah.",
         "Alur yang sama berjalan di Windows, Android, dan kanvas uji coba di browser.",
         "Halt menghentikan eksekusi apa pun dalam kurang dari setengah detik, dan Safety Score menjelaskan setiap alur.",
       ],
@@ -601,7 +601,7 @@ export const id: SeoContent = {
       title: "Alternatif GS Auto Clicker, Windows & Android | AutoFlow",
       description: "Alternatif GS Auto Clicker: AutoFlow mengulang klik lewat hotkey dan menambahkan klik multi-titik, perekaman, dan aplikasi Android. Gratis untuk pribadi.",
       h1: "Alternatif GS Auto Clicker untuk Windows dan Android",
-      intro: "GS Auto Clicker adalah alat Windows ringan untuk mengulang klik mouse dengan hotkey. AutoFlow melakukan hal yang sama dan menambahkan urutan multi-titik, target gambar dan warna, perekaman, serta versi Android.",
+      intro: "GS Auto Clicker adalah alat Windows ringan untuk mengulang klik mouse dengan hotkey. AutoFlow melakukan hal yang sama dan menambahkan urutan multi-titik, target gambar, pemeriksaan warna, perekaman, serta versi Android.",
       points: [
         "Mulai dan berhenti dengan hotkey global, dengan cek konflik.",
         "Klik beberapa titik secara berurutan, atau titik acak di dalam area.",
@@ -615,18 +615,18 @@ export const id: SeoContent = {
     },
     "speed-autoclicker": {
       title: "Alternatif Speed AutoClicker — terkendali & aman | AutoFlow",
-      description: "Butuh alternatif Speed AutoClicker? AutoFlow mengklik dengan interval mulai 50 ms dengan variasi, batas, dan Halt instan, plus target gambar dan Android.",
+      description: "Butuh alternatif Speed AutoClicker? AutoFlow mengklik dengan interval mulai 10 ms dengan variasi, batas, dan Halt instan, plus target gambar dan Android.",
       h1: "Alternatif Speed AutoClicker yang berfokus pada kendali",
-      intro: "Speed AutoClicker dikenal dengan kecepatan klik yang sangat tinggi di Windows. AutoFlow mengambil pendekatan yang lebih terkendali: interval mulai 50 ms, pengacakan, batas eksekusi, dan penghentian instan, dengan target gambar dan aplikasi Android.",
+      intro: "Speed AutoClicker dikenal dengan kecepatan klik yang sangat tinggi di Windows. AutoFlow mengambil pendekatan yang lebih terkendali: interval mulai 10 ms, pengacakan, batas eksekusi, dan penghentian instan, dengan target gambar dan aplikasi Android.",
       points: [
-        "Interval mulai 50 ms (20 klik per detik) dengan variasi opsional.",
+        "Interval mulai 10 ms dengan variasi opsional.",
         "Waktu jalan maksimum, batas loop, dan cooldown di setiap alur.",
         "Kondisi gambar, warna, dan OCR untuk klik yang lebih cerdas.",
         "Halt dengan Ctrl+Alt+Esc menghentikan semuanya dalam kurang dari 500 ms.",
       ],
       faq: [
-        { q: "Mengapa minimum 50 ms?", a: "Kecepatan lebih tinggi dianggap penyalahgunaan oleh banyak aplikasi dan bisa membuat program lambat macet. 50 ms mencukupi hampir semua tugas nyata." },
-        { q: "Bisakah menahan tombol mouse?", a: "Bisa. Langkah mouse mendukung tekan, tahan, dan lepas." },
+        { q: "Seberapa pendek intervalnya?", a: "Interval kustom bisa turun hingga 10 ms, dan AutoFlow memberi peringatan di bawah 50 ms karena klik yang terlalu cepat bisa membuat program lambat macet. Untuk sebagian besar tugas, 50 ms sudah cukup." },
+        { q: "Bisakah menahan tombol mouse?", a: "Bisa. Atur waktu tahan pada langkah klik, atau gunakan langkah seret." },
       ],
     },
     "murgaa-auto-clicker": {
@@ -636,13 +636,13 @@ export const id: SeoContent = {
       intro: "Murgaa Auto Clicker adalah clicker dan perekam Windows yang sudah lama ada. AutoFlow juga menawarkan keduanya, dan mengubah rekaman menjadi langkah yang bisa diedit dengan kondisi, jadwal, dan pemeriksaan keamanan.",
       points: [
         "Rekam mouse dan keyboard lalu edit setiap langkah.",
-        "Klik berdasarkan titik tetap, area, gambar, atau warna.",
+        "Klik berdasarkan titik tetap, area, gambar, atau elemen layar.",
         "Jalankan sesuai jadwal, dari hotkey, atau saat aplikasi dibuka.",
         "Gratis untuk penggunaan pribadi, dengan aplikasi Android yang serasi.",
       ],
       faq: [
         { q: "Bisakah mengimpor rekaman dari alat lain?", a: "Tidak secara langsung; merekam tugas sekali di AutoFlow biasanya hanya butuh satu menit." },
-        { q: "Apakah ada versi portable?", a: "Ada. Build portable untuk Windows tersedia di halaman unduhan." },
+        { q: "Apakah ada versi portable?", a: "Tidak ada unduhan portable. Penginstal hanya memasang AutoFlow untuk akun Windows Anda, jadi tidak perlu hak administrator." },
       ],
     },
     autohotkey: {
@@ -829,7 +829,7 @@ export const id: SeoContent = {
       points: [
         "Snippet dengan tanggal dan nilai dinamis.",
         "Profil untuk snippet kerja dan pribadi.",
-        "Pemicu apa pun bisa memulai alur lengkap.",
+        "Hotkey atau tombol yang dipetakan ulang bisa memulai alur lengkap.",
         "Berfungsi offline, tanpa perlu akun.",
       ],
       faq: [
@@ -843,7 +843,7 @@ export const id: SeoContent = {
       h1: "Alternatif Tasker yang lebih mudah untuk ketukan dan rutinitas",
       intro: "Tasker adalah aplikasi otomatisasi Android yang andal dan sudah lama ada dengan pemicu sistem yang mendalam. Jika tujuan utama Anda adalah mengotomatiskan ketukan, usapan, dan rutinitas sederhana dengan pengaturan lebih sedikit, AutoFlow adalah pilihan yang lebih ringan.",
       points: [
-        "Mode Mudah membuat alur ketuk dan usap dengan empat pertanyaan.",
+        "Mode Mudah membuat alur ketuk dengan empat pertanyaan; mode Pro menambahkan usapan.",
         "Rutinitas pada jam tertentu atau saat mulai mengisi daya.",
         "Tombol berhenti melayang setiap kali alur berjalan.",
         "Alur yang sama di Windows dan di browser.",
@@ -875,7 +875,7 @@ export const id: SeoContent = {
       h1: "Alternatif untuk Automate dari LlamaLab",
       intro: "Automate dari LlamaLab membangun otomatisasi Android sebagai diagram alur dari blok-blok. AutoFlow menawarkan editor yang lebih sederhana yang berfokus pada ketukan, usapan, dan rutinitas, dan alur yang sama berjalan di Windows dan di browser.",
       points: [
-        "Mode Mudah untuk alur ketuk dan usap yang cepat.",
+        "Mode Mudah untuk alur ketuk yang cepat.",
         "Mode Pro dengan kondisi, loop, dan variabel.",
         "Safety Score dan batas sebelum setiap eksekusi.",
         "Satu format alur untuk Android, Windows, dan web.",

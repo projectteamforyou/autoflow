@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Hotkey, RecordedEvent } from "@autoflow/core";
-import { trimStopHotkey } from "./recording";
+import { recordingRunLimit, trimStopHotkey } from "./recording";
 
 const halt: Hotkey = { key: "Escape", modifiers: ["ctrl", "alt"] };
 const key = (kind: "keyDown" | "keyUp", k: string, modifiers: Hotkey["modifiers"] = [], t = 0): RecordedEvent => ({ t, kind, key: k, modifiers });
@@ -20,4 +20,12 @@ describe("trimStopHotkey", () => {
     expect(trimStopHotkey(typed, halt)).toBe(typed);
     expect(trimStopHotkey([], halt)).toEqual([]);
   });
+});
+
+it("a recording may run as long as it was recorded", () => {
+  const minutes = (n: number) => [{ t: 5_000 }, { t: 5_000 + n * 60_000 }];
+  expect(recordingRunLimit(minutes(2), 600_000)).toBe(600_000);
+  expect(recordingRunLimit(minutes(40), 600_000)).toBe(51 * 60_000);
+  expect(recordingRunLimit(minutes(60 * 24 * 30), 600_000)).toBe(7 * 86_400_000);
+  expect(recordingRunLimit([], 600_000)).toBe(600_000);
 });

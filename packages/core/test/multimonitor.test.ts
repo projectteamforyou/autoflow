@@ -90,7 +90,10 @@ describe("recorded points replay on the same physical pixel", () => {
         // With the recorder's display id and without it (the web app falls back to the containing monitor).
         for (const withId of [true, false]) {
           const events = pixels.flatMap((p, i) => clickAt(p.x, p.y, withId ? d.id : undefined, i * 1000));
-          const steps = eventsToSteps(events, { displays: desk }).filter((s): s is Extract<Step, { type: "click" }> => s.type === "click");
+          const steps = eventsToSteps(events, { displays: desk })
+            // A recording of more than 2000 steps comes back in numbered groups.
+            .flatMap((s) => (s.type === "group" ? s.body : [s]))
+            .filter((s): s is Extract<Step, { type: "click" }> => s.type === "click");
           expect(steps).toHaveLength(pixels.length);
           steps.forEach((s, i) => {
             const r = replayed(s.target, desk);

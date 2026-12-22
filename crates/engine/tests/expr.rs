@@ -153,7 +153,7 @@ fn errors_and_limits_match_typescript_messages() {
     assert_eq!(err("1 +"), "unexpected token");
     assert_eq!(err("1 # 2"), "unexpected character \"#\"");
     assert_eq!(err("10 % 0"), "division by zero");
-    assert!(err("matches('a', '(')").starts_with("Invalid regular expression"));
+    assert_eq!(err("matches('a', '(')"), "invalid pattern: unterminated group");
     assert_eq!(err("num('abc')"), "\"abc\" is not a number");
     assert_eq!(err("num('Infinity')"), "number out of range");
     let long_pattern = format!("matches('a', '{}')", "a".repeat(201));

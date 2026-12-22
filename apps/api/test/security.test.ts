@@ -25,7 +25,7 @@ describe("CORS", () => {
     expect(r.headers.get("access-control-allow-methods")).toContain("PUT");
     const allowed = r.headers.get("access-control-allow-headers")!.toLowerCase();
     for (const h of ["authorization", "content-type", "if-match", "x-provider-key"]) expect(allowed).toContain(h);
-    expect(r.headers.get("access-control-max-age")).toBe("600");
+    expect(r.headers.get("access-control-max-age")).toBe("7200");
   });
 
   it("does not grant other origins, including look-alikes", async () => {

@@ -17,7 +17,7 @@ export const privacy: Privacy = {
       "Luồng, bản ghi, hồ sơ Keyforge và nhật ký chạy được lưu và xử lý trên thiết bị của bạn.",
       "Tài khoản là tùy chọn. Nếu bạn tạo tài khoản, chúng tôi lưu email và mã băm mật khẩu.",
       "Đồng bộ được mã hóa đầu cuối. Máy chủ chỉ lưu bản mã mà chúng tôi không đọc được.",
-      "Khóa AI được mã hóa trên thiết bị và chỉ gửi đến nhà cung cấp AI bạn chọn.",
+      "Khóa AI được mã hóa trên thiết bị và chỉ gửi đến nhà cung cấp AI bạn chọn; chỉ đi qua relay tùy chọn của chúng tôi nếu bạn bật.",
       "Không quảng cáo, không cookie theo dõi, không lập hồ sơ phân tích và không bán dữ liệu cá nhân.",
     ]),
     local: sec(
@@ -28,7 +28,7 @@ export const privacy: Privacy = {
     account: sec(
       "4. Tài khoản tùy chọn",
       "Nếu bạn tạo tài khoản, chúng tôi xử lý:",
-      ["địa chỉ email — để nhận diện tài khoản, đăng nhập và gửi thông báo thiết yếu (ví dụ đặt lại mật khẩu);", "mã băm mật khẩu tạo bằng thuật toán một chiều hiện đại có muối — chúng tôi không bao giờ lưu hay thấy mật khẩu của bạn;", "mã phiên, thời điểm tạo tài khoản và các thiết bị đã đăng nhập — để giữ an toàn cho dịch vụ."],
+      ["địa chỉ email — để nhận diện tài khoản, đăng nhập và gửi thông báo thiết yếu (ví dụ đặt lại mật khẩu);", "mã băm mật khẩu tạo bằng thuật toán một chiều hiện đại có muối — chúng tôi không bao giờ lưu hay thấy mật khẩu của bạn;", "mã phiên, thời điểm tạo và ngôn ngữ của tài khoản, cùng tên, nền tảng, phiên bản ứng dụng, thông tin nhận dạng trình duyệt hoặc ứng dụng và lần hoạt động gần nhất của từng thiết bị đã đăng nhập — để giữ an toàn cho dịch vụ."],
       "Chúng tôi chỉ dùng thông tin này để cung cấp tài khoản và đồng bộ. Chúng tôi không gửi email quảng cáo.",
     ),
     sync: sec(
@@ -48,14 +48,14 @@ export const privacy: Privacy = {
     ai: sec(
       "8. Copilot và khóa AI của bạn",
       "Copilot hoạt động với nhà cung cấp AI bạn chọn (ví dụ dịch vụ tương thích OpenAI, Anthropic, hoặc mô hình cục bộ như Ollama, LM Studio). Khóa API chỉ được lưu trên thiết bị của bạn ở dạng mã hóa (khóa WebCrypto không thể xuất trong trình duyệt, Trình quản lý thông tin xác thực của Windows, Android Keystore).",
-      "Câu lệnh và ngữ cảnh bạn cho phép được gửi thẳng từ thiết bị đến nhà cung cấp đó. Chúng tôi không bao giờ nhận khóa, câu lệnh hay phản hồi của bạn. Trước khi gửi, Copilot cho bạn thấy cái gì sẽ được gửi và gửi đi đâu. Dữ liệu nhà cung cấp nhận được tuân theo chính sách quyền riêng tư của họ. Ở chế độ chỉ cục bộ, mọi lệnh gọi ra ngoài đều bị chặn.",
+      "Câu lệnh và ngữ cảnh bạn cho phép được gửi thẳng từ thiết bị đến nhà cung cấp đó. Theo mặc định, không có gì đi qua máy chủ của chúng tôi. Nếu bạn bật AutoFlow relay (tùy chọn, mặc định tắt), yêu cầu sẽ đi qua máy chủ của chúng tôi trước khi đến nhà cung cấp; chúng tôi không lưu hay ghi lại khóa hoặc nội dung của bạn. Trước khi gửi, Copilot cho bạn thấy cái gì sẽ được gửi và gửi đi đâu. Dữ liệu nhà cung cấp nhận được tuân theo chính sách quyền riêng tư của họ. Ở chế độ chỉ cục bộ, mọi lệnh gọi ra ngoài đều bị chặn.",
     ),
     android: sec(
       "9. Android: công bố về dịch vụ trợ năng",
       "AutoFlow cho Android dùng API AccessibilityService vì đây là cách duy nhất Android cho phép ứng dụng chạm, vuốt và thực hiện thao tác hệ thống thay bạn. Chúng tôi dùng nó để:",
-      ["thực hiện cử chỉ và thao tác hệ thống (như Quay lại, Màn hình chính) trong các luồng bạn chạy;", "chỉ đọc chữ trên màn hình khi luồng đang chạy và khi một bước bạn thêm yêu cầu (ví dụ “chờ đến khi chữ này xuất hiện”);", "nhận biết ứng dụng đang ở phía trước, chỉ để khởi động luồng có kích hoạt theo ứng dụng mà bạn đã thiết lập."],
-      "Dịch vụ này **không** thu thập, lưu trữ, chia sẻ hay truyền dữ liệu cá nhân hoặc nhạy cảm, không ghi lại những gì bạn gõ, không đọc ô mật khẩu và không dùng cho quảng cáo. Dịch vụ tắt cho đến khi bạn bật, và bạn có thể tắt bất cứ lúc nào trong Cài đặt › Hỗ trợ tiếp cận. AutoFlow cũng xin quyền hiển thị trên ứng dụng khác (cho nút dừng nổi) và quyền thông báo (hiện trạng thái chạy); cả hai đều do bạn kiểm soát.",
-      "Một số tính năng tùy chọn chỉ xin thêm quyền khi bạn dùng chúng: **chụp màn hình** (trước tiên là hộp thoại đồng ý của Android, sau đó là thông báo “đang chụp màn hình” kèm nút Dừng) cho phép kiểm tra điểm ảnh, tìm hình ảnh, so khớp cảnh và nhận dạng chữ trên màn hình (OCR) nhìn thấy màn hình; hình ảnh được phân tích trên điện thoại của bạn và không bao giờ gửi cho chúng tôi. **Quyền truy cập thông báo** cho phép các trình kích hoạt thông báo bạn thiết lập kiểm tra ứng dụng, tiêu đề và nội dung của thông báo mới trên điện thoại; không có gì được lưu hay truyền đi. **Báo thức chính xác** giúp lịch chạy đúng giờ.",
+      ["thực hiện cử chỉ và thao tác hệ thống (như Quay lại, Màn hình chính) trong các luồng bạn chạy;", "đọc văn bản và bố cục của cửa sổ phía trước để tìm phần tử hoặc ô nhập mà một bước nhắm tới, hoặc trong lúc bạn ghi một luồng;", "nhận biết ứng dụng đang ở phía trước, cho trình kích hoạt theo ứng dụng và hồ sơ phím bạn đã thiết lập, và để không thao tác trên màn hình được bảo vệ như màn hình khóa;", "nhận phím bấm từ bàn phím vật lý, chỉ khi bạn đã thiết lập phím tắt hoặc ánh xạ phím, và chỉ xem văn bản bạn nhập trong lúc bạn ghi một luồng để thêm bước nhập."],
+      "Dịch vụ này **không** thu thập, lưu trữ, chia sẻ hay truyền dữ liệu cá nhân hoặc nhạy cảm, không ghi lại những gì bạn gõ ngoài lúc bạn chủ động ghi luồng, không đọc ô mật khẩu và không dùng cho quảng cáo. Dịch vụ tắt cho đến khi bạn bật, và bạn có thể tắt bất cứ lúc nào trong Cài đặt › Hỗ trợ tiếp cận. AutoFlow cũng xin quyền hiển thị trên ứng dụng khác (cho nút dừng nổi) và quyền thông báo (hiện trạng thái chạy); cả hai đều do bạn kiểm soát.",
+      "Một số tính năng tùy chọn chỉ xin thêm quyền khi bạn dùng chúng: **chụp màn hình** (trước tiên là hộp thoại đồng ý của Android, sau đó là thông báo “đang chụp màn hình” kèm nút Dừng) cho phép kiểm tra điểm ảnh, tìm hình ảnh, so khớp cảnh và nhận dạng chữ trên màn hình (OCR) nhìn thấy màn hình; hình ảnh được phân tích trên điện thoại của bạn và không bao giờ gửi cho chúng tôi. **Quyền truy cập thông báo** cho phép các trình kích hoạt thông báo bạn thiết lập kiểm tra ứng dụng, tiêu đề và nội dung của thông báo mới trên điện thoại; không có gì được lưu hay truyền đi. **Báo thức chính xác** giúp lịch chạy đúng giờ. Tính năng nhận dạng chữ dùng Google ML Kit qua Dịch vụ Google Play: hình ảnh được xử lý trên điện thoại của bạn, nhưng Google có thể thu thập dữ liệu kỹ thuật như mẫu thiết bị, phiên bản ứng dụng, mã nhận dạng bản cài đặt và số liệu hiệu năng để chẩn đoán và phân tích mức sử dụng.",
     ),
     windows: sec(
       "10. Windows: công bố về hook nhập liệu",
@@ -75,7 +75,7 @@ export const privacy: Privacy = {
     processors: sec(
       "13. Bên xử lý dữ liệu",
       "Chúng tôi làm việc với một số ít nhà cung cấp xử lý dữ liệu thay mặt chúng tôi theo nghĩa vụ bảo mật và an toàn trong hợp đồng:",
-      ["**Cloudflare, Inc.** — lưu trữ trang web và ứng dụng web, phân phối nội dung và chống tấn công;", "**Railway Corporation** — lưu trữ API và cơ sở dữ liệu AutoFlow (dữ liệu tài khoản, dữ liệu đồng bộ đã mã hóa, Atlas).", "**Resend, Inc.** — gửi email tài khoản (xác minh địa chỉ, đặt lại mật khẩu, thông báo bảo mật); nhận địa chỉ email của bạn và nội dung các email đó.", "Bản tải được cung cấp từ máy chủ tải xuống của chúng tôi trên **Cloudflare** (dl.autoflowmacro.com: bộ cài Windows và APK Android) và qua **Google Play** (Android); Google Play xử lý dữ liệu theo chính sách riêng của họ.", "**PortOne** (Korea PortOne Inc.) và **NHN KCP Corp.** — thanh toán thẻ bằng won Hàn Quốc cho gói Business; **PayPal** — thanh toán bằng các loại tiền khác. Họ nhận thông tin thanh toán bạn nhập trên trang của họ; chúng tôi chỉ nhận kết quả thanh toán (số tiền, trạng thái, mã thanh toán và email tài khoản), không bao giờ nhận số thẻ của bạn."],
+      ["**Cloudflare, Inc.** — lưu trữ trang web và ứng dụng web, phân phối nội dung và chống tấn công;", "**Railway Corporation** — lưu trữ API và cơ sở dữ liệu AutoFlow (dữ liệu tài khoản, dữ liệu đồng bộ đã mã hóa, Atlas).", "**Resend, Inc.** — gửi email tài khoản (xác minh địa chỉ, đặt lại mật khẩu, thông báo bảo mật); nhận địa chỉ email của bạn và nội dung các email đó.", "Bản tải được cung cấp từ máy chủ tải xuống của chúng tôi trên **Cloudflare** (dl.autoflowmacro.com: bộ cài Windows và APK Android) và qua **Google Play** (Android); Google Play xử lý dữ liệu theo chính sách riêng của họ.", "**PortOne** (Korea PortOne Inc.) và **NHN KCP Corp.** — thanh toán thẻ bằng won Hàn Quốc cho gói Business; **PayPal** — thanh toán bằng các loại tiền khác. Họ nhận thông tin thanh toán bạn nhập trên trang của họ; chúng tôi nhận kết quả thanh toán (số tiền, trạng thái, mã thanh toán và email tài khoản) và, tùy nhà cung cấp, tên cùng email của người trả tiền, không bao giờ nhận số thẻ đầy đủ của bạn."],
     ),
     transfers: sec(
       "14. Chuyển dữ liệu ra nước ngoài",

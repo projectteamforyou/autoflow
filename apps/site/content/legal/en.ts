@@ -17,7 +17,7 @@ export const privacy: Privacy = {
       "Your flows, recordings, Keyforge profiles and run logs are stored and processed on your device.",
       "An account is optional. If you create one, we store your email address and a password hash.",
       "Sync is end-to-end encrypted. Our server stores ciphertext that we cannot read.",
-      "AI keys stay encrypted on your device and are sent only to the AI provider you choose.",
+      "AI keys stay encrypted on your device and are sent only to the AI provider you choose — through our optional relay only if you turn it on.",
       "No ads, no tracking cookies, no analytics profiles and no sale of personal information.",
     ]),
     local: sec(
@@ -28,7 +28,7 @@ export const privacy: Privacy = {
     account: sec(
       "4. Optional account",
       "If you create an account, we process:",
-      ["your email address, to identify your account, sign you in and send essential service messages (for example password reset);", "a password hash created with a modern, salted one-way algorithm — we never store or see your password itself;", "session tokens, account creation time and the devices signed in to your account, to keep the service secure."],
+      ["your email address, to identify your account, sign you in and send essential service messages (for example password reset);", "a password hash created with a modern, salted one-way algorithm — we never store or see your password itself;", "session tokens, the account’s creation time and language, and for each signed-in device its name, platform, app version, browser or app identifier and last activity, to keep the service secure."],
       "We use this information only to provide the account and sync service. We do not send marketing email.",
     ),
     sync: sec(
@@ -48,14 +48,14 @@ export const privacy: Privacy = {
     ai: sec(
       "8. Copilot and your AI keys",
       "Copilot works with an AI provider you choose (for example an OpenAI-compatible service, Anthropic, or a local model such as Ollama or LM Studio). Your API key is stored on your device only, encrypted (WebCrypto non-extractable key in the browser, Windows Credential Manager, Android Keystore).",
-      "Prompts and the context you approve are sent directly from your device to that provider. We never receive your keys, prompts or responses. Before sending, Copilot shows what will be sent and where. The provider’s own privacy policy applies to what it receives. In local-only mode, external calls are blocked.",
+      "Prompts and the context you approve are sent directly from your device to that provider. By default nothing passes through our servers. If you turn on the optional AutoFlow relay (off by default), requests pass through our server on their way to the provider; we do not store or log your key or the content. Before sending, Copilot shows what will be sent and where. The provider’s own privacy policy applies to what it receives. In local-only mode, external calls are blocked.",
     ),
     android: sec(
       "9. Android: Accessibility service disclosure",
       "AutoFlow for Android uses the Android AccessibilityService API because it is the only way Android lets an app perform taps, swipes and global actions on your behalf. We use it to:",
-      ["perform the gestures and global actions (such as Back or Home) contained in the flows you run;", "read text on the screen only while a flow is running and only when a step you added requires it (for example “wait until this text appears”);", "detect which app is in the foreground, only to start flows with app-based triggers you configured."],
-      "The service does **not** collect, store, share or transmit personal or sensitive data, does not record what you type, does not read password fields and is not used for advertising. It is off until you turn it on, and you can turn it off at any time in Settings › Accessibility. AutoFlow also asks for the overlay permission (to show the floating stop button) and the notification permission (to show run status), both of which you control.",
-      "Some optional features ask for more, and only when you use them: **screen capture** (Android’s own consent dialog, then a “screen capture on” notification with Stop) lets pixel checks, image search, scene matching and on-screen text (OCR) look at the screen — frames are analysed on your phone and never sent to us; **notification access** lets notification triggers you set up check the app, title and text of new notifications on your phone — nothing is stored or transmitted; **exact alarms** keep schedules on time.",
+      ["perform the gestures and global actions (such as Back or Home) contained in the flows you run;", "read the text and layout of the window in front, to find the element or text field a step targets or while you record a flow;", "detect which app is in the foreground, for the app triggers and key profiles you set up and to stay out of protected screens such as the lock screen;", "receive key presses from a hardware keyboard, only when you have set up hotkeys or key mappings, and see the text you type only while you record a flow, to add a typing step to it."],
+      "The service does **not** collect, store, share or transmit personal or sensitive data, does not log what you type outside a recording you start, does not read password fields and is not used for advertising. It is off until you turn it on, and you can turn it off at any time in Settings › Accessibility. AutoFlow also asks for the overlay permission (to show the floating stop button) and the notification permission (to show run status), both of which you control.",
+      "Some optional features ask for more, and only when you use them: **screen capture** (Android’s own consent dialog, then a “screen capture on” notification with Stop) lets pixel checks, image search, scene matching and on-screen text (OCR) look at the screen — frames are analysed on your phone and never sent to us; **notification access** lets notification triggers you set up check the app, title and text of new notifications on your phone — nothing is stored or transmitted; **exact alarms** keep schedules on time. Text recognition uses Google ML Kit through Google Play services: the image is processed on your phone, but Google may collect technical data such as device model, app version, an installation identifier and performance metrics for diagnostics and usage analytics.",
     ),
     windows: sec(
       "10. Windows: input hooks disclosure",
@@ -75,7 +75,7 @@ export const privacy: Privacy = {
     processors: sec(
       "13. Service providers",
       "We use a small number of providers that process data on our behalf under contractual confidentiality and security obligations:",
-      ["**Cloudflare, Inc.** — website and web app hosting, content delivery and attack protection;", "**Railway Corporation** — hosting of the AutoFlow API and database (account data, encrypted sync data, Atlas).", "**Resend, Inc.** — delivery of account emails (address verification, password reset, security notices); it receives your email address and the content of those emails.", "Downloads are provided from our download server on **Cloudflare** (dl.autoflowmacro.com: Windows installers and the Android APK) and through **Google Play** (Android); Google Play processes your data under its own privacy policy.", "**PortOne** (Korea PortOne Inc.) and **NHN KCP Corp.** — card payments in Korean won for the Business plan; **PayPal** — payments in other currencies. They receive the payment details you enter on their pages; we receive only the payment result (amount, status, payment ID and your account email), never your card number."],
+      ["**Cloudflare, Inc.** — website and web app hosting, content delivery and attack protection;", "**Railway Corporation** — hosting of the AutoFlow API and database (account data, encrypted sync data, Atlas).", "**Resend, Inc.** — delivery of account emails (address verification, password reset, security notices); it receives your email address and the content of those emails.", "Downloads are provided from our download server on **Cloudflare** (dl.autoflowmacro.com: Windows installers and the Android APK) and through **Google Play** (Android); Google Play processes your data under its own privacy policy.", "**PortOne** (Korea PortOne Inc.) and **NHN KCP Corp.** — card payments in Korean won for the Business plan; **PayPal** — payments in other currencies. They receive the payment details you enter on their pages; we receive the payment result (amount, status, payment ID and your account email) and, depending on the provider, the payer’s name and email address, never your full card number."],
     ),
     transfers: sec(
       "14. International transfers",

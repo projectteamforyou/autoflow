@@ -103,9 +103,12 @@ async function chat(system: string, user: string, json: boolean): Promise<string
   return data.choices[0]?.message.content ?? "";
 }
 
+/** A long flow takes a model a minute or more; the relay itself gives up at 120 s. */
+const RELAY_TIMEOUT_MS = 125_000;
+
 /** Calls the allow-listed AutoFlow relay; it answers 200 with the provider's status and body. */
 async function viaRelay<T>(provider: string, path: string, body: unknown, key: string): Promise<T> {
-  const r = await api<{ upstream: { status: number; body: unknown } }>("/v1/ai/relay", { method: "POST", json: { provider, path, body }, headers: { "X-Provider-Key": key } });
+  const r = await api<{ upstream: { status: number; body: unknown } }>("/v1/ai/relay", { method: "POST", json: { provider, path, body }, headers: { "X-Provider-Key": key }, timeoutMs: RELAY_TIMEOUT_MS });
   if (r.upstream.status >= 400) {
     const b = r.upstream.body as { error?: { message?: string } } | string;
     throw new AiError(`${r.upstream.status}: ${typeof b === "string" ? b.slice(0, 300) : (b?.error?.message ?? "provider error")}`);
@@ -159,17 +162,45 @@ export interface DraftResult {
   raw: string;
 }
 
+/** The JSON object of an answer: bare, in a code fence, or with a sentence before / after it (small local models). */
+function answerJson(raw: string): Record<string, unknown> {
+  const bare = raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
+  let data: unknown;
+  try {
+    data = JSON.parse(bare);
+  } catch {
+    data = JSON.parse(bare.slice(bare.indexOf("{"), bare.lastIndexOf("}") + 1));
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("not an object");
+  return data as Record<string, unknown>;
+}
+
+/**
+ * Gives steps without an id (or with one already used) a new one. Models often leave ids out, and a draft
+ * was thrown away for "steps.0.id: Required" although nothing in it depended on the id.
+ */
+function fillStepIds(list: unknown, seen: Set<string>): void {
+  if (!Array.isArray(list)) return;
+  for (const s of list as Record<string, unknown>[]) {
+    if (!s || typeof s !== "object") continue;
+    if (typeof s.id !== "string" || !s.id || seen.has(s.id)) s.id = newId();
+    seen.add(s.id as string);
+    for (const k of ["body", "then", "else", "catch"]) fillStepIds(s[k], seen);
+  }
+}
+
 /** Natural language → validated draft flow (never saved automatically). */
 export async function draftFlow(description: string, language: string): Promise<DraftResult> {
   const raw = await chat(FLOW_SYSTEM, `Language of names/messages: ${language}.\nRequest:\n${description}`, true);
   let data: Record<string, unknown>;
   try {
-    data = JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, ""));
+    data = answerJson(raw);
   } catch {
     return { issues: [{ path: "", message: "The AI answer was not valid JSON" }], lint: [], raw };
   }
   if (typeof data.refused === "string") return { refused: data.refused, issues: [], lint: [], raw };
   const now = new Date().toISOString();
+  fillStepIds(data.steps, new Set());
   const candidate = { ...data, schemaVersion: SCHEMA_VERSION, id: newId("f"), createdAt: now, updatedAt: now, revision: 0, tags: ["copilot"] };
   const parsed = parseFlow(candidate);
   if (!parsed.ok) return { issues: parsed.issues, lint: [], raw };

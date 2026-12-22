@@ -62,7 +62,9 @@ object HotkeyRouter {
         in KeyEvent.KEYCODE_F1..KeyEvent.KEYCODE_F12 -> "F${e.keyCode - KeyEvent.KEYCODE_F1 + 1}"
         in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z -> ('a' + (e.keyCode - KeyEvent.KEYCODE_A)).toString()
         in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> ('0' + (e.keyCode - KeyEvent.KEYCODE_0)).toString()
-        else -> e.unicodeChar.takeIf { it > 0 }?.let { String(Character.toChars(it)) }
+        // With Ctrl held a key types nothing (Ctrl+-, Ctrl+/): then the character it types without Ctrl, Alt and Meta.
+        else -> (e.unicodeChar.takeIf { it > 0 } ?: e.getUnicodeChar(e.metaState and KeyEvent.META_SHIFT_MASK).takeIf { it > 0 })
+            ?.let { String(Character.toChars(it)) }
     }
 
     private fun modifiers(e: KeyEvent) = buildList {

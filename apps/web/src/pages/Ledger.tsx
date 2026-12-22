@@ -74,7 +74,7 @@ export function LedgerPage() {
         ) : (
           <div className="card" style={{ padding: 0, overflowX: "auto" }}>
             <table className="table">
-              <thead><tr><th>{t("ledger.status")}</th><th>{t("flows.col.name")}</th><th>{t("ledger.when")}</th><th>{t("ledger.duration")}</th><th>{t("ledger.actions")}</th><th>{t("ledger.where")}</th><th /></tr></thead>
+              <thead><tr><th>{t("ledger.status")}</th><th>{t("flows.col.name")}</th><th>{t("ledger.when")}</th><th>{t("ledger.duration")}</th><th>{t("ledger.actions")}</th><th>{t("ledger.where")}</th><th><span className="sr-only">{t("table.actions")}</span></th></tr></thead>
               <tbody>
                 {list.map((r) => {
                   const flow = flows.find((f) => f.id === r.flowId);
@@ -93,7 +93,7 @@ export function LedgerPage() {
                       style={{ cursor: "pointer" }}
                     >
                       <td><RunStatus status={r.status} />{r.partial && <span className="badge" style={{ marginLeft: 6 }} title={t("ledger.partialHint")}>{t("ledger.partial")}</span>}</td>
-                      <td className="truncate" style={{ maxWidth: 280 }}>{r.flowName}{r.error && <div className="small" style={{ color: "#f87171" }}>{r.error.message.slice(0, 80)}</div>}</td>
+                      <td className="truncate" style={{ maxWidth: 280 }}>{r.flowName}{r.error && <div className="small err-text">{r.error.message.slice(0, 80)}</div>}</td>
                       <td className="small muted" title={new Date(r.startedAt).toLocaleString()}>{formatRelative(r.startedAt)}</td>
                       <td className="small">{formatDuration(r.durationMs)}</td>
                       <td className="small">{r.actions}</td>

@@ -8,14 +8,19 @@ info:
     from signup/login; 30-day sliding expiry). No cookies are used.
 
     Errors always have the shape `{ "error": { "code": string, "message": string, "details"?: any } }`.
-    Rate-limited responses are `429` with a `Retry-After` header.
+    Rate-limited responses are `429` with a `Retry-After` header. Besides the limits named below, every endpoint
+    except `/health` shares one budget per client address (burst 600, 600 per minute; IPv6 addresses count per /64).
+
+    JSON bodies need `Content-Type: application/json` (otherwise `415`) and must not be compressed (`415`). They may be
+    64 KB; 528 KB for flows, 256 KB for the relay and about 2.8 MB for sync items (otherwise `413`).
+    `503 service_unavailable` means the database could not be reached: try again.
 
     Text that PostgreSQL cannot store — the NUL character (U+0000) or an unpaired UTF-16 surrogate, in any
     string or object key of a JSON body or in a query parameter — is rejected with `400 validation_failed`.
   license:
     name: UNLICENSED
 servers:
-  - url: https://api.autoflow.app
+  - url: https://api.autoflowmacro.com
     description: Production (Railway)
   - url: http://localhost:8080
     description: Local development
@@ -34,6 +39,23 @@ tags:
   - name: billing
 
 paths:
+  /:
+    get:
+      tags: [system]
+      summary: Name, version and where this document is
+      security: []
+      responses:
+        "200":
+          description: Service info
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name: { type: string }
+                  version: { type: string }
+                  docs: { type: string }
+
   /health:
     get:
       tags: [system]
@@ -102,8 +124,10 @@ paths:
               properties:
                 email: { type: string, format: email, maxLength: 254 }
                 password: { type: string, minLength: 10, maxLength: 256 }
-                displayName: { type: [string, "null"], maxLength: 60 }
-                locale: { $ref: "#/components/schemas/Locale" }
+                displayName: { type: [string, "null"], minLength: 1, maxLength: 60 }
+                locale:
+                  $ref: "#/components/schemas/Locale"
+                  description: Language of the account's emails. Taken from `Accept-Language` when absent.
       responses:
         "201":
           description: Account created and signed in
@@ -112,6 +136,8 @@ paths:
               schema: { $ref: "#/components/schemas/AuthResult" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/RateLimited" }
 
   /v1/auth/login:
@@ -138,7 +164,10 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AuthResult" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/RateLimited" }
 
   /v1/auth/logout:
@@ -201,13 +230,23 @@ paths:
                 properties:
                   verified: { type: boolean }
         "400": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
 
   /v1/auth/verify-email/resend:
     post:
       tags: [auth]
       summary: Send a new verification email
       responses:
-        "202": { description: Sent (or already verified) }
+        "202":
+          description: Sent (or already verified)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sent: { type: boolean, description: false when the address was verified already }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "429": { $ref: "#/components/responses/RateLimited" }
 
@@ -226,7 +265,14 @@ paths:
               properties:
                 email: { type: string, format: email }
       responses:
-        "202": { description: Accepted }
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema: { type: object, properties: { ok: { type: boolean } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/RateLimited" }
 
   /v1/auth/password/reset:
@@ -245,8 +291,15 @@ paths:
                 token: { type: string }
                 password: { type: string, minLength: 10, maxLength: 256 }
       responses:
-        "200": { description: Password changed }
+        "200":
+          description: Password changed
+          content:
+            application/json:
+              schema: { type: object, properties: { ok: { type: boolean } } }
         "400": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
 
   /v1/auth/password/change:
     post:
@@ -264,8 +317,16 @@ paths:
                 currentPassword: { type: string }
                 newPassword: { type: string, minLength: 10, maxLength: 256 }
       responses:
-        "200": { description: Password changed }
+        "200":
+          description: Password changed
+          content:
+            application/json:
+              schema: { type: object, properties: { ok: { type: boolean } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
 
   /v1/me:
     get:
@@ -291,7 +352,7 @@ paths:
             schema:
               type: object
               properties:
-                displayName: { type: [string, "null"], maxLength: 60 }
+                displayName: { type: [string, "null"], minLength: 1, maxLength: 60 }
                 locale: { $ref: "#/components/schemas/Locale" }
                 usageType: { type: string, enum: [personal, business], description: "Personal use is free; business use needs a Business plan after 2026-10-25 (KST)." }
       responses:
@@ -304,6 +365,9 @@ paths:
                 properties:
                   user: { $ref: "#/components/schemas/User" }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
     delete:
       tags: [account]
       summary: Permanently delete the account and all its data (GDPR)
@@ -318,7 +382,11 @@ paths:
                 password: { type: string }
       responses:
         "204": { description: Deleted }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
 
   /v1/me/export:
     get:
@@ -329,8 +397,9 @@ paths:
           description: Export document (served as an attachment)
           content:
             application/json:
-              schema: { type: object }
+              schema: { $ref: "#/components/schemas/AccountExport" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
 
   /v1/me/admin-claim:
     post:
@@ -346,7 +415,7 @@ paths:
               type: object
               required: [code]
               properties:
-                code: { type: string, minLength: 1, maxLength: 200 }
+                code: { type: string, minLength: 1, maxLength: 256 }
       responses:
         "200":
           description: The refreshed account
@@ -356,9 +425,12 @@ paths:
                 type: object
                 properties:
                   user: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Error" }
-        "429": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
 
   /v1/stats:
     get:
@@ -372,8 +444,17 @@ paths:
             application/json:
               schema:
                 type: object
-                additionalProperties: true
                 properties:
+                  visitsTotal: { type: integer }
+                  onlineNow: { type: integer, description: Tabs and app windows that pinged within the last 150 s }
+                  onlineBySurface: { $ref: "#/components/schemas/BySurface" }
+                  downloads: { $ref: "#/components/schemas/Downloads" }
+                  today:
+                    type: object
+                    description: Since midnight UTC
+                    properties:
+                      visits: { type: integer }
+                      downloads: { type: integer }
                   updatedAt: { type: string, format: date-time }
                   windowsVersion: { type: [string, "null"] }
 
@@ -390,18 +471,20 @@ paths:
               type: object
               required: [sid, surface]
               properties:
-                sid: { type: string }
+                sid: { type: string, pattern: "^[A-Za-z0-9_-]{16,64}$", description: Random id of the tab; never linked to an account }
                 surface: { type: string, enum: [site, app, windows, android] }
-                newVisit: { type: boolean, default: false }
+                newVisit: { type: boolean, default: false, description: true for the first ping of a browser session }
       responses:
         "204": { description: Recorded }
         "400": { $ref: "#/components/responses/Error" }
-        "429": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
 
   /v1/stats/leave:
     post:
       tags: [system]
-      summary: Presence end (sent with sendBeacon; malformed bodies are ignored)
+      summary: Presence end (sent with sendBeacon as text/plain; any content type is read, malformed bodies are ignored)
       security: []
       requestBody:
         content:
@@ -409,10 +492,67 @@ paths:
             schema:
               type: object
               properties:
-                sid: { type: string }
+                sid: { type: string, pattern: "^[A-Za-z0-9_-]{16,64}$", description: Random id of the tab; never linked to an account }
       responses:
         "204": { description: Recorded (or ignored) }
-        "429": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /v1/stats/event:
+    post:
+      tags: [system]
+      summary: Count one anonymous usage step (no id of any kind is sent)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [surface, event]
+              properties:
+                surface: { type: string, enum: [site, app, windows, android] }
+                event: { type: string, enum: [first_open, intro_done, intro_skip, flow_created, first_flow, run_started, first_run, run_ok, run_failed, return_d1, return_d7] }
+      responses:
+        "204": { description: Recorded }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /v1/admin/stats:
+    get:
+      tags: [admin]
+      summary: Daily anonymous counters (admin role or deployment operator)
+      parameters:
+        - { name: days, in: query, description: "UTC days, today included", schema: { type: integer, minimum: 1, maximum: 365, default: 30 } }
+      responses:
+        "200":
+          description: Counters per UTC day, oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  days: { type: integer }
+                  daily:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        day: { type: string, format: date }
+                        key: { type: string, description: "`visits_*`, `downloads_*`, `ev_<surface>_<event>` or `sess_<surface>_<bucket>`" }
+                        value: { type: integer }
+                  online: { $ref: "#/components/schemas/BySurface" }
+                  totals:
+                    type: object
+                    properties:
+                      visits: { type: integer }
+                      downloads: { $ref: "#/components/schemas/Downloads" }
+                  events: { type: array, items: { type: string } }
+                  sessionBuckets: { type: array, items: { type: string, enum: [s10, m1, m5, m30, long] } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Error" }
 
   /v1/stats/download/{platform}:
     get:
@@ -426,7 +566,7 @@ paths:
           schema: { type: string, enum: [windows, android] }
       responses:
         "302": { description: Redirect to the versioned download URL (HEAD requests are not counted) }
-        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
 
   /v1/sync:
     get:
@@ -454,6 +594,7 @@ paths:
                     items: { $ref: "#/components/schemas/SyncItem" }
                   cursor: { type: string }
                   hasMore: { type: boolean }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
   /v1/sync/usage:
@@ -476,6 +617,7 @@ paths:
                       maxItems: { type: integer }
                       maxBytes: { type: integer }
                       maxItemBytes: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthorized" }
 
   /v1/sync/items/{kind}/{id}:
     parameters:
@@ -501,6 +643,7 @@ paths:
                 type: object
                 properties:
                   item: { $ref: "#/components/schemas/SyncItem" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/Error" }
     put:
       tags: [sync]
@@ -519,7 +662,7 @@ paths:
               type: object
               required: [ciphertext, iv, contentHash]
               properties:
-                ciphertext: { type: string, contentEncoding: base64, description: "≤ 2 MB decoded" }
+                ciphertext: { type: string, contentEncoding: base64, minLength: 4, description: "≤ 2 MB decoded" }
                 iv: { type: string, contentEncoding: base64, minLength: 12, maxLength: 64 }
                 contentHash: { type: string, pattern: "^[A-Za-z0-9+/=_-]{16,128}$" }
       responses:
@@ -539,6 +682,8 @@ paths:
                 type: object
                 properties:
                   item: { $ref: "#/components/schemas/SyncItem" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "402":
           description: "`business_plan_required` — business use after 2026-10-25 23:59:59 KST without a valid Business plan (only while checkout is available). Reads, deletes, export and account deletion are never blocked."
           content:
@@ -549,8 +694,10 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+        "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Conflict" }
         "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
         "428": { $ref: "#/components/responses/Error" }
     delete:
       tags: [sync]
@@ -573,8 +720,11 @@ paths:
                 type: object
                 properties:
                   item: { $ref: "#/components/schemas/SyncItem" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "428": { $ref: "#/components/responses/Error" }
 
   /v1/devices:
     get:
@@ -591,6 +741,7 @@ paths:
                   devices:
                     type: array
                     items: { $ref: "#/components/schemas/Device" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
     post:
       tags: [devices]
       summary: Register this device (binds the current session to it)
@@ -602,9 +753,9 @@ paths:
               type: object
               required: [name, platform]
               properties:
-                name: { type: string, maxLength: 60 }
+                name: { type: string, minLength: 1, maxLength: 60 }
                 platform: { type: string, enum: [windows, android, web, macos, linux, ios, other] }
-                appVersion: { type: [string, "null"], maxLength: 32 }
+                appVersion: { type: [string, "null"], pattern: "^[0-9A-Za-z.+_-]{1,32}$" }
       responses:
         "201":
           description: Registered
@@ -614,7 +765,11 @@ paths:
                 type: object
                 properties:
                   device: { $ref: "#/components/schemas/Device" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
 
   /v1/devices/{id}:
     parameters:
@@ -633,7 +788,7 @@ paths:
               type: object
               required: [name]
               properties:
-                name: { type: string, maxLength: 60 }
+                name: { type: string, minLength: 1, maxLength: 60 }
       responses:
         "200":
           description: Renamed
@@ -643,12 +798,17 @@ paths:
                 type: object
                 properties:
                   device: { $ref: "#/components/schemas/Device" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
     delete:
       tags: [devices]
       summary: Revoke a device (signs out its sessions)
       responses:
         "204": { description: Revoked }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/Error" }
 
   /v1/atlas/categories:
@@ -714,10 +874,10 @@ paths:
       description: "`total` counts every match, also when `page` is past the last page (`templates` is then empty)."
       parameters:
         - { name: q, in: query, schema: { type: string, maxLength: 100 } }
-        - { name: category, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { $ref: "#/components/schemas/Category" } }
         - { name: platform, in: query, schema: { type: string, enum: [windows, android, web] } }
         - { name: sort, in: query, schema: { type: string, enum: [popular, new, rating], default: popular } }
-        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 1 } }
         - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
       responses:
         "200":
@@ -733,12 +893,14 @@ paths:
                   page: { type: integer }
                   pageSize: { type: integer }
                   total: { type: integer }
+        "400": { $ref: "#/components/responses/ValidationError" }
     post:
       tags: [atlas]
       summary: Publish a flow (verified email required)
       description: |
         The server re-runs parseFlow → sanitizeForSharing → lintFlow (errors reject with 422) → analyzeRisk.
         High-risk flows are stored as `pending_review` until a moderator approves them.
+        `403` is `email_not_verified` or `quota_exceeded` (100 templates per author), `409` a flow you published already.
       requestBody:
         required: true
         content:
@@ -748,7 +910,7 @@ paths:
               required: [flow, category]
               properties:
                 flow: { $ref: "#/components/schemas/Flow" }
-                category: { type: string, enum: [clicking, keyboard, office, accessibility, testing, mobile, developer, wellbeing] }
+                category: { $ref: "#/components/schemas/Category" }
                 locale: { $ref: "#/components/schemas/Locale" }
       responses:
         "201":
@@ -760,8 +922,12 @@ paths:
                 properties:
                   template: { $ref: "#/components/schemas/TemplateDetail" }
                   warnings: { type: array, items: { $ref: "#/components/schemas/LintIssue" } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/FlowRejected" }
         "429": { $ref: "#/components/responses/RateLimited" }
 
@@ -778,6 +944,7 @@ paths:
                 type: object
                 properties:
                   templates: { type: array, items: { $ref: "#/components/schemas/TemplateSummary" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
 
   /v1/atlas/templates/{id}:
     parameters:
@@ -808,6 +975,7 @@ paths:
         Templates of other authors answer `404`.
       responses:
         "204": { description: Unpublished }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403":
           description: The template was removed by a moderator and cannot be deleted
           content:
@@ -833,6 +1001,7 @@ paths:
                   installs: { type: integer }
                   flow: { $ref: "#/components/schemas/Flow" }
         "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
 
   /v1/atlas/templates/{id}/rating:
     parameters:
@@ -849,6 +1018,8 @@ paths:
                 type: object
                 properties:
                   stars: { type: [integer, "null"] }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/Error" }
     put:
       tags: [atlas]
       summary: Rate 1–5 (one per user, updatable; not your own template)
@@ -872,14 +1043,20 @@ paths:
                   stars: { type: integer }
                   average: { type: [number, "null"] }
                   count: { type: integer }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
 
   /v1/atlas/templates/{id}/reports:
     parameters:
       - $ref: "#/components/parameters/ShortId"
     post:
       tags: [atlas]
-      summary: Report a template (auto-hidden after N reports, pending moderation)
+      summary: Report a template (verified email required; one report per user)
+      description: After three open reports the template is hidden until a moderator has looked at it. Your own template answers `403`, one that is not published `404`.
       requestBody:
         required: true
         content:
@@ -891,8 +1068,19 @@ paths:
                 reason: { type: string, enum: [spam, malicious, cheating, inappropriate, copyright, broken, other] }
                 details: { type: string, maxLength: 1000 }
       responses:
-        "202": { description: Report received }
+        "202":
+          description: Report received
+          content:
+            application/json:
+              schema: { type: object, properties: { received: { type: boolean } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
 
   /v1/admin/atlas/queue:
     get:
@@ -916,6 +1104,8 @@ paths:
                         template: { $ref: "#/components/schemas/TemplateSummary" }
                         pendingReports: { type: integer }
                         reasons: { type: object, additionalProperties: { type: integer } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Error" }
 
   /v1/admin/atlas/templates/{id}/moderate:
@@ -934,15 +1124,26 @@ paths:
               properties:
                 action: { type: string, enum: [approve, remove] }
       responses:
-        "200": { description: Done }
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema: { type: object, properties: { ok: { type: boolean } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
 
   /v1/shares:
     post:
       tags: [shares]
       security: [{}, { bearer: [] }]
       summary: Create a short share link for a validated, sanitized flow
+      description: |
+        Without `expiresInDays` a link made while signed in stays until its owner deletes it (at most 500 links per
+        account, then `403 quota_exceeded`); an anonymous link expires after 30 days. Flows may be 256 KB.
       requestBody:
         required: true
         content:
@@ -962,7 +1163,9 @@ paths:
                 type: object
                 properties:
                   share: { $ref: "#/components/schemas/Share" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/FlowRejected" }
         "429": { $ref: "#/components/responses/RateLimited" }
 
@@ -972,10 +1175,23 @@ paths:
       summary: My share links
       responses:
         "200":
-          description: Shares
+          description: Shares, newest first
           content:
             application/json:
-              schema: { type: object }
+              schema:
+                type: object
+                properties:
+                  shares:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+                        views: { type: integer }
+                        createdAt: { type: string, format: date-time }
+                        expiresAt: { type: [string, "null"], format: date-time }
+        "401": { $ref: "#/components/responses/Unauthorized" }
 
   /v1/shares/{id}:
     parameters:
@@ -999,6 +1215,7 @@ paths:
       summary: Delete my share link
       responses:
         "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/Error" }
 
   /v1/ai/providers:
@@ -1011,15 +1228,24 @@ paths:
           description: Providers
           content:
             application/json:
-              schema: { type: object }
+              schema:
+                type: object
+                properties:
+                  providers:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name: { type: string }
+                        host: { type: string }
+                        paths: { type: array, items: { type: string }, description: Allowed paths as regular expressions }
 
   /v1/ai/relay:
     post:
       tags: [ai]
       summary: Relay one JSON request to an allow-listed AI provider with your own key
       description: |
-        Hosts are fixed per provider (api.openai.com, api.anthropic.com, generativelanguage.googleapis.com,
-        openrouter.ai); no base URL can be supplied. The key in `X-Provider-Key` is used for this request
+        Hosts and paths are fixed per provider (`GET /v1/ai/providers` lists them); no base URL can be supplied. The key in `X-Provider-Key` is used for this request
         only and is never stored or logged. Streaming is not supported. The upstream status and body are
         returned inside `upstream` (HTTP 200), so provider errors are not confused with API errors.
       parameters:
@@ -1035,9 +1261,10 @@ paths:
               type: object
               required: [provider, path, body]
               properties:
-                provider: { type: string, enum: [openai, anthropic, gemini, openrouter] }
+                provider: { type: string, enum: [openai, anthropic, gemini, xai, mistral, deepseek, qwen, moonshot, zai, cohere, perplexity, groq, cerebras, together, fireworks, sambanova, nvidia, huggingface, openrouter, upstage, clova, exaone-friendli] }
                 path:
                   type: string
+                  maxLength: 200
                   examples: [/v1/chat/completions, /v1/responses, /v1/messages, "/v1beta/models/gemini-2.0-flash:generateContent", /api/v1/chat/completions]
                 body: { type: object }
       responses:
@@ -1054,7 +1281,10 @@ paths:
                       status: { type: integer }
                       body: {}
         "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
         "502": { $ref: "#/components/responses/Error" }
         "504": { $ref: "#/components/responses/Error" }
 
@@ -1082,6 +1312,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/BillingStatus" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
 
   /v1/billing/checkout:
     post:
@@ -1125,7 +1356,12 @@ paths:
                     properties:
                       orderId: { type: string }
                       approveUrl: { type: string, format: uri }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
         "503": { description: "`billing_disabled` — the provider is not configured" }
 
   /v1/billing/confirm:
@@ -1156,9 +1392,14 @@ paths:
                     type: [string, "null"]
                     description: "The order's license key (`AFB-XXXXX-XXXXX-XXXXX-XXXXX`), already applied to the buyer's account and kept as their license number. Returned only by the call that settled the order; null on repeats."
                   billing: { $ref: "#/components/schemas/BillingStatus" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "402": { description: "`payment_failed`" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { description: "`payment_not_completed` (try again later) or `payment_mismatch` (rejected; PortOne payments are refunded)" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
         "502": { $ref: "#/components/responses/Error" }
 
   /v1/billing/redeem:
@@ -1189,10 +1430,14 @@ paths:
                 properties:
                   redeemed: { type: object, properties: { id: { type: string }, period: { type: string, enum: [month, year] }, validUntil: { type: string, format: date-time } } }
                   billing: { $ref: "#/components/schemas/BillingStatus" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { description: "`invalid_license_key` — malformed, failed checksum (typo) or no such key" }
         "409": { description: "`license_key_used`" }
         "410": { description: "`license_key_revoked`" }
-        "429": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
 
   /v1/billing/orders/{id}/cancel:
     post:
@@ -1213,16 +1458,22 @@ paths:
                 type: object
                 properties:
                   order: { $ref: "#/components/schemas/Order" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { description: "Not the caller's order (or no such order)" }
         "409": { description: "`conflict` — the order is not pending (details.status)" }
-        "429": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
 
   /v1/admin/billing/settings:
     get:
       tags: [admin]
       summary: Payment settings (operators only; secrets shown only as set + last 4)
       responses:
-        "200": { description: Settings }
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema: { type: object, properties: { settings: { type: object } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Error" }
     put:
       tags: [admin]
@@ -1252,8 +1503,16 @@ paths:
                   type: object
                   description: "Minor units per period and currency, e.g. { month: { KRW: 9900, USD: 799 } }"
       responses:
-        "200": { description: Saved settings and changed field names }
+        "200":
+          description: "Saved settings and changed field names"
+          content:
+            application/json:
+              schema: { type: object, properties: { settings: { type: object }, changed: { type: array, items: { type: string } } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
         "503": { description: SETTINGS_ENCRYPTION_KEY is not configured }
 
   /v1/admin/billing/orders:
@@ -1264,7 +1523,14 @@ paths:
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
         - { name: status, in: query, schema: { type: string, enum: [pending, paid, failed, cancelled] } }
       responses:
-        "200": { description: Orders }
+        "200":
+          description: "Orders"
+          content:
+            application/json:
+              schema: { type: object, properties: { orders: { type: array, items: { type: object } } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Error" }
 
   /v1/admin/billing/users:
     get:
@@ -1273,7 +1539,14 @@ paths:
       parameters:
         - { name: email, in: query, required: true, schema: { type: string, format: email } }
       responses:
-        "200": { description: User billing details }
+        "200":
+          description: User billing details
+          content:
+            application/json:
+              schema: { type: object, properties: { user: { type: object }, status: { type: string }, entitlement: { type: [object, "null"] }, orders: { type: array, items: { type: object } } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
 
   /v1/admin/billing/entitlements:
@@ -1294,7 +1567,16 @@ paths:
                 until: { type: string, format: date-time }
                 note: { type: string, maxLength: 300 }
       responses:
-        "200": { description: New entitlement }
+        "200":
+          description: "New entitlement"
+          content:
+            application/json:
+              schema: { type: object, properties: { entitlement: { type: [object, "null"] } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
 
   /v1/admin/billing/license-keys:
     post:
@@ -1312,7 +1594,16 @@ paths:
                 count: { type: integer, minimum: 1, maximum: 50 }
                 note: { type: string, maxLength: 300 }
       responses:
-        "201": { description: "`{ keys: [{ key, license }] }` — `key` is the plaintext, never shown again" }
+        "201":
+          description: "`key` is the plaintext, never shown again"
+          content:
+            application/json:
+              schema: { type: object, properties: { keys: { type: array, items: { type: object, properties: { key: { type: string }, license: { type: object } } } } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
     get:
       tags: [admin]
       summary: List license keys, masked (operators only)
@@ -1320,7 +1611,14 @@ paths:
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
         - { name: status, in: query, schema: { type: string, enum: [issued, redeemed, revoked] } }
       responses:
-        "200": { description: "`{ keys: [...] }` with masked key, status, period, redeemedByEmail, note" }
+        "200":
+          description: "Masked key, status, period, redeemedByEmail, note"
+          content:
+            application/json:
+              schema: { type: object, properties: { keys: { type: array, items: { type: object } } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Error" }
 
   /v1/admin/billing/license-keys/{id}/revoke:
     post:
@@ -1329,7 +1627,13 @@ paths:
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        "200": { description: Revoked key }
+        "200":
+          description: "Revoked key"
+          content:
+            application/json:
+              schema: { type: object, properties: { key: { type: object } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { description: Already revoked, or already redeemed }
 
@@ -1340,7 +1644,14 @@ paths:
       parameters:
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
       responses:
-        "200": { description: Entries, newest first }
+        "200":
+          description: "Entries, newest first"
+          content:
+            application/json:
+              schema: { type: object, properties: { entries: { type: array, items: { type: object } } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Error" }
 
 components:
   securitySchemes:
@@ -1423,6 +1734,51 @@ components:
       type: string
       enum: [en, ko, ja, zh-CN, zh-TW, es, fr, de, pt-BR, ru, vi, id]
 
+    Category:
+      type: string
+      enum: [clicking, keyboard, office, accessibility, testing, mobile, developer, wellbeing]
+
+    BySurface:
+      type: object
+      properties:
+        site: { type: integer }
+        app: { type: integer }
+        windows: { type: integer }
+        android: { type: integer }
+
+    Downloads:
+      type: object
+      properties:
+        windows: { type: integer }
+        android: { type: integer }
+        total: { type: integer }
+
+    AccountExport:
+      type: object
+      properties:
+        format: { type: string, const: autoflow.account-export }
+        version: { type: integer }
+        exportedAt: { type: string, format: date-time }
+        note: { type: string }
+        user: { $ref: "#/components/schemas/User" }
+        sessions: { type: array, items: { $ref: "#/components/schemas/SessionInfo" } }
+        devices: { type: array, items: { $ref: "#/components/schemas/Device" } }
+        syncItems: { type: array, items: { $ref: "#/components/schemas/SyncItem" }, description: Still encrypted }
+        atlas:
+          type: object
+          properties:
+            templates: { type: array, items: { $ref: "#/components/schemas/TemplateDetail" } }
+            ratings: { type: array, items: { type: object } }
+            reports: { type: array, items: { type: object } }
+            installs: { type: array, items: { type: object } }
+        shares: { type: array, items: { type: object } }
+        billing:
+          type: object
+          properties:
+            usageType: { type: string, enum: [personal, business] }
+            entitlement: { type: [object, "null"] }
+            orders: { type: array, items: { type: object } }
+
     Health:
       type: object
       properties:
@@ -1438,7 +1794,16 @@ components:
         locales: { type: array, items: { $ref: "#/components/schemas/Locale" } }
         templateCategories: { type: array, items: { type: string } }
         relayProviders: { type: array, items: { type: string } }
-        limits: { type: object }
+        limits:
+          type: object
+          properties:
+            sync: { type: object, properties: { maxItems: { type: integer }, maxBytes: { type: integer }, maxItemBytes: { type: integer }, maxPageSize: { type: integer } } }
+            devices: { type: object, properties: { maxPerUser: { type: integer } } }
+            atlas: { type: object, properties: { maxFlowBytes: { type: integer }, maxPerAuthor: { type: integer } } }
+            shares: { type: object, properties: { maxFlowBytes: { type: integer }, maxExpiryDays: { type: integer }, maxPerOwner: { type: integer } } }
+            relay: { type: object, properties: { maxBodyBytes: { type: integer }, timeoutMs: { type: integer } } }
+            session: { type: object, properties: { ttlDays: { type: integer } } }
+            password: { type: object, properties: { minLength: { type: integer }, maxLength: { type: integer } } }
 
     User:
       type: object
@@ -1538,7 +1903,7 @@ components:
       type: object
       required: [token]
       properties:
-        token: { type: string }
+        token: { type: string, minLength: 10, maxLength: 200 }
 
     SyncItem:
       type: object

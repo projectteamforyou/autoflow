@@ -100,7 +100,8 @@ object ScreenCapture {
             // capture from the status bar or the system revokes it (the projection is then unusable).
             mp.registerCallback(object : MediaProjection.Callback() {
                 override fun onStop() {
-                    stop("projection stopped")
+                    // Late news about a projection that a newer consent replaced must not end the new session.
+                    if (synchronized(lock) { projection === mp }) stop("projection stopped")
                 }
             }, h)
             projection = mp

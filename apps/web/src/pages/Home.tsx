@@ -121,7 +121,7 @@ export function Home() {
               <Link key={tpl.id} to={`/atlas/${tpl.id}`} className="card hover flow-card">
                 <div className="row">
                   <FlowIcon flow={tpl.flow} size={36} />
-                  <b className="grow truncate">{t(`tpl.${tpl.id}.name`)}</b>
+                  <b className="grow">{t(`tpl.${tpl.id}.name`)}</b>
                 </div>
                 <p className="small muted">{t(`tpl.${tpl.id}.desc`)}</p>
                 <div className="meta">
@@ -230,9 +230,10 @@ export function FlowCard({ id, actions, select }: { id: string; actions?: ReactN
         <button
           className="btn ghost icon sm"
           aria-label={t("flows.favorite")}
+          aria-pressed={flow.favorite}
           onClick={() => void save({ ...flow, favorite: !flow.favorite }, { snapshot: false })}
         >
-          <Icon name="Star" size={16} className={flow.favorite ? "gradient-text" : ""} strokeWidth={flow.favorite ? 3 : 2} />
+          <Icon name="Star" size={16} className={flow.favorite ? "icon-on filled" : ""} />
         </button>
       </div>
       <div className="meta">

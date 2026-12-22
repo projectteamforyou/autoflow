@@ -1,6 +1,12 @@
 apply plugin: 'com.android.application'
 apply plugin: 'org.jetbrains.kotlin.android'
 
+// Unit tests run on the oldest and the newest supported Android: the android-all-instrumented versions Robolectric 4.18
+// expects for API 26 and 36 (its DefaultSdkProvider) - bump them together with robolectricVersion.
+def robolectricSdkVersions = ['8.0.0_r4-robolectric-r1-i7', '16-robolectric-13921718-2-i7']
+// Every version in between: -ProbolectricSdkDir=<dir of android-all-instrumented jars> -ProbolectricSdks=26,27,...,36
+def robolectricSdkDir = findProperty('robolectricSdkDir') ? file(findProperty('robolectricSdkDir')) : layout.buildDirectory.dir('robolectric-sdks').get().asFile
+
 android {
     namespace = "com.projectteamforyou.autoflow"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -28,7 +34,19 @@ android {
         }
     }
     testOptions {
-        unitTests.returnDefaultValues = true
+        unitTests {
+            returnDefaultValues = true
+            includeAndroidResources = true
+            all {
+                // Robolectric (tests on real framework code, no emulator): its Android jars are ordinary Gradle
+                // dependencies (cached, from the same mirror as everything else) instead of its own download at test
+                // time, which a rate-limited Maven Central would break in the middle of a release build.
+                systemProperty 'robolectric.offline', 'true'
+                systemProperty 'robolectric.dependency.dir', robolectricSdkDir.absolutePath
+                systemProperty 'robolectric.enabledSdks', findProperty('robolectricSdks') ?: '26,36'
+                maxHeapSize = '2g'
+            }
+        }
     }
     lint {
         // Errors (e.g. NewApi below minSdk 26) fail the build; warnings are reported only.
@@ -66,9 +84,20 @@ dependencies {
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
     testImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:$coroutinesVersion"
+    testImplementation "org.robolectric:robolectric:$robolectricVersion"
+    testImplementation "androidx.work:work-testing:$workVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')
+}
+
+tasks.register('fetchRobolectricSdks', Sync) {
+    // Two versions of one module: a detached configuration each, or Gradle would keep only the newer one.
+    from(robolectricSdkVersions.collect { configurations.detachedConfiguration(dependencies.create("org.robolectric:android-all-instrumented:$it")) })
+    into layout.buildDirectory.dir('robolectric-sdks')
+}
+tasks.withType(Test).configureEach {
+    if (!project.hasProperty('robolectricSdkDir')) dependsOn 'fetchRobolectricSdks'
 }
 
 // `./gradlew testDebugUnitTest` also runs the engine's JVM tests (expression language, executor, every fixture).

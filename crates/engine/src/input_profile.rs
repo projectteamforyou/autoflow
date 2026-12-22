@@ -499,15 +499,15 @@ fn rule_matches(r: &ProfileRule, ctx: &ProfileContext) -> bool {
             let d = ctx.date.unwrap_or_else(|| chrono::Local::now().naive_local());
             #[allow(clippy::cast_possible_truncation)]
             let wd = d.weekday().num_days_from_sunday() as u8;
-            if !days.contains(&wd) {
-                return false;
-            }
             let cur = d.hour() * 60 + d.minute();
             let (Some(from), Some(to)) = (parse_hhmm(from), parse_hhmm(to)) else { return false };
-            if from <= to {
-                cur >= from && cur < to
+            let today = days.contains(&wd);
+            if from < to {
+                today && cur >= from && cur < to
             } else {
-                cur >= from || cur < to
+                // Overnight: the days say when the window starts (Friday 22:00-06:00 lasts until Saturday
+                // morning). Equal times are a full day.
+                (today && cur >= from) || (cur < to && days.contains(&((wd + 6) % 7)))
             }
         }
     }
@@ -574,6 +574,24 @@ mod tests {
         let kinds: Vec<ConflictKind> =
             find_conflicts(&p, &[("f1".into(), Hotkey { key: "F9".into(), modifiers: vec![] })]).into_iter().map(|c| c.kind).collect();
         assert_eq!(kinds, vec![ConflictKind::Duplicate, ConflictKind::Reserved, ConflictKind::FlowHotkey]);
+    }
+
+    #[test]
+    fn overnight_windows_belong_to_the_day_they_start() {
+        let rule = |from: &str, to: &str, days: Vec<u8>| ProfileRule::Time { from: from.into(), to: to.into(), days };
+        // 2026-01-02 is a Friday.
+        let on = |r: ProfileRule, day, h| {
+            let p = [profile("p", 1, vec![r])];
+            let date = NaiveDate::from_ymd_opt(2026, 1, day).and_then(|d| d.and_hms_opt(h, 0, 0));
+            resolve_active_profile(&p, &ProfileContext { date, ..Default::default() }).is_some()
+        };
+        assert!(on(rule("22:00", "06:00", vec![5]), 2, 23));
+        assert!(on(rule("22:00", "06:00", vec![5]), 3, 5));
+        assert!(!on(rule("22:00", "06:00", vec![5]), 3, 6));
+        assert!(!on(rule("22:00", "06:00", vec![5]), 2, 3));
+        assert!(on(rule("22:00", "06:00", vec![6]), 4, 1));
+        assert!(on(rule("00:00", "00:00", vec![5]), 2, 12));
+        assert!(!on(rule("00:00", "00:00", vec![5]), 3, 12));
     }
 
     #[test]

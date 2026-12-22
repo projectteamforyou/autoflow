@@ -75,3 +75,9 @@ export async function deleteDevice(db: Db, userId: string, id: string): Promise<
 export async function bindSessionToDevice(db: Db, sessionId: string, deviceId: string): Promise<void> {
   await db`UPDATE sessions SET device_id = ${deviceId} WHERE id = ${sessionId}`;
 }
+
+/** The device a session is bound to right now (null when unbound or the session is gone). */
+export async function sessionDevice(db: Db, sessionId: string): Promise<string | null> {
+  const [r] = await db<{ device_id: string | null }[]>`SELECT device_id FROM sessions WHERE id = ${sessionId}`;
+  return r?.device_id ?? null;
+}

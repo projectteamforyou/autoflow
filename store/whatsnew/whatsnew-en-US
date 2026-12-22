@@ -1,8 +1,8 @@
-AutoFlow 1.3.6
-• A greyed-out Run button now tells you why
-• Failed runs offer Details and Turn on Accessibility buttons
-• Android 13+: explains how to unlock a greyed-out Accessibility switch (restricted setting)
-• Turning on Accessibility brings you back to AutoFlow
-• The screen stays on during a run so taps keep working
-• Long Easy-mode repeats are no longer cut off at 10 minutes
-• Warnings for empty text and missing images
+AutoFlow 1.3.7
+• Stopping one flow no longer stops all of them
+• Image search finds exact matches it used to miss
+• Schedules follow your time zone and survive clock changes
+• Long recordings save and play to the end
+• Copying a file onto itself no longer deletes it
+• Sync no longer makes false conflict copies
+• Email verification and password reset links work again

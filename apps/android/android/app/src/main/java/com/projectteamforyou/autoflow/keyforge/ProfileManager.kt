@@ -56,10 +56,10 @@ object ProfileManager {
     private fun recompute() {
         val next = if (!enabled) null else pinned?.let { id -> profiles.firstOrNull { it.id == id } }
             ?: Keyforge.resolveActive(profiles, Keyforge.Context(app = foregroundApp))
-        if (next?.id != active?.id) {
-            active = next
-            BridgeEvents.profileActivated(next?.id)
-        }
+        val changed = next?.id != active?.id
+        // Always the current object: an edited profile keeps its id, and the old one would keep applying its old mappings.
+        active = next
+        if (changed) BridgeEvents.profileActivated(next?.id)
     }
 
     private fun mappingFor(combo: String) = active?.mappings?.firstOrNull { it.combo == combo }

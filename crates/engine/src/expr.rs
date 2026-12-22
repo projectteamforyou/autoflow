@@ -10,6 +10,7 @@
 //! Error messages, string semantics (UTF-16 lengths and indices) and number formatting match
 //! the TypeScript implementation so a flow behaves identically in the browser and on Windows.
 
+use crate::safe_regex::{SafeRegex, MAX_PATTERN};
 use crate::value::{js_number_to_string, js_round, js_trim, utf16_len, Value};
 use chrono::{Datelike, Local, TimeZone, Timelike};
 use indexmap::IndexMap;
@@ -44,17 +45,14 @@ pub struct ExprError {
     pub message: String,
     /// Position in the source (UTF-16 code units), when known.
     pub pos: Option<usize>,
-    /// True for errors the JavaScript engine raises as host errors rather than `ExprError`
-    /// (an invalid regular expression); the executor reports those as `action` errors.
-    pub host: bool,
 }
 
 impl ExprError {
     fn new(message: impl Into<String>) -> Self {
-        Self { message: message.into(), pos: None, host: false }
+        Self { message: message.into(), pos: None }
     }
     fn at(message: impl Into<String>, pos: usize) -> Self {
-        Self { message: message.into(), pos: Some(pos), host: false }
+        Self { message: message.into(), pos: Some(pos) }
     }
 }
 
@@ -634,198 +632,15 @@ fn date_arg(args: &[Value], env: &ExprEnv<'_>) -> Result<f64, ExprError> {
     }
 }
 
-/// Features the TypeScript `safe-regex` rejects up front (lookaround, named groups,
-/// back-references): the `regex` crate would reject or accept them differently, so they are
-/// refused here first with the same `invalid pattern: …` message.
-fn unsupported_regex_feature(p: &str) -> Option<&'static str> {
-    let chars: Vec<char> = p.chars().collect();
-    let mut i = 0;
-    let mut in_class = false;
-    while i < chars.len() {
-        match chars[i] {
-            '\\' => {
-                if !in_class && matches!(chars.get(i + 1), Some('1'..='9')) {
-                    return Some("back-references are not supported");
-                }
-                match chars.get(i + 1) {
-                    Some('p') => return Some("\\p is not supported"),
-                    Some('P') => return Some("\\P is not supported"),
-                    Some('k') => return Some("\\k is not supported"),
-                    _ => {}
-                }
-                i += 1;
-            }
-            '[' if !in_class => in_class = true,
-            ']' if in_class => in_class = false,
-            '(' if !in_class && chars.get(i + 1) == Some(&'?') && chars.get(i + 2) != Some(&':') => {
-                // Also inline flags such as `(?i)`: safe-regex.ts reports them with the same message.
-                return Some("lookaround and named groups are not supported");
-            }
-            '*' | '+' | '?' | '{' if !in_class => {
-                // A quantifier right after a quantifier (`a*+`, `a**`, `a{2}+`, `a*??`) is "nothing to repeat"
-                // in JavaScript; the regex crate reads some of them as nested repetition.
-                let prev = i.checked_sub(1).map(|j| chars[j]);
-                let prev_escaped = i >= 2 && chars[i - 2] == '\\';
-                let after_quantifier = matches!(prev, Some('*' | '+' | '?' | '}')) && !prev_escaped;
-                if after_quantifier && (chars[i] != '?' || (i >= 2 && chars[i - 2] == '?' && chars[i - 1] == '?')) {
-                    let lazy = chars[i] == '?' && prev != Some('?');
-                    if !lazy {
-                        return Some("nothing to repeat");
-                    }
-                }
-            }
-            _ => {}
-        }
-        i += 1;
-    }
-    None
-}
-
-/// ECMAScript `\s` (WhiteSpace + LineTerminator), spelled out because the `regex` crate's `\s`
-/// is Unicode White_Space (includes U+0085, lacks U+FEFF).
-const JS_SPACE: &str = "\\t\\n\\x0B\\x0C\\r \\u{00A0}\\u{1680}\\u{2000}-\\u{200A}\\u{2028}\\u{2029}\\u{202F}\\u{205F}\\u{3000}\\u{FEFF}";
-/// ECMAScript `.`: any UTF-16 unit but a LineTerminator (`\n \r U+2028 U+2029`); the crate's `.` only excludes `\n`.
-const JS_DOT: &str = "[^\\n\\r\\u{2028}\\u{2029}]";
-
-/// Translates a JavaScript regular expression to the `regex` crate dialect so `matches()` gives the
-/// same answer as the TypeScript engine (`safe-regex.ts`): `\d \w \b` are ASCII-only in JavaScript,
-/// `.` and `\s` cover different characters, `\0` is NUL, a `{` that does not start a `{n,m}`
-/// quantifier is a literal (Annex B), `[]` never matches and `[^]` matches anything.
-fn translate_js_regex(p: &str) -> Result<String, &'static str> {
-    let chars: Vec<char> = p.chars().collect();
-    let mut out = String::with_capacity(p.len() + 16);
-    let mut in_class = false;
-    let mut i = 0;
-    // Inside a class a `-` next to a class escape (`[\w-.]`, `[a-\d]`) is a literal hyphen in
-    // JavaScript (Annex B); the crate would read it as a range and reject or mis-parse it.
-    let escapes_class =
-        |j: usize| matches!(chars.get(j), Some('\\')) && matches!(chars.get(j + 1), Some('d' | 'D' | 'w' | 'W' | 's' | 'S'));
-    while i < chars.len() {
-        let c = chars[i];
-        match c {
-            '(' if !in_class && chars.get(i + 1) == Some(&'?') => {
-                // JavaScript has no inline flag groups such as `(?i)`; reject them like `new RegExp`.
-                if !matches!(chars.get(i + 2), Some(':' | '=' | '!' | '<')) {
-                    return Err("Invalid group");
-                }
-                out.push(c);
-            }
-            '\\' => {
-                i += 1;
-                match chars.get(i) {
-                    Some('d') => out.push_str(if in_class { "0-9" } else { "[0-9]" }),
-                    Some('D') => out.push_str("[^0-9]"),
-                    Some('w') => out.push_str(if in_class { "0-9A-Za-z_" } else { "[0-9A-Za-z_]" }),
-                    Some('W') => out.push_str("[^0-9A-Za-z_]"),
-                    Some('s') => {
-                        if !in_class {
-                            out.push('[');
-                        }
-                        out.push_str(JS_SPACE);
-                        if !in_class {
-                            out.push(']');
-                        }
-                    }
-                    Some('S') => {
-                        out.push_str("[^");
-                        out.push_str(JS_SPACE);
-                        out.push(']');
-                    }
-                    Some('b') if in_class => out.push_str("\\x08"),
-                    Some('b') => out.push_str("(?-u:\\b)"),
-                    Some('B') => out.push_str("(?-u:\\B)"),
-                    Some('0') if !matches!(chars.get(i + 1), Some('0'..='9')) => out.push_str("\\x00"),
-                    Some('/') => out.push('/'),
-                    // `\xHH` / `\uHHHH` only with the full digit count; otherwise JavaScript reads a literal x / u.
-                    Some('x')
-                        if !(chars.get(i + 1).is_some_and(|c| c.is_ascii_hexdigit())
-                            && chars.get(i + 2).is_some_and(|c| c.is_ascii_hexdigit())) =>
-                    {
-                        out.push('x')
-                    }
-                    Some('u') if !(1..=4).all(|k| chars.get(i + k).is_some_and(|c| c.is_ascii_hexdigit())) => out.push('u'),
-                    // Identity escapes: `\A`, `\z`, `\Z`, `\e`, `\a`, `\h`, `\R`, `\X`, `\G`, `\Q`, `\E`, `\c`… are the
-                    // letter itself in JavaScript, but anchors / classes / quoting in the regex crate.
-                    Some(&other) if other.is_ascii_alphanumeric() && !matches!(other, 'n' | 't' | 'r' | 'f' | 'v' | 'x' | 'u') => {
-                        out.push(other)
-                    }
-                    Some(&other) => {
-                        out.push('\\');
-                        out.push(other);
-                    }
-                    None => out.push('\\'),
-                }
-                // `[\w-.]`: the hyphen after a class escape is literal.
-                if in_class && chars.get(i + 1) == Some(&'-') && chars.get(i + 2).is_some_and(|n| *n != ']') {
-                    out.push_str("\\-");
-                    i += 1;
-                }
-            }
-            '-' if in_class && escapes_class(i + 1) => out.push_str("\\-"),
-            '[' if !in_class => {
-                if chars.get(i + 1) == Some(&']') {
-                    // `[]` matches nothing at all: start-and-end of text followed by a character never does either.
-                    out.push_str("(?:\\A\\z[\\s\\S])");
-                    i += 1;
-                } else if chars.get(i + 1) == Some(&'^') && chars.get(i + 2) == Some(&']') {
-                    out.push_str("[\\s\\S]");
-                    i += 2;
-                } else {
-                    in_class = true;
-                    out.push(c);
-                }
-            }
-            ']' if in_class => {
-                in_class = false;
-                out.push(c);
-            }
-            '.' if !in_class => out.push_str(JS_DOT),
-            '{' if !in_class => {
-                // Only `{n}`, `{n,}`, `{n,m}` quantify; any other `{` is a literal brace in JavaScript.
-                let mut j = i + 1;
-                let mut digits = 0;
-                while matches!(chars.get(j), Some('0'..='9')) {
-                    j += 1;
-                    digits += 1;
-                }
-                let mut valid = digits > 0;
-                if valid && chars.get(j) == Some(&',') {
-                    j += 1;
-                    while matches!(chars.get(j), Some('0'..='9')) {
-                        j += 1;
-                    }
-                }
-                valid = valid && chars.get(j) == Some(&'}');
-                if valid {
-                    out.extend(&chars[i..=j]);
-                    i = j;
-                } else {
-                    out.push_str("\\{");
-                }
-            }
-            '}' if !in_class => out.push_str("\\}"),
-            _ => out.push(c),
-        }
-        i += 1;
-    }
-    Ok(out)
-}
-
-fn compile_pattern(pattern: &str) -> Result<Rc<Regex>, ExprError> {
+/// expr.ts `safeRegex`: compiles through [`SafeRegex`] (linear time) and caches a few recent patterns.
+fn compile_pattern(pattern: &str) -> Result<Rc<SafeRegex>, ExprError> {
     thread_local! {
-        static CACHE: RefCell<HashMap<String, Rc<Regex>>> = RefCell::new(HashMap::new());
+        static CACHE: RefCell<HashMap<String, Rc<SafeRegex>>> = RefCell::new(HashMap::new());
     }
     if let Some(r) = CACHE.with(|c| c.borrow().get(pattern).cloned()) {
         return Ok(r);
     }
-    let invalid = |why: &str| ExprError { message: format!("Invalid regular expression: /{pattern}/: {why}"), pos: None, host: true };
-    let translated = translate_js_regex(pattern).map_err(invalid)?;
-    let re = regex::RegexBuilder::new(&translated)
-        .size_limit(1 << 20)
-        .dfa_size_limit(1 << 20)
-        .build()
-        .map_err(|e| invalid(e.to_string().lines().last().unwrap_or("invalid pattern").trim_start_matches("error: ")))?;
-    let re = Rc::new(re);
+    let re = Rc::new(SafeRegex::compile(pattern).map_err(|why| ExprError::new(format!("invalid pattern: {why}")))?);
     CACHE.with(|c| {
         let mut c = c.borrow_mut();
         if c.len() > 64 {
@@ -941,7 +756,7 @@ fn call(name: &str, a: &[Value], env: &ExprEnv<'_>, steps_left: &mut u32) -> Res
         }
         "round" => {
             arity(name, a, 1, 2)?;
-            let d = if a.len() == 2 { to_num(&a[1])?.clamp(0.0, 10.0) } else { 0.0 };
+            let d = if a.len() == 2 { to_num(&a[1])?.clamp(0.0, 10.0).trunc() } else { 0.0 };
             let f = 10f64.powf(d);
             Value::Num(js_round(to_num(&a[0])? * f) / f)
         }
@@ -1036,19 +851,15 @@ fn call(name: &str, a: &[Value], env: &ExprEnv<'_>, steps_left: &mut u32) -> Res
         "matches" => {
             arity(name, a, 2, 2)?;
             let pattern = s(1)?;
-            if utf16_len(&pattern) > 200 {
+            if utf16_len(&pattern) > MAX_PATTERN {
                 return Err(ExprError::new("pattern too long"));
             }
             if nested_quantifier().is_match(&pattern) {
                 return Err(ExprError::new("pattern too complex"));
             }
-            if let Some(why) = unsupported_regex_feature(&pattern) {
-                return Err(ExprError::new(format!("invalid pattern: {why}")));
-            }
             let re = compile_pattern(&pattern)?;
             let subject = utf16(&s(0)?);
-            let subject = String::from_utf16_lossy(&subject[..subject.len().min(10_000)]);
-            Value::Bool(re.is_match(&subject))
+            Value::Bool(re.test(&subject[..subject.len().min(10_000)]))
         }
         other => return Err(ExprError::new(format!("unknown function \"{other}\""))),
     })
@@ -1107,7 +918,7 @@ impl Evaluator<'_, '_> {
                 if *op == "!" {
                     Ok(Value::Bool(!v.truthy()))
                 } else {
-                    Ok(Value::Num(-to_num(&v)?))
+                    guard(Value::Num(-to_num(&v)?))
                 }
             }
             Node::Cond(c, a, b) => {
@@ -1264,10 +1075,25 @@ pub fn referenced_vars(src: &str) -> Vec<String> {
     out
 }
 
-fn placeholder() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    #[allow(clippy::unwrap_used)] // constant pattern, covered by tests
-    RE.get_or_init(|| Regex::new(r"\{\{[\s\x{FEFF}]*([^}]+?)[\s\x{FEFF}]*\}\}").unwrap())
+/// `{{ … }}` placeholders as (start, end, trimmed content), in one linear pass (`scanPlaceholders` in expr.ts).
+fn scan_placeholders(text: &str) -> Vec<(usize, usize, &str)> {
+    let mut out = Vec::new();
+    let mut from = 0;
+    while let Some(start) = text[from..].find("{{").map(|k| from + k) {
+        // The content may not contain "}", so only the first "}" after "{{" can close it.
+        let Some(raw) = text[start + 2..].split_once('}').map(|(raw, _)| raw) else { break };
+        let close = start + 2 + raw.len();
+        if !raw.is_empty() && text[close + 1..].starts_with('}') {
+            let inner = js_trim(raw);
+            let blank = || raw.char_indices().next_back().map_or(raw, |(k, _)| &raw[k..]);
+            out.push((start, close + 2, if inner.is_empty() { blank() } else { inner }));
+            from = close + 2;
+        } else {
+            // A later "{{" before this lone "}" would be closed by the same one.
+            from = close;
+        }
+    }
+    out
 }
 
 /// Optional `{{secret:name}}` resolver passed to [`interpolate`].
@@ -1283,13 +1109,10 @@ pub const SECRET_MASK: &str = "\u{2022}\u{2022}\u{2022}\u{2022}";
 
 /// Like [`interpolate`]; with `mask_secrets`, secrets must exist but render as [`SECRET_MASK`].
 pub fn interpolate_with(text: &str, env: &ExprEnv<'_>, secret: SecretLookup<'_>, mask_secrets: bool) -> Result<String, ExprError> {
-    let re = placeholder();
     let mut out = String::with_capacity(text.len());
     let mut last = 0;
-    for caps in re.captures_iter(text) {
-        let (Some(whole), Some(inner)) = (caps.get(0), caps.get(1)) else { continue };
-        out.push_str(&text[last..whole.start()]);
-        let inner = inner.as_str();
+    for (start, end, inner) in scan_placeholders(text) {
+        out.push_str(&text[last..start]);
         if let Some(rest) = inner.strip_prefix("secret:") {
             let name = js_trim(rest);
             match secret.and_then(|f| f(name)) {
@@ -1304,9 +1127,12 @@ pub fn interpolate_with(text: &str, env: &ExprEnv<'_>, secret: SecretLookup<'_>,
         if out.len() > MAX_STRING && utf16_len(&out) > MAX_STRING {
             return Err(ExprError::new("string too large"));
         }
-        last = whole.end();
+        last = end;
     }
     out.push_str(&text[last..]);
+    if out.len() > MAX_STRING && utf16_len(&out) > MAX_STRING {
+        return Err(ExprError::new("string too large"));
+    }
     Ok(out)
 }
 
@@ -1335,20 +1161,7 @@ mod tests {
     }
 
     #[test]
-    fn regex_translation() {
-        assert_eq!(translate_js_regex(r"\d+"), Ok("[0-9]+".to_owned()));
-        assert_eq!(translate_js_regex(r"[\d\s]"), Ok(format!("[0-9{JS_SPACE}]")));
-        // Annex B: a hyphen next to a class escape is a literal, `.` excludes every line terminator,
-        // a stray `{` is a literal brace, `[]` never matches and `[^]` matches anything.
-        assert_eq!(translate_js_regex(r"[\w-.]"), Ok(r"[0-9A-Za-z_\-.]".to_owned()));
-        assert_eq!(translate_js_regex(r"[a-\d]"), Ok(r"[a\-0-9]".to_owned()));
-        assert_eq!(translate_js_regex("a.b"), Ok(format!("a{JS_DOT}b")));
-        assert_eq!(translate_js_regex("a{"), Ok(r"a\{".to_owned()));
-        assert_eq!(translate_js_regex("a{2,3}"), Ok("a{2,3}".to_owned()));
-        assert_eq!(translate_js_regex(r"\A\0"), Ok(r"A\x00".to_owned()));
-        assert_eq!(translate_js_regex("[^]"), Ok(r"[\s\S]".to_owned()));
-        assert_eq!(translate_js_regex("(?i)x"), Err("Invalid group"));
-        assert!(translate_js_regex("(?:x)").is_ok());
+    fn regex_patterns() {
         assert_eq!(
             ev(r#"matches("ab", "a(?=b)")"#).expect_err("lookahead").message,
             "invalid pattern: lookaround and named groups are not supported"
@@ -1368,9 +1181,9 @@ mod tests {
     }
 
     #[test]
-    fn invalid_regex_is_host_error() {
+    fn invalid_regex_is_an_expression_error() {
         let e = ev("matches('a', '(')").expect_err("invalid");
-        assert!(e.host);
+        assert_eq!(e.message, "invalid pattern: unterminated group");
     }
 
     #[test]

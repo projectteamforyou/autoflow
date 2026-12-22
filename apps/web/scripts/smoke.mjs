@@ -1,5 +1,6 @@
 // End-to-end smoke test of the built PWA in Chromium.
 // Usage: pnpm --filter @autoflow/web build && node scripts/smoke.mjs [--url http://localhost:4191/]
+// SMOKE_DIST=<folder>: test that build instead of dist/.
 // Verifies: onboarding, creating an Easy flow, running it on the Practice Canvas until completion,
 // the run landing in the Ledger, Pro mode editing, Atlas install, the Stage panel running a
 // two-monitor practice flow with scene conditions, then the 1.2.0 features (undo / redo, step
@@ -35,7 +36,7 @@ const port = argUrl ? 0 : await freePort();
 let server;
 if (!argUrl) {
   const { preview } = await import("vite");
-  server = await preview({ root: fileURLToPath(new URL("..", import.meta.url)), logLevel: "warn", preview: { port, strictPort: true, host: "localhost", open: false } });
+  server = await preview({ root: fileURLToPath(new URL("..", import.meta.url)), logLevel: "warn", ...(process.env.SMOKE_DIST ? { build: { outDir: process.env.SMOKE_DIST } } : {}), preview: { port, strictPort: true, host: "localhost", open: false } });
 }
 const stopServer = async () => {
   const s = server;
@@ -1242,6 +1243,25 @@ try {
     await inspector().getByText(/Not a valid schedule/).waitFor({ state: "detached" });
     await field("Start when").locator("select").selectOption("manual");
     step("Hardening 2: a Keyforge edit made right before a reload is kept, the editor bar is one row at 1280–1400 px, an invalid cron is flagged");
+  });
+
+  await section("Editor layout", async () => {
+    // Every control of a step form stays inside the panel (the retry delay used to run out of it), and
+    // the Stage's monitor card stays off its neighbour with four monitors.
+    await newProFlow("Layout check");
+    await addStep("Click");
+    await inspector().locator("select", { has: page.locator('option[value="retry"]') }).selectOption("retry");
+    const outside = await inspector().evaluate((el) => {
+      const edge = el.getBoundingClientRect().right;
+      return [...el.querySelectorAll("input,select,textarea,button")].filter((c) => c.getBoundingClientRect().right > edge + 1).map((c) => c.getAttribute("aria-label") || c.textContent);
+    });
+    assert(outside.length === 0, `controls outside the step panel: ${outside.join(", ")}`);
+    await go("/stage");
+    await page.locator(".stage-page .seg button", { hasText: "4" }).first().click();
+    await page.locator(".monitor-map .monitor").nth(3).waitFor();
+    const over = await page.locator(".monitor-map").evaluate((el) => el.getBoundingClientRect().right - el.closest(".card").getBoundingClientRect().right);
+    assert(over <= 0, `the monitor map leaves its card by ${Math.round(over)}px`);
+    step("Editor layout: a step form with retry fits its panel, four monitors fit the Stage card");
   });
 
   if (errors.length) await fail(`console errors: ${errors.join(" | ")}`);

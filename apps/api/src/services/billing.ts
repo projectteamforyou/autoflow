@@ -375,7 +375,7 @@ function notCompleted(status: string | undefined): ApiError {
 
 async function reject(deps: AppDeps, order: Order, kind: "failed" | "cancelled", reason: string, raw: unknown, code: "payment_failed" | "payment_mismatch"): Promise<never> {
   await db.markOrderFailed(deps.sql, order.id, kind, reason, raw);
-  deps.logger.warn("billing.rejected", { orderId: order.id, provider: order.provider, reason });
+  deps.logger[reason === "provider_expired" ? "info" : "warn"]("billing.rejected", { orderId: order.id, provider: order.provider, reason });
   // A mismatch means money may have moved: tell the buyer whom to write to.
   const details = code === "payment_mismatch" ? { reason, contact: BILLING_CONTACT_EMAIL } : { reason };
   throw new ApiError(code === "payment_mismatch" ? 409 : 402, code, code === "payment_mismatch" ? "The payment does not match the order" : "The payment failed or was cancelled", details);
@@ -429,7 +429,9 @@ async function confirmPaypal(deps: AppDeps, s: BillingSettings, order: Order): P
   const creds = { env: s.paypal.env, clientId: s.paypal.clientId, clientSecret: s.paypal.clientSecret };
   const id = order.providerPaymentId!;
   let ord = await pay.paypalGetOrder(deps, creds, id);
-  if (!ord) return reject(deps, order, "failed", "provider_not_found", null, "payment_failed");
+  // PayPal deletes an order the buyer never approved after a few hours. No money moved: it is an
+  // abandoned checkout, not a failed payment.
+  if (!ord) return reject(deps, order, "cancelled", "provider_expired", null, "payment_failed");
   const unit = ord.purchase_units?.[0];
   // Check what the buyer approved before taking any money.
   if (!unit || unit.custom_id !== order.id || !paypalAmountOk(order, unit.amount)) return reject(deps, order, "failed", "amount_mismatch", ord, "payment_mismatch");

@@ -3,7 +3,8 @@
  * ciphertext + iv + content hash + revision and resolves writes by optimistic concurrency:
  * a write carries the revision it was based on (If-Match) and loses with 409 if the server moved on.
  */
-import { ApiError } from "../errors.js";
+import { ApiError, errors } from "../errors.js";
+import type { Tx } from "../db/client.js";
 import type { AppDeps, AuthContext } from "../deps.js";
 import * as items from "../db/items.js";
 import type { ItemKind, SyncItem } from "../db/items.js";
@@ -61,6 +62,20 @@ function conflict(current: SyncItem | null): ApiError {
 }
 
 /**
+ * A device revoked while one of its writes is under way takes the session with it, and the write then points at a
+ * device that no longer exists. That session is signed out: answer 401 as its next request would, not 500.
+ */
+async function writeTx<T>(deps: AppDeps, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  try {
+    return (await deps.sql.begin(fn)) as T;
+  } catch (err) {
+    const e = err as { code?: string; constraint_name?: string };
+    if (e?.code === "23503" && e.constraint_name === "items_device_id_fkey") throw errors.unauthorized("Session is invalid or has expired");
+    throw err;
+  }
+}
+
+/**
  * Create or update an item. `baseRevision` is the revision the client last saw
  * (0 = "I believe this item does not exist yet").
  */
@@ -70,14 +85,15 @@ export async function putItem(deps: AppDeps, auth: AuthContext, kind: ItemKind, 
   if (sizeBytes > maxItemBytes) throw new ApiError(413, "payload_too_large", `Item exceeds ${maxItemBytes} bytes`);
   const userId = auth.user.id;
 
-  return deps.sql.begin(async (tx) => {
+  return writeTx(deps, async (tx) => {
     // Serialize this user's writes: keeps quota checks exact and seq order == commit order.
     if (!(await lockUser(tx, userId))) throw new ApiError(401, "unauthorized", "Account no longer exists");
-    const current = await items.getItem(tx, userId, kind, itemId);
+    const u = await items.usageAndItem(tx, userId, kind, itemId);
+    const current = u.current;
     const currentRevision = current?.revision ?? 0;
-    if (currentRevision !== baseRevision) throw conflict(current);
+    // Only a conflict needs the stored ciphertext (the client merges with it).
+    if (currentRevision !== baseRevision) throw conflict(current ? await items.getItem(tx, userId, kind, itemId) : null);
 
-    const u = await items.usage(tx, userId);
     const liveBefore = current && !current.deleted ? 1 : 0;
     const bytesAfter = u.bytes - (current?.sizeBytes ?? 0) + sizeBytes;
     if (u.items - liveBefore + 1 > maxItems) throw new ApiError(403, "quota_exceeded", `Item limit reached (${maxItems})`, { limit: maxItems, used: u.items });
@@ -104,7 +120,7 @@ export async function putItem(deps: AppDeps, auth: AuthContext, kind: ItemKind, 
 /** Replace an item with a tombstone so other devices learn about the deletion. */
 export async function deleteItem(deps: AppDeps, auth: AuthContext, kind: ItemKind, itemId: string, baseRevision: number): Promise<SyncItem> {
   const userId = auth.user.id;
-  return deps.sql.begin(async (tx) => {
+  return writeTx(deps, async (tx) => {
     if (!(await lockUser(tx, userId))) throw new ApiError(401, "unauthorized", "Account no longer exists");
     const current = await items.getItem(tx, userId, kind, itemId);
     if (!current) throw new ApiError(404, "not_found", "Item not found");

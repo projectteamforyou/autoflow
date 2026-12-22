@@ -16,12 +16,14 @@ export interface DialogSpec {
 
 interface Pending extends DialogSpec {
   id: number;
+  /** Asked by a running flow, not by the page: stays when the page changes. */
+  keep?: boolean;
   resolve: (v: { ok: boolean; value?: string }) => void;
 }
 
 interface DialogState {
   stack: Pending[];
-  open(spec: DialogSpec): Promise<{ ok: boolean; value?: string }>;
+  open(spec: DialogSpec, keep?: boolean): Promise<{ ok: boolean; value?: string }>;
   close(id: number, result: { ok: boolean; value?: string }): void;
 }
 
@@ -29,10 +31,10 @@ let seq = 0;
 
 export const useDialogs = create<DialogState>((set, get) => ({
   stack: [],
-  open(spec) {
+  open(spec, keep) {
     return new Promise((resolve) => {
       const id = ++seq;
-      set({ stack: [...get().stack, { ...spec, id, resolve }] });
+      set({ stack: [...get().stack, { ...spec, id, keep, resolve }] });
     });
   },
   close(id, result) {
@@ -42,11 +44,17 @@ export const useDialogs = create<DialogState>((set, get) => ({
   },
 }));
 
+/** The page that asked is gone (Back, a link, a hotkey): its questions are answered with "No". */
+export function cancelPageDialogs(): void {
+  const { stack, close } = useDialogs.getState();
+  for (const d of stack) if (!d.keep) close(d.id, { ok: false });
+}
+
 /** `signal`: closes the dialog as "No" when it aborts (a run that is halted while its question is open). */
 export async function confirmDialog(spec: DialogSpec, signal?: AbortSignal): Promise<boolean> {
   if (signal?.aborted) return false;
   const before = seq;
-  const pending = useDialogs.getState().open(spec);
+  const pending = useDialogs.getState().open(spec, !!signal);
   const id = seq;
   const onAbort = (): void => {
     if (id !== before) useDialogs.getState().close(id, { ok: false });

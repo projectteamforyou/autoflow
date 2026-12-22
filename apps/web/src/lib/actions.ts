@@ -2,7 +2,7 @@
  * Cross-page actions: start a flow on the best target, export/share, create from a kind.
  */
 import type { NavigateFunction } from "react-router-dom";
-import { applyEasy, createFlow, defaultEasyModel, encodeShareCode, exportFlow, newId, type EasyKind, type Flow } from "@autoflow/core";
+import { applyEasy, createFlow, defaultEasyModel, encodeShareCode, exportFlow, newId, type EasyKind, type Flow, type Value, type VariableDef } from "@autoflow/core";
 import { hasNativeBridge } from "../platform";
 import { runInCanvas, runNative } from "./runner";
 import { useStore } from "./store";
@@ -12,14 +12,47 @@ import { MAX_BACKUP_FILE_BYTES, MAX_FLOW_FILE_BYTES, backupFileName, buildBackup
 import { t } from "../i18n";
 import { errorText } from "./errorText";
 import { SITE_URL } from "./site";
+import { parseListInitial, showListInitial } from "./variables";
 
-/** Collects declared input values (variables with a prompt) before a run. */
-export async function collectInputs(flow: Flow): Promise<Record<string, string> | null> {
-  const out: Record<string, string> = {};
+/** What was typed as the variable's own type, or undefined when it cannot be read as one. */
+function readInput(v: VariableDef, text: string): Value | undefined {
+  if (v.type === "list") return parseListInitial(text);
+  const word = text.trim().toLowerCase();
+  if (v.type === "number") return word !== "" && Number.isFinite(Number(word)) ? Number(word) : undefined;
+  if (v.type === "boolean") {
+    if (["true", "yes", "y", "on", "1", t("common.yes").toLowerCase()].includes(word)) return true;
+    if (["false", "no", "n", "off", "0", t("common.no").toLowerCase()].includes(word)) return false;
+    return undefined;
+  }
+  return text;
+}
+
+function showInput(v: VariableDef): string {
+  if (v.type === "boolean" && v.initial !== undefined) return t(v.initial === true || v.initial === "true" ? "common.yes" : "common.no");
+  return showListInitial(v.initial);
+}
+
+/**
+ * Collects declared input values (variables with a prompt) before a run, in the variable's type: a list typed
+ * as one string made "for each" run once, "yes" counted as no, and "ten" only failed after the run had begun.
+ */
+export async function collectInputs(flow: Flow): Promise<Record<string, Value> | null> {
+  const out: Record<string, Value> = {};
   for (const v of flow.variables.filter((x) => x.prompt)) {
-    const val = await promptDialog({ title: flow.name, input: { label: v.prompt!, value: v.initial !== undefined ? String(v.initial) : "", type: "textarea" }, confirmLabel: t("common.next") });
-    if (val === null) return null;
-    out[v.name] = val;
+    let text = showInput(v);
+    let body: string | undefined = v.type === "list" ? t("run.inputList") : undefined;
+    for (;;) {
+      const typed = await promptDialog({ title: flow.name, body, input: { label: v.prompt!, value: text, type: v.type === "string" || v.type === "list" ? "textarea" : "text" }, confirmLabel: t("common.next") });
+      if (typed === null) return null;
+      const value = readInput(v, typed);
+      if (value !== undefined) {
+        out[v.name] = value;
+        break;
+      }
+      // Ask the same question again, with what was typed still there.
+      text = typed;
+      body = v.type === "number" ? t("run.inputNumber") : t("run.inputYesNo", { yes: t("common.yes"), no: t("common.no") });
+    }
   }
   return out;
 }
@@ -63,7 +96,13 @@ export async function exportToFile(flow: Flow): Promise<void> {
   download(`${safe}.autoflow.json`, text);
 }
 
-export async function shareLink(flow: Flow): Promise<string> {
+/** A location trigger holds an exact place, often someone's home: ask before it goes to other people. */
+export async function confirmSharingPlace(flow: Flow): Promise<boolean> {
+  return flow.trigger.type !== "location" || confirmDialog({ title: t("share.placeTitle"), body: t("share.placeBody"), confirmLabel: t("share.placeOk"), tone: "warning" });
+}
+
+export async function shareLink(flow: Flow): Promise<string | null> {
+  if (!(await confirmSharingPlace(flow))) return null;
   const code = await encodeShareCode(flow);
   // In the Windows / Android apps the page lives at tauri.localhost / localhost, which means nothing to the
   // person the link is sent to: point it at the web app on the website instead (it opens the same #/import).

@@ -87,11 +87,14 @@ export interface RelayResult {
   body: unknown;
 }
 
-export async function relay(deps: AppDeps, input: { provider: string; path: string; body: Record<string, unknown> }, providerKey: string, userId: string): Promise<RelayResult> {
+export async function relay(deps: AppDeps, input: { provider: string; path: string; body: Record<string, unknown> }, providerKey: string, userId: string, clientGone?: AbortSignal): Promise<RelayResult> {
   const url = resolveUpstream(input.provider, input.path);
   if (input.body.stream === true) throw new ApiError(400, "bad_request", "Streaming is not supported by the relay; set stream to false");
   const spec = RELAY_PROVIDERS[input.provider]!;
   const started = Date.now();
+  // A user who cancels (or loses the connection) must not go on paying for an answer nobody reads.
+  const timeout = AbortSignal.timeout(deps.config.limits.relay.timeoutMs);
+  const signal = clientGone ? AbortSignal.any([timeout, clientGone]) : timeout;
   let res: Response;
   try {
     res = await deps.fetch(url, {
@@ -99,11 +102,11 @@ export async function relay(deps: AppDeps, input: { provider: string; path: stri
       headers: { "Content-Type": "application/json", Accept: "application/json", "User-Agent": "AutoFlow-Relay/1", ...spec.authHeaders(providerKey) },
       body: JSON.stringify(input.body),
       redirect: "manual",
-      signal: AbortSignal.timeout(deps.config.limits.relay.timeoutMs),
+      signal,
     });
   } catch (err) {
     const name = (err as Error)?.name;
-    deps.logger.warn("relay.network_error", { provider: input.provider, userId, kind: name });
+    deps.logger.warn("relay.network_error", { provider: input.provider, userId, kind: clientGone?.aborted ? "client_closed" : name });
     if (name === "TimeoutError" || name === "AbortError") throw new ApiError(504, "upstream_timeout", "The provider did not respond in time");
     throw new ApiError(502, "upstream_error", "Could not reach the provider");
   }
@@ -118,7 +121,7 @@ export async function relay(deps: AppDeps, input: { provider: string; path: stri
   } catch (err) {
     if (err instanceof ApiError) throw err;
     const name = (err as Error)?.name;
-    deps.logger.warn("relay.body_error", { provider: input.provider, userId, kind: name });
+    deps.logger.warn("relay.body_error", { provider: input.provider, userId, kind: clientGone?.aborted ? "client_closed" : name });
     if (name === "TimeoutError" || name === "AbortError") throw new ApiError(504, "upstream_timeout", "The provider did not respond in time");
     throw new ApiError(502, "upstream_error", "The provider response could not be read");
   }

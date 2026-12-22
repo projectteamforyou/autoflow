@@ -6,6 +6,7 @@ import { useStore } from "./lib/store";
 import { warnUnreadableFlows } from "./lib/actions";
 import { shell } from "./platform";
 import { takeIncomingLink } from "./lib/incoming";
+import { reportLostWrites } from "./lib/lostWrites";
 import { installExternalLinks } from "./lib/site";
 import { IdentifyOverlay, identifyParams } from "./pages/IdentifyOverlay";
 import "./styles/app.css";
@@ -34,6 +35,7 @@ async function boot() {
     createRoot(document.getElementById("root")!).render(<IdentifyOverlay {...identify} />);
     return;
   }
+  reportLostWrites();
   routeBillingReturn();
   // Email links (verify / reset) and server share links arrive on real paths; the router would drop their token.
   const link = takeIncomingLink();

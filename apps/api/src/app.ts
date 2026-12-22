@@ -5,6 +5,7 @@
  */
 import { Hono, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { compress } from "hono/compress";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import { requestId } from "hono/request-id";
@@ -12,7 +13,7 @@ import { secureHeaders } from "hono/secure-headers";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { AppDeps, AppEnv } from "./deps.js";
 import { ApiError, type ErrorBody } from "./errors.js";
-import { enforce, resolveClientIp } from "./lib/http.js";
+import { enforce, rateLimitIp, resolveClientIp } from "./lib/http.js";
 import { sessionAuth } from "./middleware/auth.js";
 import { adminStatsRoutes, statsRoutes } from "./routes/stats.js";
 import { aiRoutes } from "./routes/ai.js";
@@ -53,10 +54,34 @@ function errorJson(code: ErrorBody["error"]["code"], message: string): ErrorBody
   return { error: { code, message } };
 }
 
+const DISCARD_MAX_BYTES = 32 * 1024 * 1024;
+const DISCARD_MAX_MS = 30_000;
+
+/**
+ * Reads the rest of a refused upload before it is answered. The HTTP server closes a connection whose body is still
+ * arriving half a second after the response, and the client then reports a lost network instead of the 413: sync would
+ * stop at that one flow on a slow uplink rather than skip it. Nothing is kept; huge or endless bodies are cut off.
+ */
+async function discardBody(req: Request): Promise<void> {
+  if (!req.body || req.body.locked || Number(req.headers.get("content-length") ?? 0) > DISCARD_MAX_BYTES) return;
+  const reader = req.body.getReader();
+  const timer = setTimeout(() => void reader.cancel().catch(() => undefined), DISCARD_MAX_MS);
+  try {
+    while (!(await reader.read()).done);
+  } catch {
+    // The client went away.
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Pick a body limit by route: large for encrypted sync items, moderate for flows, small elsewhere. */
 function bodyLimits(deps: AppDeps): MiddlewareHandler<AppEnv> {
   const l = deps.config.limits;
-  const onError: Parameters<typeof bodyLimit>[0]["onError"] = (c) => c.json(errorJson("payload_too_large", "Request body is too large"), 413);
+  const onError: Parameters<typeof bodyLimit>[0]["onError"] = async (c) => {
+    await discardBody(c.req.raw);
+    return c.json(errorJson("payload_too_large", "Request body is too large"), 413);
+  };
   const sync = bodyLimit({ maxSize: Math.ceil(l.sync.maxItemBytes / 3) * 4 + 16 * 1024, onError });
   const flows = bodyLimit({ maxSize: Math.max(l.atlas.maxFlowBytes, l.shares.maxFlowBytes) + 16 * 1024, onError });
   const relay = bodyLimit({ maxSize: l.relay.maxBodyBytes, onError });
@@ -81,7 +106,9 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
 
   app.use(async (c, next) => {
     c.set("deps", deps);
-    c.set("clientIp", resolveClientIp(c, config.trustProxyHops));
+    const ip = resolveClientIp(c, config.trustProxyHops, config.trustRealIp);
+    c.set("clientIp", ip);
+    c.set("ipKey", rateLimitIp(ip));
     await next();
   });
 
@@ -122,10 +149,19 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
       allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
       allowHeaders: CORS_ALLOW_HEADERS,
       exposeHeaders: CORS_EXPOSE_HEADERS,
-      maxAge: 600,
+      // The presence ping is a cross-origin JSON POST once a minute: at 10 min, one preflight came with every ten pings.
+      // Two hours is the most Chromium honours. A header missing from a cached answer is preflighted again anyway.
+      maxAge: 7_200,
       credentials: false,
     }),
   );
+
+  // Railway's edge does not compress. These answers are plain JSON/YAML of 10 KB to several 100 KB (templates, shared
+  // flows, the contract); small ones and sync pages (ciphertext) are not worth the CPU.
+  app.use("/v1/openapi.yaml", compress({ contentTypeFilter: /yaml/ }));
+  app.use("/v1/atlas/official/*", compress());
+  app.use("/v1/atlas/templates/*", compress());
+  app.use("/v1/shares/*", compress());
 
   // API responses are per-user by default; routes that are safe to cache override this.
   app.use(async (c, next) => {
@@ -135,7 +171,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
 
   app.use(async (c, next) => {
     if (c.req.path === "/health" || c.req.method === "OPTIONS") return next();
-    await enforce(deps.limiters.global, `ip:${c.get("clientIp")}`);
+    await enforce(deps.limiters.global, `ip:${c.get("ipKey")}`);
     await next();
   });
 
@@ -180,6 +216,8 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
       return c.json(errorJson(status === 413 ? "payload_too_large" : status === 401 ? "unauthorized" : "bad_request", err.message || "Request failed"), status);
     }
     const code = (err as { code?: string }).code;
+    // Foreign-key violation: the account, device or template was deleted while this request was running.
+    if (code === "23503") return c.json(errorJson("not_found", "The account or resource was deleted meanwhile"), 404);
     if (code && /^(ECONNREFUSED|ECONNRESET|ETIMEDOUT|CONNECT_TIMEOUT|CONNECTION_(CLOSED|ENDED|DESTROYED)|57P01|53300)$/.test(code)) {
       logger.error("db.unavailable", { requestId: c.get("requestId"), code });
       return c.json(errorJson("service_unavailable", "Service temporarily unavailable"), 503);

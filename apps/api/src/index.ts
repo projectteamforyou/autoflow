@@ -1,12 +1,15 @@
 /** Process entry point: config → DB → migrations → HTTP server, with graceful shutdown. */
+import type { Server } from "node:http";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { createDb } from "./db/client.js";
 import { migrate } from "./db/migrate.js";
 import { purgeExpiredShares } from "./db/shares.js";
-import { purgeDeadSessions } from "./db/users.js";
+import { purgeDeadSessions, purgeExpiredEmailTokens } from "./db/users.js";
 import { createMemoryLimiters } from "./lib/rate-limit.js";
+import { purgeOldReports } from "./db/atlas.js";
+import { forgetAuditIps } from "./db/billing.js";
 import { purgeStalePresence } from "./db/stats.js";
 import { createLogger } from "./logger.js";
 import { expirePendingOrders, reconcilePendingOrders } from "./services/billing.js";
@@ -32,11 +35,12 @@ else if (config.env === "production") {
   mailer = new DisabledMailer(logger);
 } else mailer = new ConsoleMailer(logger);
 
+const background = fireAndForget(mailer, logger);
 const deps = {
   config,
   sql,
   logger,
-  mailer: fireAndForget(mailer, logger),
+  mailer: background,
   limiters: createMemoryLimiters(config.limits.rate),
   fetch: globalThis.fetch,
   now: () => new Date(),
@@ -47,13 +51,22 @@ const server = serve({ fetch: app.fetch, port: config.port, hostname: "0.0.0.0" 
   logger.info("http.listening", { port: info.port, env: config.env, origins: config.appOrigins });
 });
 
+// Longer than the proxy keeps an idle upstream connection (Railway: 60 s). With Node's 5 s default the server could
+// close a connection just as the proxy reused it, and that request failed with a 502 without ever reaching us.
+const http = server as Server;
+http.keepAliveTimeout = 65_000;
+http.headersTimeout = 66_000;
+
 const housekeeping = setInterval(async () => {
   try {
     const now = new Date();
     const sessions = await purgeDeadSessions(sql, now);
     const shares = await purgeExpiredShares(sql, now);
+    const mailLinks = await purgeExpiredEmailTokens(sql, now);
     await purgeStalePresence(sql);
-    if (sessions || shares) logger.info("housekeeping.purged", { sessions, shares });
+    await purgeOldReports(sql, now);
+    await forgetAuditIps(sql, now);
+    if (sessions || shares || mailLinks) logger.info("housekeeping.purged", { sessions, shares, mailLinks });
   } catch (err) {
     logger.warn("housekeeping.failed", { error: (err as Error).message });
   }
@@ -76,10 +89,15 @@ async function shutdown(signal: string) {
   clearInterval(housekeeping);
   const force = setTimeout(() => process.exit(1), 10_000);
   force.unref();
-  server.close(async () => {
+  http.close(async () => {
+    clearInterval(idle);
+    await background.drain();
     await sql.end({ timeout: 5 });
     process.exit(0);
   });
+  // close() drops connections that are idle now; one that finishes its request later goes back to keep-alive and would
+  // hold the process until the timeout above.
+  const idle = setInterval(() => http.closeIdleConnections(), 100);
 }
 process.on("SIGTERM", () => void shutdown("SIGTERM"));
 process.on("SIGINT", () => void shutdown("SIGINT"));

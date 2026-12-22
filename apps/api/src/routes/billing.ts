@@ -84,7 +84,7 @@ export function billingRoutes() {
     const deps = c.get("deps");
     // Guessing is hopeless (95 random bits), but keep it slow anyway: per account and per IP.
     await enforce(deps.limiters.authAccount, `redeem:u:${a.user.id}`);
-    await enforce(deps.limiters.billing, `redeem:ip:${c.get("clientIp")}`, 2);
+    await enforce(deps.limiters.billing, `redeem:ip:${c.get("ipKey")}`, 2);
     const body = await parseJson(c, RedeemBody);
     return c.json(await billing.redeem(deps, a, body));
   });

@@ -97,6 +97,15 @@ impl Value {
         }
     }
 
+    /// `JSON.stringify(v)`: like [`Value::to_json`], with numbers written the JavaScript way (`1e+21`, not `1e21`).
+    pub fn to_json_string(&self) -> String {
+        match self {
+            Value::Num(n) if n.is_finite() => js_number_to_string(*n),
+            Value::List(l) => format!("[{}]", l.iter().map(Value::to_json_string).collect::<Vec<_>>().join(",")),
+            other => other.to_json().to_string(),
+        }
+    }
+
     /// Converts arbitrary JSON into a value. Objects (not part of the language) become `null`.
     pub fn from_json(v: &serde_json::Value) -> Value {
         match v {

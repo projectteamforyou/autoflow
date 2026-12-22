@@ -125,7 +125,7 @@ export function hubPage(ctx: Ctx, kind: SeoKind): SeoOut {
   const crumbs = [homeCrumb(ctx), { name: h.nav, path: seoPath(ctx.lang, kind) }];
   const other: SeoKind = kind === "guides" ? "alternatives" : "guides";
   const main = html`${hero(ctx, crumbs, h.h1, h.lead)}
-<section class="section-tight"><div class="wrap">${kind === "guides" ? taskCards(ctx, TASKS) : altCards(ctx, ALTS.map((a) => a.slug))}</div></section>
+<section class="section-tight"><div class="wrap"><h2 class="sr-only">${esc(h.nav)}</h2>${kind === "guides" ? taskCards(ctx, TASKS) : altCards(ctx, ALTS.map((a) => a.slug))}</div></section>
 <section class="section-tight"><div class="wrap"><a class="text-link" href="${seoPath(ctx.lang, other)}">${esc(s.ui[other].h1)}${icon("arrow", 16)}</a></div></section>
 ${cta(ctx)}`;
   return { title: h.title, description: h.description, og: { kicker: "AutoFlow", headline: h.h1, sub: h.lead }, main, crumbs, faq: [] };

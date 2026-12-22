@@ -21,6 +21,7 @@ import {
   type Step,
 } from "@autoflow/core";
 import { db, kv } from "./db";
+import { listenToTabs, type TabChange } from "./tabs";
 import { takePendingEdit, takePendingProfile } from "./pendingEdit";
 import { deleteAllSecrets } from "./secrets";
 import { clearCopiedStep } from "./stepClipboard";
@@ -231,6 +232,7 @@ const MAX_VERSIONS = 30;
 const MAX_RUNS = 300;
 const MAX_RUN_EVENTS = 2000;
 let toastSeq = 0;
+let stopTabs: (() => void) | null = null;
 
 export const useStore = create<State>((set, get) => ({
   ready: false,
@@ -247,7 +249,7 @@ export const useStore = create<State>((set, get) => ({
   gestureLog: [],
 
   async init() {
-    const [rawFlows, rawProfiles, runs, storedSettings] = await Promise.all([db.all<unknown>("flows"), db.all<unknown>("profiles"), db.all<RunRecord>("runs"), kv.get<Partial<Settings>>("settings")]);
+    const [rawFlows, rawProfiles, runs, storedSettings] = await Promise.all([db.all<unknown>("flows"), db.all<unknown>("profiles"), db.newest<RunRecord>("runs", "startedAt", MAX_RUNS), kv.get<Partial<Settings>>("settings")]);
     const flows: Flow[] = [];
     // A stored flow that no longer validates is never dropped silently: it stays in IndexedDB and is
     // reported (toast with "Export" at start-up), so the user can get the raw JSON out.
@@ -282,8 +284,11 @@ export const useStore = create<State>((set, get) => ({
     settings.pausedTriggers = (Array.isArray(settings.pausedTriggers) ? settings.pausedTriggers : []).filter((id) => known.has(id));
     settings.gestures = normalizeGestureSettings(storedSettings?.gestures);
     const cutoff = Date.now() - settings.ledgerRetentionDays * 86_400_000;
-    const kept = runs.filter((r) => r.startedAt >= cutoff).sort((a, b) => b.startedAt - a.startedAt);
-    for (const r of runs) if (r.startedAt < cutoff) void db.delete("runs", r.id);
+    const kept = runs.filter((r) => r.startedAt >= cutoff);
+    // Runs past the retention time or the Ledger's limit are dropped in the background. (A schedule that fires
+    // every minute stored tens of thousands of them, and every start read them all with their whole event log.)
+    const oldest = kept.length === MAX_RUNS ? Math.max(cutoff, kept[kept.length - 1]!.startedAt) : cutoff;
+    void db.deleteBelow("runs", "startedAt", oldest).catch((e: unknown) => console.warn("AutoFlow: old runs could not be removed", e));
     // An editor edit flushed while the page was closing (lib/pendingEdit.ts): saved before anything is shown,
     // so an editor opened right away starts from it (it does not re-read a flow that changes under it).
     const pending = takePendingEdit((id) => flows.find((f) => f.id === id));
@@ -313,7 +318,9 @@ export const useStore = create<State>((set, get) => ({
       }
     }
     profiles.sort((a, b) => b.priority - a.priority);
-    set({ flows: sortFlows(flows), unreadable, profiles, runs: kept.slice(0, MAX_RUNS), settings, ready: true });
+    set({ flows: sortFlows(flows), unreadable, profiles, runs: kept, settings, ready: true });
+    stopTabs?.();
+    stopTabs = listenToTabs((changes) => void applyTabChanges(changes).catch((e: unknown) => console.warn("AutoFlow: another tab's change could not be read", e)));
   },
 
   async saveFlow(flow, opts = {}) {
@@ -411,8 +418,9 @@ export const useStore = create<State>((set, get) => ({
     const cut = Math.max(0, r.events.length - MAX_RUN_EVENTS);
     const trimmed: RunRecord = cut ? { ...r, events: r.events.slice(-MAX_RUN_EVENTS), dropped: (r.dropped ?? 0) + cut } : r;
     await db.put("runs", trimmed);
-    const runs = [trimmed, ...get().runs.filter((x) => x.id !== r.id)].slice(0, MAX_RUNS);
-    set({ runs });
+    const runs = [trimmed, ...get().runs.filter((x) => x.id !== r.id)];
+    set({ runs: runs.slice(0, MAX_RUNS) });
+    for (const old of runs.slice(MAX_RUNS)) await db.delete("runs", old.id).catch(() => undefined); // tried again at the next start
   },
 
   async deleteRun(id) {
@@ -521,6 +529,40 @@ export const useStore = create<State>((set, get) => ({
     set({ flows: [], unreadable: [], profiles: [], runs: [], settings: DEFAULT_SETTINGS, triggerFailures: {} });
   },
 }));
+
+/** Reads again what another tab wrote (lib/tabs.ts). Only the memory of this tab changes; nothing is written back. */
+async function applyTabChanges(changes: TabChange[]): Promise<void> {
+  const of = (store: TabChange["store"]) => changes.filter((c) => c.store === store).map((c) => c.key);
+  // Another tab erased everything: start over from what is stored now.
+  if (of("kv").includes("")) return useStore.getState().init();
+  /** The changed records as they are stored now (null: gone or not readable here); `all`: the store was emptied. */
+  const read = async <T>(store: "flows" | "profiles" | "runs", parse: (v: unknown) => T | null) => {
+    const keys = of(store);
+    const values = new Map<string, T | null>();
+    await Promise.all(keys.filter(Boolean).map(async (k) => {
+      const v = await db.get<unknown>(store, k);
+      values.set(k, v === undefined ? null : parse(v));
+    }));
+    return { all: keys.includes(""), values };
+  };
+  const flows = await read<Flow>("flows", (v) => { const p = parseFlow(v); return p.ok ? p.flow : null; });
+  const profiles = await read<InputProfile>("profiles", (v) => { const p = InputProfileSchema.safeParse(v); return p.success ? p.data : null; });
+  const runs = await read<RunRecord>("runs", (v) => v as RunRecord);
+  const settings = of("kv").includes("settings") ? await kv.get<Partial<Settings>>("settings") : undefined;
+  // Merged into the state of this moment: this tab may have saved something while the records were read.
+  const merge = <T extends { id: string }>(current: T[], r: { all: boolean; values: Map<string, T | null> }): T[] | null =>
+    r.all || r.values.size ? [...(r.all ? [] : current.filter((x) => !r.values.has(x.id))), ...[...r.values.values()].filter((v): v is Awaited<T> => v !== null)] : null;
+  const st = useStore.getState();
+  const f = merge(st.flows, flows);
+  const p = merge(st.profiles, profiles);
+  const r = merge(st.runs, runs);
+  useStore.setState({
+    ...(f && { flows: sortFlows(f) }),
+    ...(p && { profiles: p.sort((a, b) => b.priority - a.priority) }),
+    ...(r && { runs: r.sort((a, b) => b.startedAt - a.startedAt).slice(0, MAX_RUNS) }),
+    ...(settings && { settings: { ...st.settings, ...settings } }),
+  });
+}
 
 /**
  * Validates and stores one flow (plus a version snapshot of `prev` when its steps change); the caller

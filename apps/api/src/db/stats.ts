@@ -7,14 +7,16 @@ export type DownloadPlatform = "windows" | "android";
 /** A session counts as online if it pinged within this window (clients ping every 60 s). */
 export const ONLINE_WINDOW_SECONDS = 150;
 
-export async function increment(db: Db, key: string, by = 1): Promise<void> {
+/** Adds one to each (distinct) key, in total and for today, in a single statement. Rows are taken in key order, so two calls cannot deadlock. */
+export async function increment(db: Db, ...keys: string[]): Promise<void> {
   await db`
-    WITH c AS (
-      INSERT INTO stats_counters (key, value) VALUES (${key}, ${by})
-      ON CONFLICT (key) DO UPDATE SET value = stats_counters.value + ${by}
+    WITH k AS MATERIALIZED (SELECT DISTINCT key FROM unnest(${keys}::text[]) AS key ORDER BY key),
+    c AS (
+      INSERT INTO stats_counters (key, value) SELECT key, 1 FROM k ORDER BY key
+      ON CONFLICT (key) DO UPDATE SET value = stats_counters.value + 1
     )
-    INSERT INTO stats_daily (day, key, value) VALUES ((now() AT TIME ZONE 'utc')::date, ${key}, ${by})
-    ON CONFLICT (day, key) DO UPDATE SET value = stats_daily.value + ${by}`;
+    INSERT INTO stats_daily (day, key, value) SELECT (now() AT TIME ZONE 'utc')::date, key, 1 FROM k ORDER BY key
+    ON CONFLICT (day, key) DO UPDATE SET value = stats_daily.value + 1`;
 }
 
 /**

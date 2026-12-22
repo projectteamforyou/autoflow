@@ -9,7 +9,7 @@ import { createFromKind } from "../lib/actions";
 import { useStore } from "../lib/store";
 import { getLocale, useT } from "../i18n";
 import { hasNativeBridge, invoke, onBridgeEvent, platform } from "../platform";
-import { trimStopHotkey } from "../lib/recording";
+import { recordingRunLimit, trimStopHotkey } from "../lib/recording";
 import { errorText } from "../lib/errorText";
 import { requestAccessibility } from "../components/AccessibilityNeeded";
 
@@ -98,7 +98,7 @@ function NativeRecorder() {
       const multi = displays.length > 1;
       const steps = eventsToSteps(events, multi ? { displays } : { screen: { width: r.screen.width, height: r.screen.height } });
       if (!steps.length) return toast("info", t("canvas.recordEmpty"));
-      const f = await save(createFlow({ name: t("canvas.recordedName", { date: new Date().toLocaleString() }), id: newId("f"), mode: "pro", icon: "sparkles", color: "#EF4444", steps, ...(multi ? { onMissingDisplay: "ask" as const } : { screen: r.screen }) }), { snapshot: false, created: true });
+      const f = await save(createFlow({ name: t("canvas.recordedName", { date: new Date().toLocaleString() }), id: newId("f"), mode: "pro", icon: "sparkles", color: "#EF4444", limits: { maxDurationMs: recordingRunLimit(events, useStore.getState().settings.maxDurationMs) }, steps, ...(multi ? { onMissingDisplay: "ask" as const } : { screen: r.screen }) }), { snapshot: false, created: true });
       navigate(`/flows/${f.id}`, { replace: true });
     } catch (e) {
       toast("error", errorText(e));

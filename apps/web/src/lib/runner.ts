@@ -20,6 +20,7 @@ import {
   type SandboxEffect,
   type ScreenInfo,
   type BridgeEvent,
+  type Value,
 } from "@autoflow/core";
 import { useStore, type RunRecord } from "./store";
 import { confirmDialog } from "./dialog";
@@ -138,7 +139,7 @@ export interface CanvasRunOptions {
   debug?: boolean;
   speed?: number;
   skipCountdown?: boolean;
-  inputs?: Record<string, string | number | boolean>;
+  inputs?: Record<string, Value>;
   notify?: (title: string, body: string) => void;
   /** Simulated monitors, pixels and scenes (Stage / multi-monitor practice). */
   world?: PracticeWorld;

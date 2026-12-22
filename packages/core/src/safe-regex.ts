@@ -94,7 +94,7 @@ class Parser {
     else if (c === "+") [min, max] = [1, -1];
     else if (c === "?") [min, max] = [0, 1];
     else if (c === "{") {
-      const m = /^\{(\d{1,4})(?:(,)(\d{0,4}))?\}/.exec(this.src.slice(this.i));
+      const m = /^\{(\d+)(?:(,)(\d*))?\}/.exec(this.src.slice(this.i));
       if (!m) return atom; // a literal "{" like JavaScript's Annex B
       min = Number(m[1]);
       max = m[2] ? (m[3] ? Number(m[3]) : -1) : min;
@@ -307,7 +307,13 @@ class Compiler {
         return;
       }
       case "rep": {
-        for (let n = 0; n < a.min; n++) this.emit(a.a);
+        for (let n = 0; n < a.min; n++) {
+          const before = this.prog.length;
+          this.emit(a.a);
+          // An empty body adds nothing however often it repeats. MAX_PROGRAM never sees it, so nested counts of an
+          // empty group ("((){100}){100}…") would multiply and never end.
+          if (this.prog.length === before) break;
+        }
         if (a.max === -1) {
           // L: split body, end ; body ; jmp L
           const split = this.push({ op: "split", x: 0, y: 0 });

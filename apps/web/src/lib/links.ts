@@ -1,7 +1,7 @@
 /**
  * What a link from an email or a server share link does (lib/incoming.ts reads it from the address bar).
  */
-import { ApiError, api } from "./api";
+import { ACCOUNT_CHANGED, ApiError, api } from "./api";
 import { promptDialog } from "./dialog";
 import type { IncomingLink } from "./incoming";
 import { useStore } from "./store";
@@ -13,6 +13,8 @@ export async function handleIncomingLink(link: IncomingLink): Promise<void> {
     try {
       await api("/v1/auth/verify-email", { method: "POST", json: { token: link.token }, auth: false });
       useStore.getState().toast("success", t("links.verified"));
+      // Settings is on screen already and may have read the account just before this.
+      window.dispatchEvent(new Event(ACCOUNT_CHANGED));
     } catch (e) {
       useStore.getState().toast("error", errorText(e));
     }

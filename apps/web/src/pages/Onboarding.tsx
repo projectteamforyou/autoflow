@@ -34,7 +34,7 @@ export function Onboarding() {
     navigate(onboarded ? "/" : mode === "easy" ? "/new/click" : "/new/pro", { replace: true, state: { fromIntro: !onboarded } });
   };
   return (
-    <div className="onboard">
+    <main className="onboard">
       <div className="panel">
         <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="AutoFlow" width={72} height={72} style={{ borderRadius: 20 }} />
         {!last ? (
@@ -82,6 +82,6 @@ export function Onboarding() {
           void update({ onboarded: true }).then(() => navigate(next ?? "/", { replace: true }));
         }}>{onboarded ? t("common.back") : t("onboard.skip")}</button>
       </div>
-    </div>
+    </main>
   );
 }

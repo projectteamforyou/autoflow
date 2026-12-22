@@ -553,9 +553,7 @@ class AutoFlowNativePlugin : Plugin() {
     @PluginMethod
     fun file_save(call: PluginCall) {
         val a = args(call)
-        // Letters and digits of every script are kept (a flow named "출근 알림" exports as 출근-알림.autoflow.json, as on
-        // the web and desktop); path separators and other punctuation become "_".
-        val name = a.string("name")?.replace(Regex("[^\\p{L}\\p{N}._-]"), "_")?.trimStart('.')?.take(120)?.ifBlank { null } ?: "autoflow.json"
+        val name = shareFileName(a.string("name"))
         val mime = a.string("mime")?.substringBefore(';')?.trim()?.takeIf { Regex("^[a-z]+/[A-Za-z0-9.+-]+$").matches(it) } ?: "application/octet-stream"
         val data = a.string("base64") ?: return fail(call, "file_save: base64 is required", "validation")
         val bytes = try {
@@ -604,6 +602,28 @@ class AutoFlowNativePlugin : Plugin() {
 private const val TAG = "AutoFlowPlugin"
 /** Longest wait before queued run events reach the WebView. */
 private const val EVENT_FLUSH_MS = 50L
+
+/** File systems allow 255 bytes per name, and a Korean or Japanese letter takes 3: room left for "(1)" copies. */
+private const val MAX_NAME_BYTES = 200
+
+/**
+ * A safe file name for [raw]. Letters and digits of every script are kept (a flow named "출근 알림" exports as
+ * 출근-알림.autoflow.json, as on the web and desktop); path separators and other punctuation become "_". A long name
+ * loses the end of its stem, never its extension: a cut-off ".autoflow.json" could not be imported again.
+ */
+internal fun shareFileName(raw: String?): String {
+    val clean = raw?.replace(Regex("[^\\p{L}\\p{N}._-]"), "_")?.trimStart('.')?.ifBlank { null } ?: return "autoflow.json"
+    val ext = Regex("(\\.[A-Za-z0-9]{1,12}){1,2}$").find(clean)?.value.orEmpty()
+    val stem = StringBuilder()
+    var bytes = ext.length
+    for (cp in clean.dropLast(ext.length).codePoints().toArray()) {
+        val c = String(Character.toChars(cp))
+        bytes += c.toByteArray(Charsets.UTF_8).size
+        if (bytes > MAX_NAME_BYTES) break
+        stem.append(c)
+    }
+    return "$stem$ext"
+}
 
 /** Bridge pages and permissions that lead to Android's Accessibility settings. */
 private val A11Y_PAGES = setOf("accessibility", "inputMonitoring")

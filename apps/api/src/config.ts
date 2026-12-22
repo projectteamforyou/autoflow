@@ -33,7 +33,7 @@ export interface Limits {
   sync: { maxItems: number; maxBytes: number; maxItemBytes: number; pageSize: number; maxPageSize: number; pageByteBudget: number };
   devices: { maxPerUser: number };
   atlas: { reportHideThreshold: number; maxPerAuthor: number; maxFlowBytes: number; requireVerifiedEmail: boolean };
-  shares: { maxFlowBytes: number; maxExpiryDays: number; anonymousExpiryDays: number };
+  shares: { maxFlowBytes: number; maxExpiryDays: number; anonymousExpiryDays: number; maxPerOwner: number };
   relay: { maxBodyBytes: number; maxResponseBytes: number; timeoutMs: number };
   session: { ttlMs: number; touchIntervalMs: number };
   tokens: { resetTtlMs: number; verifyTtlMs: number };
@@ -75,6 +75,8 @@ export interface Config {
   billingTimeoutMs: number;
   /** Number of trusted reverse proxies in front of the app (Railway edge = 1). */
   trustProxyHops: number;
+  /** Take the client address from X-Real-IP (set and overwritten by Railway's edge). */
+  trustRealIp: boolean;
   logLevel: "debug" | "info" | "warn" | "error" | "silent";
   version: string;
   limits: Limits;
@@ -84,7 +86,7 @@ export const DEFAULT_LIMITS: Limits = {
   sync: { maxItems: 5000, maxBytes: 50 * 1024 * 1024, maxItemBytes: 2 * 1024 * 1024, pageSize: 100, maxPageSize: 500, pageByteBudget: 8 * 1024 * 1024 },
   devices: { maxPerUser: 50 },
   atlas: { reportHideThreshold: 3, maxPerAuthor: 100, maxFlowBytes: 512 * 1024, requireVerifiedEmail: true },
-  shares: { maxFlowBytes: 256 * 1024, maxExpiryDays: 365, anonymousExpiryDays: 30 },
+  shares: { maxFlowBytes: 256 * 1024, maxExpiryDays: 365, anonymousExpiryDays: 30, maxPerOwner: 500 },
   relay: { maxBodyBytes: 256 * 1024, maxResponseBytes: 16 * 1024 * 1024, timeoutMs: 120_000 },
   session: { ttlMs: 30 * 86_400_000, touchIntervalMs: 5 * 60_000 },
   tokens: { resetTtlMs: 60 * 60_000, verifyTtlMs: 7 * 86_400_000 },
@@ -93,7 +95,8 @@ export const DEFAULT_LIMITS: Limits = {
     authIp: { capacity: 20, refillPerMinute: 10 },
     authAccount: { capacity: 6, refillPerMinute: 2 },
     publish: { capacity: 10, refillPerMinute: 1 },
-    shareIp: { capacity: 30, refillPerMinute: 5 },
+    // A burst of 30 covers any real use; at 256 KB a link, 5 a minute let one address store 1.8 GB a day.
+    shareIp: { capacity: 30, refillPerMinute: 1 },
     relay: { capacity: 30, refillPerMinute: 30 },
     install: { capacity: 60, refillPerMinute: 30 },
     stats: { capacity: 120, refillPerMinute: 90 },
@@ -117,6 +120,9 @@ const EnvSchema = z.object({
   MAIL_FROM: z.string().min(3).default("AutoFlow <no-reply@autoflowmacro.com>"),
   RESEND_API_KEY: z.string().min(1).optional(),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
+  TRUST_REAL_IP: z.enum(["true", "false"]).optional(),
+  /** Set by Railway in every deployment. */
+  RAILWAY_ENVIRONMENT_NAME: z.string().optional(),
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error", "silent"]).optional(),
   ATLAS_REQUIRE_VERIFIED_EMAIL: z.enum(["true", "false"]).optional(),
   ADMIN_EMAILS: z.string().optional(),
@@ -169,6 +175,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     settingsEncryptionKey: e.SETTINGS_ENCRYPTION_KEY ?? (e.NODE_ENV === "production" ? undefined : DEV_SETTINGS_ENCRYPTION_KEY),
     billingTimeoutMs: 20_000,
     trustProxyHops: e.TRUST_PROXY_HOPS,
+    trustRealIp: e.TRUST_REAL_IP ? e.TRUST_REAL_IP === "true" : Boolean(e.RAILWAY_ENVIRONMENT_NAME),
     logLevel: e.LOG_LEVEL ?? (e.NODE_ENV === "test" ? "silent" : e.NODE_ENV === "production" ? "info" : "debug"),
     version: readPackageVersion(),
     limits: {

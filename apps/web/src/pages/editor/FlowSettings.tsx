@@ -1,4 +1,5 @@
 import { DurationInput } from "../../components/DurationInput";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PLATFORMS, TRIGGER_CAPABILITIES, analyzeRiskWithCalls, describeDisplay, type Flow, type OnMissingDisplay, type Trigger, type VariableDef } from "@autoflow/core";
 import { Icon } from "../../components/Icon";
@@ -7,11 +8,12 @@ import { DraftInput, parseNumberDraft, NumberInput } from "../../components/Draf
 import { formatDuration, tp, useT } from "../../i18n";
 import { platform } from "../../platform";
 import { isoToLocalInput, localInputToIso } from "../../lib/datetime";
+import { Group, PAIR, VarNameInput } from "./fields";
 import { AppInput } from "./NativePickers";
 import { GestureEditor } from "./GestureEditor";
 import { AccessibilityCallout } from "../../components/AccessibilityNeeded";
 import { useStore } from "../../lib/store";
-import { parseListInitial, retypeVariable, showListInitial } from "../../lib/variables";
+import { nextVariableName, parseListInitial, retypeVariable, showListInitial } from "../../lib/variables";
 import { cronProblem } from "../../lib/triggers";
 
 const TRIGGERS: Trigger["type"][] = ["manual", "hotkey", "gesture", "schedule", "appEvent", "deviceEvent", "location", "notification"];
@@ -33,12 +35,15 @@ function defaultTrigger(type: Trigger["type"]): Trigger {
 export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flow) => void }) {
   const t = useT();
   const navigate = useNavigate();
+  const [badNames, setBadNames] = useState<ReadonlySet<number>>(() => new Set());
   const tr = flow.trigger;
   const library = useStore((s) => s.flows);
   // Includes the flows this one calls: the same report the pre-run approval shows.
   const risk = analyzeRiskWithCalls(flow, (id) => library.find((f) => f.id === id));
   const setTrigger = (trigger: Trigger) => onChange({ ...flow, trigger });
   const cronIssue = tr.type === "schedule" && tr.cron ? cronProblem(tr.cron) : null;
+  // An end at or before the start: the schedule can never fire, and nothing else says so.
+  const windowEmpty = tr.type === "schedule" && !!tr.startAt && !!tr.endAt && Date.parse(tr.endAt) <= Date.parse(tr.startAt);
   const setLimits = (patch: Partial<Flow["limits"]>) => onChange({ ...flow, limits: { ...flow.limits, ...patch } });
   const setVars = (variables: VariableDef[]) => onChange({ ...flow, variables });
 
@@ -79,15 +84,25 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
         <>
           <Field label={t("editor.every")} hint={t("editor.everyHint")}>
             <div className="input-group">
-              <input className="input" type="number" min={1} max={10080} value={tr.everyMs ? Math.round(tr.everyMs / 60_000) : ""} placeholder="60" onChange={(e) => setTrigger({ ...tr, everyMs: e.target.value ? Math.max(1, Math.min(10080, Math.round(Number(e.target.value)) || 1)) * 60_000 : undefined, cron: e.target.value ? undefined : tr.cron })} />
+              <DraftInput<number | null>
+                className="input"
+                type="number"
+                min={1}
+                max={10080}
+                placeholder="60"
+                value={tr.everyMs ? Math.round(tr.everyMs / 60_000) : null}
+                show={(v) => (v === null ? "" : String(v))}
+                parse={(text) => (text.trim() === "" ? null : parseNumberDraft(text, 1, 10080, true))}
+                onChange={(v) => setTrigger({ ...tr, everyMs: v === null ? undefined : v * 60_000, cron: v === null ? tr.cron : undefined })}
+              />
               <span className="small muted">{t("common.minutes")}</span>
             </div>
           </Field>
           <Field label="cron" hint={t("editor.cronHint")} error={cronIssue && t("editor.cronInvalid", { issue: cronIssue })}>
-            <input className="input mono" aria-invalid={cronIssue ? true : undefined} value={tr.cron ?? ""} placeholder="0 9 * * 1-5" onChange={(e) => setTrigger({ ...tr, cron: e.target.value || undefined, everyMs: e.target.value ? undefined : tr.everyMs })} />
+            <input className="input mono" aria-invalid={cronIssue ? true : undefined} value={tr.cron ?? ""} maxLength={120} spellCheck={false} placeholder="0 9 * * 1-5" onChange={(e) => setTrigger({ ...tr, cron: e.target.value || undefined, everyMs: e.target.value ? undefined : tr.everyMs })} />
           </Field>
           {/* Optional active window. The picker works in local time; the flow stores UTC instants. */}
-          <div className="grid cols-2">
+          <div className="grid" style={PAIR}>
             <Field label={t("editor.startAt")}>
               <input className="input" type="datetime-local" value={isoToLocalInput(tr.startAt)} max={isoToLocalInput(tr.endAt) || undefined} onChange={(e) => setTrigger({ ...tr, startAt: localInputToIso(e.target.value) })} />
             </Field>
@@ -95,6 +110,7 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
               <input className="input" type="datetime-local" value={isoToLocalInput(tr.endAt)} min={isoToLocalInput(tr.startAt) || undefined} onChange={(e) => setTrigger({ ...tr, endAt: localInputToIso(e.target.value) })} />
             </Field>
           </div>
+          {windowEmpty && <div className="callout err small" role="alert"><Icon name="TriangleAlert" size={16} /> {t("editor.scheduleWindowEmpty")}</div>}
           <p className="hint">{t("editor.scheduleWindowHint")}</p>
         </>
       )}
@@ -114,9 +130,9 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
       {tr.type === "location" && (
         <>
           <div className="grid cols-2">
-            <Field label="lat"><input className="input" type="number" step={0.0001} value={tr.lat} onChange={(e) => setTrigger({ ...tr, lat: Math.max(-90, Math.min(90, Number(e.target.value) || 0)) })} /></Field>
-            <Field label="lng"><input className="input" type="number" step={0.0001} value={tr.lng} onChange={(e) => setTrigger({ ...tr, lng: Math.max(-180, Math.min(180, Number(e.target.value) || 0)) })} /></Field>
-            <Field label={t("editor.radius")}><input className="input" type="number" min={50} max={50000} value={tr.radiusM} onChange={(e) => setTrigger({ ...tr, radiusM: Math.max(50, Math.min(50_000, Number(e.target.value) || 50)) })} /></Field>
+            <Field label={t("editor.lat")}><NumberInput className="input" min={-90} max={90} step={0.0001} value={tr.lat} onChange={(lat) => setTrigger({ ...tr, lat })} /></Field>
+            <Field label={t("editor.lng")}><NumberInput className="input" min={-180} max={180} step={0.0001} value={tr.lng} onChange={(lng) => setTrigger({ ...tr, lng })} /></Field>
+            <Field label={t("editor.radius")}><NumberInput className="input" min={50} max={50_000} value={tr.radiusM} onChange={(radiusM) => setTrigger({ ...tr, radiusM })} /></Field>
             <Field label={t("editor.on")}>
               <select className="select" value={tr.on} onChange={(e) => setTrigger({ ...tr, on: e.target.value as "enter" | "exit" })}>
                 <option value="enter">{t("trigger.location.enter", { r: tr.radiusM })}</option>
@@ -130,21 +146,21 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
       {tr.type === "notification" && (
         <div className="grid cols-2">
           <Field label={t("editor.app")}><AppInput label={t("editor.app")} value={tr.app} onChange={(app) => setTrigger({ ...tr, app })} /></Field>
-          <Field label={t("editor.contains")}><input className="input" value={tr.contains ?? ""} onChange={(e) => setTrigger({ ...tr, contains: e.target.value || undefined })} /></Field>
+          <Field label={t("editor.contains")}><input className="input" value={tr.contains ?? ""} maxLength={200} onChange={(e) => setTrigger({ ...tr, contains: e.target.value || undefined })} /></Field>
         </div>
       )}
 
       <div className="divider" />
       <h3><Icon name="Shield" size={16} /> {t("editor.guardrails")}</h3>
-      <Field label={t("editor.stopHotkey")} hint={t("easy.stopHotkeyHint")}>
+      <Group label={t("editor.stopHotkey")} hint={t("easy.stopHotkeyHint")}>
         <HotkeyInput value={flow.hotkeys.stop} onChange={(h) => h && onChange({ ...flow, hotkeys: { ...flow.hotkeys, stop: h } })} />
-      </Field>
-      <Field label={t("easy.startHotkey")}>
+      </Group>
+      <Group label={t("easy.startHotkey")}>
         <HotkeyInput value={flow.hotkeys.start} allowClear onChange={(h) => onChange({ ...flow, hotkeys: { ...flow.hotkeys, start: h } })} />
-      </Field>
-      <Field label={t("editor.pauseHotkey")}>
+      </Group>
+      <Group label={t("editor.pauseHotkey")}>
         <HotkeyInput value={flow.hotkeys.pause} allowClear onChange={(h) => onChange({ ...flow, hotkeys: { ...flow.hotkeys, pause: h } })} />
-      </Field>
+      </Group>
       <Field label={t("editor.maxDuration")} hint={formatDuration(flow.limits.maxDurationMs)}>
         <div className="input-group">
           <NumberInput className="input" integer min={1} max={10080} value={Math.round(flow.limits.maxDurationMs / 60_000) || 1} onChange={(v) => setLimits({ maxDurationMs: v * 60_000 })} />
@@ -162,7 +178,7 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
         </Field>
         {/* Optional watchdog on executed steps of any type; empty = no limit (the field stays unset). */}
         <Field label={t("editor.maxSteps")}>
-          <input className="input" type="number" min={1} max={1_000_000_000} placeholder="—" value={flow.limits.maxSteps ?? ""} onChange={(e) => setLimits({ maxSteps: e.target.value === "" ? undefined : Math.max(1, Math.min(1_000_000_000, Math.round(Number(e.target.value)) || 1)) })} />
+          <DraftInput<number | null> className="input" type="number" min={1} max={1_000_000_000} placeholder="—" value={flow.limits.maxSteps ?? null} show={(v) => (v === null ? "" : String(v))} parse={(text) => (text.trim() === "" ? null : parseNumberDraft(text, 1, 1_000_000_000, true))} onChange={(v) => setLimits({ maxSteps: v ?? undefined })} />
         </Field>
       </div>
       <div className="row between">
@@ -176,7 +192,7 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
       </div>
       {flow.humanize && (
         <>
-          <div className="grid cols-2">
+          <div className="grid" style={PAIR}>
             <Field label={t("editor.humanizeOffset")}>
               <div className="input-group"><NumberInput className="input" integer min={0} max={50} value={flow.humanize.offsetPx} onChange={(v) => onChange({ ...flow, humanize: { ...flow.humanize!, offsetPx: v } })} /><span className="small muted">px</span></div>
             </Field>
@@ -212,12 +228,13 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
       {flow.variables.map((v, i) => (
         <div key={i} className="card stack-sm" style={{ padding: 10, background: "var(--af-bg-2)" }}>
           <div className="row">
-            <input className="input mono" value={v.name} onChange={(e) => setVars(flow.variables.map((x, j) => (j === i ? { ...x, name: e.target.value.replace(/[^A-Za-z0-9_]/g, "").slice(0, 48) || "v" } : x)))} aria-label={t("editor.varName")} />
+            <VarNameInput required value={v.name} onChange={(name) => setVars(flow.variables.map((x, j) => (j === i ? { ...x, name: name! } : x)))} label={t("editor.varName")} onValid={(ok) => setBadNames((cur) => (cur.has(i) !== ok ? cur : new Set(ok ? [...cur].filter((x) => x !== i) : [...cur, i])))} />
             <select className="select" style={{ width: 110 }} value={v.type} onChange={(e) => setVars(flow.variables.map((x, j) => (j === i ? retypeVariable(x, e.target.value as VariableDef["type"]) : x)))} aria-label={t("editor.varType")}>
               {(["string", "number", "boolean", "list"] as const).map((ty) => <option key={ty} value={ty}>{t(`editor.varType.${ty}`)}</option>)}
             </select>
-            <button className="btn ghost icon sm" onClick={() => setVars(flow.variables.filter((_, j) => j !== i))} aria-label={t("common.remove")}><Icon name="Trash2" size={14} /></button>
+            <button className="btn ghost icon sm" onClick={() => { setBadNames(new Set()); setVars(flow.variables.filter((_, j) => j !== i)); }} aria-label={t("common.remove")}><Icon name="Trash2" size={14} /></button>
           </div>
+          {badNames.has(i) ? <small className="hint" role="alert" style={{ color: "var(--af-danger)" }}>{t("editor.badVarName")}</small> : flow.variables.some((x, j) => j < i && x.name === v.name) && <small className="hint" role="alert" style={{ color: "var(--af-danger)" }}>{t("editor.dupVarName", { name: v.name })}</small>}
           {v.type === "number" ? (
             // "-5" and "1.5" are typed one character at a time: nothing is stored until the text is a number.
             <DraftInput className="input" inputMode="decimal" placeholder={t("editor.initial")} value={typeof v.initial === "number" ? v.initial : Number(v.initial ?? 0) || 0} show={String} parse={(text) => parseNumberDraft(text, -Number.MAX_VALUE, Number.MAX_VALUE, false)} onChange={(n) => setVars(flow.variables.map((x, j) => (j === i ? { ...x, initial: n } : x)))} />
@@ -230,18 +247,18 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
             // Stored as an array: the executors use a list variable's initial value as it is.
             <DraftInput className="input" placeholder={`${t("editor.initial")} — ${t("editor.tagsHint")}`} aria-label={t("editor.initial")} value={v.initial} show={showListInitial} parse={parseListInitial} onChange={(list) => setVars(flow.variables.map((x, j) => (j === i ? { ...x, initial: list } : x)))} />
           ) : (
-            <input className="input" placeholder={t("editor.initial")} value={v.initial === undefined ? "" : String(v.initial)} onChange={(e) => setVars(flow.variables.map((x, j) => (j === i ? { ...x, initial: e.target.value } : x)))} />
+            <input className="input" placeholder={t("editor.initial")} value={v.initial === undefined ? "" : String(v.initial)} maxLength={10_000} aria-label={t("editor.initial")} onChange={(e) => setVars(flow.variables.map((x, j) => (j === i ? { ...x, initial: e.target.value } : x)))} />
           )}
-          <input className="input" placeholder={t("editor.promptPlaceholder")} value={v.prompt ?? ""} onChange={(e) => setVars(flow.variables.map((x, j) => (j === i ? { ...x, prompt: e.target.value || undefined } : x)))} />
+          <input className="input" placeholder={t("editor.promptPlaceholder")} value={v.prompt ?? ""} maxLength={200} aria-label={t("editor.promptPlaceholder")} onChange={(e) => setVars(flow.variables.map((x, j) => (j === i ? { ...x, prompt: e.target.value || undefined } : x)))} />
         </div>
       ))}
-      <button className="btn sm" onClick={() => setVars([...flow.variables, { name: `var${flow.variables.length + 1}`, type: "string" }])}><Icon name="Plus" size={14} /> {t("editor.addVariable")}</button>
+      <button className="btn sm" onClick={() => setVars([...flow.variables, { name: nextVariableName(flow.variables), type: "string" }])}><Icon name="Plus" size={14} /> {t("editor.addVariable")}</button>
 
       <div className="divider" />
       <h3><Icon name="Monitor" size={16} /> {t("editor.targets")}</h3>
       <div className="row wrap">
         {PLATFORMS.map((p) => (
-          <button key={p} className={`btn sm${flow.targets.includes(p) ? " primary" : ""}`} onClick={() => {
+          <button key={p} aria-pressed={flow.targets.includes(p)} className={`btn sm${flow.targets.includes(p) ? " primary" : ""}`} onClick={() => {
             const next = flow.targets.includes(p) ? flow.targets.filter((x) => x !== p) : [...flow.targets, p];
             if (next.length) onChange({ ...flow, targets: next });
           }}>

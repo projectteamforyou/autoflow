@@ -5,7 +5,9 @@ import { DurationInput } from "../../components/DurationInput";
  */
 import { type ReactNode } from "react";
 import { FUNCTION_NAMES, checkExpr, type Condition, type DisplayRef, type Flow } from "@autoflow/core";
+import { DraftInput, NumberInput, parseNumberDraft } from "../../components/DraftInput";
 import { Field, Seg, Switch } from "../../components/ui";
+import { COORDS, Group, HexInput, PAIR, VarField } from "./fields";
 import { useDisplays } from "../../lib/displays";
 import { useT } from "../../i18n";
 
@@ -41,7 +43,7 @@ function Pct({ label, value, onChange }: { label: string; value: number; onChang
   return (
     <Field label={label}>
       <div className="input-group">
-        <input className="input" type="number" min={0} max={100} step={0.5} value={+(value * 100).toFixed(2)} onChange={(e) => onChange(Math.max(0, Math.min(100, Number(e.target.value) || 0)) / 100)} />
+        <NumberInput className="input" min={0} max={100} step={0.5} value={+(value * 100).toFixed(2)} onChange={(v) => onChange(v / 100)} />
         <span className="small muted">%</span>
       </div>
     </Field>
@@ -56,18 +58,21 @@ export function ProbePointEditor({ at, onChange }: { at: Point; onChange: (p: Po
     <div className="card stack-sm" style={{ padding: 12, background: "var(--af-bg-2)" }}>
       <span className="label">{t("pixel.position")}</span>
       {pct ? (
-        <div className="grid cols-2">
+        <div className="grid" style={COORDS}>
           <Pct label="x" value={at.x} onChange={(x) => onChange({ ...at, x })} />
           <Pct label="y" value={at.y} onChange={(y) => onChange({ ...at, y })} />
         </div>
       ) : (
-        <div className="grid cols-2">
+        <div className="grid" style={COORDS}>
           {(["x", "y"] as const).map((k) => (
-            <Field key={k} label={k}><input className="input" type="number" value={at[k]} min={-20000} max={20000} onChange={(e) => onChange({ ...at, [k]: Number(e.target.value) || 0 })} /></Field>
+            <Field key={k} label={k}><NumberInput className="input" integer value={at[k]} min={-20000} max={20000} onChange={(v) => onChange({ ...at, [k]: v })} /></Field>
           ))}
         </div>
       )}
-      <Seg value={at.space === "window" ? "screen" : at.space} onChange={(space) => onChange({ ...at, space, x: space === "normalized" ? 0.5 : 100, y: space === "normalized" ? 0.5 : 100 })} options={[{ value: "normalized", label: "%" }, { value: "display", label: t("editor.space.display") }, { value: "screen", label: t("editor.space.screen") }]} />
+      <Seg reselect value={at.space === "window" ? "screen" : at.space} onChange={(space) => {
+        if (space === at.space) return;
+        onChange({ ...at, space, ...(space === "normalized" ? { x: 0.5, y: 0.5 } : pct ? { x: 100, y: 100 } : {}) });
+      }} options={[{ value: "normalized", label: "%" }, { value: "display", label: t("editor.space.display") }, { value: "screen", label: t("editor.space.screen") }]} />
       <DisplayPicker value={at.display} onChange={(display) => onChange({ ...at, display })} />
     </div>
   );
@@ -76,12 +81,12 @@ export function ProbePointEditor({ at, onChange }: { at: Point; onChange: (p: Po
 export function ColorField({ value, onChange, label }: { value: string; onChange: (c: string) => void; label?: string }) {
   const t = useT();
   return (
-    <Field label={label ?? t("pixel.color")}>
+    <Group label={label ?? t("pixel.color")}>
       <div className="row">
         <input type="color" value={value.toLowerCase()} onChange={(e) => onChange(e.target.value)} aria-label={label ?? t("pixel.color")} style={{ width: 44, height: 34, padding: 0, border: 0, background: "none" }} />
-        <input className="input mono" value={value} maxLength={7} onChange={(e) => /^#[0-9a-fA-F]{6}$/.test(e.target.value) && onChange(e.target.value)} />
+        <HexInput value={value} onChange={onChange} label={`${label ?? t("pixel.color")} (#RRGGBB)`} />
       </div>
-    </Field>
+    </Group>
   );
 }
 
@@ -89,8 +94,10 @@ function Tolerance({ value, onChange }: { value: number; onChange: (v: number) =
   const t = useT();
   return (
     <Field label={t("pixel.tolerance")} hint={t("pixel.toleranceHint")}>
-      <input className="input" type="range" min={0} max={128} value={value} onChange={(e) => onChange(Number(e.target.value))} aria-label={t("pixel.tolerance")} />
-      <span className="small muted">±{value}</span>
+      <span className="input-group">
+        <input className="input" type="range" min={0} max={255} value={value} onChange={(e) => onChange(Number(e.target.value))} aria-label={t("pixel.tolerance")} />
+        <DraftInput className="input" style={{ width: 76 }} type="number" inputMode="numeric" min={0} max={255} value={value} show={String} parse={(text) => parseNumberDraft(text, 0, 255, true)} onChange={onChange} aria-label={`± ${t("pixel.tolerance")}`} />
+      </span>
     </Field>
   );
 }
@@ -100,7 +107,7 @@ function ExprField({ value, onChange }: { value: string; onChange: (v: string) =
   const err = checkExpr(value);
   return (
     <Field label={t("editor.condition")} error={err} hint={t("editor.exprHint", { fns: FUNCTION_NAMES.slice(0, 12).join(", ") })}>
-      <input className={`input mono${err ? " invalid" : ""}`} value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false} />
+      <input className={`input mono${err ? " invalid" : ""}`} value={value} maxLength={2000} onChange={(e) => onChange(e.target.value)} spellCheck={false} />
     </Field>
   );
 }
@@ -151,8 +158,6 @@ export function ConditionEditor({ value, onChange, flow }: { value: Condition; o
   );
 }
 
-const cleanVar = (v: string, fallback: string) => v.replace(/[^A-Za-z0-9_]/g, "").slice(0, 48) || fallback;
-
 export function PixelCheckFields({ step, set }: { step: { at: Point; color?: string; tolerance: number; resultVar: string }; set: (p: Record<string, unknown>) => void }) {
   const t = useT();
   return (
@@ -168,9 +173,7 @@ export function PixelCheckFields({ step, set }: { step: { at: Point; color?: str
           <Tolerance value={step.tolerance} onChange={(tolerance) => set({ tolerance })} />
         </>
       )}
-      <Field label={t("editor.resultVar")} hint={step.color !== undefined ? t("pixel.resultBool") : t("pixel.resultColor")}>
-        <input className="input mono" value={step.resultVar} onChange={(e) => set({ resultVar: cleanVar(e.target.value, "color") })} />
-      </Field>
+      <VarField required label={t("editor.resultVar")} hint={step.color !== undefined ? t("pixel.resultBool") : t("pixel.resultColor")} value={step.resultVar} onChange={(resultVar) => set({ resultVar })} />
     </>
   );
 }
@@ -183,16 +186,16 @@ export function WaitForPixelFields({ step, set }: { step: { at: Point; color: st
       <ColorField value={step.color} onChange={(color) => set({ color })} />
       <Tolerance value={step.tolerance} onChange={(tolerance) => set({ tolerance })} />
       <Seg value={step.not ? "not" : "is"} onChange={(v) => set({ not: v === "not" || undefined })} options={[{ value: "is", label: t("pixel.untilShows") }, { value: "not", label: t("pixel.untilGone") }]} />
-      <div className="grid cols-2">
+      <div className="grid" style={PAIR}>
         <Field label={t("editor.poll")}>
           <DurationInput min={50} max={60_000} step={50} value={step.pollMs} onChange={(pollMs) => set({ pollMs })} aria-label={t("editor.poll")} />
         </Field>
-        <Field label={t("editor.timeout")} hint={step.timeoutMs === undefined ? t("pixel.noTimeout") : undefined}>
+        <Group label={t("editor.timeout")} hint={step.timeoutMs === undefined ? t("pixel.noTimeout") : undefined}>
           <div className="row">
             <Switch checked={step.timeoutMs !== undefined} onChange={(on) => set({ timeoutMs: on ? 10_000 : undefined })} label={t("editor.timeout")} />
             {step.timeoutMs !== undefined && <DurationInput step={500} value={step.timeoutMs} onChange={(timeoutMs) => set({ timeoutMs })} aria-label={t("editor.timeout")} />}
           </div>
-        </Field>
+        </Group>
       </div>
     </>
   );
@@ -202,29 +205,30 @@ export function MatchSceneFields({ step, set, flow }: { step: { scenes?: string[
   const t = useT();
   const all = (flow.scenes ?? []).map((s) => s.name);
   const chosen = step.scenes;
+  // Unpicking the last scene means "all" again: an empty list can never match anything.
+  const pick = (n: string, on: boolean) => {
+    const next = on ? chosen!.filter((x) => x !== n) : [...(chosen ?? []), n];
+    set({ scenes: next.length ? next : undefined });
+  };
   return (
     <>
-      <Field label={t("scene.candidates")} hint={all.length ? t("scene.candidatesHint") : t("scene.noneYet")}>
+      <Group label={t("scene.candidates")} hint={all.length ? t("scene.candidatesHint") : t("scene.noneYet")}>
         <div className="row wrap">
-          <button type="button" className={`btn sm${chosen === undefined ? " primary" : ""}`} onClick={() => set({ scenes: undefined })}>{t("scene.all")}</button>
+          <button type="button" aria-pressed={chosen === undefined} className={`btn sm${chosen === undefined ? " primary" : ""}`} onClick={() => set({ scenes: undefined })}>{t("scene.all")}</button>
           {all.map((n) => {
             const on = chosen?.includes(n) ?? false;
             return (
-              <button key={n} type="button" className={`btn sm${on ? " primary" : ""}`} onClick={() => set({ scenes: on ? chosen!.filter((x) => x !== n) : [...(chosen ?? []), n] })}>{n}</button>
+              <button key={n} type="button" aria-pressed={on} className={`btn sm${on ? " primary" : ""}`} onClick={() => pick(n, on)}>{n}</button>
             );
           })}
         </div>
-      </Field>
+      </Group>
       <Field label={t("scene.minSimilarity")}>
         <input className="input" type="range" min={50} max={100} value={Math.round(step.minSimilarity * 100)} onChange={(e) => set({ minSimilarity: Number(e.target.value) / 100 })} aria-label={t("scene.minSimilarity")} />
         <span className="small muted">{Math.round(step.minSimilarity * 100)}%</span>
       </Field>
-      <Field label={t("editor.resultVar")} hint={t("scene.resultHint")}>
-        <input className="input mono" value={step.resultVar} onChange={(e) => set({ resultVar: cleanVar(e.target.value, "scene") })} />
-      </Field>
-      <Field label={t("scene.similarityVar")}>
-        <input className="input mono" value={step.similarityVar ?? ""} onChange={(e) => set({ similarityVar: e.target.value.replace(/[^A-Za-z0-9_]/g, "") || undefined })} />
-      </Field>
+      <VarField required label={t("editor.resultVar")} hint={t("scene.resultHint")} value={step.resultVar} onChange={(resultVar) => set({ resultVar })} />
+      <VarField label={t("scene.similarityVar")} value={step.similarityVar} onChange={(similarityVar) => set({ similarityVar })} />
     </>
   );
 }

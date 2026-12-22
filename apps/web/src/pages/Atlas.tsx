@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { TEMPLATES, TEMPLATE_CATEGORIES, analyzeRisk, explainFlow, parseFlow, type Flow, type Platform, type TemplateCategory } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
 import { Empty, FlowIcon, Modal, SafetyBadge, Seg } from "../components/ui";
+import { confirmSharingPlace } from "../lib/actions";
 import { useStore } from "../lib/store";
 import { api, ApiError, getToken } from "../lib/api";
 import { promptDialog } from "../lib/dialog";
@@ -16,16 +17,22 @@ interface CommunityTemplate {
   description: string;
   category: string;
   platforms: Platform[];
-  author: { name: string };
+  author: { name: string | null };
   risk: { level: "low" | "medium" | "high"; score: number; permissions: string[] };
   installs: number;
   rating: { average: number | null; count: number };
   flow?: Flow;
 }
 
+interface CommunityPage {
+  templates: CommunityTemplate[];
+  total?: number;
+}
+
 export function AtlasPage() {
   const t = useT();
   const { id } = useParams();
+  const toast = useStore((s) => s.toast);
   const navigate = useNavigate();
   const [tab, setTab] = useState<"official" | "community">("official");
   const [cat, setCat] = useState<TemplateCategory | "all">("all");
@@ -33,6 +40,10 @@ export function AtlasPage() {
   const [q, setQ] = useState("");
   const [community, setCommunity] = useState<CommunityTemplate[] | null>(null);
   const [communityError, setCommunityError] = useState<string | null>(null);
+  const [page, setPage] = useState({ page: 1, total: 0 });
+  const [loadingMore, setLoadingMore] = useState(false);
+  /** The search the list on screen belongs to: "Show more" continues it, and its answer is dropped once the search changed. */
+  const query = useRef("");
 
   const official = useMemo(
     () =>
@@ -47,11 +58,16 @@ export function AtlasPage() {
     if (cat !== "all") params.set("category", cat);
     if (plat !== "all") params.set("platform", plat);
     setCommunityError(null);
+    query.current = params.toString();
     // Typing waits a moment before asking the server, and an older (slower) answer never replaces a newer one.
     let stale = false;
     const timer = setTimeout(() => {
-      api<{ templates: CommunityTemplate[] }>(`/v1/atlas/templates?${params}`, { auth: false })
-        .then((r) => !stale && setCommunity(r.templates))
+      api<CommunityPage>(`/v1/atlas/templates?${params}`, { auth: false })
+        .then((r) => {
+          if (stale) return;
+          setCommunity(r.templates);
+          setPage({ page: 1, total: r.total ?? 0 });
+        })
         .catch((e: ApiError) => {
           if (stale) return;
           setCommunity([]);
@@ -63,6 +79,22 @@ export function AtlasPage() {
       clearTimeout(timer);
     };
   }, [tab, q, cat, plat, t]);
+
+  const loadMore = async () => {
+    const from = query.current;
+    setLoadingMore(true);
+    try {
+      const r = await api<CommunityPage>(`/v1/atlas/templates?${from ? `${from}&` : ""}page=${page.page + 1}`, { auth: false });
+      if (query.current !== from) return;
+      // A template published meanwhile shifts the pages: never list one twice.
+      setCommunity((old) => [...(old ?? []), ...r.templates.filter((n) => !old?.some((o) => o.id === n.id))]);
+      setPage({ page: page.page + 1, total: r.templates.length ? (r.total ?? 0) : 0 });
+    } catch (e) {
+      toast("error", errorText(e));
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const tplDetail = id ? TEMPLATES.find((x) => x.id === id) : undefined;
 
@@ -100,10 +132,10 @@ export function AtlasPage() {
                 <div className="row">
                   <FlowIcon flow={tpl.flow} />
                   <div className="grow" style={{ minWidth: 0 }}>
-                    <b className="truncate" style={{ display: "block" }}>{t(`tpl.${tpl.id}.name`)}</b>
+                    <b style={{ display: "block" }}>{t(`tpl.${tpl.id}.name`)}</b>
                     <span className="small muted">{t(`atlas.cat.${tpl.category}`)} · {t(`atlas.diff.${tpl.difficulty}`)}</span>
                   </div>
-                  <Icon name="BadgeCheck" size={18} className="gradient-text" />
+                  <Icon name="BadgeCheck" size={18} className="icon-on" />
                 </div>
                 <p className="small muted">{t(`tpl.${tpl.id}.desc`)}</p>
                 <div className="meta">
@@ -117,11 +149,18 @@ export function AtlasPage() {
         ) : community === null ? (
           <p className="muted">{t("common.loading")}</p>
         ) : community.length === 0 ? (
-          <div className="card"><Empty icon="Globe" title={communityError ?? t("atlas.communityEmpty")} body={communityError ? undefined : t("atlas.communityEmptyBody")} /></div>
+          <div className="card"><Empty icon="Globe" title={communityError ?? t(q || cat !== "all" || plat !== "all" ? "common.noResults" : "atlas.communityEmpty")} body={communityError || q || cat !== "all" || plat !== "all" ? undefined : t("atlas.communityEmptyBody")} /></div>
         ) : (
-          <div className="grid auto">
-            {community.map((c) => <CommunityCard key={c.id} item={c} />)}
-          </div>
+          <>
+            <div className="grid auto">
+              {community.map((c) => <CommunityCard key={c.id} item={c} />)}
+            </div>
+            {community.length < page.total && (
+              <div className="row" style={{ justifyContent: "center" }}>
+                <button className="btn" disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore ? t("common.loading") : t("atlas.showMore")}</button>
+              </div>
+            )}
+          </>
         )}
       </div>
       {tplDetail && <TemplateDetail id={tplDetail.id} onClose={() => navigate("/atlas")} />}
@@ -209,7 +248,7 @@ function CommunityCard({ item }: { item: CommunityTemplate }) {
       if (!parsed.ok) return toast("error", t("import.invalid"));
       void api(`/v1/atlas/templates/${item.id}/install`, { method: "POST", auth: false }).catch(() => undefined);
       const now = new Date().toISOString();
-      const f = await save({ ...parsed.flow, id: `f_${item.id.slice(0, 20)}_${Date.now().toString(36)}`, createdAt: now, updatedAt: now, revision: 0 }, { snapshot: false });
+      const f = await save({ ...parsed.flow, id: `f_${item.id.slice(0, 20)}_${Date.now().toString(36)}`, createdAt: now, updatedAt: now, revision: 0 }, { snapshot: false, created: true });
       navigate(`/flows/${f.id}`);
     } catch (e) {
       toast("error", errorText(e));
@@ -233,7 +272,12 @@ function CommunityCard({ item }: { item: CommunityTemplate }) {
         <div className="tile-icon" style={{ background: "var(--af-gradient)" }}><Icon name="Globe" /></div>
         <div className="grow" style={{ minWidth: 0 }}>
           <b className="truncate" style={{ display: "block" }}>{item.name}</b>
-          <span className="small muted">{item.author.name} {item.rating.average != null && ` · ★ ${item.rating.average.toFixed(1)} (${item.rating.count})`} · {t("atlas.installs", { n: item.installs })}</span>
+          <span className="small muted">{[
+            item.author.name,
+            // The server sends null until someone has rated the template.
+            item.rating.average != null && `★ ${item.rating.average.toFixed(1)} (${item.rating.count})`,
+            t("atlas.installs", { n: item.installs }),
+          ].filter(Boolean).join(" · ")}</span>
         </div>
       </div>
       <p className="small muted">{item.description}</p>
@@ -260,6 +304,7 @@ function PublishButton() {
     const flow = flows.find((f) => f.id === flowId);
     if (!flow) return;
     if (!(await getToken())) return toast("warning", t("atlas.signInFirst"));
+    if (!(await confirmSharingPlace(flow))) return;
     try {
       await api("/v1/atlas/templates", { method: "POST", json: { flow, category, locale: getLocale() } });
       toast("success", t("atlas.published"));

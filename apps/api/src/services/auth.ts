@@ -75,7 +75,7 @@ async function sendVerification(deps: AppDeps, user: User): Promise<void> {
     expiresAt: new Date(deps.now().getTime() + deps.config.limits.tokens.verifyTtlMs),
   });
   const link = `${deps.config.publicAppUrl}/verify-email#token=${encodeURIComponent(token)}`;
-  await deps.mailer.send(verifyEmailMessage(user.email, link));
+  await deps.mailer.send(verifyEmailMessage(user.email, link, user.locale));
 }
 
 export async function signup(
@@ -126,7 +126,7 @@ export async function authenticate(deps: AppDeps, token: string): Promise<AuthCo
   const { ttlMs, touchIntervalMs } = deps.config.limits.session;
   if (now.getTime() - found.session.lastUsedAt.getTime() >= touchIntervalMs) {
     const expiresAt = new Date(now.getTime() + ttlMs);
-    await users.touchSession(deps.sql, found.session.id, now, expiresAt);
+    await users.touchSession(deps.sql, found.session.id, now, expiresAt, new Date(now.getTime() - touchIntervalMs));
     found.session.lastUsedAt = now;
     found.session.expiresAt = expiresAt;
   }
@@ -148,16 +148,21 @@ export async function resendVerification(deps: AppDeps, auth: AuthContext): Prom
 
 export async function verifyEmail(deps: AppDeps, token: string): Promise<void> {
   const hash = sha256(token);
-  const userId = await users.consumeEmailToken(deps.sql, "verify_email", hash, deps.now());
+  // One transaction: a connection lost after the token was spent must not leave the address unverified for good.
+  const userId = await deps.sql.begin(async (tx) => {
+    const id = await users.consumeEmailToken(tx, "verify_email", hash, deps.now());
+    if (!id) return null;
+    await users.markEmailVerified(tx, id);
+    // Older verification links are no longer needed.
+    await users.invalidateEmailTokens(tx, id, "verify_email");
+    return id;
+  });
   if (!userId) {
     // The same link opened again (another device, a reload): the address is verified, so that is not an error.
     const owner = await users.findUsedEmailToken(deps.sql, "verify_email", hash, deps.now());
     if (owner && (await users.findUserById(deps.sql, owner))?.emailVerifiedAt) return;
     throw new ApiError(400, "invalid_token", "This verification link is invalid or has expired");
   }
-  await users.markEmailVerified(deps.sql, userId);
-  // Older verification links are no longer needed.
-  await users.invalidateEmailTokens(deps.sql, userId, "verify_email");
 }
 
 /** Always succeeds from the caller's point of view, so it cannot be used to probe for accounts. */
@@ -170,7 +175,7 @@ export async function requestPasswordReset(deps: AppDeps, email: string): Promis
   const link = `${deps.config.publicAppUrl}/reset-password#token=${encodeURIComponent(token)}`;
   // Not awaited: waiting for the mail provider only for registered addresses would let response
   // timing reveal which emails have an account.
-  void Promise.resolve(deps.mailer.send(passwordResetMessage(user.email, link, Math.round(ttl / 60_000)))).catch(() => undefined);
+  void Promise.resolve(deps.mailer.send(passwordResetMessage(user.email, link, Math.round(ttl / 60_000), user.locale))).catch(() => undefined);
 }
 
 export async function resetPassword(deps: AppDeps, token: string, newPassword: string): Promise<void> {
@@ -189,7 +194,7 @@ export async function resetPassword(deps: AppDeps, token: string, newPassword: s
     await users.revokeUserSessions(tx, id);
     return found;
   });
-  await deps.mailer.send(passwordChangedMessage(user.email));
+  await deps.mailer.send(passwordChangedMessage(user.email, user.locale));
   deps.logger.info("auth.password_reset", { userId: user.id });
 }
 
@@ -202,7 +207,7 @@ export async function changePassword(deps: AppDeps, auth: AuthContext, currentPa
     await users.invalidateEmailTokens(tx, auth.user.id, "password_reset");
     await users.revokeUserSessions(tx, auth.user.id, auth.session.id);
   });
-  await deps.mailer.send(passwordChangedMessage(auth.user.email));
+  await deps.mailer.send(passwordChangedMessage(auth.user.email, auth.user.locale));
 }
 
 export async function confirmPassword(auth: AuthContext, password: string): Promise<void> {

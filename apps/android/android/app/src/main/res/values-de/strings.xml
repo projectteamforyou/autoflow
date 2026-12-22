@@ -32,7 +32,7 @@
     <string name="a11y_disclosure_agree">Zustimmen</string>
     <string name="a11y_disclosure_decline">Nein danke</string>
     <string name="capture_notification_title">Bildschirmaufnahme aktiv</string>
-    <string name="capture_notification_text">Flows können den Bildschirm lesen – zum Beenden auf Stopp tippen</string>
+    <string name="capture_notification_text">Abläufe können den Bildschirm lesen – zum Beenden auf Stopp tippen</string>
     <string name="capture_action_stop">Aufnahme stoppen</string>
     <string name="a11y_restricted_title">AutoFlow lässt sich nicht einschalten?</string>
     <string name="a11y_restricted_body" formatted="true">Wenn der Schalter für %1$s ausgegraut war oder Android „Eingeschränkte Einstellung“ meldete, blockiert Android ihn, weil AutoFlow nicht über Google Play installiert wurde.\n\nSo erlaubst du es: Tippe auf „App-Info öffnen“, dann oben rechts auf ⋮ › „Eingeschränkte Einstellungen zulassen“ und bestätige. Kehre danach zu AutoFlow zurück und schalte %1$s erneut ein.</string>

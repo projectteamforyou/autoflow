@@ -55,6 +55,22 @@ export async function getItem(db: Db, userId: string, kind: ItemKind, itemId: st
   return rows[0] ? mapItem(rows[0]) : null;
 }
 
+/** Columns of an item without its payload: a write must not haul up to 2.7 MB of old and new ciphertext back. */
+const META = ["kind", "item_id", "revision", "deleted", "content_hash", "size_bytes", "seq", "device_id", "created_at", "updated_at"] as const;
+type MetaRow = Omit<ItemRow, "ciphertext" | "iv">;
+const mapMeta = (r: MetaRow): SyncItem => mapItem({ ...r, ciphertext: null, iv: null });
+
+/** What a write needs to decide: the user's quota usage and the current state of one item, in one scan. */
+export async function usageAndItem(db: Db, userId: string, kind: ItemKind, itemId: string): Promise<{ items: number; bytes: number; current: { revision: number; deleted: boolean; sizeBytes: number } | null }> {
+  const [r] = await db<{ items: number; bytes: string; revision: number | null; deleted: boolean | null; size_bytes: number | null }[]>`
+    SELECT count(*) FILTER (WHERE NOT deleted)::int AS items, COALESCE(sum(size_bytes), 0)::bigint AS bytes,
+           max(revision) FILTER (WHERE kind = ${kind} AND item_id = ${itemId}) AS revision,
+           bool_or(deleted) FILTER (WHERE kind = ${kind} AND item_id = ${itemId}) AS deleted,
+           max(size_bytes) FILTER (WHERE kind = ${kind} AND item_id = ${itemId}) AS size_bytes
+    FROM items WHERE user_id = ${userId}`;
+  return { items: r!.items, bytes: Number(r!.bytes), current: r!.revision === null ? null : { revision: r!.revision, deleted: r!.deleted!, sizeBytes: r!.size_bytes! } };
+}
+
 export async function usage(db: Db, userId: string): Promise<{ items: number; bytes: number }> {
   const [r] = await db<{ items: number; bytes: string }[]>`
     SELECT count(*) FILTER (WHERE NOT deleted)::int AS items, COALESCE(sum(size_bytes), 0)::bigint AS bytes
@@ -75,23 +91,24 @@ export interface ItemWrite {
   deviceId: string | null;
 }
 
+/** Returns the saved item without its payload (the caller sent it). */
 export async function insertItem(db: Db, w: ItemWrite): Promise<SyncItem> {
-  const rows = await db<ItemRow[]>`
+  const rows = await db<MetaRow[]>`
     INSERT INTO items (user_id, kind, item_id, revision, ciphertext, iv, content_hash, size_bytes, deleted, seq, device_id)
     VALUES (${w.userId}, ${w.kind}, ${w.itemId}, ${w.revision}, ${w.ciphertext}, ${w.iv}, ${w.contentHash}, ${w.sizeBytes}, ${w.deleted}, nextval('item_seq'), ${w.deviceId})
-    RETURNING *`;
-  return mapItem(rows[0]!);
+    RETURNING ${db(META)}`;
+  return mapMeta(rows[0]!);
 }
 
 /** Compare-and-set update: only applies when the stored revision equals `expectedRevision`. */
 export async function updateItem(db: Db, w: ItemWrite, expectedRevision: number): Promise<SyncItem | null> {
-  const rows = await db<ItemRow[]>`
+  const rows = await db<MetaRow[]>`
     UPDATE items SET
       revision = ${w.revision}, ciphertext = ${w.ciphertext}, iv = ${w.iv}, content_hash = ${w.contentHash},
       size_bytes = ${w.sizeBytes}, deleted = ${w.deleted}, seq = nextval('item_seq'), device_id = ${w.deviceId}, updated_at = now()
     WHERE user_id = ${w.userId} AND kind = ${w.kind} AND item_id = ${w.itemId} AND revision = ${expectedRevision}
-    RETURNING *`;
-  return rows[0] ? mapItem(rows[0]) : null;
+    RETURNING ${db(META)}`;
+  return rows[0] ? mapMeta(rows[0]) : null;
 }
 
 /**

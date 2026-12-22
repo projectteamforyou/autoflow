@@ -202,5 +202,25 @@
   {
     "url": "http://[::1",
     "local": false
+  },
+  {
+    "url": "http://10.0.0.1:99999/",
+    "local": false
+  },
+  {
+    "url": "http://router:x/",
+    "local": false
+  },
+  {
+    "url": "http://nas:/",
+    "local": true
+  },
+  {
+    "url": "http://nas:65535/",
+    "local": true
+  },
+  {
+    "url": "http://nas:65536/",
+    "local": false
   }
 ]

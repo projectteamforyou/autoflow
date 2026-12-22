@@ -8,6 +8,7 @@ import { TriggerBadge } from "../components/TriggerBadge";
 import { FlowCard } from "./Home";
 import { useStore } from "../lib/store";
 import { confirmDialog, promptDialog } from "../lib/dialog";
+import { useGrowingList } from "../lib/growingList";
 import { downloadBackup, exportToFile, importFileTooLarge, restoreBackupFile, shareLink, startFlow, toastRestored } from "../lib/actions";
 import { blockImeSubmit } from "../lib/ime";
 import { formatRelative, useLocale, useT } from "../i18n";
@@ -109,6 +110,8 @@ export function Library() {
     else if (sort === "lastRun") out.sort((a, b) => (lastRun.get(b.id) ?? 0) - (lastRun.get(a.id) ?? 0)); // never-run flows last, in store order
     return out;
   }, [flows, texts, query, filter, folder, tag, sort, lastRun]);
+  // Only what is near the screen is drawn: 500 cards are 19,000 elements and seconds of work on a slow phone.
+  const { shown, sentinel } = useGrowingList(list, `${view}|${query}|${filter}|${folder}|${tag}|${sort}`);
   const picked = useMemo(() => (selected ? flows.filter((f) => selected.has(f.id)) : []), [flows, selected]);
 
   const importFile = async (file: File) => {
@@ -236,7 +239,7 @@ export function Library() {
         </div>
       ) : view === "grid" ? (
         <div className="grid auto">
-          {list.map((f) => (
+          {shown.map((f) => (
             <FlowCard
               key={f.id}
               id={f.id}
@@ -255,17 +258,17 @@ export function Library() {
           <table className="table">
             <thead>
               <tr>
-                {selected && <th />}
+                {selected && <td />}
                 <th>{t("flows.col.name")}</th>
                 <th>{t("editor.trigger")}</th>
                 <th>{t("flows.col.mode")}</th>
                 <th>{t("flows.col.safety")}</th>
                 <th>{sort === "lastRun" ? t("flows.sort.lastRun") : t("flows.col.updated")}</th>
-                <th />
+                <th><span className="sr-only">{t("table.actions")}</span></th>
               </tr>
             </thead>
             <tbody>
-              {list.map((f) => (
+              {shown.map((f) => (
                 <tr key={f.id} className={selected?.has(f.id) ? "selected" : undefined}>
                   {selected && <td style={{ width: 1 }}><input type="checkbox" className="check" checked={selected.has(f.id)} onChange={() => toggle(f.id)} aria-label={t("flows.select.one", { name: f.name })} /></td>}
                   <td>
@@ -297,7 +300,7 @@ export function Library() {
       )
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [list, selected, view, sort, folder, lastRun, flows, locale, navigate],
+    [list.length, shown, selected, view, sort, folder, lastRun, flows, locale, navigate],
   );
 
   return (
@@ -360,6 +363,7 @@ export function Library() {
           </div>
         )}
         {body}
+        <div ref={sentinel} aria-hidden="true" style={{ height: 1 }} />
       </div>
       {pending && <ImportReview result={pending} onClose={() => setPending(null)} />}
       {menuFlow && (

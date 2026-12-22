@@ -11,7 +11,7 @@ use autoflow_engine::display::{dhash_bytes, hash_similarity, DisplayInfo};
 use autoflow_engine::engine::{BackendError, ErrorCategory, InputAction, RunEvent, RunOptions};
 use autoflow_engine::risk::is_local_network_url;
 use autoflow_engine::schema::{normalize_numbers, retry_delay_ms, Mulberry32, OnError, Target};
-use autoflow_engine::{parse_flow, MockBackend, Platform};
+use autoflow_engine::{parse_flow, MockBackend, Platform, Value};
 use common::{fixtures_dir, run_with};
 use serde_json::{json, Value as Json};
 use std::collections::HashMap;
@@ -64,7 +64,9 @@ fn engine_v2_matches_the_typescript_engine() {
         }
         let random = c["random"].as_f64().unwrap();
         let secrets = c["secrets"].as_object().cloned().unwrap_or_default();
+        let inputs = c["inputs"].as_object().map(|o| o.iter().map(|(k, v)| (k.clone(), Value::from_json(v))).collect()).unwrap_or_default();
         let opts = RunOptions {
+            inputs,
             random: Some(Arc::new(move || random)),
             confirm_risk: Some(Box::new(|_| true)),
             secret: Some(Arc::new(move |n: &str| secrets.get(n).and_then(Json::as_str).map(str::to_owned))),

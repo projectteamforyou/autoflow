@@ -28,7 +28,7 @@ export function aiRoutes() {
     const key = c.req.header("x-provider-key");
     if (!key || !PROVIDER_KEY_PATTERN.test(key)) throw new ApiError(400, "bad_request", "X-Provider-Key header with your provider API key is required");
     const body = await parseJson(c, RelayBody);
-    const result = await relay(deps, body, key, a.user.id);
+    const result = await relay(deps, body, key, a.user.id, c.req.raw.signal);
     return c.json({ upstream: result });
   });
 

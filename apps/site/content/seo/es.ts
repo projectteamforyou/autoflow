@@ -54,13 +54,13 @@ export const es: SeoContent = {
     "auto-clicker": {
       kw: "Autoclicker",
       title: "Autoclicker gratis para Windows y Android | AutoFlow",
-      description: "Configura un autoclicker en segundos: elige un punto, intervalo desde 50 ms y repite por número, tiempo o hasta detenerlo. Gratis para uso personal.",
+      description: "Configura un autoclicker en segundos: elige un punto, intervalo desde 10 ms y repite por número, tiempo o hasta detenerlo. Gratis para uso personal.",
       h1: "Autoclicker gratis para Windows y Android",
       intro: "Un autoclicker repite un clic del ratón o un toque en pantalla por ti. En AutoFlow respondes cuatro preguntas —qué, dónde, a qué velocidad y cuántas veces— y el clic automático queda listo, con un atajo para iniciarlo y Halt para detenerlo al instante.",
       steps: [
-        "Abre el Modo fácil y elige “Clic” (izquierdo, derecho o doble clic; toque en Android).",
-        "Elige el lugar: la posición actual del cursor, un punto fijo que selecciones o una zona para puntos aleatorios.",
-        "Fija la velocidad (desde 50 ms) y la frecuencia: un número de clics, una duración o hasta que lo detengas.",
+        "Abre el Modo fácil y elige “Clics” (toques en Android).",
+        "Añade uno o más puntos en el mapa de la pantalla y elige el botón y si será clic simple, doble o mantenido. En el modo Pro también puedes usar la posición actual del cursor o puntos aleatorios de una zona.",
+        "Fija la velocidad (desde 10 ms) y la frecuencia: un número de clics, una duración o hasta que lo detengas.",
         "Asigna un atajo para iniciar y detener, ensaya en Practice Canvas y luego ejecútalo de verdad.",
       ],
       tips: [
@@ -69,7 +69,7 @@ export const es: SeoContent = {
         "Ctrl+Alt+Esc en Windows o el botón flotante en Android lo detienen todo en menos de medio segundo.",
       ],
       faq: [
-        { q: "¿A qué velocidad puede hacer clic?", a: "Los intervalos empiezan en 50 ms (20 clics por segundo). Las velocidades mayores se bloquean a propósito porque muchas apps las consideran abuso." },
+        { q: "¿A qué velocidad puede hacer clic?", a: "El ajuste “Rápido” hace clic cada 50 ms. Un intervalo personalizado puede bajar hasta 10 ms, con un aviso, porque los clics muy rápidos pueden saturar las apps." },
         { q: "¿Puede hacer clic en varios lugares?", a: "Sí. Elige varios puntos en el Modo fácil o añade más pasos de clic en el Modo Pro; AutoFlow los pulsa en orden." },
       ],
     },
@@ -82,7 +82,7 @@ export const es: SeoContent = {
       steps: [
         "Crea un flujo y añade pasos de Clic, Arrastrar y Desplazar desde la paleta.",
         "Define cada objetivo como un punto, una zona, una imagen en pantalla o el cursor actual.",
-        "Inserta esperas entre pasos, o espera a que aparezca una imagen o un color en lugar de adivinar tiempos.",
+        "Inserta esperas entre pasos, busca una imagen o espera a que aparezca un color en lugar de adivinar tiempos.",
         "Asigna un atajo a la macro y pruébala en Practice Canvas antes de ejecutarla en tu pantalla.",
       ],
       tips: [
@@ -104,7 +104,7 @@ export const es: SeoContent = {
       steps: [
         "Añade pasos de Tecla para teclas sueltas o combinaciones como Ctrl+Shift+S.",
         "Añade pasos de Escribir texto para palabras, frases o valores de variables.",
-        "Usa esperas o “esperar ventana” para que las teclas lleguen al programa correcto.",
+        "Usa esperas, o un paso Ventana que traiga primero al frente el programa correcto, para que las teclas lleguen a su sitio.",
         "Asigna un atajo global; AutoFlow te avisa si choca con otro atajo.",
       ],
       tips: [
@@ -224,7 +224,7 @@ export const es: SeoContent = {
       ],
       faq: [
         { q: "¿Funciona en todas las apps?", a: "Funciona en las apps que aceptan entrada normal de teclado, lo que incluye la mayoría de editores, navegadores y apps de chat." },
-        { q: "¿Un fragmento puede ejecutar un flujo completo?", a: "Sí. Una tecla o un disparador puede iniciar cualquier flujo de AutoFlow." },
+        { q: "¿Un fragmento puede ejecutar un flujo completo?", a: "Los fragmentos solo insertan texto. Para ejecutar un flujo, asígnale un atajo u otro disparador, o vincúlalo a una tecla en Keyforge." },
       ],
     },
     "android-auto-tapper": {
@@ -257,17 +257,17 @@ export const es: SeoContent = {
       intro: "El deslizamiento automático pasa páginas, desplaza feeds y recorre listas con un temporizador. Los pasos de deslizar de AutoFlow fijan la dirección, la distancia y la velocidad, y puedes detenerlo con un toque.",
       steps: [
         "Crea un flujo y añade un paso de Deslizar.",
-        "Dibuja el deslizamiento o fija los puntos de inicio y fin como porcentajes de la pantalla.",
+        "Fija los puntos de inicio y fin como porcentajes de la pantalla.",
         "Elige la duración del deslizamiento y la pausa entre deslizamientos.",
         "Repite por número o por tiempo, e inícialo desde la app o una rutina.",
       ],
       tips: [
         "Los deslizamientos más largos se parecen más a un dedo y funcionan mejor en algunas apps.",
-        "Combínalo con un paso de esperar texto para detenerte al final de una lista.",
+        "Lee el texto de la pantalla dentro del bucle para detenerte al final de una lista.",
         "Atlas tiene plantillas de lectura con deslizamiento listas para ajustar.",
       ],
       faq: [
-        { q: "¿Puede deslizar a izquierda y derecha para libros electrónicos?", a: "Sí. Pon la dirección en horizontal y elige un intervalo de paso de página." },
+        { q: "¿Puede deslizar a izquierda y derecha para libros electrónicos?", a: "Sí. Coloca el punto final a la izquierda o a la derecha del inicial y elige un intervalo de paso de página." },
         { q: "¿Necesita root?", a: "No. Usa el servicio de Accesibilidad de Android." },
       ],
     },
@@ -284,7 +284,7 @@ export const es: SeoContent = {
         "Deja AutoFlow en la bandeja del sistema (Windows) o permite que se ejecute en segundo plano (Android).",
       ],
       tips: [
-        "Añade un paso de esperar ventana para que el flujo espere hasta que la app de destino esté lista.",
+        "Añade un paso Ventana: en Windows espera hasta 5 segundos a que aparezca la app de destino.",
         "Usa notificaciones al final de un flujo para confirmar que se ejecutó.",
         "El Ledger registra cada ejecución programada.",
       ],
@@ -352,7 +352,7 @@ export const es: SeoContent = {
       tips: [
         "Selecciona una zona ajustada alrededor del texto para mayor precisión.",
         "Limpia los números con el lenguaje de expresiones antes de compararlos.",
-        "Combínalo con esperar texto para pausar hasta que aparezca un mensaje.",
+        "Repite el paso de lectura en un bucle para esperar hasta que aparezca un mensaje.",
       ],
       faq: [
         { q: "¿Qué idiomas puede leer?", a: "Lee los sistemas de escritura que admite el motor OCR del sistema, incluidos el latino y el CJK en la mayoría de configuraciones." },
@@ -373,7 +373,7 @@ export const es: SeoContent = {
       ],
       tips: [
         "Graba el formulario una vez para obtener el orden de los campos y luego sustituye los valores por variables.",
-        "Añade un paso de esperar imagen después de enviar para que la siguiente entrada no empiece demasiado pronto.",
+        "Añade un paso Buscar imagen después de enviar para que la siguiente entrada no empiece demasiado pronto.",
         "No automatices formularios que lo prohíben, como los registros protegidos con CAPTCHA.",
       ],
       faq: [
@@ -499,9 +499,9 @@ export const es: SeoContent = {
       intro: "Reorganizar las ventanas tras cada reinicio hace perder minutos. AutoFlow puede abrir apps, enfocarlas y mover cada ventana a una posición y un tamaño en el monitor que elijas.",
       steps: [
         "Añade pasos de Abrir app para los programas que usas.",
-        "Añade pasos de Mover/redimensionar ventana con posiciones para cada monitor.",
-        "Añade esperas de ventana para que cada app esté lista antes de moverla.",
-        "Asigna un atajo o ejecuta el flujo al iniciar sesión.",
+        "Añade pasos Ventana para mover o redimensionar cada app en cualquier monitor.",
+        "Cada paso Ventana espera hasta 5 segundos, para que la app termine de abrirse antes de moverla.",
+        "Asigna un atajo para restaurar toda la disposición con una sola pulsación.",
       ],
       tips: [
         "Crea disposiciones distintas para los monitores de casa y de la oficina.",
@@ -509,8 +509,8 @@ export const es: SeoContent = {
         "Combínalo con perfiles de Keyforge que cambian según la app en primer plano.",
       ],
       faq: [
-        { q: "¿Funciona con varios monitores?", a: "Sí. Las posiciones se definen por monitor." },
-        { q: "¿Puede ejecutarse automáticamente al iniciar sesión?", a: "Sí, con un disparador de inicio de app o de programación mientras AutoFlow está en la bandeja del sistema." },
+        { q: "¿Funciona con varios monitores?", a: "Sí. Las posiciones de las ventanas usan un único sistema de coordenadas para todos los monitores, así que una ventana puede ir a cualquiera." },
+        { q: "¿Puede ejecutarse automáticamente al iniciar sesión?", a: "AutoFlow puede iniciarse al entrar en Windows, así que tus atajos están listos enseguida. Aún no hay un disparador de inicio de sesión, pero una programación o un disparador por app puede ejecutar el flujo." },
       ],
     },
     "clipboard-automation": {
@@ -542,7 +542,7 @@ export const es: SeoContent = {
       h1: "Repite una pulsación de tecla automáticamente",
       intro: "Algunas tareas necesitan pulsar una tecla una y otra vez. AutoFlow repite cualquier tecla al intervalo que elijas, y Keyforge añade los modos repetir mientras se mantiene y alternar.",
       steps: [
-        "En el Modo fácil, elige “Pulsar una tecla” y selecciona la tecla.",
+        "En el Modo fácil, elige “Teclas” y añade la tecla.",
         "Fija el intervalo y durante cuánto tiempo repetir.",
         "Asigna un atajo para iniciar y detener.",
         "O bien, en Keyforge, configura una tecla para que se repita mientras la mantienes o para activarla y desactivarla.",
@@ -564,7 +564,7 @@ export const es: SeoContent = {
       h1: "Automatización de escritorio sin código para el día a día",
       intro: "La automatización robótica de procesos no tiene por qué ser un proyecto empresarial. AutoFlow te ofrece 34 tipos de pasos —condiciones, bucles, variables, archivos, HTTP, OCR y búsqueda de imágenes— en un editor visual, con un registro de cada ejecución.",
       steps: [
-        "Describe la tarea en el Modo fácil o grábala una vez.",
+        "Configura una repetición sencilla en el Modo fácil o graba la tarea una vez.",
         "Pasa al Modo Pro para añadir condiciones, bucles, variables y gestión de errores.",
         "Ensaya en Practice Canvas con puntos de interrupción y variables en directo.",
         "Prográmalo o actívalo con un atajo, y revisa los resultados en el Ledger.",
@@ -587,8 +587,8 @@ export const es: SeoContent = {
       h1: "Una alternativa a OP Auto Clicker que va más allá de los clics",
       intro: "OP Auto Clicker es un popular autoclicker gratuito para Windows que repite clics a un intervalo fijo. Si quieres el mismo autoclicker sencillo más objetivos de imagen, grabación, programaciones y una app equivalente para Android, AutoFlow lo cubre.",
       points: [
-        "El Modo fácil configura un autoclicker con cuatro preguntas: intervalo desde 50 ms, número, tiempo o hasta detenerlo.",
-        "Haz clic en imágenes o colores en lugar de coordenadas fijas cuando las ventanas se mueven.",
+        "El Modo fácil configura un autoclicker con cuatro preguntas: intervalo desde 10 ms, número, tiempo o hasta detenerlo.",
+        "Haz clic en imágenes o elementos de la pantalla en lugar de coordenadas fijas cuando las ventanas se mueven.",
         "Los mismos flujos se ejecutan en Windows, Android y un lienzo de ensayo en el navegador.",
         "Halt detiene cualquier ejecución en menos de medio segundo, y un Safety Score explica cada flujo.",
       ],
@@ -601,7 +601,7 @@ export const es: SeoContent = {
       title: "Alternativa a GS Auto Clicker: Windows y Android | AutoFlow",
       description: "Alternativa a GS Auto Clicker: AutoFlow repite clics con un atajo y añade clics en varios puntos, grabación y app para Android. Gratis para uso personal.",
       h1: "Una alternativa a GS Auto Clicker para Windows y Android",
-      intro: "GS Auto Clicker es una herramienta ligera para Windows que repite clics del ratón con un atajo. AutoFlow hace lo mismo y añade secuencias de varios puntos, objetivos de imagen y color, grabación y una versión para Android.",
+      intro: "GS Auto Clicker es una herramienta ligera para Windows que repite clics del ratón con un atajo. AutoFlow hace lo mismo y añade secuencias de varios puntos, objetivos de imagen, comprobación de colores, grabación y una versión para Android.",
       points: [
         "Inicia y detén con un atajo global, con detección de conflictos.",
         "Haz clic en varios puntos en orden, o en puntos aleatorios dentro de una zona.",
@@ -615,18 +615,18 @@ export const es: SeoContent = {
     },
     "speed-autoclicker": {
       title: "Alternativa a Speed AutoClicker, segura | AutoFlow",
-      description: "¿Buscas una alternativa a Speed AutoClicker? AutoFlow hace clic desde 50 ms con variación, límites y Halt instantáneo, más objetivos de imagen y Android.",
+      description: "¿Buscas una alternativa a Speed AutoClicker? AutoFlow hace clic desde 10 ms con variación, límites y Halt instantáneo, más objetivos de imagen y Android.",
       h1: "Una alternativa a Speed AutoClicker centrada en el control",
-      intro: "Speed AutoClicker es conocido por sus velocidades de clic muy altas en Windows. AutoFlow adopta un enfoque más controlado: intervalos desde 50 ms, aleatorización, límites de ejecución y parada instantánea, con objetivos de imagen y una app para Android.",
+      intro: "Speed AutoClicker es conocido por sus velocidades de clic muy altas en Windows. AutoFlow adopta un enfoque más controlado: intervalos desde 10 ms, aleatorización, límites de ejecución y parada instantánea, con objetivos de imagen y una app para Android.",
       points: [
-        "Intervalos desde 50 ms (20 clics por segundo) con variación opcional.",
+        "Intervalos desde 10 ms con variación opcional.",
         "Tiempo máximo de ejecución, límites de bucle y tiempos de enfriamiento en cada flujo.",
         "Condiciones de imagen, color y OCR para hacer clic de forma más inteligente.",
         "Halt con Ctrl+Alt+Esc lo detiene todo en menos de 500 ms.",
       ],
       faq: [
-        { q: "¿Por qué hay un mínimo de 50 ms?", a: "Muchas apps consideran abuso las velocidades mayores, y pueden congelar programas lentos. 50 ms cubre casi cualquier tarea real." },
-        { q: "¿Puede mantener pulsado el botón del ratón?", a: "Sí. Los pasos de ratón admiten pulsar, mantener y soltar." },
+        { q: "¿Cuál es el intervalo más corto?", a: "Un intervalo personalizado puede bajar hasta 10 ms, y AutoFlow te avisa por debajo de 50 ms porque los clics muy rápidos pueden congelar programas lentos. Para la mayoría de las tareas, 50 ms es suficiente." },
+        { q: "¿Puede mantener pulsado el botón del ratón?", a: "Sí. Define un tiempo de pulsación en el clic o usa un paso de arrastrar." },
       ],
     },
     "murgaa-auto-clicker": {
@@ -636,13 +636,13 @@ export const es: SeoContent = {
       intro: "Murgaa Auto Clicker es un veterano autoclicker y grabador para Windows. AutoFlow también ofrece ambas cosas y convierte las grabaciones en pasos editables con condiciones, programaciones y comprobaciones de seguridad.",
       points: [
         "Graba ratón y teclado y edita cada paso.",
-        "Haz clic por punto fijo, zona, imagen o color.",
+        "Haz clic por punto fijo, zona, imagen o elemento de la pantalla.",
         "Ejecuta según una programación, con un atajo o al abrir una app.",
         "Gratis para uso personal, con una app equivalente para Android.",
       ],
       faq: [
         { q: "¿Puedo importar grabaciones de otras herramientas?", a: "No directamente; grabar la tarea una vez en AutoFlow suele llevar un minuto." },
-        { q: "¿Hay una versión portable?", a: "Sí. En la página de descarga hay una versión portable para Windows." },
+        { q: "¿Hay una versión portable?", a: "No hay descarga portable. El instalador añade AutoFlow solo a tu cuenta de Windows, así que no necesitas permisos de administrador." },
       ],
     },
     autohotkey: {
@@ -829,7 +829,7 @@ export const es: SeoContent = {
       points: [
         "Fragmentos con fechas y valores dinámicos.",
         "Perfiles para fragmentos del trabajo y personales.",
-        "Cualquier disparador puede iniciar un flujo completo.",
+        "Un atajo o una tecla reasignada puede iniciar un flujo completo.",
         "Funciona sin conexión, sin necesidad de cuenta.",
       ],
       faq: [
@@ -843,7 +843,7 @@ export const es: SeoContent = {
       h1: "Una alternativa más fácil a Tasker para toques y rutinas",
       intro: "Tasker es una potente y veterana app de automatización para Android con disparadores profundos del sistema. Si tu objetivo principal es automatizar toques, deslizamientos y rutinas sencillas con menos configuración, AutoFlow es una opción más ligera.",
       points: [
-        "El Modo fácil crea flujos de toques y deslizamientos con cuatro preguntas.",
+        "El Modo fácil crea un flujo de toques con cuatro preguntas; el modo Pro añade deslizamientos.",
         "Rutinas a una hora del día o al empezar la carga.",
         "Un botón flotante de parada siempre que se ejecuta un flujo.",
         "Los mismos flujos en Windows y en el navegador.",
@@ -875,7 +875,7 @@ export const es: SeoContent = {
       h1: "Una alternativa a Automate de LlamaLab",
       intro: "Automate de LlamaLab crea automatizaciones para Android como diagramas de flujo de bloques. AutoFlow ofrece un editor más sencillo centrado en toques, deslizamientos y rutinas, y los mismos flujos se ejecutan en Windows y en el navegador.",
       points: [
-        "Modo fácil para flujos rápidos de toques y deslizamientos.",
+        "Modo fácil para flujos rápidos de toques.",
         "Modo Pro con condiciones, bucles y variables.",
         "Safety Score y límites antes de cada ejecución.",
         "Un mismo formato de flujo en Android, Windows y la web.",

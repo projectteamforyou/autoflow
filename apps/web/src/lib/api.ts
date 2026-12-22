@@ -3,6 +3,7 @@
  * Bearer session tokens are kept encrypted in the device vault.
  */
 import { DEFAULT_API_URL, useStore } from "./store";
+import { getLocale } from "../i18n";
 import { vault } from "./crypto";
 import { kv } from "./db";
 
@@ -43,7 +44,21 @@ async function tokenAttaches(): Promise<boolean> {
   return origin === apiOrigin();
 }
 
-export async function api<T>(path: string, init: Omit<RequestInit, "headers"> & { json?: unknown; auth?: boolean; headers?: Record<string, string> } = {}): Promise<T> {
+/** The body as text; `onChunk` is called for every part that arrives. */
+async function readText(res: Response, onChunk: () => void): Promise<string> {
+  if (!res.body?.getReader) return res.text();
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    onChunk();
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
+export async function api<T>(path: string, { timeoutMs = 20_000, ...init }: Omit<RequestInit, "headers"> & { json?: unknown; auth?: boolean; headers?: Record<string, string>; timeoutMs?: number } = {}): Promise<T> {
   const base = apiOrigin();
   const headers: Record<string, string> = { Accept: "application/json", ...(init.headers ?? {}) };
   if (init.json !== undefined) headers["Content-Type"] = "application/json";
@@ -52,16 +67,24 @@ export async function api<T>(path: string, init: Omit<RequestInit, "headers"> & 
     if (token && (await tokenAttaches())) headers.Authorization = `Bearer ${token}`;
   }
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 20_000);
+  // A limit on silence, not on the whole answer: a full sync page (several MB) on a slow phone connection takes
+  // longer than any sensible limit, and since the same page is asked for again, sync would never get past it.
+  let timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  const alive = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  };
   let res: Response;
+  let text: string;
   try {
     res = await fetch(`${base}${path}`, { ...init, headers, body: init.json !== undefined ? JSON.stringify(init.json) : init.body, signal: init.signal ?? ctrl.signal });
+    // Inside the time limit and the "no connection" answer too: a connection can drop in the middle of the body.
+    text = await readText(res, alive);
   } catch (e) {
     throw new ApiError(0, "network", (e as Error).name === "AbortError" ? "request timed out" : "network unavailable");
   } finally {
     clearTimeout(timer);
   }
-  const text = await res.text();
   let body: unknown = undefined;
   try {
     body = text ? JSON.parse(text) : undefined;
@@ -85,9 +108,12 @@ export interface User {
   createdAt?: string;
 }
 
+/** Window event: the account changed on the server outside the page that shows it (email verified through a link). */
+export const ACCOUNT_CHANGED = "af:account";
+
 export const auth = {
   async signup(email: string, password: string): Promise<User> {
-    const r = await api<{ session: { token: string }; user: User }>("/v1/auth/signup", { method: "POST", json: { email, password }, auth: false });
+    const r = await api<{ session: { token: string }; user: User }>("/v1/auth/signup", { method: "POST", json: { email, password, locale: getLocale() }, auth: false });
     await setToken(r.session.token);
     return r.user;
   },

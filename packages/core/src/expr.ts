@@ -90,7 +90,8 @@ function tokenize(src: string): Tok[] {
       continue;
     }
     const op = OPS.find((o) => src.startsWith(o, i));
-    if (!op) throw new ExprError(`unexpected character "${c}"`, i);
+    // The whole character, not half of an emoji's surrogate pair.
+    if (!op) throw new ExprError(`unexpected character "${String.fromCodePoint(src.codePointAt(i)!)}"`, i);
     out.push({ t: "op", v: op, p: i });
     i += op.length;
   }
@@ -225,8 +226,10 @@ function listToStr(list: Value[], budget: { left: number }): string {
   const parts: string[] = [];
   for (let i = 0; i < list.length; i++) {
     const x = list[i]!;
-    const s = Array.isArray(x) ? listToStr(x, budget) : x === null ? "" : String(x);
-    budget.left -= s.length + (i > 0 ? 1 : 0);
+    const nested = Array.isArray(x);
+    const s = nested ? listToStr(x, budget) : x === null ? "" : String(x);
+    // A nested list already paid for its own text; charging it again would refuse strings well under the limit.
+    budget.left -= (nested ? 0 : s.length) + (i > 0 ? 1 : 0);
     if (budget.left < 0) throw new ExprError("string too large");
     parts.push(s);
   }
@@ -373,7 +376,8 @@ export const FUNCTIONS: Record<string, Fn> = {
   str: (a) => (arity("str", a, 1), toStr(a[0]!)),
   round: (a) => {
     arity("round", a, 1, 2);
-    const d = a.length === 2 ? Math.max(0, Math.min(10, toNum(a[1]!))) : 0;
+    // Whole digits only: 10 ** 1.5 is no rounding step, and its last bits differ between the engines.
+    const d = a.length === 2 ? Math.trunc(Math.max(0, Math.min(10, toNum(a[1]!)))) : 0;
     const f = 10 ** d;
     return Math.round(toNum(a[0]!) * f) / f;
   },
@@ -463,7 +467,7 @@ export function evaluate(node: Node, env: ExprEnv): Value {
         return guard(n.items.map(ev));
       case "un": {
         const v = ev(n.a);
-        return n.op === "!" ? !truthy(v) : -toNum(v);
+        return n.op === "!" ? !truthy(v) : guard(-toNum(v));
       }
       case "cond":
         return truthy(ev(n.c)) ? ev(n.a) : ev(n.b);
@@ -663,5 +667,7 @@ export function interpolate(text: string, env: ExprEnv, secret?: (name: string) 
     if (out.length > MAX_STRING) throw new ExprError("string too large");
     last = p.end;
   }
-  return out + text.slice(last);
+  out += text.slice(last);
+  if (out.length > MAX_STRING) throw new ExprError("string too large");
+  return out;
 }

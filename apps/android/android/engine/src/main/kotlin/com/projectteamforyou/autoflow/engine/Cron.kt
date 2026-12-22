@@ -1,5 +1,6 @@
 package com.projectteamforyou.autoflow.engine
 
+import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 
@@ -25,9 +26,12 @@ class Cron private constructor(
             "@monthly" to "0 0 1 * *", "@yearly" to "0 0 1 1 *", "@annually" to "0 0 1 1 *",
         )
 
+        /** The white space the Windows engine and the editor split on; `\s` alone means different things on Android and a JVM. */
+        private val WHITE_SPACE = Regex("[\\s\\u0085\\u00a0\\u2028\\u2029\\u202f\\u205f\\u3000\\u1680\\u2000-\\u200a]+")
+
         fun parse(expr: String): Cron {
             val src = MACROS[expr.trim().lowercase()] ?: expr.trim()
-            val f = src.split(Regex("\\s+"))
+            val f = src.split(WHITE_SPACE)
             require(f.size == 5) { "cron needs 5 fields (minute hour day month weekday), got ${f.size}" }
             val dow = field(f[4], 0, 7, DAYS)
             if (dow[7]) dow[0] = true
@@ -39,18 +43,32 @@ class Cron private constructor(
 
         private fun value(token: String, names: List<String>?, offset: Int): Int {
             names?.indexOf(token.uppercase())?.takeIf { it >= 0 }?.let { return it + offset }
-            return token.toIntOrNull() ?: throw IllegalArgumentException("invalid cron value \"$token\"")
+            return number(token) ?: throw IllegalArgumentException("invalid cron value \"$token\"")
+        }
+
+        /** ASCII digits with an optional `+`, like the Windows engine and the editor's check (`toInt` also takes `-5` and `３`). */
+        private fun number(token: String): Int? {
+            val digits = token.removePrefix("+")
+            if (digits.isEmpty() || !digits.all { it in '0'..'9' }) return null
+            return digits.toLongOrNull()?.takeIf { it <= 0xFFFFFFFFL }?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt()
+        }
+
+        /** The two sides of `a/b` or `a-b`; a third part is a typo, not something to drop silently. */
+        private fun sides(text: String, separator: Char): Pair<String, String?> {
+            val p = text.split(separator)
+            require(p.size <= 2) { "too many \"$separator\" in cron field \"$text\"" }
+            return p[0] to p.getOrNull(1)
         }
 
         private fun field(spec: String, min: Int, max: Int, names: List<String>? = null, offset: Int = 0): BooleanArray {
             val out = BooleanArray(max + 1)
             for (part in spec.split(',')) {
                 require(part.isNotEmpty()) { "empty cron list item" }
-                val (range, stepText) = part.split('/').let { it[0] to it.getOrNull(1) }
-                val step = stepText?.toIntOrNull()?.takeIf { it > 0 } ?: if (stepText == null) 1 else throw IllegalArgumentException("invalid cron step \"$stepText\"")
+                val (range, stepText) = sides(part, '/')
+                val step = stepText?.let(::number)?.takeIf { it > 0 } ?: if (stepText == null) 1 else throw IllegalArgumentException("invalid cron step \"$stepText\"")
                 val (lo, hi) = when {
                     range == "*" || range == "?" -> min to max
-                    range.contains('-') -> range.split('-').let { value(it[0], names, offset) to value(it[1], names, offset) }
+                    range.contains('-') -> sides(range, '-').let { (a, b) -> value(a, names, offset) to value(b!!, names, offset) }
                     else -> value(range, names, offset).let { it to if (stepText != null) max else it }
                 }
                 require(lo in min..max && hi in min..max && lo <= hi) { "cron value out of range in \"$part\" ($min-$max)" }
@@ -71,21 +89,29 @@ class Cron private constructor(
         }
     }
 
+    /**
+     * The first minute of [day]. Not `truncatedTo(DAYS).plusDays(1)`: where the clocks change at midnight (Cairo, Beirut,
+     * Santiago) that keeps the 01:00 a missing 00:00 was moved to, and a 00:30 schedule would be skipped the day after.
+     */
+    private fun startOf(t: ZonedDateTime, day: LocalDate): ZonedDateTime = day.atStartOfDay(t.zone)
+
     /** The first matching minute strictly after [after], or null if none within ~5 years (e.g. "0 0 31 2 *"). */
     fun next(after: ZonedDateTime): ZonedDateTime? {
         var t = after.truncatedTo(ChronoUnit.MINUTES).plusMinutes(1)
         val limit = after.plusYears(5)
         while (t.isBefore(limit)) {
             if (!months[t.monthValue]) {
-                t = t.withDayOfMonth(1).truncatedTo(ChronoUnit.DAYS).plusMonths(1)
+                t = startOf(t, t.toLocalDate().withDayOfMonth(1).plusMonths(1))
                 continue
             }
             if (!dayMatches(t)) {
-                t = t.truncatedTo(ChronoUnit.DAYS).plusDays(1)
+                t = startOf(t, t.toLocalDate().plusDays(1))
                 continue
             }
             if (!hours[t.hour]) {
-                t = t.truncatedTo(ChronoUnit.HOURS).plusHours(1)
+                // Real minutes to the next full hour: truncating first jumps back over a 30-minute clock change
+                // (Lord Howe Island) and would loop for ever.
+                t = t.plusMinutes(60L - t.minute)
                 continue
             }
             if (!minutes[t.minute]) {

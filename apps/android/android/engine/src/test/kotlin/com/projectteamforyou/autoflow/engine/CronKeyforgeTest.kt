@@ -66,4 +66,45 @@ class CronKeyforgeTest {
         val lastFirstPass = java.time.ZonedDateTime.ofLocal(java.time.LocalDateTime.of(2026, 10, 25, 2, 59), zone, java.time.ZoneOffset.ofHours(2))
         org.junit.Assert.assertEquals(java.time.LocalDateTime.of(2026, 10, 25, 2, 0), every.next(lastFirstPass)!!.toLocalDateTime())
     }
+
+    private fun inZone(zone: String, y: Int, mo: Int, d: Int, h: Int, mi: Int) = ZonedDateTime.of(y, mo, d, h, mi, 0, 0, java.time.ZoneId.of(zone))
+
+    @Test(timeout = 10_000) fun aHalfHourClockChangeDoesNotLoopForever() {
+        // Lord Howe Island moves by 30 minutes: "next full hour" used to land on the same hour again and again.
+        val next = Cron.parse("0 12 * * *").next(inZone("Australia/Lord_Howe", 2026, 10, 4, 1, 45))!!
+        assertEquals(java.time.LocalDateTime.of(2026, 10, 4, 12, 0), next.toLocalDateTime())
+        val back = Cron.parse("0 12 * * *").next(inZone("Australia/Lord_Howe", 2026, 4, 5, 1, 45))!!
+        assertEquals(java.time.LocalDateTime.of(2026, 4, 5, 12, 0), back.toLocalDateTime())
+    }
+
+    @Test fun aDayWithoutMidnightKeepsItsEarlyRuns() {
+        // Egypt skips 00:00-00:59 on the last Friday of April; 01:30 still happens that day.
+        val next = Cron.parse("30 1 * * *").next(inZone("Africa/Cairo", 2026, 4, 23, 12, 0))!!
+        assertEquals(java.time.LocalDateTime.of(2026, 4, 24, 1, 30), next.toLocalDateTime())
+        // The day after must not lose its first half hour.
+        val early = Cron.parse("30 0 25 4 *").next(inZone("Africa/Cairo", 2026, 4, 23, 12, 0))!!
+        assertEquals(java.time.LocalDateTime.of(2026, 4, 25, 0, 30), early.toLocalDateTime())
+    }
+
+    @Test fun malformedCronFieldsAreRefused() {
+        for (bad in listOf("*/2/3 * * * *", "1-2-3 * * * *", "-5 * * * *", "３ * * * *", "1- * * * *", "*/0 * * * *", "a * * * *")) {
+            assertTrue(bad, runCatching { Cron.parse(bad) }.isFailure)
+        }
+        assertEquals(at("2026-10-19T09:32Z"), Cron.parse("*/2\u00a0* * * *").next(t0))
+    }
+
+    @Test fun overnightWindowsBelongToTheDayTheyStart() {
+        fun on(from: String, to: String, day: Int, at: ZonedDateTime): Boolean {
+            val json = Json.parseToJsonElement("""[{"id":"p","layers":[],"rules":[{"kind":"time","from":"$from","to":"$to","days":[$day]}]}]""")
+            return Keyforge.resolveActive(Keyforge.parse(json).first, Keyforge.Context(now = at)) != null
+        }
+        // 2026-01-02 is a Friday.
+        assertTrue(on("22:00", "06:00", 5, at("2026-01-02T23:00Z")))
+        assertTrue(on("22:00", "06:00", 5, at("2026-01-03T05:59Z")))
+        assertTrue(!on("22:00", "06:00", 5, at("2026-01-03T06:00Z")))
+        assertTrue(!on("22:00", "06:00", 5, at("2026-01-02T03:00Z")))
+        assertTrue(on("22:00", "06:00", 6, at("2026-01-04T01:00Z")))
+        assertTrue(on("00:00", "00:00", 5, at("2026-01-02T12:00Z")))
+        assertTrue(!on("00:00", "00:00", 5, at("2026-01-03T12:00Z")))
+    }
 }
