@@ -1,8 +1,8 @@
 # AutoFlow — 인수인계 (새 채팅에서 이어서 작업용)
 
-갱신: 2026-12-03 KST · 저장소 `projectteamforyou/autoflow`(구 `work517/autoflow`) · 기본 브랜치 `main` · 작업 브랜치 `claude/intelligent-maxwell-4kcv1b` · 마지막 PR projectteamforyou/autoflow#60 (7-16, 마우스 제스처 + 1.3.0 릴리스)
+갱신: 2026-12-22 KST · 저장소 `projectteamforyou/autoflow`(구 `work517/autoflow`) · 기본 브랜치 `main` · 작업 브랜치 `claude/intelligent-maxwell-4kcv1b` · 최신 릴리스 1.3.8 (7-24)
 
-## 1. 현재 배포 상태 (Windows 1.3.0 · Android 1.3.0(APK, Play 업로드는 별도) · 웹 1.3.0) — 아래 표의 1.2.1 세부는 당시 기록, 최신 릴리스는 7-16
+## 1. 현재 배포 상태 (Windows·Android·웹 1.3.8, 7-24 참고) — 아래 표의 1.2.1 세부는 당시 기록
 | 항목 | 값 |
 |---|---|
 | 사이트 (12개 언어, 710페이지 — 가이드 24·대체 프로그램 21 × 12개 언어 포함) | https://autoflowmacro.com |
@@ -320,6 +320,8 @@ scripts/        release/publish-r2.mjs, play/publish.mjs, play/demo-video.mjs, w
 - Android 녹화: 빠르게 이어지는 탭은 `TouchBurst`(간격 180ms)로 모아 한 제스처로 전달. 대신 녹화 중 탭 하나가 아래 앱에 전달되는 시점이 180ms 늦어짐.
 - 위치 트리거가 있는 플로우를 파일로 내보내면 `share.placeInFile` 안내 표시.
 - 결제 기록 5년 뒤 자동 삭제는 만들지 않음(되돌릴 수 없고 첫 대상이 2031년경). 필요 시점 전에 결정할 것.
+- 릴리스(2026-12-22 23:08 KST 완료): main 3956bf4(PR 74), Windows 실행 51073942836(서명 4개), Android 실행 51073947918(versionCode 47), R2 `latest.json` 1.3.8과 파일 5개 SHA-256 일치, Play 업로드 51076971394, 프로덕션 제출 51077669417(Google 심사 대기).
+- 첫 에뮬레이터 확인은 설정 화면 제목이 h1로 바뀐 것을 `scripts/android/journey.mjs`가 몰라 실패. 스크립트만 고쳐(PR 75) 같은 앱 코드로 다시 돌린 실행 51075354104에서 6단계 통과. 화면 제목 태그를 바꾸면 이 스크립트와 `scripts/play/demo-video.mjs`의 선택자도 확인할 것.
 - 실기기 확인 필요와 오너 할 일은 7-23과 같음.
 
 ## 8. 러너 메모
