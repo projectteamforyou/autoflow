@@ -19,7 +19,7 @@ interface CommunityTemplate {
   author: { name: string };
   risk: { level: "low" | "medium" | "high"; score: number; permissions: string[] };
   installs: number;
-  rating: { average: number; count: number };
+  rating: { average: number | null; count: number };
   flow?: Flow;
 }
 
@@ -233,7 +233,7 @@ function CommunityCard({ item }: { item: CommunityTemplate }) {
         <div className="tile-icon" style={{ background: "var(--af-gradient)" }}><Icon name="Globe" /></div>
         <div className="grow" style={{ minWidth: 0 }}>
           <b className="truncate" style={{ display: "block" }}>{item.name}</b>
-          <span className="small muted">{item.author.name} · ★ {item.rating.average.toFixed(1)} ({item.rating.count}) · {t("atlas.installs", { n: item.installs })}</span>
+          <span className="small muted">{item.author.name} {item.rating.average != null && ` · ★ ${item.rating.average.toFixed(1)} (${item.rating.count})`} · {t("atlas.installs", { n: item.installs })}</span>
         </div>
       </div>
       <p className="small muted">{item.description}</p>

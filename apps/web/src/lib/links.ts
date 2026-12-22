@@ -1,33 +1,24 @@
 /**
- * Handles links that arrive on a real path (from emails and server share links) rather than a
- * hash route: /verify-email#token=…, /reset-password#token=…, /s/<shareId>.
- * (/billing/return is rewritten synchronously in main.tsx, before the router mounts.)
- * Tokens travel in the URL fragment so they never reach server logs; we clear them right away.
+ * What a link from an email or a server share link does (lib/incoming.ts reads it from the address bar).
  */
 import { ApiError, api } from "./api";
 import { promptDialog } from "./dialog";
+import type { IncomingLink } from "./incoming";
 import { useStore } from "./store";
 import { t } from "../i18n";
 import { errorText } from "./errorText";
 
-export async function handleIncomingLink(): Promise<void> {
-  const path = location.pathname;
-  const base = path.replace(/\/(verify-email|reset-password|s\/[A-Za-z0-9_-]+)\/?$/, "/");
-  const token = new URLSearchParams(location.hash.replace(/^#/, "")).get("token");
-  const go = (hash: string) => history.replaceState(null, "", `${base}${hash}`);
-
-  if (/\/verify-email\/?$/.test(path) && token) {
-    go("#/settings");
+export async function handleIncomingLink(link: IncomingLink): Promise<void> {
+  if (link.kind === "verify") {
     try {
-      await api("/v1/auth/verify-email", { method: "POST", json: { token }, auth: false });
+      await api("/v1/auth/verify-email", { method: "POST", json: { token: link.token }, auth: false });
       useStore.getState().toast("success", t("links.verified"));
     } catch (e) {
       useStore.getState().toast("error", errorText(e));
     }
     return;
   }
-  if (/\/reset-password\/?$/.test(path) && token) {
-    go("#/settings");
+  if (link.kind === "reset") {
     // The token stays valid until a reset succeeds, so a rejected password asks again instead of
     // sending the user back to their inbox.
     let error = "";
@@ -39,7 +30,7 @@ export async function handleIncomingLink(): Promise<void> {
         continue;
       }
       try {
-        await api("/v1/auth/password/reset", { method: "POST", json: { token, password }, auth: false });
+        await api("/v1/auth/password/reset", { method: "POST", json: { token: link.token, password }, auth: false });
         useStore.getState().toast("success", t("links.resetDone"));
         return;
       } catch (e) {
@@ -51,17 +42,14 @@ export async function handleIncomingLink(): Promise<void> {
       }
     }
   }
-  const share = /\/s\/([A-Za-z0-9_-]+)\/?$/.exec(path);
-  if (share) {
-    try {
-      const r = await api<{ share: { flow: unknown } }>(`/v1/shares/${share[1]}`, { auth: false });
-      const { encodeShareCode, parseFlow } = await import("@autoflow/core");
-      const parsed = parseFlow(r.share.flow);
-      if (parsed.ok) return go(`#/import?code=${await encodeShareCode(parsed.flow)}`);
-    } catch {
-      /* fall through */
-    }
-    go("#/");
+  try {
+    const r = await api<{ share: { flow: unknown } }>(`/v1/shares/${link.id}`, { auth: false });
+    const { encodeShareCode, parseFlow } = await import("@autoflow/core");
+    const parsed = parseFlow(r.share.flow);
+    // The router is already on screen: only a real hash change (not replaceState) reaches it.
+    if (parsed.ok) return location.replace(`#/import?code=${await encodeShareCode(parsed.flow)}`);
     useStore.getState().toast("error", t("import.invalid"));
+  } catch (e) {
+    useStore.getState().toast("error", errorText(e));
   }
 }
