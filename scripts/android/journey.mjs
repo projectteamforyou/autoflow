@@ -494,7 +494,7 @@ async function journey() {
     await ui.waitFind("the new flow in the Library", { sel: ".flow-card", text: S["new.name.click"], exact: false });
     await shot("library");
     await ui.tap("Settings tab", NAV(S["nav.settings"]));
-    await ui.waitFind("Settings page", { sel: ".topbar h2", text: S["nav.settings"] });
+    await ui.waitFind("Settings page", { sel: ".topbar :is(h1, h2)", text: S["nav.settings"] });
     await shot("settings");
   });
 
