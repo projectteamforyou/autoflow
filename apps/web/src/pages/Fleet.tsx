@@ -21,6 +21,7 @@ export function FleetPage() {
     try {
       setInfo(await invoke("device_info", {}));
       setPerms(await invoke("permissions_status", {}));
+      setError(null);
     } catch (e) {
       setError(errorText(e));
     }
@@ -100,7 +101,8 @@ export function FleetPage() {
                 <div className="grow">
                   <b>{t(`perm.native.${p.permission}`)}</b>
                   <div className="small muted">{t(`perm.native.${p.permission}.why`)}</div>
-                  {p.detail && <div className="small subtle">{p.detail}</div>}
+                  {/* "exactAlarms=…" is data for the row below, not text for people. */}
+                  {p.detail && !/^exactAlarms=\w+$/.test(p.detail) && <div className="small subtle">{p.detail}</div>}
                 </div>
                 {!p.granted && (
                   <button className="btn sm" onClick={async () => {

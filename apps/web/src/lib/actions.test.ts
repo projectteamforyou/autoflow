@@ -14,7 +14,7 @@ const { db } = await import("./db");
 const { DEFAULT_SETTINGS, useStore } = await import("./store");
 const { useDialogs } = await import("./dialog");
 const { buildBackup } = await import("./backup");
-const { downloadBackup, importFileTooLarge, restoreBackupFile, startFlow, toastRestored, warnUnreadableFlows } = await import("./actions");
+const { collectInputs, downloadBackup, importFileTooLarge, restoreBackupFile, shareLink, startFlow, toastRestored, warnUnreadableFlows } = await import("./actions");
 
 const wait = (id: string): Step => ({ id, type: "wait", ms: 100, jitterMs: 0 });
 const flow = (id: string, name = id): Flow => ({ ...createFlow({ name, id }), steps: [wait(`${id}_s`)] });
@@ -183,5 +183,59 @@ describe("import / restore messages", () => {
     expect(importProblem("incomplete JSON")?.damaged).toBe(true);
     // A field-level problem names its path.
     expect(await msg(JSON.stringify({ ...flow("f_w"), steps: [{ id: "s1", type: "wait", ms: -1 }] }))).toMatch(/steps\.0\.ms/);
+  });
+});
+
+describe("run inputs", () => {
+  const ask = (type: "string" | "number" | "boolean" | "list", initial?: unknown): Flow =>
+    ({ ...flow("f_in"), variables: [{ name: "v", type, prompt: "Value?", ...(initial === undefined ? {} : { initial }) }] }) as unknown as Flow;
+  const answer = async (f: Flow, ...typed: string[]) => {
+    const result = collectInputs(f);
+    for (const value of typed) {
+      const d = await waitForDialog();
+      useDialogs.getState().close(d.id, { ok: true, value });
+      await tick();
+    }
+    return result;
+  };
+
+  test("arrive in the variable's own type", async () => {
+    expect(await answer(ask("list"), "a, b，c")).toEqual({ v: ["a", "b", "c"] });
+    expect(await answer(ask("number"), " 2.5 ")).toEqual({ v: 2.5 });
+    expect(await answer(ask("boolean"), "Yes")).toEqual({ v: true });
+    expect(await answer(ask("boolean"), "0")).toEqual({ v: false });
+    expect(await answer(ask("string"), " kept as typed ")).toEqual({ v: " kept as typed " });
+  });
+
+  test("a value of the wrong kind is asked again before the run, and cancel stops it", async () => {
+    expect(await answer(ask("number"), "ten", "10")).toEqual({ v: 10 });
+    const result = collectInputs(ask("boolean"));
+    const first = await waitForDialog();
+    useDialogs.getState().close(first.id, { ok: true, value: "maybe" });
+    await tick();
+    const second = await waitForDialog();
+    expect(second.input?.value).toBe("maybe");
+    expect(second.body).toBeTruthy();
+    useDialogs.getState().close(second.id, { ok: false });
+    expect(await result).toBeNull();
+  });
+
+  test("the question shows the default as it would be typed", async () => {
+    const result = collectInputs(ask("list", ["x", "y"]));
+    const d = await waitForDialog();
+    expect(d.input?.value).toBe("x, y");
+    useDialogs.getState().close(d.id, { ok: false });
+    await result;
+  });
+});
+
+describe("sharing a flow that starts at a place", () => {
+  test("asks first, and No shares nothing", async () => {
+    const f = { ...flow("f_home"), trigger: { type: "location", lat: 37.5, lng: 127, radiusM: 100, on: "enter" } } as unknown as Flow;
+    const shared = shareLink(f);
+    const d = await waitForDialog();
+    expect(d.title).toBeTruthy();
+    useDialogs.getState().close(d.id, { ok: false });
+    expect(await shared).toBeNull();
   });
 });

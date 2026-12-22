@@ -379,3 +379,9 @@ export async function getLicenseKey(db: Db, id: string): Promise<LicenseKey | nu
   const rows = await db<LicenseKeyRow[]>`SELECT ${db(LICENSE_COLS)} FROM license_keys WHERE id = ${id}`;
   return rows[0] ? mapLicenseKey(rows[0]) : null;
 }
+
+/** Operator actions stay on record; the IP address goes after 30 days, as the privacy policy says for security logs. */
+export async function forgetAuditIps(db: Db, now: Date): Promise<number> {
+  const r = await db`UPDATE admin_audit_log SET ip = NULL WHERE ip IS NOT NULL AND created_at < ${new Date(now.getTime() - 30 * 86_400_000)}`;
+  return r.count;
+}

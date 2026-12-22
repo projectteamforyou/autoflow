@@ -820,8 +820,7 @@ enum Signal {
 
 impl From<ExprError> for Signal {
     fn from(e: ExprError) -> Self {
-        let category = if e.host { ErrorCategory::Action } else { ErrorCategory::Expression };
-        Signal::Fail(RunError::new(category, e.message))
+        Signal::Fail(RunError::new(ErrorCategory::Expression, e.message))
     }
 }
 
@@ -1348,7 +1347,7 @@ impl FlowRun {
                     // "abc" would become NaN and surface much later as a misleading "number out of range" (engine.ts initVars).
                     let n = if matches!(val, Value::List(_)) { f64::NAN } else { val.to_js_number() };
                     if !n.is_finite() {
-                        let shown = serde_json::to_string(&val).unwrap_or_default();
+                        let shown = val.to_json_string();
                         return Err(Signal::Fail(RunError::new(
                             ErrorCategory::Expression,
                             format!("variable \"{}\": {shown} is not a number", v.name),

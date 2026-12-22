@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="accessibility_service_label">AutoFlow 自动化</string>
-    <string name="accessibility_service_summary">执行您创建并启动的流程中的点按、滑动和输入。</string>
-    <string name="accessibility_service_description">AutoFlow 仅将此无障碍服务用于执行您在自己创建的流程中设置的点按、滑动、长按、滚动、文字输入和系统操作（如返回或主屏幕），并在流程运行时显示悬浮停止按钮。它只会为了找到要输入文字的输入框或流程指定的元素而查看屏幕。AutoFlow 不会收集、存储或分享屏幕上的内容，绝不会在锁屏、权限或设置界面上操作，并且只在您启动流程或您设置的触发器触发时才会运行。您可以随时停止任何运行。</string>
+    <string name="accessibility_service_summary">执行你创建并启动的流程中的点按、滑动和输入。</string>
+    <string name="accessibility_service_description">AutoFlow 仅将此无障碍服务用于执行你在自己创建的流程中设置的点按、滑动、长按、滚动、文字输入和系统操作（如返回或主屏幕），并在流程运行时显示悬浮停止按钮。它只会为了找到要输入文字的输入框或流程指定的元素而查看屏幕。AutoFlow 不会收集、存储或分享屏幕上的内容，绝不会在锁屏、权限或设置界面上操作，并且只在你启动流程或你设置的触发器触发时才会运行。你可以随时停止任何运行。</string>
     <string name="notification_listener_label">AutoFlow 通知触发器</string>
     <string name="channel_runs">运行中的流程</string>
     <string name="channel_runs_desc">显示正在运行的流程，并提供停止和暂停。</string>
@@ -34,7 +34,7 @@
     <string name="capture_notification_title">屏幕捕获已开启</string>
     <string name="capture_notification_text">流程可以读取屏幕 — 点按“停止”结束</string>
     <string name="capture_action_stop">停止捕获</string>
-    <string name="a11y_restricted_title">无法开启 AutoFlow?</string>
+    <string name="a11y_restricted_title">无法开启 AutoFlow？</string>
     <string name="a11y_restricted_body" formatted="true">如果 %1$s 开关呈灰色，或 Android 提示“受限设置”，这是因为 AutoFlow 不是从 Google Play 安装的，Android 阻止了它。\n\n要允许，请点按“打开应用信息”，然后点按右上角 ⋮ ›“允许受限制的设置”并确认。之后回到 AutoFlow，再次开启 %1$s。</string>
     <string name="a11y_restricted_open">打开应用信息</string>
 </resources>

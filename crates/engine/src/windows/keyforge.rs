@@ -287,7 +287,7 @@ fn executor(rx: mpsc::Receiver<Exec>, host: Arc<dyn KeyforgeHost>) {
 
 /* ------------------------------------------------------------ mouse settings */
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct SavedMouse {
     speed: u32,
     wheel_lines: u32,
@@ -307,10 +307,7 @@ fn read_mouse() -> SavedMouse {
         let _a = SystemParametersInfoW(SPI_GETMOUSESPEED, 0, Some(std::ptr::addr_of_mut!(speed).cast()), NO_PERSIST);
         let _b = SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, Some(std::ptr::addr_of_mut!(lines).cast()), NO_PERSIST);
         let _c = SystemParametersInfoW(SPI_GETMOUSE, 0, Some(accel.as_mut_ptr().cast()), NO_PERSIST);
-        // SwapMouseButton returns the previous state; call twice to read without changing it.
-        let swapped = SwapMouseButton(true).as_bool();
-        let _restore = SwapMouseButton(swapped);
-        SavedMouse { speed, wheel_lines: lines, double_click: GetDoubleClickTime(), accel, swapped }
+        SavedMouse { speed, wheel_lines: lines, double_click: GetDoubleClickTime(), accel, swapped: input::buttons_swapped() }
     }
 }
 
@@ -344,6 +341,21 @@ fn write_mouse(
     }
 }
 
+/// Puts the user's own settings back exactly as they were read. No clamping here: "one screen at a
+/// time" scrolling is `WHEEL_PAGESCROLL` (`u32::MAX`), and other values outside a profile's range are
+/// the user's choice too.
+fn restore_mouse(orig: &SavedMouse) {
+    let mut accel = orig.accel;
+    // SAFETY: as in `write_mouse`.
+    unsafe {
+        let _r = SystemParametersInfoW(SPI_SETMOUSESPEED, 0, Some(orig.speed as usize as *mut _), NO_PERSIST);
+        let _r = SystemParametersInfoW(SPI_SETWHEELSCROLLLINES, orig.wheel_lines, None, NO_PERSIST);
+        let _r = SetDoubleClickTime(orig.double_click);
+        let _r = SystemParametersInfoW(SPI_SETMOUSE, 0, Some(accel.as_mut_ptr().cast()), NO_PERSIST);
+        let _prev = SwapMouseButton(orig.swapped);
+    }
+}
+
 fn apply_mouse(shared: &Shared, settings: Option<&MouseSettings>) {
     let mut saved = shared.saved_mouse.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let wants = settings.is_some_and(|m| {
@@ -354,7 +366,7 @@ fn apply_mouse(shared: &Shared, settings: Option<&MouseSettings>) {
             || m.swap_buttons.is_some()
     });
     if let Some(orig) = saved.take() {
-        write_mouse(Some(orig.speed), Some(orig.wheel_lines), Some(orig.double_click), Some(orig.accel[2] != 0), Some(orig.swapped), &orig);
+        restore_mouse(&orig);
     }
     if let (true, Some(m)) = (wants, settings) {
         let orig = read_mouse();
@@ -538,10 +550,54 @@ impl Drop for Keyforge {
         if let Some(w) = self.watcher.take() {
             let _joined = w.join();
         }
+        // The hooks are gone, so nothing would release a remapped key that is still held (Caps Lock as
+        // Ctrl): let go of it before the executor ends, or it stays stuck after AutoFlow quits.
+        let releases = self.shared.lock().remapper.set_profile(None);
+        if !releases.is_empty() {
+            self.shared.send(Exec::Actions(releases));
+        }
         apply_mouse(&self.shared, None);
         self.shared.send(Exec::Quit);
         if let Some(e) = self.exec.take() {
             let _joined = e.join();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Session-only values (`NO_PERSIST`), and the machine's own are put back at the end.
+    #[test]
+    fn deactivating_a_profile_restores_unusual_pointer_settings_exactly() {
+        struct NoHost;
+        impl KeyforgeHost for NoHost {
+            fn profile_activated(&self, _: Option<&str>) {}
+            fn start_flow(&self, _: &str) {}
+        }
+        let machine = read_mouse();
+        // "One screen at a time" and a double-click time above what a profile may set.
+        let unusual = SavedMouse { wheel_lines: u32::MAX, double_click: 1500, ..machine };
+        restore_mouse(&unusual);
+        let before = read_mouse();
+        let shared = Shared {
+            state: Mutex::new(State::default()),
+            exec: Mutex::new(None),
+            started: Instant::now(),
+            host: Arc::new(NoHost),
+            saved_mouse: Mutex::new(None),
+        };
+        let settings = MouseSettings { wheel_lines: Some(5), double_click_ms: Some(400), ..Default::default() };
+        apply_mouse(&shared, Some(&settings));
+        let during = read_mouse();
+        apply_mouse(&shared, None);
+        let after = read_mouse();
+        restore_mouse(&machine);
+        assert_eq!(after, before);
+        // A session without an interactive window station may refuse the changes altogether.
+        if before == unusual {
+            assert_eq!((during.wheel_lines, during.double_click), (5, 400));
         }
     }
 }

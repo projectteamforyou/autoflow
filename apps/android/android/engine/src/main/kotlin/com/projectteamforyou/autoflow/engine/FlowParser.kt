@@ -122,7 +122,21 @@ object FlowParser {
 private val ID_RE = Regex("^[A-Za-z0-9_-]+$")
 private val VAR_RE = Regex("^[A-Za-z_][A-Za-z0-9_]*$")
 private val COLOR_RE = Regex("^#[0-9a-fA-F]{6}$")
-private val DATETIME_RE = Regex("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$")
+private val DATETIME_RE = Regex("^([0-9]{4}-[0-9]{2}-[0-9]{2})T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]+)?Z$")
+
+private val CARDINAL_DIRECTIONS = listOf("up", "down", "left", "right")
+private val DIAGONAL_DIRECTIONS = listOf("upLeft", "upRight", "downLeft", "downRight")
+
+/** A real UTC timestamp, like zod's `datetime()`: "2026-02-30T00:00:00Z" has the right shape but is no date. */
+private fun isDatetime(s: String): Boolean {
+    val date = DATETIME_RE.matchEntire(s)?.groupValues?.get(1) ?: return false
+    return try {
+        java.time.LocalDate.parse(date)
+        true
+    } catch (e: java.time.format.DateTimeParseException) {
+        false
+    }
+}
 private const val MS_MAX = 86_400_000L
 /** Coordinates are bounded to ±1 000 000 (`coord` in schema.ts). */
 private const val COORD = 1_000_000.0
@@ -300,7 +314,11 @@ private class Reader(val o: JsonObject, val path: String, val issues: MutableLis
         return s
     }
 
-    fun datetime(key: String, required: Boolean): String? = str(key, required, re = DATETIME_RE, reMsg = "Invalid datetime")
+    fun datetime(key: String, required: Boolean): String? {
+        val v = str(key, required) ?: return null
+        if (!isDatetime(v)) fail(key, "Invalid datetime")
+        return v
+    }
 
     /* -------------------------------------------------------------- shapes */
 
@@ -588,9 +606,25 @@ private class Reader(val o: JsonObject, val path: String, val issues: MutableLis
             )
             "notification" -> Trigger.Notification(r.str("app", max = 260) ?: "", r.str("contains", false, max = 200))
             // Mouse gestures are drawn on Windows; on Android the flow still runs from the app (manually).
-            "gesture" -> Trigger.Manual
+            "gesture" -> {
+                r.gesture()
+                Trigger.Manual
+            }
             else -> Trigger.Manual
         }
+    }
+
+    /** Checks a gesture trigger as strictly as the other engines, although Android never listens for one. */
+    fun gesture() {
+        enum("button", listOf("right", "middle", "x1", "x2"), "right")
+        stringList("modifiers", 4, 8, listOf("ctrl", "alt", "shift", "meta"))
+        enum("scope", listOf("global", "app"), "global")
+        str("app", false, max = 260)
+        val diagonals = bool("diagonals", false)
+        val dirs = stringList("directions", 8, 16, CARDINAL_DIRECTIONS + DIAGONAL_DIRECTIONS)
+        if (dirs.isNullOrEmpty()) return fail("directions", "at least one direction is required")
+        if (dirs.zipWithNext().any { (a, b) -> a == b }) fail("directions", "gesture directions must not repeat in a row")
+        if (diagonals != true && dirs.any { it in DIAGONAL_DIRECTIONS }) fail("directions", "diagonal directions need diagonals: true")
     }
 
     fun limits(): Limits {

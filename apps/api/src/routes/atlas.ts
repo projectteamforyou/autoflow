@@ -93,7 +93,7 @@ export function atlasRoutes() {
     const deps = c.get("deps");
     const { id } = parseParams(c, IdParams);
     const viewer = c.get("auth");
-    await enforce(deps.limiters.install, viewer ? `install:u:${viewer.user.id}` : `install:ip:${c.get("clientIp")}`);
+    await enforce(deps.limiters.install, viewer ? `install:u:${viewer.user.id}` : `install:ip:${c.get("ipKey")}`);
     const result = await atlas.install(deps, id, viewer);
     return c.json(result);
   });

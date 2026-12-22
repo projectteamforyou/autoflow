@@ -28,5 +28,7 @@ export type AppEnv = {
     deps: AppDeps;
     auth: AuthContext | undefined;
     clientIp: string;
+    /** `clientIp` as a rate-limit key (IPv6 grouped by /64). */
+    ipKey: string;
   };
 };

@@ -208,10 +208,12 @@ export function explainFlow(flow: Flow): ExplainLine[] {
 
 function fmtSec(ms: number): string {
   if (ms < 1000) return `${ms}ms`;
-  const s = ms / 1000;
+  // Rounded before it is split into units: 119 990 ms used to read "1m 60s".
+  const s = Math.round(ms / 100) / 10;
   if (s < 60) return `${Number.isInteger(s) ? s : s.toFixed(1)}s`;
-  const m = Math.floor(s / 60);
-  const r = Math.round(s % 60);
+  const total = Math.round(ms / 1000);
+  const m = Math.floor(total / 60);
+  const r = total % 60;
   if (m < 60) return r ? `${m}m ${r}s` : `${m}m`;
   const h = Math.floor(m / 60);
   return m % 60 ? `${h}h ${m % 60}m` : `${h}h`;

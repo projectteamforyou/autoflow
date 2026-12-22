@@ -1,7 +1,7 @@
 /** /v1/auth — signup, login, logout, sessions, email verification and password reset. */
 import { Hono } from "hono";
 import { z } from "zod";
-import { LOCALE_CODES, type LocaleCode } from "@autoflow/core";
+import { LOCALE_CODES, matchLocale, type LocaleCode } from "@autoflow/core";
 import type { AppEnv } from "../deps.js";
 import { ApiError } from "../errors.js";
 import { enforce, parseJson, requireAuth } from "../lib/http.js";
@@ -35,15 +35,16 @@ export function authRoutes() {
 
   r.post("/signup", async (c) => {
     const deps = c.get("deps");
-    await enforce(deps.limiters.authIp, `ip:${c.get("clientIp")}`);
+    await enforce(deps.limiters.authIp, `ip:${c.get("ipKey")}`);
     const body = await parseJson(c, SignupBody);
-    const { user, session } = await auth.signup(deps, body, c.req.header("user-agent") ?? null);
+    // The apps do not send a locale; the client's Accept-Language decides which language our mails come in.
+    const { user, session } = await auth.signup(deps, { ...body, locale: body.locale ?? matchLocale((c.req.header("accept-language") ?? "").split(",")) }, c.req.header("user-agent") ?? null);
     return c.json({ user: auth.toPublicUser(user, deps.config.adminEmails), session: sessionDto(session) }, 201);
   });
 
   r.post("/login", async (c) => {
     const deps = c.get("deps");
-    await enforce(deps.limiters.authIp, `ip:${c.get("clientIp")}`);
+    await enforce(deps.limiters.authIp, `ip:${c.get("ipKey")}`);
     const body = await parseJson(c, LoginBody);
     // Per-account bucket stops distributed guessing against one account. The token is taken
     // before the password check (so parallel guesses cannot all slip past a not-yet-spent budget)
@@ -91,7 +92,7 @@ export function authRoutes() {
 
   r.post("/verify-email", async (c) => {
     const deps = c.get("deps");
-    await enforce(deps.limiters.authIp, `ip:${c.get("clientIp")}`);
+    await enforce(deps.limiters.authIp, `ip:${c.get("ipKey")}`);
     const { token } = await parseJson(c, TokenBody);
     await auth.verifyEmail(deps, token);
     return c.json({ verified: true });
@@ -107,7 +108,7 @@ export function authRoutes() {
 
   r.post("/password/forgot", async (c) => {
     const deps = c.get("deps");
-    await enforce(deps.limiters.authIp, `ip:${c.get("clientIp")}`);
+    await enforce(deps.limiters.authIp, `ip:${c.get("ipKey")}`);
     const { email } = await parseJson(c, ForgotBody);
     await enforce(deps.limiters.authAccount, `reset:${auth.normalizeEmail(email)}`);
     await auth.requestPasswordReset(deps, email);
@@ -116,7 +117,7 @@ export function authRoutes() {
 
   r.post("/password/reset", async (c) => {
     const deps = c.get("deps");
-    await enforce(deps.limiters.authIp, `ip:${c.get("clientIp")}`);
+    await enforce(deps.limiters.authIp, `ip:${c.get("ipKey")}`);
     const { token, password } = await parseJson(c, ResetBody);
     await auth.resetPassword(deps, token, password);
     return c.json({ ok: true });

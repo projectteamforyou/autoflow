@@ -96,6 +96,7 @@ class ConformanceTest {
                         clock = VirtualClock(1_000_000),
                         skipCountdown = true,
                         random = { random },
+                        inputs = (c["inputs"] as? JsonObject)?.mapValues { Value.fromJson(it.value) } ?: emptyMap(),
                         confirmRisk = { true },
                         secret = { secrets[it] },
                         onEvent = { events.add(it) },

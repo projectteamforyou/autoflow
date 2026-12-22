@@ -42,12 +42,12 @@ export function UsageCard() {
       </div>
       <p className="hint">{t("admin.usage.note")}</p>
       {error ? (
-        <div className="callout danger small">{error}</div>
+        <div className="callout err small">{error}</div>
       ) : !sum || !data ? (
         <p className="muted small">{t("common.loading")}</p>
       ) : (
         <>
-          <div className="table-wrap">
+          <div className="table-wrap" role="region" aria-label={t("admin.usage.title")} tabIndex={0}>
             <table className="usage-table small">
               <thead>
                 <tr>

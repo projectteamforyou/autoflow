@@ -3,13 +3,13 @@ import { applyProfiles } from "../lib/keyforgeApply";
 import { clearPendingProfile, parkPendingProfile } from "../lib/pendingEdit";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { InputProfileSchema, createProfile, findConflicts, hotkeyToString, newId, sourceKey, type InputOutput, type InputProfile, type InputSource, type Mapping, type ProfileRule } from "@autoflow/core";
+import { InputProfileSchema, createProfile, findConflicts, hotkeyToString, newId, sourceKey, type InputOutput, type InputProfile, type InputSource, type Mapping, type MappingConflict, type ProfileRule } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
 import { Empty, Field, HotkeyInput, Seg, Switch, keyFromEvent } from "../components/ui";
 import { useStore } from "../lib/store";
 import { confirmDialog } from "../lib/dialog";
-import { useT } from "../i18n";
+import { getLocale, useT } from "../i18n";
 import { hasNativeBridge } from "../platform";
 import { errorText } from "../lib/errorText";
 
@@ -61,7 +61,7 @@ export function KeyforgePage() {
             {profiles.map((p) => {
               const conflicts = findConflicts(p);
               return (
-                <div key={p.id} className="card hover flow-card" onClick={() => navigate(`/keyforge/${p.id}`)} role="link" tabIndex={0}>
+                <div key={p.id} className="card hover flow-card" onClick={() => navigate(`/keyforge/${p.id}`)} role="link" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) navigate(`/keyforge/${p.id}`); }}>
                   <div className="row">
                     <div className="tile-icon" style={{ background: "linear-gradient(135deg,#EC4899,#7C5CFF)" }}><Icon name="Keyboard" /></div>
                     <div className="grow" style={{ minWidth: 0 }}>
@@ -187,7 +187,7 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
       if (!h) return;
       setPressed(h.key.toUpperCase());
       const m = layer.mappings.find((x) => x.enabled && x.from.kind === "key" && sourceKey(x.from) === sourceKey({ kind: "key", key: h.key, modifiers: h.modifiers }));
-      setTestOut(`${hotkeyToString(h)} → ${m ? outputLabel(m.to, t) : t("keyforge.passThrough")}`);
+      setTestOut(`${hotkeyToString(h)} → ${m ? outputLabel(m.to, t, flows, p.layers) : t("keyforge.passThrough")}`);
     };
     const up = () => setPressed(null);
     window.addEventListener("keydown", down);
@@ -196,8 +196,15 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
     };
-  }, [tab, layer, t]);
+  }, [tab, layer, t, flows, p.layers]);
 
+  const removeLayer = async () => {
+    if (layer.mappings.length && !(await confirmDialog({ title: t("keyforge.removeLayer"), body: `${layer.name} · ${t("keyforge.mappingsN", { n: layer.mappings.length })}`, tone: "danger", confirmLabel: t("common.delete") }))) return;
+    // Mappings that switched to this layer go too: they would point at nothing.
+    const layers = pRef.current.layers.filter((l) => l.id !== layer.id).map((l) => ({ ...l, mappings: l.mappings.filter((m) => m.to.kind !== "layer" || m.to.layerId !== layer.id) }));
+    setP({ ...pRef.current, layers });
+    setLayerId(layers[0]!.id);
+  };
   const addMapping = (from: InputSource) => setLayer([...layer.mappings, { id: newId("m"), from, to: { kind: "key", key: "Escape", modifiers: [] }, repeat: "none", repeatMs: 100, enabled: true }]);
 
   return (
@@ -209,7 +216,7 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
             if (invalid && dirtyRef.current && !(await confirmDialog({ title: t("editor.leaveUnsaved.title"), body: t("editor.leaveUnsaved.body", { name: p.name }), confirmLabel: t("editor.leaveUnsaved.leave"), cancelLabel: t("editor.leaveUnsaved.stay"), tone: "danger" }))) return;
             navigate("/keyforge");
           }} aria-label={t("common.back")}><Icon name="ArrowLeft" size={16} /></button>
-          <input className="input" style={{ maxWidth: 280, height: 32 }} value={p.name} onChange={(e) => setP({ ...p, name: e.target.value.slice(0, 80) || " " })} aria-label={t("editor.name")} />
+          <input className="input" style={{ maxWidth: 280, height: 32 }} value={p.name} onChange={(e) => setP({ ...p, name: e.target.value.slice(0, 80) })} onBlur={() => { if (!p.name.trim()) setP({ ...p, name: t("keyforge.newProfile") }); }} aria-label={t("editor.name")} />
           <Switch checked={p.enabled} onChange={(v) => setP({ ...p, enabled: v })} label={t("common.on")} />
         </div>
       }
@@ -232,6 +239,7 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
                 {p.layers.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
               </select>
               <button className="btn sm" onClick={() => { const id = newId("l"); setP({ ...p, layers: [...p.layers, { id, name: `${t("keyforge.layer")} ${p.layers.length + 1}`, mappings: [] }] }); setLayerId(id); }} disabled={p.layers.length >= 16} title={t("keyforge.addLayer")} aria-label={t("keyforge.addLayer")}><Icon name="Plus" size={14} /></button>
+              {p.layers.length > 1 && <button className="btn ghost icon sm" onClick={() => void removeLayer()} title={t("keyforge.removeLayer")} aria-label={t("keyforge.removeLayer")}><Icon name="Trash2" size={14} /></button>}
             </div>
           )}
         </div>
@@ -239,7 +247,7 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
         {conflicts.length > 0 && (
           <div className="callout warn small">
             <Icon name="ShieldAlert" size={16} />
-            <ul className="bullets">{conflicts.map((c, i) => <li key={i}>{t(`keyforge.conflict.${c.kind}`, { detail: c.detail })}</li>)}</ul>
+            <ul className="bullets">{conflicts.map((c, i) => <li key={i}>{t(`keyforge.conflict.${c.kind}`, { detail: conflictDetail(c, p, flows, t) })}</li>)}</ul>
           </div>
         )}
 
@@ -322,12 +330,13 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
             {p.rules.map((r, i) => (
               <div key={i} className="row wrap">
                 <span className="badge">{t(`keyforge.rule.${r.kind}`)}</span>
-                {r.kind === "app" && <input className="input mono" value={r.app} onChange={(e) => setP({ ...p, rules: p.rules.map((x, j) => (j === i ? { ...r, app: e.target.value } : x)) })} />}
-                {r.kind === "device" && <input className="input" value={r.name} onChange={(e) => setP({ ...p, rules: p.rules.map((x, j) => (j === i ? { ...r, name: e.target.value } : x)) })} />}
+                {r.kind === "app" && <input className="input mono" value={r.app} onChange={(e) => setP({ ...p, rules: p.rules.map((x, j) => (j === i ? { ...r, app: e.target.value } : x)) })} aria-label={t("keyforge.rule.app")} />}
+                {r.kind === "device" && <input className="input" value={r.name} onChange={(e) => setP({ ...p, rules: p.rules.map((x, j) => (j === i ? { ...r, name: e.target.value } : x)) })} aria-label={t("keyforge.rule.device")} />}
                 {r.kind === "time" && (
                   <>
-                    <input className="input" type="time" value={r.from} onChange={(e) => setP({ ...p, rules: p.rules.map((x, j) => (j === i ? { ...r, from: e.target.value } : x)) })} style={{ width: 130 }} />
-                    <input className="input" type="time" value={r.to} onChange={(e) => setP({ ...p, rules: p.rules.map((x, j) => (j === i ? { ...r, to: e.target.value } : x)) })} style={{ width: 130 }} />
+                    <input className="input" type="time" value={r.from} onChange={(e) => setP({ ...p, rules: p.rules.map((x, j) => (j === i ? { ...r, from: e.target.value } : x)) })} style={{ width: 130 }} aria-label={`${t("keyforge.rule.time")} 1`} />
+                    <input className="input" type="time" value={r.to} onChange={(e) => setP({ ...p, rules: p.rules.map((x, j) => (j === i ? { ...r, to: e.target.value } : x)) })} style={{ width: 130 }} aria-label={`${t("keyforge.rule.time")} 2`} />
+                    <DayPicker days={r.days} onChange={(days) => setP({ ...p, rules: p.rules.map((x, j) => (j === i ? { ...r, days } : x)) })} />
                   </>
                 )}
                 <button className="btn ghost icon sm" onClick={() => setP({ ...p, rules: p.rules.filter((_, j) => j !== i) })} aria-label={t("common.remove")}><Icon name="Trash2" size={14} /></button>
@@ -345,15 +354,24 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
   );
 }
 
-function outputLabel(o: InputOutput, t: (k: string, p?: Record<string, string | number>) => string): string {
+/** What is mapped twice / clashes, in words: the core reports an internal key ("mouse:left:single") or a flow id. */
+function conflictDetail(c: MappingConflict, p: InputProfile, flows: Named[], t: (k: string, p?: Record<string, string | number>) => string): string {
+  if (c.kind === "flowHotkey") return flows.find((f) => f.id === c.detail)?.name ?? c.detail;
+  if (c.kind === "reserved") return c.detail;
+  const m = p.layers.find((l) => l.id === c.layerId)?.mappings.find((x) => x.id === c.mappingIds[0]);
+  return m ? sourceLabel(m.from, t) : c.detail.replace(/^text:/, "");
+}
+
+type Named = { id: string; name: string };
+function outputLabel(o: InputOutput, t: (k: string, p?: Record<string, string | number>) => string, flows: Named[], layers: Named[]): string {
   switch (o.kind) {
     case "key": return hotkeyToString({ key: o.key, modifiers: o.modifiers });
     case "mouse": return t(`button.${o.button}`);
     case "text": return `“${o.text.slice(0, 30)}”`;
     case "launch": return `▶ ${o.app}`;
-    case "flow": return `⚡ ${o.flowId}`;
+    case "flow": return `⚡ ${flows.find((f) => f.id === o.flowId)?.name ?? t("keyforge.flowGone")}`;
     case "media": return t(`keyforge.media.${o.action}`);
-    case "layer": return `${t("keyforge.layer")} ${o.layerId} (${o.mode})`;
+    case "layer": return `${layers.find((l) => l.id === o.layerId)?.name ?? t("keyforge.layer")} (${t(`keyforge.${o.mode}`)})`;
     case "disabled": return t("keyforge.disabled");
   }
 }
@@ -371,14 +389,14 @@ function MappingTable({ mappings, all, onChange, flows, layers }: { mappings: Ma
   return (
     <div className="card" style={{ padding: 0, overflowX: "auto" }}>
       <table className="table">
-        <thead><tr><th>{t("keyforge.from")}</th><th>{t("keyforge.to")}</th><th>{t("keyforge.repeat")}</th><th /></tr></thead>
+        <thead><tr><th>{t("keyforge.from")}</th><th>{t("keyforge.to")}</th><th>{t("keyforge.repeat")}</th><td /></tr></thead>
         <tbody>
           {mappings.map((m) => (
             <tr key={m.id} style={{ opacity: m.enabled ? 1 : 0.5 }}>
               <td>
                 <span className="keycap">{sourceLabel(m.from, t)}</span>
                 {m.from.kind === "mouse" && (
-                  <select className="select" style={{ width: "auto", height: 28, marginLeft: 6 }} value={m.from.gesture} onChange={(e) => upd(m.id, { from: { ...m.from, gesture: e.target.value } as InputSource })}>
+                  <select className="select" style={{ width: "auto", height: 28, marginLeft: 6 }} value={m.from.gesture} onChange={(e) => upd(m.id, { from: { ...m.from, gesture: e.target.value } as InputSource })} aria-label={t("keyforge.from")}>
                     {["single", "double", "hold"].map((g) => <option key={g} value={g}>{t(`keyforge.gesture.${g}`)}</option>)}
                   </select>
                 )}
@@ -394,28 +412,30 @@ function MappingTable({ mappings, all, onChange, flows, layers }: { mappings: Ma
                   </select>
                   {m.to.kind === "key" && <HotkeyInput value={{ key: m.to.key, modifiers: m.to.modifiers }} onChange={(h) => h && upd(m.id, { to: { kind: "key", key: h.key, modifiers: h.modifiers } })} />}
                   {m.to.kind === "mouse" && (
-                    <select className="select" style={{ width: "auto", height: 30 }} value={m.to.button} onChange={(e) => upd(m.id, { to: { kind: "mouse", button: e.target.value as "left" } })}>
+                    <select className="select" style={{ width: "auto", height: 30 }} value={m.to.button} onChange={(e) => upd(m.id, { to: { kind: "mouse", button: e.target.value as "left" } })} aria-label={t("keyforge.out.mouse")}>
                       {["left", "right", "middle", "x1", "x2"].map((b) => <option key={b} value={b}>{t(`button.${b}`)}</option>)}
                     </select>
                   )}
-                  {m.to.kind === "text" && <input className="input" style={{ minWidth: 200 }} value={m.to.text} onChange={(e) => upd(m.id, { to: { kind: "text", text: e.target.value } })} />}
-                  {m.to.kind === "launch" && <input className="input mono" value={m.to.app} onChange={(e) => upd(m.id, { to: { kind: "launch", app: e.target.value } })} />}
+                  {m.to.kind === "text" && <input className="input" style={{ minWidth: 200 }} value={m.to.text} onChange={(e) => upd(m.id, { to: { kind: "text", text: e.target.value } })} aria-label={t("keyforge.out.text")} />}
+                  {m.to.kind === "launch" && <input className="input mono" value={m.to.app} onChange={(e) => upd(m.id, { to: { kind: "launch", app: e.target.value } })} aria-label={t("keyforge.out.launch")} />}
                   {m.to.kind === "flow" && (
-                    <select className="select" style={{ width: "auto", height: 30 }} value={m.to.flowId} onChange={(e) => upd(m.id, { to: { kind: "flow", flowId: e.target.value } })}>
+                    <select className="select" style={{ width: "auto", height: 30 }} value={m.to.flowId} onChange={(e) => upd(m.id, { to: { kind: "flow", flowId: e.target.value } })} aria-label={t("keyforge.out.flow")}>
+                      {/* Without this entry the list showed the first flow although nothing would run. */}
+                      {!flows.some((f) => m.to.kind === "flow" && f.id === m.to.flowId) && <option value={m.to.flowId}>{t("keyforge.flowGone")}</option>}
                       {flows.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
                     </select>
                   )}
                   {m.to.kind === "media" && (
-                    <select className="select" style={{ width: "auto", height: 30 }} value={m.to.action} onChange={(e) => upd(m.id, { to: { kind: "media", action: e.target.value as "playPause" } })}>
+                    <select className="select" style={{ width: "auto", height: 30 }} value={m.to.action} onChange={(e) => upd(m.id, { to: { kind: "media", action: e.target.value as "playPause" } })} aria-label={t("keyforge.out.media")}>
                       {["playPause", "next", "previous", "volumeUp", "volumeDown", "mute"].map((a) => <option key={a} value={a}>{t(`keyforge.media.${a}`)}</option>)}
                     </select>
                   )}
                   {m.to.kind === "layer" && (
                     <>
-                      <select className="select" style={{ width: "auto", height: 30 }} value={m.to.layerId} onChange={(e) => upd(m.id, { to: { ...(m.to as Extract<InputOutput, { kind: "layer" }>), layerId: e.target.value } })}>
+                      <select className="select" style={{ width: "auto", height: 30 }} value={m.to.layerId} onChange={(e) => upd(m.id, { to: { ...(m.to as Extract<InputOutput, { kind: "layer" }>), layerId: e.target.value } })} aria-label={t("keyforge.out.layer")}>
                         {layers.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
                       </select>
-                      <select className="select" style={{ width: "auto", height: 30 }} value={m.to.mode} onChange={(e) => upd(m.id, { to: { ...(m.to as Extract<InputOutput, { kind: "layer" }>), mode: e.target.value as "hold" } })}>
+                      <select className="select" style={{ width: "auto", height: 30 }} value={m.to.mode} onChange={(e) => upd(m.id, { to: { ...(m.to as Extract<InputOutput, { kind: "layer" }>), mode: e.target.value as "hold" } })} aria-label={t("keyforge.out.layer")}>
                         <option value="hold">{t("keyforge.hold")}</option>
                         <option value="toggle">{t("keyforge.toggle")}</option>
                       </select>
@@ -424,7 +444,7 @@ function MappingTable({ mappings, all, onChange, flows, layers }: { mappings: Ma
                 </div>
               </td>
               <td>
-                <select className="select" style={{ width: "auto", height: 30 }} value={m.repeat} onChange={(e) => upd(m.id, { repeat: e.target.value as Mapping["repeat"] })}>
+                <select className="select" style={{ width: "auto", height: 30 }} value={m.repeat} onChange={(e) => upd(m.id, { repeat: e.target.value as Mapping["repeat"] })} aria-label={t("keyforge.repeat")}>
                   {["none", "whileHeld", "toggle"].map((r) => <option key={r} value={r}>{t(`keyforge.rep.${r}`)}</option>)}
                 </select>
                 {m.repeat !== "none" && <span style={{ display: "inline-flex", width: 130, marginLeft: 6, verticalAlign: "middle" }}><DurationInput hint={false} min={10} max={60_000} step={10} value={m.repeatMs} onChange={(repeatMs) => upd(m.id, { repeatMs })} style={{ height: 30 }} aria-label={t("keyforge.repeat")} /></span>}
@@ -439,6 +459,25 @@ function MappingTable({ mappings, all, onChange, flows, layers }: { mappings: Ma
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/** Weekdays of a time rule, Sunday = 0. A new rule starts with Monday–Friday, so the days must be visible. */
+function DayPicker({ days, onChange }: { days: number[]; onChange: (days: number[]) => void }) {
+  const t = useT();
+  const name = (d: number, weekday: "short" | "long") => new Intl.DateTimeFormat(getLocale(), { weekday, timeZone: "UTC" }).format(Date.UTC(2023, 0, 1 + d));
+  return (
+    <div className="seg" role="group" aria-label={t("keyforge.days")} style={{ flexWrap: "wrap" }}>
+      {[1, 2, 3, 4, 5, 6, 0].map((d) => {
+        const on = days.includes(d);
+        return (
+          // The last day stays on: a rule without days could never match.
+          <button key={d} type="button" aria-pressed={on} aria-label={name(d, "long")} disabled={on && days.length === 1} style={{ padding: "6px 9px" }} onClick={() => onChange(on ? days.filter((x) => x !== d) : [...days, d].sort())}>
+            {name(d, "short")}
+          </button>
+        );
+      })}
     </div>
   );
 }

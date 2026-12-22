@@ -202,12 +202,13 @@ pub async fn pick_point(app: AppHandle) -> Result<PickedPoint, String> {
     if let Some(w) = &window {
         let _hidden = w.hide();
     }
-    let picked = tauri::async_runtime::spawn_blocking(platform::pick_point).await.map_err(|e| format!("picker failed: {e}"))?;
+    let picked = tauri::async_runtime::spawn_blocking(platform::pick_point).await;
+    // Before looking at the outcome: whatever went wrong, the window must come back.
     if let Some(w) = &window {
         let _shown = w.show();
         let _focused = w.set_focus();
     }
-    let (x, y) = picked?;
+    let (x, y) = picked.map_err(|e| format!("picker failed: {e}"))??;
     let screen = platform::screen_info();
     let display_id = platform::displays().into_iter().find(|d| on_display(&d.bounds, f64::from(x), f64::from(y))).map(|d| d.id);
     emit(&app, &BridgeEvent::PointPicked { x, y, screen, display_id: display_id.clone() });

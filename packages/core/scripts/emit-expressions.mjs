@@ -84,6 +84,38 @@ const exprs = [
   `true == "true"`,
   `null == 0`,
   `[5,6][1.9]`,
+  // refused patterns: the same words in every engine, and never a silently different match
+  `matches("a", "(")`,
+  `matches("a", "[")`,
+  `matches("a", "a**")`,
+  `matches("a&&b", "^[a&&b]+$")`,
+  `matches("a", "a{99999}")`,
+  // Counts multiply per level; an empty body must not make compiling take for ever.
+  `matches("a", "${"(".repeat(20)}()${"{100})".repeat(20)}{100}")`,
+  `matches("aa", "^(a(){100}){2}$")`,
+  `matches("a", "a{1,99999}")`,
+  `matches("a٣", "\\d")`,
+  `matches("٣", "\\d")`,
+  `matches("aaaaaaaaaaaaaaaaaaaaaaaaaaaa!", "^(a|a)*$")`,
+  // a nested list counts once towards the text budget
+  `len(str([[[big]]]))`,
+  // unary minus is guarded like every other operator
+  `-"Infinity"`,
+  `-num("5")`,
+  `round(1.255, 1.9)`,
+  `round(1234.5, -1.5)`,
+  `1 😀`,
+  // shortest number text (some runtimes print one digit too many)
+  `str(5e-324)`,
+  `str(5.684341886080802e-14)`,
+  `str(2.2250738585072014e-308)`,
+  `str(1e23)`,
+  `str(9007199254740993)`,
+  `str(0.18438315019011497)`,
+  // only ASCII digits are numbers
+  `num("１２")`,
+  `num("0x１")`,
+  `num("0b２")`,
 ];
 
 const env = { vars: Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, expand(v)])), now: () => Date.UTC(2026, 0, 1), random: () => 0.5 };

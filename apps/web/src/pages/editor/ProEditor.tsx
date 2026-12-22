@@ -14,6 +14,7 @@ import { isImeKey } from "../../lib/ime";
 import { openModalCount } from "../../lib/modalStack";
 
 const DND_NEW = "application/x-autoflow-new";
+const UNDO_TOAST_MS = 8000;
 const DND_MOVE = "application/x-autoflow-move";
 
 export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, revealStep }: { flow: Flow; onChange: (f: Flow) => void; lint: LintIssue[]; onRunPartial: (stepId: string, mode: PartialMode) => void; onShortcuts: () => void; /** Step to select and reveal (deep link `?step=`); unknown ids are ignored. */ revealStep?: string | null }) {
@@ -26,14 +27,22 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
   const activeStep = useStore((s) => (s.active && s.active.flowId === flow.id ? s.active.stepId : undefined));
   const setSteps = (steps: Step[]) => onChange({ ...flow, steps });
   const sel = selected ? findStep(flow.steps, selected) : undefined;
+  // The selected step is gone (undo of an add, a restored version, applied JSON): drop the selection. On a phone the
+  // settings sheet otherwise stayed open over the steps, now showing the flow's settings.
+  const gone = selected !== null && selected !== "__flow" && !sel;
+  useEffect(() => {
+    if (gone) setSelected(null);
+  }, [gone]);
   const flowRef = useRef(flow);
   flowRef.current = flow;
   // The "Step deleted · Undo" toast outlives this editor (other flow, Easy mode, another page).
   const mounted = useRef(true);
+  const undoToast = useRef<(() => void) | null>(null);
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
+      undoToast.current?.();
     };
   }, []);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -85,6 +94,7 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
     if (!removed || !loc) return;
     setSteps(steps);
     const flowId = flow.id;
+    undoToast.current?.();
     useStore.getState().toast("info", t("editor.stepDeleted"), {
       label: t("common.undo"),
       run: () => {
@@ -100,6 +110,18 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
         setSelected(removed.id);
       },
     });
+    // The toast lies over the top bar's buttons (Run among them) and a toast with a button never leaves by itself:
+    // take it away after a while, with the next one, and with this editor (its Undo cannot work after that).
+    // Ctrl+Z still brings the step back.
+    const toastId = useStore.getState().toasts.at(-1)?.id;
+    if (toastId === undefined) return;
+    const close = () => {
+      clearTimeout(timer);
+      undoToast.current = null;
+      useStore.getState().dismissToast(toastId);
+    };
+    const timer = setTimeout(close, UNDO_TOAST_MS);
+    undoToast.current = close;
   };
   const lintBy = useMemo(() => {
     const m = new Map<string, LintIssue[]>();
@@ -245,7 +267,7 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
             data-step-id="__flow"
             role="button"
             tabIndex={0}
-            aria-selected={selected === "__flow"}
+            aria-pressed={selected === "__flow"}
             aria-label={`${t("editor.trigger")}: ${tp(describeTrigger(flow.trigger))}`}
             onClick={() => setSelected("__flow")}
             onKeyDown={(e) => {
@@ -520,6 +542,7 @@ function WaitPill({ step, index, ...p }: ListProps & { step: Extract<Step, { typ
           onDragStart={(e) => e.dataTransfer.setData(DND_MOVE, step.id)}
           style={{ opacity: step.disabled ? 0.5 : 1, borderColor: p.activeStep === step.id ? "var(--af-accent)" : undefined }}
         >
+          {step.breakpoint && <span aria-hidden="true" style={{ color: "var(--af-danger)" }}>●</span>}
           <Icon name="Hourglass" size={12} /> {tp(describeStep(step))}
         </button>
       </div>
@@ -552,7 +575,7 @@ function StepNode({ step, ...p }: ListProps & { step: Step }) {
         className={cls}
         data-step-id={step.id}
         role="button"
-        aria-selected={p.selected === step.id}
+        aria-pressed={p.selected === step.id}
         aria-label={`${title}: ${desc}${step.disabled ? ` (${t("editor.disabledStep")})` : ""}`}
         onClick={(e) => {
           e.stopPropagation();

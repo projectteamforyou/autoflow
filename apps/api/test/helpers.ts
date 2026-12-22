@@ -77,6 +77,7 @@ export interface AppOptions {
   logger?: Logger;
   adminEmails?: string[];
   adminSetupCode?: string;
+  trustRealIp?: boolean;
   /** null = no key configured (production without SETTINGS_ENCRYPTION_KEY). */
   settingsEncryptionKey?: string | null;
 }
@@ -94,6 +95,7 @@ export function makeApp(db: TestDb, opts: AppOptions = {}) {
     publicAppUrl: "https://autoflowmacro.com/app",
     mailFrom: "AutoFlow <test@example.com>",
     trustProxyHops: 1,
+    trustRealIp: opts.trustRealIp ?? false,
     logLevel: "silent",
     version: "test",
     limits,

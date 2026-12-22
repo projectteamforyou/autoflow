@@ -4,6 +4,7 @@ import { decodeShareCode, type ImportResult } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { ImportReview } from "../components/ImportReview";
 import { useT } from "../i18n";
+import { errorText } from "../lib/errorText";
 
 export function ImportFlowPage() {
   const t = useT();
@@ -12,7 +13,7 @@ export function ImportFlowPage() {
   const navigate = useNavigate();
   useEffect(() => {
     const code = params.get("code");
-    if (code) void decodeShareCode(code).then(setResult);
+    if (code) decodeShareCode(code).then(setResult, (e: unknown) => setResult({ ok: false, issues: [{ path: "", message: errorText(e) }] }));
     else setResult({ ok: false, issues: [{ path: "", message: t("import.missingCode") }] });
   }, [params]);
   return (

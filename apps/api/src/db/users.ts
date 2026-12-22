@@ -161,10 +161,18 @@ export async function findActiveSession(db: Db, tokenHash: Buffer, now: Date): P
   };
 }
 
-/** Sliding expiry: extend the session and mark its device as seen. */
-export async function touchSession(db: Db, sessionId: string, now: Date, expiresAt: Date): Promise<void> {
-  await db`UPDATE sessions SET last_used_at = ${now}, expires_at = ${expiresAt} WHERE id = ${sessionId} AND revoked_at IS NULL`;
-  await db`UPDATE devices SET last_seen_at = ${now} WHERE id = (SELECT device_id FROM sessions WHERE id = ${sessionId})`;
+/**
+ * Sliding expiry: extend the session and mark its device as seen. Only the first of several parallel requests writes
+ * (an app opening fires a handful at once): the others find `last_used_at` past `staleBefore` already.
+ */
+export async function touchSession(db: Db, sessionId: string, now: Date, expiresAt: Date, staleBefore: Date): Promise<void> {
+  await db`
+    WITH s AS (
+      UPDATE sessions SET last_used_at = ${now}, expires_at = ${expiresAt}
+      WHERE id = ${sessionId} AND revoked_at IS NULL AND last_used_at <= ${staleBefore}
+      RETURNING device_id
+    )
+    UPDATE devices SET last_seen_at = ${now} FROM s WHERE devices.id = s.device_id`;
 }
 
 export async function revokeSession(db: Db, sessionId: string): Promise<void> {
@@ -190,9 +198,9 @@ export async function listSessions(db: Db, userId: string, now: Date): Promise<S
 export async function purgeDeadSessions(db: Db, now: Date): Promise<number> {
   const cutoff = new Date(now.getTime() - 7 * 86_400_000);
   // Two statements so each can use its own index (sessions_expires_idx, sessions_revoked_idx) instead of a scan.
-  const expired = await db`DELETE FROM sessions WHERE expires_at < ${cutoff} RETURNING id`;
-  const revoked = await db`DELETE FROM sessions WHERE revoked_at < ${cutoff} RETURNING id`;
-  return expired.length + revoked.length;
+  const expired = await db`DELETE FROM sessions WHERE expires_at < ${cutoff}`;
+  const revoked = await db`DELETE FROM sessions WHERE revoked_at < ${cutoff}`;
+  return expired.count + revoked.count;
 }
 
 /* ------------------------------------------------------------- email tokens */
@@ -217,6 +225,12 @@ export async function consumeEmailToken(db: Db, purpose: TokenPurpose, tokenHash
     WHERE token_hash = ${tokenHash} AND purpose = ${purpose} AND used_at IS NULL AND expires_at > ${now}
     RETURNING user_id`;
   return rows[0]?.user_id ?? null;
+}
+
+/** Housekeeping: a token past its expiry can neither be used nor explain a second click any more. */
+export async function purgeExpiredEmailTokens(db: Db, now: Date): Promise<number> {
+  const r = await db`DELETE FROM email_tokens WHERE expires_at < ${now}`;
+  return r.count;
 }
 
 /** Owner of a token that was already used (and is not expired), e.g. a verification link opened a second time. */

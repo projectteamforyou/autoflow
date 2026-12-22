@@ -1,8 +1,10 @@
 // node --test scripts/android/journey-lib.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
-  APP_ORIGIN, appPages, cdpErrorText, countAppEvents, describeTargets, pageTargets, parseAmStart, parseArgs, parseLogcatLine, scanLogcat,
+  A11Y_SERVICE, APP_ORIGIN, appPages, cdpErrorText, countAppEvents, describeTargets, pageTargets, parseAmStart, parseArgs, parseLogcatLine, resumedPackage,
+  scanLogcat, toggleService,
 } from "./journey-lib.mjs";
 
 // Real lines from the 1.3.2 emulator smoke logcat (run 49247987851), app pid 2413.
@@ -105,4 +107,25 @@ test("scanLogcat excuses only the destroyed page's last in-flight call (within 1
   assert.deepEqual(scanLogcat([destroyed, dead("06:29:21.100")].join("\n"), { pids }).map((i) => i.kind), ["deadThread"]);
   // No destroy at all: always a failure.
   assert.deepEqual(scanLogcat(dead("06:29:18.657"), { pids }).map((i) => i.kind), ["deadThread"]);
+});
+
+test("resumedPackage reads the activity in front from every dumpsys format", () => {
+  const rec = (pkg, cls) => `ActivityRecord{5a1c2f3 u0 ${pkg}/${cls} t12}`;
+  assert.equal(resumedPackage(`  topResumedActivity=${rec("com.android.settings", ".SubSettings")}\n  ResumedActivity: ${rec("com.x", ".Y")}`), "com.android.settings");
+  assert.equal(resumedPackage(`    mResumedActivity: ${rec("com.projectteamforyou.autoflow", ".MainActivity")}`), "com.projectteamforyou.autoflow");
+  assert.equal(resumedPackage("  mLastPausedActivity: ActivityRecord{1 u0 com.a/.B t1}\n  topResumedActivity=null"), null);
+  assert.equal(resumedPackage(""), null);
+});
+
+test("toggleService keeps the other accessibility services", () => {
+  assert.equal(toggleService("null\n", true), A11Y_SERVICE);
+  assert.equal(toggleService("com.a/.B", true), `com.a/.B:${A11Y_SERVICE}`);
+  assert.equal(toggleService(`com.a/.B:${A11Y_SERVICE}`, true), `com.a/.B:${A11Y_SERVICE}`);
+  assert.equal(toggleService(`${A11Y_SERVICE}:com.a/.B`, false), "com.a/.B");
+  assert.equal(toggleService(A11Y_SERVICE, false), "");
+});
+
+test("the service the journey turns on is the one in the manifest", () => {
+  const manifest = readFileSync(new URL("../../apps/android/android/app/src/main/AndroidManifest.xml", import.meta.url), "utf8");
+  assert.ok(manifest.includes(`android:name="${A11Y_SERVICE.split("/")[1].replace(/^com\.projectteamforyou\.autoflow\./, ".")}"`));
 });

@@ -14,6 +14,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.3.7",
+    date: "2026-12-22",
+    platforms: ["windows", "android", "web"],
+    items: [
+      "Every part of AutoFlow was run and checked again. The links in our emails (verify your address, reset your password) and shared-flow links work again; they had silently done nothing. Atlas Community no longer crashes on templates without ratings.",
+      "Your data: sync no longer creates false conflict copies or re-uploads unchanged profiles, and finishes on slow connections; two open tabs no longer overwrite each other; you are told when the device is full and something could not be saved; sharing a flow that starts at a place asks before it includes the exact coordinates.",
+      "Recording and image search: long recordings are saved and play to the end; typed {{ }} stays text; image search finds exact copies it used to miss, such as pale lines on white or one icon among similar ones. Overnight times such as Friday 22:00 to 06:00 last until Saturday morning.",
+      "Windows: Stop works while the target app is not responding; quitting never leaves Ctrl or another remapped key held down; your own mouse settings come back exactly; launched programs start in their own folder; hotkeys recover when Windows drops them.",
+      "Android: stopping one run no longer stops all of them; daily schedules follow the time zone and clock changes; copying a file onto itself no longer destroys it; edited key mappings apply at once.",
+      "Faster and easier: a library of 500 flows opens in under half the time; hotkey fields can be changed with a click; better contrast and screen-reader labels; the privacy policy and guides describe exactly what the app does, in 12 languages.",
+    ],
+  },
+  {
     version: "1.3.6",
     date: "2026-12-21",
     platforms: ["windows", "android", "web"],

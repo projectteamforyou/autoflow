@@ -1,6 +1,7 @@
 /** Request helpers: typed JSON/query validation, client IP resolution and rate-limit enforcement. */
 import type { Context } from "hono";
 import { getConnInfo } from "@hono/node-server/conninfo";
+import { isIP } from "node:net";
 import { z, type ZodTypeAny } from "zod";
 import { ApiError, errors } from "../errors.js";
 import type { AppEnv, AuthContext } from "../deps.js";
@@ -53,6 +54,9 @@ export function assertStorableText(input: unknown): void {
 export async function parseJson<S extends ZodTypeAny>(c: Context<AppEnv>, schema: S): Promise<z.output<S>> {
   const ct = c.req.header("content-type") ?? "";
   if (!/^application\/(.+\+)?json\b/i.test(ct)) throw new ApiError(415, "unsupported_media_type","Content-Type must be application/json");
+  // Nothing here inflates request bodies; say so instead of calling a gzip stream "not valid JSON".
+  const encoding = c.req.header("content-encoding");
+  if (encoding && encoding.trim().toLowerCase() !== "identity") throw new ApiError(415, "unsupported_media_type", "Compressed request bodies are not supported");
   let data: unknown;
   try {
     data = await c.req.json();
@@ -83,10 +87,18 @@ export function parseParams<S extends ZodTypeAny>(c: Context<AppEnv>, schema: S)
 const IP_RE = /^[0-9a-fA-F:.]{2,45}$/;
 
 /**
- * Client IP. With `trustProxyHops` = n, the n-th address from the right of X-Forwarded-For is the
+ * Client IP. Behind Railway (`trustRealIp`) it is `X-Real-IP`, the header Railway documents for this and its edge
+ * overwrites on every request. X-Forwarded-For cannot be used there: it ends in an internal Railway hop, so its
+ * right-most address is shared by unrelated visitors and one rate-limit bucket would serve all of them.
+ *
+ * Elsewhere, with `trustProxyHops` = n, the n-th address from the right of X-Forwarded-For is the
  * one our own proxy saw (addresses further left are client-supplied and spoofable).
  */
-export function resolveClientIp(c: Context<AppEnv>, trustProxyHops: number): string {
+export function resolveClientIp(c: Context<AppEnv>, trustProxyHops: number, trustRealIp = false): string {
+  if (trustRealIp) {
+    const real = c.req.header("x-real-ip")?.trim();
+    if (real && isIP(real)) return real;
+  }
   if (trustProxyHops > 0) {
     const xff = c.req.header("x-forwarded-for");
     if (xff) {
@@ -100,6 +112,27 @@ export function resolveClientIp(c: Context<AppEnv>, trustProxyHops: number): str
   } catch {
     return "unknown";
   }
+}
+
+/**
+ * Rate-limit identity of an address. An IPv6 subscriber is handed at least a /64 and can use any address in it, so
+ * the bucket belongs to the /64; an IPv4 address written as `::ffff:a.b.c.d` is that IPv4 address.
+ */
+export function rateLimitIp(ip: string): string {
+  const v4 = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(ip);
+  if (v4) return v4[1]!;
+  if (isIP(ip) !== 6) return ip;
+  const [head = "", tail] = ip.toLowerCase().split("%")[0]!.split("::");
+  const left = head ? head.split(":") : [];
+  // Only the first four groups matter; what "::" stands for is filled with zeros.
+  if (tail !== undefined) {
+    const right = tail ? tail.split(":") : [];
+    // A dotted IPv4 tail takes the place of two groups.
+    const width = right.length + (tail.includes(".") ? 1 : 0);
+    while (left.length + width < 8) left.push("0");
+    left.push(...right);
+  }
+  return `${left.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`;
 }
 
 export async function enforce(limiter: RateLimiter, key: string, cost = 1): Promise<void> {

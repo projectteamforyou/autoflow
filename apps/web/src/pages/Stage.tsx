@@ -32,6 +32,7 @@ import {
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
 import { Field, Seg, Switch } from "../components/ui";
+import { NumberInput } from "../components/DraftInput";
 import { useStore } from "../lib/store";
 import { practiceWorld, refFor, renderPractice, sameDisplay, useDisplays } from "../lib/displays";
 import { haltAll, liveCounters, liveEvents, pauseRun, resumeRun, runInCanvas, runNative, stopRun } from "../lib/runner";
@@ -94,6 +95,13 @@ export function StagePage() {
   const count = displays.length;
   const [flowId, setFlowId] = useState<string>(params.get("flow") ?? flows.find((f) => f.stage)?.id ?? flows[0]?.id ?? "");
   const flow = flows.find((f) => f.id === flowId);
+  // `?flow=` may name a deleted flow, and flows may load after this page: fall back to one that exists.
+  useEffect(() => {
+    if (flow || !flows.length) return;
+    const wanted = params.get("flow");
+    setFlowId((flows.find((f) => f.id === wanted) ?? flows.find((f) => f.stage) ?? flows[0]!).id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flow, flows]);
 
   const initialStage = () => {
     const i = displays.findIndex((d) => sameDisplay(displays, flow?.stage?.display, d));
@@ -132,6 +140,8 @@ export function StagePage() {
     if (d) await invoke("deck_pin", { displayId: d.id }).then(() => toast("success", t("stage.deckPinned", { n: deck + 1 })), (e: unknown) => toast("error", errorText(e)));
   };
 
+  const failed = (e: unknown) => toast("error", errorText(e));
+
   const applyStage = async () => {
     if (!flow || !stageDisplay) return;
     const next: Flow = {
@@ -139,14 +149,13 @@ export function StagePage() {
       stage: { display: refFor(displays, stageDisplay), ...(pause ? {} : { pauseOnTakeover: false }), ...(px !== 24 ? { takeoverPx: px } : {}) },
       onMissingDisplay: missing,
     };
-    await save(next);
-    toast("success", t("stage.applied", { n: sel + 1 }));
+    await save(next).then(() => toast("success", t("stage.applied", { n: sel + 1 })), failed);
   };
 
   const clearStage = async () => {
     if (!flow) return;
     const { stage: _s, ...rest } = flow;
-    await save(rest as Flow);
+    await save(rest as Flow).catch(failed);
   };
 
   /* -------------------------------------------------------------- scenes */
@@ -208,7 +217,7 @@ export function StagePage() {
     if (!flow) return;
     const scenes = (flow.scenes ?? []).filter((s) => s.name !== name);
     const { scenes: _old, ...rest } = flow;
-    await save(scenes.length ? { ...flow, scenes } : (rest as Flow));
+    await save(scenes.length ? { ...flow, scenes } : (rest as Flow)).catch(failed);
   };
 
   /* ------------------------------------------------------------------ run */
@@ -240,16 +249,21 @@ export function StagePage() {
     if (!flow || myActive) return;
     const inputs = await collectInputs(flow);
     if (inputs === null) return;
+    if (useStore.getState().active) return toast("warning", t("run.alreadyRunning"));
     setEvents([]);
-    if (hasNativeBridge) {
-      await runNative(flow, inputs);
-      return;
+    try {
+      if (hasNativeBridge) {
+        await runNative(flow, inputs);
+        return;
+      }
+      const world = practiceWorld(count);
+      const r = await runInCanvas(flow, { world, displays: world.displays, speed: settings.canvasSpeed, inputs, notify: (title, body) => toast("info", `${title} — ${body}`) });
+      backend.current = r.backend;
+      void r.done.finally(() => (backend.current = null));
+    } catch (e) {
+      toast("error", errorText(e));
     }
-    const world = practiceWorld(count);
-    const r = await runInCanvas(flow, { world, displays: world.displays, speed: settings.canvasSpeed, inputs, notify: (title, body) => toast("info", `${title} — ${body}`) });
-    backend.current = r.backend;
-    void r.done.finally(() => (backend.current = null));
-  }, [flow, myActive, count, settings.canvasSpeed, toast]);
+  }, [flow, myActive, count, settings.canvasSpeed, toast, t]);
 
   /** Browser practice: move the virtual pointer onto the deck as if you grabbed the mouse. */
   const simulateTakeover = () => {
@@ -366,7 +380,8 @@ export function StagePage() {
         {error && <div className="callout err small">{error}</div>}
 
         <div className="grid cols-2 stage-grid">
-          <section className="card stack" aria-label={t("stage.monitors")}>
+          {/* minmax(0…): the map's height limit and shape gave it a minimum width that pushed the card over its neighbour. */}
+          <section className="card stack" style={{ gridTemplateColumns: "minmax(0, 1fr)" }} aria-label={t("stage.monitors")}>
             <div className="row between wrap">
               <h3><Icon name="Monitor" size={16} /> {t("stage.monitors")}</h3>
               <div className="row wrap">
@@ -374,7 +389,7 @@ export function StagePage() {
                 <button className="btn sm" onClick={() => void identify()}><Icon name="Hash" size={14} /> {t("stage.identify")}</button>
               </div>
             </div>
-            <div className="monitor-map" style={{ aspectRatio: `${box.w} / ${box.h}` }}>
+            <div className="monitor-map" style={{ aspectRatio: `${box.w} / ${box.h}`, maxWidth: Math.round((300 * box.w) / box.h) }}>
               {displays.map((d, i) => (
                 <button
                   key={d.id}
@@ -422,7 +437,7 @@ export function StagePage() {
                 {pause && (
                   <Field label={t("stage.sensitivity")}>
                     <div className="input-group">
-                      <input className="input" type="number" min={4} max={500} value={px} onChange={(e) => setPx(Math.max(4, Math.min(500, Number(e.target.value) || 24)))} />
+                      <NumberInput className="input" integer min={4} max={500} value={px} onChange={setPx} />
                       <span className="small muted">px</span>
                     </div>
                   </Field>

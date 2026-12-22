@@ -7,15 +7,17 @@ use super::window;
 use crate::actions::run_interruptible;
 use crate::engine::{BackendError, ErrorCategory, RunControl};
 use crate::schema::{ElementSelector, WindowMatch};
+use ::windows::core::Interface;
 use ::windows::Win32::Foundation::RECT;
 use ::windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
 use ::windows::Win32::System::Variant::VARIANT;
 use ::windows::Win32::UI::Accessibility::{
-    CUIAutomation, IUIAutomation, IUIAutomationCondition, IUIAutomationElement, PropertyConditionFlags_IgnoreCase,
+    CUIAutomation, IUIAutomation, IUIAutomation2, IUIAutomationCondition, IUIAutomationElement, PropertyConditionFlags_IgnoreCase,
     PropertyConditionFlags_None, TreeScope_Descendants, UIA_AutomationIdPropertyId, UIA_ControlTypePropertyId, UIA_NamePropertyId,
 };
 use ::windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 use std::cell::RefCell;
+use std::time::{Duration, Instant};
 
 thread_local! {
     static AUTOMATION: RefCell<Option<IUIAutomation>> = const { RefCell::new(None) };
@@ -36,14 +38,33 @@ fn automation() -> Result<IUIAutomation, BackendError> {
     })
 }
 
+/// How long the password check waits for an app (by default an answer may take up to 20 s).
+const FOCUS_TIMEOUT_MS: u32 = 1000;
+
 /// Whether the focused control is a password field (`None` when UIA cannot tell).
+///
+/// The recorder asks this while it works through the events, so an app that is not responding must not
+/// hold it (and "stop recording") up. No answer in time counts as a password field: a key masked for
+/// nothing is harmless, a password stored in clear text is not.
 pub fn focused_is_password() -> Option<bool> {
     let a = automation().ok()?;
-    // SAFETY: COM calls on valid interface pointers.
-    unsafe {
-        let el = a.GetFocusedElement().ok()?;
-        el.CurrentIsPassword().ok().map(|b| b.as_bool())
+    if let Ok(timeouts) = a.cast::<IUIAutomation2>() {
+        // SAFETY: COM property writes on a valid interface pointer.
+        unsafe {
+            let _ignored = timeouts.SetConnectionTimeout(FOCUS_TIMEOUT_MS);
+            let _ignored = timeouts.SetTransactionTimeout(FOCUS_TIMEOUT_MS);
+        }
     }
+    let asked = Instant::now();
+    // SAFETY: COM calls on valid interface pointers.
+    let answer = unsafe { a.GetFocusedElement().and_then(|el| el.CurrentIsPassword()) };
+    password_answer(answer.ok().map(|b| b.as_bool()), asked.elapsed())
+}
+
+/// A failure after the time limit is an app that did not answer; an immediate one (no focus, a protected window)
+/// says nothing about the field.
+fn password_answer(answer: Option<bool>, took: Duration) -> Option<bool> {
+    answer.or((took >= Duration::from_millis(u64::from(FOCUS_TIMEOUT_MS) * 9 / 10)).then_some(true))
 }
 
 fn control_type_id(role: &str) -> Option<i32> {
@@ -211,4 +232,18 @@ fn find_element_blocking(sel: &ElementSelector) -> Result<RECT, BackendError> {
         }
     }
     Err(BackendError::new(ErrorCategory::Target, "element not found"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_app_that_does_not_answer_counts_as_a_password_field() {
+        let ms = Duration::from_millis;
+        assert_eq!(password_answer(None, ms(1000)), Some(true));
+        assert_eq!(password_answer(None, ms(3)), None);
+        assert_eq!(password_answer(Some(false), ms(990)), Some(false));
+        assert_eq!(password_answer(Some(true), ms(2)), Some(true));
+    }
 }

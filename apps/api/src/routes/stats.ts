@@ -2,7 +2,8 @@
  * /v1/stats — public, anonymous counters shown on the website and in the apps.
  *   POST /hit            { sid, surface, newVisit } → counts a visit (once per browser session) and marks the tab online
  *   POST /leave          { sid }                    → removes the tab from "online now" (sent on page hide)
- *   GET  /               → { visitsTotal, onlineNow, downloads, today }
+ *   POST /event          { surface, event }         → one anonymous funnel step
+ *   GET  /               → { visitsTotal, onlineNow, onlineBySurface, downloads, today, updatedAt, windowsVersion }
  *   GET  /download/:p    → counts a download and redirects to the official download page
  * Nothing personal is stored: no IP, no user id, no user agent — only a random id per tab.
  */
@@ -77,6 +78,8 @@ const Sid = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/);
  */
 let cached: { at: number; value: stats.Snapshot } | null = null;
 const CACHE_MS = 10_000;
+/** The query under way, shared: without it every request arriving while the cache was cold ran its own three statements. */
+let loading: Promise<{ at: number; value: stats.Snapshot }> | null = null;
 
 export function statsRoutes() {
   const r = new Hono<AppEnv>();
@@ -84,20 +87,25 @@ export function statsRoutes() {
   r.get("/", async (c) => {
     const deps = c.get("deps");
     const now = deps.now().getTime();
-    if (!cached || now - cached.at > CACHE_MS) cached = { at: now, value: await retryOnDrop(() => stats.snapshot(deps.sql)) };
+    let snap = cached;
+    if (!snap || now - snap.at > CACHE_MS) {
+      loading ??= retryOnDrop(() => stats.snapshot(deps.sql))
+        .then((value) => (cached = { at: now, value }))
+        .finally(() => {
+          loading = null;
+        });
+      snap = await loading;
+    }
     c.header("Cache-Control", "public, max-age=10");
     // The site shows the current Windows version next to its download button; same cached latest.json as the redirect.
-    return c.json({ ...cached.value, updatedAt: new Date(cached.at).toISOString(), windowsVersion: peekLatestVersion(now) });
+    return c.json({ ...snap.value, updatedAt: new Date(snap.at).toISOString(), windowsVersion: peekLatestVersion(now) });
   });
 
   r.post("/hit", async (c) => {
     const deps = c.get("deps");
-    await enforce(deps.limiters.stats, `stats:${c.get("clientIp")}`);
+    await enforce(deps.limiters.stats, `stats:${c.get("ipKey")}`);
     const body = await parseJson(c, z.object({ sid: Sid, surface: z.enum(["site", "app", "windows", "android"]), newVisit: z.boolean().default(false) }));
-    if (body.newVisit) {
-      await stats.increment(deps.sql, "visits_total");
-      await stats.increment(deps.sql, `visits_${body.surface}`);
-    }
+    if (body.newVisit) await stats.increment(deps.sql, "visits_total", `visits_${body.surface}`);
     // Repeating a ping is harmless: the second run finds no quiet stretch left to close.
     await retryOnDrop(() => stats.touchPresence(deps.sql, body.sid, body.surface));
     return c.body(null, 204);
@@ -105,7 +113,7 @@ export function statsRoutes() {
 
   r.post("/leave", async (c) => {
     const deps = c.get("deps");
-    await enforce(deps.limiters.stats, `stats:${c.get("clientIp")}`);
+    await enforce(deps.limiters.stats, `stats:${c.get("ipKey")}`);
     const raw = await c.req.text();
     const parsed = z.object({ sid: Sid }).safeParse(safeJson(raw));
     // Both production db.unavailable errors (ECONNRESET) were this beacon. A repeat deletes nothing and counts nothing.
@@ -116,7 +124,7 @@ export function statsRoutes() {
   // Anonymous funnel step (see db/stats.ts FUNNEL_EVENTS); same limiter as the heartbeat.
   r.post("/event", async (c) => {
     const deps = c.get("deps");
-    await enforce(deps.limiters.stats, `stats:${c.get("clientIp")}`);
+    await enforce(deps.limiters.stats, `stats:${c.get("ipKey")}`);
     const body = await parseJson(c, z.object({ surface: z.enum(["site", "app", "windows", "android"]), event: z.enum(stats.FUNNEL_EVENTS) }));
     await stats.recordEvent(deps.sql, body.surface, body.event);
     return c.body(null, 204);
@@ -127,7 +135,7 @@ export function statsRoutes() {
     const { platform } = parseParams(c, z.object({ platform: z.enum(["windows", "android"]) }));
     // Counting is best-effort and rate-limited; the redirect always happens. Hono answers HEAD
     // with the GET handler, and a HEAD (link checkers, download managers probing) is not a download.
-    const ok = c.req.method !== "HEAD" && (await Promise.resolve(deps.limiters.stats.consume(`dl:${c.get("clientIp")}`)).then((x) => x.allowed).catch(() => false));
+    const ok = c.req.method !== "HEAD" && (await Promise.resolve(deps.limiters.stats.consume(`dl:${c.get("ipKey")}`)).then((x) => x.allowed).catch(() => false));
     if (ok) await stats.increment(deps.sql, `downloads_${platform}`).catch(() => undefined);
     c.header("Cache-Control", "no-store");
     return c.redirect(await downloadTarget(platform, deps.now().getTime()), 302);

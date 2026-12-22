@@ -95,7 +95,10 @@ object Scheduler {
                 val from = ZonedDateTime.now().let { z -> if (start > now) ZonedDateTime.ofInstant(Instant.ofEpochMilli(start - 60_000), z.zone) else z }
                 val at = runCatching { Cron.parse(cron).next(from) }.getOrNull()?.toInstant()?.toEpochMilli() ?: return
                 if (end != null && at > end) return
-                noteNext(context, flow.id, at)
+                // A noted time that has passed may belong to work Doze still holds back, which a restore keeps: noting the
+                // following time instead would let a time zone change replace that work, and its run would be lost.
+                val overdue = prefs(context).getLong(flow.id, 0L) in 1..now
+                if (replace || exact || !overdue) noteNext(context, flow.id, at)
                 if (exact) setAlarm(context, flow.id, at, replace) else oneShot(context, flow.id, at - now, replace)
             }
             everyMs != null && everyMs >= MIN_PERIODIC_MS -> {
@@ -161,6 +164,18 @@ object Scheduler {
         scheduleNext(context, flow)
     }
 
+    /**
+     * The device moved to another time zone: "every day at 9:00" means 9:00 there, while a pending alarm or one-shot
+     * work still stands for 9:00 at home. Only cron occurrences that are still ahead move; one that is due now runs.
+     */
+    fun onTimeZoneChanged(context: Context) {
+        val now = System.currentTimeMillis()
+        for (flow in TriggerEngine.all()) {
+            if ((flow.trigger as? Trigger.Schedule)?.cron == null) continue
+            if (prefs(context).getLong(flow.id, 0L) > now) scheduleNext(context, flow)
+        }
+    }
+
     /** Fires a scheduled flow and (for one-shot kinds) schedules the following occurrence. */
     suspend fun fireScheduled(context: Context, flowId: String, rescheduleAfter: Boolean) {
         TriggerEngine.init(context)
@@ -170,6 +185,8 @@ object Scheduler {
         val startOk = t.startAt?.let { runCatching { Instant.parse(it).toEpochMilli() <= now }.getOrDefault(true) } ?: true
         val endOk = t.endAt?.let { runCatching { Instant.parse(it).toEpochMilli() > now }.getOrDefault(true) } ?: true
         if (rescheduleAfter) scheduleNext(context, flow)
+        // Periodic work has no end of its own: past endAt it would wake the device at every interval for good.
+        if (!endOk) cancel(context, flowId)
         if (!startOk || !endOk) return
         val runId = RunManager.startFromTrigger(context, flow, "schedule") ?: return
         // Keep the worker (and so the process) alive while the run lasts, within WorkManager's 10-minute budget.

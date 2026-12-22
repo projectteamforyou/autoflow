@@ -113,7 +113,11 @@ object Keyforge {
         is Rule.Time -> {
             val day = ctx.now.dayOfWeek.value % 7
             val cur = ctx.now.hour * 60 + ctx.now.minute
-            day in r.days && if (r.fromMin <= r.toMin) cur >= r.fromMin && cur < r.toMin else cur >= r.fromMin || cur < r.toMin
+            val today = day in r.days
+            // Overnight: the days say when the window starts (Friday 22:00-06:00 lasts until Saturday morning).
+            // Equal times are a full day.
+            if (r.fromMin < r.toMin) today && cur >= r.fromMin && cur < r.toMin
+            else (today && cur >= r.fromMin) || (cur < r.toMin && (day + 6) % 7 in r.days)
         }
     }
 

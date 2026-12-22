@@ -52,7 +52,7 @@ private val isSpace: CharPred = { c ->
 }
 private val isLineTerminator: CharPred = { c -> c == 10 || c == 13 || c == 0x2028 || c == 0x2029 }
 
-private val COUNTED_REPEAT = Regex("^\\{(\\d{1,4})(?:(,)(\\d{0,4}))?\\}")
+private val COUNTED_REPEAT = Regex("^\\{([0-9]+)(?:(,)([0-9]*))?\\}")
 private val HEX2 = Regex("^[0-9A-Fa-f]{2}")
 private val HEX4 = Regex("^[0-9A-Fa-f]{4}")
 
@@ -104,8 +104,10 @@ private class RegexParser(private val src: String) {
             '?' -> { min = 0; max = 1 }
             '{' -> {
                 val m = COUNTED_REPEAT.find(src.substring(i)) ?: return atom // a literal "{" like JavaScript's Annex B
-                min = m.groupValues[1].toInt()
-                max = if (m.groups[2] != null) (if (m.groupValues[3].isNotEmpty()) m.groupValues[3].toInt() else -1) else min
+                // A pattern has at most 200 characters, so the count can have more digits than any number type holds.
+                fun count(s: String) = s.trimStart('0').ifEmpty { "0" }.take(4).toInt()
+                min = count(m.groupValues[1])
+                max = if (m.groups[2] != null) (if (m.groupValues[3].isNotEmpty()) count(m.groupValues[3]) else -1) else min
                 if (min > MAX_REPEAT || max > MAX_REPEAT) throw RegexError("repetition count too large")
                 if (max != -1 && max < min) throw RegexError("numbers out of order in {} quantifier")
                 i += m.value.length - 1
@@ -302,7 +304,13 @@ private class RegexCompiler {
                 for (j in jumps) (prog[j] as Inst.Jmp).x = prog.size
             }
             is RAst.Rep -> {
-                for (n in 0 until a.min) emit(a.a)
+                for (n in 0 until a.min) {
+                    val before = prog.size
+                    emit(a.a)
+                    // An empty body adds nothing however often it repeats. MAX_PROGRAM never sees it, so nested
+                    // counts of an empty group ("((){100}){100}…") would multiply and never end.
+                    if (prog.size == before) break
+                }
                 if (a.max == -1) {
                     // L: split body, end ; body ; jmp L
                     val split = push(Inst.Split(0, 0))

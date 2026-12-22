@@ -13,7 +13,9 @@ let problems = 0;
 
 for (const l of LOCALES.filter((x) => x.code !== "en")) {
   const dict = JSON.parse(readFileSync(new URL(`../src/i18n/locales/${l.code}.json`, import.meta.url), "utf8")) as Record<string, string>;
-  const missing = Object.keys(source).filter((k) => !dict[k]);
+  // "key#one": only for languages that have that plural form.
+  const forms = new Intl.PluralRules(l.code).resolvedOptions().pluralCategories as string[];
+  const missing = Object.keys(source).filter((k) => !dict[k] && (!k.includes("#") || forms.includes(k.split("#")[1]!)));
   const broken = Object.keys(dict).filter((k) => source[k] !== undefined && ph(dict[k]!) !== ph(source[k]!));
   const extra = Object.keys(dict).filter((k) => source[k] === undefined);
   if (missing.length || broken.length) {

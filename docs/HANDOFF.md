@@ -297,6 +297,20 @@ scripts/        release/publish-r2.mjs, play/publish.mjs, play/demo-video.mjs, w
 - 3차: 2차 리뷰에서 `RegGetValueW` 플래그 조합(REG_SZ|REG_EXPAND_SZ, NOEXPAND 없음)이 항상 87 오류 → 자동 시작이 통째로 동작 안 할 뻔한 버그 수정. 재발 방지로 Windows 전용 실제 레지스트리 왕복 테스트 추가, `rust.yml` Windows(self-hosted) 잡에 `cargo test -p autoflow-desktop --lib` 단계 추가(분 과금 없음). 홈 상단 '자리를 비운 사이 실패한 실행 N건' 알림(`lib/awayFailures.ts`, `af.lastSeen`), Ledger `?status=failed` 필터, 홈 최근 실행 표의 긴 이름이 360px에서 화면을 밀어내던 문제, 스튜디오 홍보 카드 줄바꿈.
 - 실기기 확인 필요: Windows — 설정에서 자동 시작 켜기/끄기 후 재로그인, 다른 폴더 재설치 후 자동 시작, 관리자 권한 메모장 대상 클릭 시 오류 문구, 관리자 실행 상태에서 시작 메뉴로 다시 실행, 화면 클릭 매크로 실행 중 창 최소화·복원과 Halt. Android — 웹사이트 APK로 설치 후 접근성 켜기(제한된 설정 안내), 접근성 켠 뒤 앱 복귀, 긴 실행 중 화면 유지.
 
+## 7-23. A–Z 전수 실행 검증 → 1.3.7 (2026-12-22)
+
+- 방식: 6개 영역(엔진 3종 차등 비교, 웹 화면, 편집기, API, Windows(Wine 9 + mingw), Android·사이트)에서 실제 실행으로 항목별 확인 → 합친 뒤 변경을 만들지 않은 검토자 2명이 독립 검토 → 재현 테스트를 붙여 수정. 합계 905항목.
+- 긴급 수정(PR 72, 웹만): 이메일 인증·비밀번호 재설정·`/s/<id>` 링크가 1.2.0 이전부터 아무 일도 하지 않음. 원인은 HashRouter가 첫 렌더에서 `#token=…`을 `#/`로 바꾸는 것. `apps/web/src/lib/incoming.ts`가 라우터보다 먼저 읽는다. 이 순서를 바꾸면 재발한다(`incoming.test.tsx`).
+- 엔진(TS·Rust·Kotlin 동시): Rust 정규식을 `crates/engine/src/safe_regex.rs`(TS 엔진 이식)로 교체, 빈 그룹 중첩 반복이 컴파일을 끝내지 못하던 문제는 세 엔진 모두 수정. 밤샘 시간 규칙은 시작 요일 기준. Android cron은 30분 서머타임(로드하우섬) 무한 반복과 자정이 사라지는 지역의 누락 수정. 이미지 찾기는 f64 합계와 떨어진 후보 8~32곳(`imagematch.rs`, `ImageMatch.kt`).
+- 녹화: 2,000단계 초과는 그룹으로 나눔, 실행 제한은 녹화 길이에 맞춤(`recordingRunLimit`), Windows에서 앱이 1초 안에 답하지 않으면 비밀번호 칸으로 보고 가림(`uia.rs password_answer`).
+- 웹: 동기화 재시도·중복 충돌·새 버전 항목 보존(`sync.ts`), 탭 간 변경 반영(`tabs.ts`), 저장 실패 알림(`lostWrites.ts`), 요청 제한 시간은 전체가 아니라 무응답 시간 기준(`api.ts`), 위치 트리거 공유 전 확인, 라이브러리 500개 5.0초→1.8초(`growingList.ts`), 관리자 부여·회수는 화면에 보이는 계정에 적용.
+- API: 마이그레이션 `008_rating_race_and_presence.sql`(이전 서버 코드와 함께 동작 확인), 클라이언트 IP는 Railway의 `X-Real-IP` 사용(`TRUST_REAL_IP=false`로 끔, API 도메인 앞에 Cloudflare 프록시를 켜면 재검토 필요), 메일 3회 재시도, 신고 1년·관리자 로그 IP 30일 후 삭제. 결제 기록 5년 후 삭제는 아직 코드 없음(기한이 된 기록 없음).
+- Windows: 멈춘 창에서도 정지 동작, 종료 시 재매핑 키 해제, 훅 10초 감시 후 재설치, `ShellExecuteExW` + `SEE_MASK_NOASYNC`, 마우스 좌우 바꿈 보정(`input.rs`).
+- Android: 실행 하나 정지가 전체 정지로 이어지던 문제, 파일을 자기 자신에게 복사하면 사라지던 문제, 시간대 변경 시 예약 이동(지난 예약은 보존). 앱 모듈에 Robolectric 테스트 추가(CI 캐시 약 315MB).
+- 실기기 확인 필요: Windows — 마우스 좌우를 바꾼 상태에서 왼쪽 클릭(오른쪽 클릭이 되면 `input.rs`의 보정을 되돌릴 것), 전체 경로 앱 실행, 일본어·중국어 OCR, 배율이 다른 모니터로 창 이동, 느린 앱에서 비밀번호 녹화. Android — 시작 상태, 빠른 두 번 탭 녹화, 접근성 설정 왕복. API 배포 후 — 서로 다른 두 네트워크의 요청 제한이 분리되는지.
+- 남은 후보: 편집기 단계 행 안의 중첩 버튼(axe serious), Canvas 상단 바 360px 높이, 독일어 호칭 du/Sie 통일, zh/ru/id 용어 통일, 녹화 재생 50ms 대기로 넓어진 빠른 탭 누락 구간.
+- 오너 할 일: Play 데이터 보안 양식(ML Kit 포함), Play 등록정보 게시, Cloudflare Web Analytics 꺼짐 확인, 바뀐 개인정보처리방침 문구 확인, 채팅에 노출된 `AZURE_CLIENT_SECRET` 교체.
+
 ## 8. 러너 메모
 - 회사 PC 러너(FELIXLEE*)는 2026-11-25 현재 **`ghrunner` 계정**으로 동작(예전엔 LocalSystem). WiX ICE 검사는 LocalSystem에서만 되므로 `windows.yml`이 그 외 계정에서는 `-sval`로 MSI를 만듦(7-10). 전체 ICE 검사를 되살리려면 러너 서비스를 LocalSystem으로 바꾸면 됨. Rust는 `CARGO_HOME=C:\Rust\cargo`
 - 집 PC 러너는 C 드라이브가 가득 참 → 정리 전까지 Windows 릴리스는 `runner_label: OFFICE`

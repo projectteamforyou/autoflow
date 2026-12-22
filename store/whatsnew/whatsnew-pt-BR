@@ -1,8 +1,8 @@
-AutoFlow 1.3.6
-• Um botão Executar desativado agora explica o motivo
-• Execuções com falha oferecem Detalhes e Ativar acessibilidade
-• Android 13+: como liberar o botão de Acessibilidade acinzentado (configuração restrita)
-• Ao ativar a Acessibilidade você volta ao AutoFlow
-• A tela fica ligada durante uma execução
-• Repetições longas do modo Fácil não param mais em 10 minutos
-• Avisos de texto vazio e imagens ausentes
+AutoFlow 1.3.7
+• Parar um fluxo não para mais todos
+• A busca por imagem encontra o que antes escapava
+• Agendamentos seguem o fuso e a mudança de horário
+• Gravações longas são salvas e vão até o fim
+• Copiar um arquivo sobre ele mesmo não o apaga mais
+• A sincronização não cria cópias de conflito falsas
+• Links de verificação e de senha voltaram a funcionar

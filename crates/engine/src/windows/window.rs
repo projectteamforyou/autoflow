@@ -3,6 +3,7 @@
 use super::input;
 use super::keymap::KeySpec;
 use super::process::{exe_name, same_app, window_pid, window_title};
+use crate::actions::run_interruptible;
 use crate::engine::{BackendError, ErrorCategory, RunControl};
 use crate::schema::{Rect, WindowMatch, WindowOp};
 use ::windows::core::BOOL;
@@ -34,11 +35,28 @@ unsafe extern "system" fn collect(hwnd: HWND, data: LPARAM) -> BOOL {
     BOOL(1)
 }
 
-/// Visible top-level windows with a title, in Z order (topmost first).
+#[link(name = "dwmapi")]
+extern "system" {
+    fn DwmGetWindowAttribute(hwnd: HWND, attribute: u32, value: *mut std::ffi::c_void, size: u32) -> i32;
+}
+
+/// "Visible" but not on screen: a suspended Store app (Settings, Calculator…) that Windows keeps
+/// around hidden, or a window on another virtual desktop.
+fn cloaked(hwnd: HWND) -> bool {
+    const DWMWA_CLOAKED: u32 = 14;
+    let mut value = 0u32;
+    // SAFETY: `value` is a DWORD out-param of the size passed, as DWMWA_CLOAKED requires.
+    let hr = unsafe { DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, std::ptr::addr_of_mut!(value).cast(), 4) };
+    hr >= 0 && value != 0
+}
+
+/// Visible top-level windows with a title, in Z order (topmost first); cloaked ones come last, so a
+/// match prefers a window the user can see.
 pub fn windows() -> Vec<WindowInfo> {
     let mut handles: Vec<HWND> = Vec::new();
     // SAFETY: the callback only pushes into `handles`, which outlives the call.
     let _ok = unsafe { EnumWindows(Some(collect), LPARAM(std::ptr::addr_of_mut!(handles) as isize)) };
+    handles.sort_by_cached_key(|h| cloaked(*h));
     handles
         .into_iter()
         .filter_map(|hwnd| {
@@ -118,9 +136,23 @@ fn px(v: f64) -> i32 {
 }
 
 /// Applies a window step.
+///
+/// The window is changed on a helper thread raced against the run's stop signal and the step deadline:
+/// `ShowWindow` and `SetWindowPos` wait for the thread that owns the window, so a target app that is
+/// not responding would otherwise block the run (Stop included) for as long as it hangs.
 pub fn apply(op: WindowOp, m: &WindowMatch, rect: Option<&Rect>, control: &RunControl) -> Result<(), BackendError> {
     let w = wait_for(m, Duration::from_secs(5), control)?;
-    let hwnd = w.hwnd;
+    let (hwnd, rect) = (w.hwnd.0 as isize, rect.copied());
+    run_interruptible(control, move || apply_to(HWND(hwnd as *mut _), op, rect.as_ref()))
+}
+
+fn size_of(hwnd: HWND) -> Option<(i32, i32)> {
+    let mut r = RECT::default();
+    // SAFETY: `r` is a valid out-param.
+    unsafe { GetWindowRect(hwnd, &mut r) }.ok().map(|()| (r.right - r.left, r.bottom - r.top))
+}
+
+fn apply_to(hwnd: HWND, op: WindowOp, rect: Option<&Rect>) -> Result<(), BackendError> {
     let need_rect = || rect.ok_or_else(|| BackendError::new(ErrorCategory::Validation, "rect is required for move/resize"));
     // SAFETY: plain Win32 calls on a window handle obtained from EnumWindows.
     unsafe {
@@ -154,7 +186,15 @@ pub fn apply(op: WindowOp, m: &WindowMatch, rect: Option<&Rect>, control: &RunCo
                 } else {
                     (cur.left, cur.top, px(r.w), px(r.h), SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE)
                 };
-                SetWindowPos(hwnd, None, x, y, cx, cy, flags).map_err(|e| BackendError::action(format!("cannot move the window: {e}")))?;
+                let place = || {
+                    SetWindowPos(hwnd, None, x, y, cx, cy, flags).map_err(|e| BackendError::action(format!("cannot move the window: {e}")))
+                };
+                place()?;
+                // A window that lands on a monitor with another scale resizes itself (WM_DPICHANGED); once
+                // it is there, the same call gives it the requested size.
+                if !flags.contains(SWP_NOSIZE) && size_of(hwnd).is_some_and(|s| s != (cx, cy)) {
+                    place()?;
+                }
             }
         }
     }

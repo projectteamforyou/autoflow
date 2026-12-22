@@ -32,7 +32,7 @@ export const vi: SeoContent = {
     glance: [
       ["Nền tảng", "Windows 10/11, Android, ứng dụng web"],
       ["Giá", "Miễn phí cho cá nhân · Giấy phép Business cho công việc"],
-      ["Trình soạn thảo", "Chế độ Dễ (không cần code) và Chế độ Pro với 34 loại bước"],
+      ["Trình soạn thảo", "Chế độ Dễ (không cần code) và Chế độ Chuyên nghiệp với 34 loại bước"],
       ["Ghi lại", "Ghi chuột và bàn phím với các bước có thể chỉnh sửa"],
       ["Nhận biết màn hình", "Tìm hình ảnh, màu pixel, OCR và Scenes"],
       ["An toàn", "Halt dưới 500 ms, Safety Score, giới hạn chạy"],
@@ -54,13 +54,13 @@ export const vi: SeoContent = {
     "auto-clicker": {
       kw: "Auto click",
       title: "Auto click miễn phí cho Windows & Android | AutoFlow",
-      description: "Tự động click chuột trong vài giây: chọn điểm, đặt khoảng cách từ 50 ms, lặp theo số lần, thời gian hoặc đến khi dừng. Auto click miễn phí cho cá nhân.",
+      description: "Tự động click chuột trong vài giây: chọn điểm, đặt khoảng cách từ 10 ms, lặp theo số lần, thời gian hoặc đến khi dừng. Auto click miễn phí cho cá nhân.",
       h1: "Auto click miễn phí cho Windows và Android",
       intro: "Auto click lặp lại cú click chuột hoặc chạm màn hình thay bạn. Trong AutoFlow, bạn trả lời bốn câu hỏi — làm gì, ở đâu, nhanh cỡ nào và bao nhiêu lần — là xong, có phím tắt để bắt đầu và Halt để dừng tức thì.",
       steps: [
-        "Mở Chế độ Dễ và chọn “Click” (click trái, phải hoặc đúp; chạm trên Android).",
-        "Chọn vị trí: vị trí con trỏ hiện tại, một điểm cố định bạn chọn, hoặc một vùng để click ngẫu nhiên.",
-        "Đặt tốc độ (từ 50 ms) và số lần: số cú click, khoảng thời gian, hoặc đến khi bạn dừng.",
+        "Mở Chế độ Dễ và chọn “Nhấp chuột” (chạm trên Android).",
+        "Thêm một hoặc nhiều điểm trên bản đồ màn hình, rồi chọn nút chuột và click đơn, click đúp hoặc giữ. Chế độ Chuyên nghiệp còn cho phép dùng vị trí con trỏ hiện tại hoặc điểm ngẫu nhiên trong một vùng.",
+        "Đặt tốc độ (từ 10 ms) và số lần: số cú click, khoảng thời gian, hoặc đến khi bạn dừng.",
         "Gán phím tắt bắt đầu/dừng, chạy thử trên Practice Canvas, rồi chạy thật.",
       ],
       tips: [
@@ -69,8 +69,8 @@ export const vi: SeoContent = {
         "Ctrl+Alt+Esc trên Windows hoặc nút nổi trên Android dừng mọi thứ trong chưa đầy nửa giây.",
       ],
       faq: [
-        { q: "Click nhanh được bao nhiêu?", a: "Khoảng cách bắt đầu từ 50 ms (20 click mỗi giây). Tốc độ nhanh hơn bị chặn có chủ đích vì nhiều ứng dụng coi đó là lạm dụng." },
-        { q: "Có click được nhiều chỗ không?", a: "Có. Chọn nhiều điểm trong Chế độ Dễ hoặc thêm bước click trong Chế độ Pro; AutoFlow sẽ click lần lượt theo thứ tự." },
+        { q: "Click nhanh được bao nhiêu?", a: "Mức “Nhanh” click mỗi 50 ms. Khoảng cách tùy chỉnh có thể giảm đến 10 ms, kèm cảnh báo, vì click quá nhanh có thể làm ứng dụng quá tải." },
+        { q: "Có click được nhiều chỗ không?", a: "Có. Chọn nhiều điểm trong Chế độ Dễ hoặc thêm bước click trong Chế độ Chuyên nghiệp; AutoFlow sẽ click lần lượt theo thứ tự." },
       ],
     },
     "mouse-macro": {
@@ -80,9 +80,9 @@ export const vi: SeoContent = {
       h1: "Tạo macro chuột không cần viết code",
       intro: "Macro chuột nối các cú click, kéo thả, cuộn và thời gian chờ thành một thao tác có thể phát lại. AutoFlow cho bạn dựng trực quan từng bước, hoặc ghi lại một lần rồi chỉnh sửa kết quả.",
       steps: [
-        "Tạo một kịch bản và thêm các bước Click, Kéo thả và Cuộn từ bảng công cụ.",
+        "Tạo một luồng và thêm các bước Click, Kéo thả và Cuộn từ bảng công cụ.",
         "Đặt mục tiêu cho từng bước là một điểm, một vùng, một hình ảnh trên màn hình hoặc con trỏ hiện tại.",
-        "Chèn thời gian chờ giữa các bước, hoặc chờ đến khi một hình ảnh hay màu xuất hiện thay vì đoán thời gian.",
+        "Chèn thời gian chờ giữa các bước, tìm hình ảnh hoặc chờ một màu xuất hiện thay vì đoán thời gian.",
         "Gán phím tắt cho macro và kiểm tra trên Practice Canvas trước khi chạy trên màn hình của bạn.",
       ],
       tips: [
@@ -104,7 +104,7 @@ export const vi: SeoContent = {
       steps: [
         "Thêm bước Phím cho phím đơn hoặc tổ hợp như Ctrl+Shift+S.",
         "Thêm bước Gõ văn bản cho từ, câu hoặc giá trị lấy từ biến.",
-        "Dùng thời gian chờ hoặc “chờ cửa sổ” để phím được gửi đúng chương trình.",
+        "Dùng thời gian chờ, hoặc bước Cửa sổ để đưa đúng chương trình lên trước, để phím được gửi đúng chỗ.",
         "Gán phím tắt toàn cục; AutoFlow sẽ cảnh báo nếu trùng với phím tắt khác.",
       ],
       tips: [
@@ -114,7 +114,7 @@ export const vi: SeoContent = {
       ],
       faq: [
         { q: "Macro bàn phím có nhấn một phím liên tục được không?", a: "Có. Đặt bước phím vào vòng lặp theo số lần, khoảng thời gian hoặc “đến khi dừng”." },
-        { q: "Tôi có cần biết lập trình không?", a: "Không. Chế độ Dễ và trình soạn thảo trực quan đáp ứng hầu hết macro; Chế độ Pro thêm điều kiện và biến mà không cần viết script." },
+        { q: "Tôi có cần biết lập trình không?", a: "Không. Chế độ Dễ và trình soạn thảo trực quan đáp ứng hầu hết macro; Chế độ Chuyên nghiệp thêm điều kiện và biến mà không cần viết script." },
       ],
     },
     "macro-recorder": {
@@ -158,15 +158,15 @@ export const vi: SeoContent = {
       ],
       faq: [
         { q: "Có gõ được ký tự đặc biệt và ngôn ngữ khác không?", a: "Có. Văn bản được gửi dạng Unicode, nên dấu tiếng Việt, chữ CJK và emoji đều hoạt động trong ứng dụng hỗ trợ." },
-        { q: "Có đọc văn bản từ tệp được không?", a: "Có. Chế độ Pro có các bước tệp để đọc văn bản vào biến rồi gõ ra." },
+        { q: "Có đọc văn bản từ tệp được không?", a: "Có. Chế độ Chuyên nghiệp có các bước tệp để đọc văn bản vào biến rồi gõ ra." },
       ],
     },
     "key-remapper": {
       kw: "Đổi phím",
       title: "Phần mềm đổi phím cho Windows | AutoFlow",
-      description: "Đổi phím bất kỳ thành phím khác, văn bản, ứng dụng, phím media hoặc kịch bản. Layer, hồ sơ theo app, kiểm tra xung đột với Keyforge. Miễn phí cho cá nhân.",
+      description: "Đổi phím bất kỳ thành phím khác, văn bản, ứng dụng, phím media hoặc luồng. Layer, hồ sơ theo app, kiểm tra xung đột với Keyforge. Miễn phí cho cá nhân.",
       h1: "Đổi chức năng phím bất kỳ trên Windows với Keyforge",
-      intro: "Keyforge, công cụ đổi phím của AutoFlow, biến bất kỳ phím nào thành phím khác, đoạn văn bản, trình mở ứng dụng, phím media hoặc cả một kịch bản — và tự động chuyển hồ sơ theo ứng dụng, thời gian hoặc thiết bị.",
+      intro: "Keyforge, công cụ đổi phím của AutoFlow, biến bất kỳ phím nào thành phím khác, đoạn văn bản, trình mở ứng dụng, phím media hoặc cả một luồng — và tự động chuyển hồ sơ theo ứng dụng, thời gian hoặc thiết bị.",
       steps: [
         "Mở Keyforge và tạo một hồ sơ.",
         "Nhấn phím bạn muốn đổi và chọn chức năng mới cho nó.",
@@ -186,19 +186,19 @@ export const vi: SeoContent = {
     "mouse-button-remap": {
       kw: "Đổi nút chuột",
       title: "Đổi chức năng nút chuột & nút bên | AutoFlow",
-      description: "Gán nút bên, nhấn đúp, nhấn giữ và hướng cuộn cho phím, phím tắt, ứng dụng hoặc kịch bản, với hồ sơ theo ứng dụng. Miễn phí cho cá nhân.",
+      description: "Gán nút bên, nhấn đúp, nhấn giữ và hướng cuộn cho phím, phím tắt, ứng dụng hoặc luồng, với hồ sơ theo ứng dụng. Miễn phí cho cá nhân.",
       h1: "Đổi chức năng nút chuột, nút bên và con lăn",
-      intro: "Nút chuột phụ hữu ích nhất khi làm đúng việc bạn cần. Keyforge gán nút bên, click đúp, nhấn giữ và hướng con lăn cho phím, phím tắt, ứng dụng hoặc kịch bản.",
+      intro: "Nút chuột phụ hữu ích nhất khi làm đúng việc bạn cần. Keyforge gán nút bên, click đúp, nhấn giữ và hướng con lăn cho phím, phím tắt, ứng dụng hoặc luồng.",
       steps: [
         "Mở Keyforge và thêm một ánh xạ cho nút chuột.",
         "Chọn nhấn đơn, nhấn đúp hoặc nhấn giữ, hoặc một hướng con lăn.",
-        "Gán hành động: phím tắt như Ctrl+C, văn bản, ứng dụng, phím media hoặc kịch bản.",
+        "Gán hành động: phím tắt như Ctrl+C, văn bản, ứng dụng, phím media hoặc luồng.",
         "Tùy chọn gắn ánh xạ vào hồ sơ của một ứng dụng cụ thể.",
       ],
       tips: [
         "Gán nút back/forward thành sao chép/dán khi làm việc với tài liệu.",
         "Dùng nhấn giữ cho hành động thứ hai trên cùng một nút.",
-        "Keyforge cảnh báo xung đột với phím tắt của kịch bản trước khi lưu.",
+        "Keyforge cảnh báo xung đột với phím tắt của luồng trước khi lưu.",
       ],
       faq: [
         { q: "Có cần phần mềm của hãng chuột không?", a: "Không. Keyforge hoạt động với các nút chuột tiêu chuẩn mà Windows nhận diện." },
@@ -224,7 +224,7 @@ export const vi: SeoContent = {
       ],
       faq: [
         { q: "Có hoạt động trong mọi ứng dụng không?", a: "Hoạt động trong các ứng dụng nhận nhập liệu bàn phím thông thường, gồm hầu hết trình soạn thảo, trình duyệt và ứng dụng chat." },
-        { q: "Đoạn mẫu có chạy được cả kịch bản không?", a: "Có. Một phím hoặc từ kích hoạt có thể khởi chạy bất kỳ kịch bản AutoFlow nào." },
+        { q: "Đoạn mẫu có chạy được cả luồng không?", a: "Đoạn mẫu chỉ chèn văn bản. Để chạy luồng, hãy gán phím tắt hoặc trình kích hoạt khác, hoặc gán luồng cho một phím trong Keyforge." },
       ],
     },
     "android-auto-tapper": {
@@ -232,10 +232,10 @@ export const vi: SeoContent = {
       title: "Auto click Android — không cần root | AutoFlow",
       description: "Tự động chạm trên Android không cần root: chạm một hoặc nhiều điểm, nhấn giữ và khoảng cách, với nút dừng nổi. Miễn phí cho cá nhân.",
       h1: "Auto click cho Android, không cần root",
-      intro: "AutoFlow cho Android chạm thay bạn qua dịch vụ Hỗ trợ tiếp cận (Accessibility) của Android — không root, không cần kết nối PC. Vị trí được lưu theo phần trăm màn hình nên kịch bản chạy được trên nhiều điện thoại khác nhau.",
+      intro: "AutoFlow cho Android chạm thay bạn qua dịch vụ Hỗ trợ tiếp cận (Accessibility) của Android — không root, không cần kết nối PC. Vị trí được lưu theo phần trăm màn hình nên luồng chạy được trên nhiều điện thoại khác nhau.",
       steps: [
         "Cài AutoFlow cho Android và cho phép dịch vụ Hỗ trợ tiếp cận khi được hỏi.",
-        "Tạo kịch bản với bước Chạm hoặc Nhấn giữ và chọn các điểm trên màn hình.",
+        "Tạo luồng với bước Chạm hoặc Nhấn giữ và chọn các điểm trên màn hình.",
         "Đặt khoảng cách và số lần lặp.",
         "Bắt đầu; nút dừng nổi luôn nằm trên cùng trong khi chạy.",
       ],
@@ -245,7 +245,7 @@ export const vi: SeoContent = {
         "Bạn có thể tắt dịch vụ Hỗ trợ tiếp cận bất cứ lúc nào trong cài đặt Android.",
       ],
       faq: [
-        { q: "Tại sao cần Hỗ trợ tiếp cận?", a: "Android chỉ cho phép ứng dụng chạm và vuốt thay bạn thông qua dịch vụ Hỗ trợ tiếp cận. AutoFlow chỉ dùng nó để chạy kịch bản của bạn." },
+        { q: "Tại sao cần Hỗ trợ tiếp cận?", a: "Android chỉ cho phép ứng dụng chạm và vuốt thay bạn thông qua dịch vụ Hỗ trợ tiếp cận. AutoFlow chỉ dùng nó để chạy luồng của bạn." },
         { q: "Có dùng được trong game không?", a: "Nó chạm giống như ngón tay. Hãy kiểm tra quy định của từng game: một số game cấm tự động hóa." },
       ],
     },
@@ -256,41 +256,41 @@ export const vi: SeoContent = {
       h1: "Tự động vuốt và cuộn trên Android",
       intro: "Tự động vuốt giúp lật trang, cuộn bảng tin và lướt danh sách theo hẹn giờ. Bước vuốt của AutoFlow đặt hướng, khoảng cách và tốc độ, và bạn có thể dừng bằng một chạm.",
       steps: [
-        "Tạo kịch bản và thêm bước Vuốt.",
-        "Vẽ đường vuốt hoặc đặt điểm đầu và cuối theo phần trăm màn hình.",
+        "Tạo luồng và thêm bước Vuốt.",
+        "Đặt điểm đầu và điểm cuối theo phần trăm màn hình.",
         "Chọn thời lượng vuốt và khoảng nghỉ giữa các lần vuốt.",
         "Lặp theo số lần hoặc thời gian, và khởi chạy từ ứng dụng hoặc một routine.",
       ],
       tips: [
         "Thời lượng vuốt dài hơn trông giống ngón tay hơn và hoạt động tốt hơn ở một số ứng dụng.",
-        "Kết hợp với bước chờ văn bản để dừng ở cuối danh sách.",
+        "Đọc văn bản trên màn hình trong vòng lặp để dừng ở cuối danh sách.",
         "Atlas có sẵn mẫu vuốt đọc truyện để bạn điều chỉnh.",
       ],
       faq: [
-        { q: "Có vuốt trái phải để đọc sách điện tử được không?", a: "Có. Đặt hướng ngang và chọn khoảng thời gian lật trang." },
+        { q: "Có vuốt trái phải để đọc sách điện tử được không?", a: "Có. Đặt điểm cuối ở bên trái hoặc bên phải điểm đầu và chọn khoảng thời gian lật trang." },
         { q: "Có cần root không?", a: "Không. Nó dùng dịch vụ Hỗ trợ tiếp cận của Android." },
       ],
     },
     "scheduled-clicks": {
       kw: "Click theo lịch",
       title: "Hẹn giờ click & tác vụ theo lịch | AutoFlow",
-      description: "Chạy click, phím hoặc cả kịch bản vào giờ cố định, hằng ngày hoặc khi một ứng dụng mở. Lên lịch trên Windows và Android, miễn phí cho cá nhân.",
+      description: "Chạy click, phím hoặc cả luồng vào giờ cố định, hằng ngày hoặc khi một ứng dụng mở. Lên lịch trên Windows và Android, miễn phí cho cá nhân.",
       h1: "Hẹn giờ click và tác vụ vào thời điểm cố định",
-      intro: "Có những cú click cần thực hiện đúng giờ — điểm danh hằng ngày, xuất báo cáo, nhắc nhở. AutoFlow kích hoạt kịch bản theo lịch, khi ứng dụng khởi động hoặc, trên Android, khi bắt đầu sạc.",
+      intro: "Có những cú click cần thực hiện đúng giờ — điểm danh hằng ngày, xuất báo cáo, nhắc nhở. AutoFlow kích hoạt luồng theo lịch, khi ứng dụng khởi động hoặc, trên Android, khi bắt đầu sạc.",
       steps: [
-        "Tạo kịch bản bạn muốn chạy.",
+        "Tạo luồng bạn muốn chạy.",
         "Thêm trình kích hoạt Lịch: giờ trong ngày, các ngày trong tuần đã chọn hoặc theo chu kỳ.",
         "Đặt giới hạn an toàn như thời gian chạy tối đa và chống chạy trùng.",
         "Để AutoFlow chạy ở khay hệ thống (Windows) hoặc cho phép chạy nền (Android).",
       ],
       tips: [
-        "Thêm bước chờ cửa sổ để kịch bản đợi đến khi ứng dụng đích sẵn sàng.",
-        "Dùng thông báo ở cuối kịch bản để xác nhận đã chạy.",
+        "Thêm bước Cửa sổ: trên Windows, bước này chờ tối đa 5 giây cho đến khi ứng dụng đích xuất hiện.",
+        "Dùng thông báo ở cuối luồng để xác nhận đã chạy.",
         "Ledger ghi lại mọi lần chạy theo lịch.",
       ],
       faq: [
-        { q: "Máy tính có cần bật không?", a: "Có. AutoFlow chạy cục bộ, nên PC hoặc điện thoại phải bật và mở khóa khi kịch bản cần thao tác với màn hình." },
-        { q: "Có lên lịch nhiều kịch bản được không?", a: "Có. Mỗi kịch bản có trình kích hoạt và giới hạn riêng." },
+        { q: "Máy tính có cần bật không?", a: "Có. AutoFlow chạy cục bộ, nên PC hoặc điện thoại phải bật và mở khóa khi luồng cần thao tác với màn hình." },
+        { q: "Có lên lịch nhiều luồng được không?", a: "Có. Mỗi luồng có trình kích hoạt và giới hạn riêng." },
       ],
     },
     "click-on-image": {
@@ -308,7 +308,7 @@ export const vi: SeoContent = {
       tips: [
         "Chụp một phần nhỏ, đặc trưng của nút thay vì một vùng lớn.",
         "Giới hạn vùng tìm kiếm để khớp nhanh và ổn định hơn.",
-        "Scenes ghi nhớ cả màn hình và giúp kịch bản phản ứng theo màn hình đang hiển thị.",
+        "Scenes ghi nhớ cả màn hình và giúp luồng phản ứng theo màn hình đang hiển thị.",
       ],
       faq: [
         { q: "Có dùng được trên nhiều màn hình không?", a: "Có. Chọn màn hình hoặc tìm trên tất cả." },
@@ -330,7 +330,7 @@ export const vi: SeoContent = {
       tips: [
         "Dùng dung sai nhỏ để xử lý khử răng cưa và hiệu ứng màn hình.",
         "Đọc màu pixel vào biến để rẽ nhánh theo nhiều màu.",
-        "Luôn đặt giới hạn thời gian để kịch bản không chờ mãi.",
+        "Luôn đặt giới hạn thời gian để luồng không chờ mãi.",
       ],
       faq: [
         { q: "Có theo dõi nhiều pixel được không?", a: "Có. Kết hợp nhiều điều kiện hoặc dùng Scenes cho cả vùng." },
@@ -342,7 +342,7 @@ export const vi: SeoContent = {
       title: "Đọc chữ trên màn hình bằng OCR và xử lý | AutoFlow",
       description: "Dùng OCR đọc chữ từ một vùng màn hình vào biến, rồi click, gõ hoặc rẽ nhánh theo đó. Không cần code, miễn phí cho cá nhân.",
       h1: "Đọc chữ trên màn hình và hành động theo đó",
-      intro: "Khi giá trị bạn cần chỉ hiển thị trên màn hình, OCR sẽ đọc nó. AutoFlow chụp một vùng, nhận dạng chữ và lưu vào biến để kịch bản so sánh, gõ ra hoặc ghi log.",
+      intro: "Khi giá trị bạn cần chỉ hiển thị trên màn hình, OCR sẽ đọc nó. AutoFlow chụp một vùng, nhận dạng chữ và lưu vào biến để luồng so sánh, gõ ra hoặc ghi log.",
       steps: [
         "Thêm bước OCR và chọn vùng màn hình cần đọc.",
         "Lưu kết quả vào một biến.",
@@ -352,7 +352,7 @@ export const vi: SeoContent = {
       tips: [
         "Chọn vùng sát quanh chữ để chính xác hơn.",
         "Làm sạch số bằng ngôn ngữ biểu thức trước khi so sánh.",
-        "Kết hợp với chờ văn bản để tạm dừng đến khi một thông báo xuất hiện.",
+        "Lặp lại bước đọc để chờ đến khi một thông báo xuất hiện.",
       ],
       faq: [
         { q: "Đọc được những ngôn ngữ nào?", a: "Nó đọc các hệ chữ mà công cụ OCR của hệ thống hỗ trợ, gồm chữ Latin và CJK trên hầu hết máy." },
@@ -373,7 +373,7 @@ export const vi: SeoContent = {
       ],
       tips: [
         "Ghi form một lần để có thứ tự các ô, rồi thay giá trị bằng biến.",
-        "Thêm bước chờ hình ảnh sau khi gửi để mục tiếp theo không bắt đầu quá sớm.",
+        "Thêm bước Tìm hình ảnh sau khi gửi để mục tiếp theo không bắt đầu quá sớm.",
         "Đừng tự động hóa các form cấm điều đó, như đăng ký có CAPTCHA.",
       ],
       faq: [
@@ -450,23 +450,23 @@ export const vi: SeoContent = {
     "multi-monitor-automation": {
       kw: "Tự động hóa nhiều màn hình",
       title: "Tự động hóa trên màn hình phụ khi bạn làm việc | AutoFlow",
-      description: "Chạy kịch bản trên một màn hình trong khi dùng màn hình khác. Stage vẽ sơ đồ màn hình, tạm dừng khi bạn chạm chuột và không bao giờ click nhầm màn hình.",
+      description: "Chạy luồng trên một màn hình trong khi dùng màn hình khác. Stage vẽ sơ đồ màn hình, tạm dừng khi bạn chạm chuột và không bao giờ click nhầm màn hình.",
       h1: "Tự động hóa trên một màn hình, làm việc trên màn hình kia",
-      intro: "Stage cho kịch bản chạy trên một màn hình trong khi AutoFlow ở màn hình khác. Bạn chọn màn hình trên sơ đồ theo tỷ lệ, theo dõi HUD trực tiếp, và lần chạy tạm dừng ngay khi bạn cầm chuột.",
+      intro: "Stage cho luồng chạy trên một màn hình trong khi AutoFlow ở màn hình khác. Bạn chọn màn hình trên sơ đồ theo tỷ lệ, theo dõi HUD trực tiếp, và lần chạy tạm dừng ngay khi bạn cầm chuột.",
       steps: [
-        "Mở Stage và chọn màn hình sẽ chạy kịch bản.",
+        "Mở Stage và chọn màn hình sẽ chạy luồng.",
         "Hiện số màn hình để xác nhận màn hình nào là màn hình nào.",
         "Chọn cách xử lý nếu màn hình đó biến mất: dừng, hỏi hoặc dùng màn hình chính.",
-        "Bắt đầu kịch bản và theo dõi HUD với bản đồ thu nhỏ của cú click tiếp theo.",
+        "Bắt đầu luồng và theo dõi HUD với bản đồ thu nhỏ của cú click tiếp theo.",
       ],
       tips: [
-        "Dùng Scenes để kịch bản phản ứng theo nội dung màn hình đó hiển thị.",
+        "Dùng Scenes để luồng phản ứng theo nội dung màn hình đó hiển thị.",
         "Giữ AutoFlow ở màn hình chính làm bảng điều khiển.",
         "Chạm chuột sẽ tạm dừng lần chạy; tiếp tục khi bạn xong việc.",
       ],
       faq: [
         { q: "Hỗ trợ bao nhiêu màn hình?", a: "Bao nhiêu cũng được, theo số Windows báo; mỗi màn hình được nhận diện bằng số thứ tự." },
-        { q: "Nếu tôi rút một màn hình ra thì sao?", a: "Kịch bản không bao giờ gửi click sang nhầm màn hình: nó dừng, hỏi hoặc dùng màn hình chính, tùy bạn chọn." },
+        { q: "Nếu tôi rút một màn hình ra thì sao?", a: "Luồng không bao giờ gửi click sang nhầm màn hình: nó dừng, hỏi hoặc dùng màn hình chính, tùy bạn chọn." },
       ],
     },
     "hotkey-launcher": {
@@ -476,18 +476,18 @@ export const vi: SeoContent = {
       h1: "Mở ứng dụng và trang web bằng một phím tắt",
       intro: "Trình mở nhanh bằng phím tắt mở thứ bạn cần mà không phải lục menu. Trong AutoFlow, một phím tắt có thể mở nhiều ứng dụng, sắp xếp cửa sổ và gõ lệnh đầu tiên.",
       steps: [
-        "Tạo kịch bản với bước Mở ứng dụng hoặc Mở URL.",
+        "Tạo luồng với bước Mở ứng dụng hoặc Mở URL.",
         "Tùy chọn thêm bước cửa sổ để di chuyển và đổi kích thước từng cửa sổ.",
         "Gán phím tắt toàn cục.",
-        "AutoFlow báo xung đột với phím tắt hệ thống và kịch bản khác trước khi lưu.",
+        "AutoFlow báo xung đột với phím tắt hệ thống và luồng khác trước khi lưu.",
       ],
       tips: [
         "Tạo phím tắt “bắt đầu ngày mới” mở email, lịch và dự án của bạn.",
         "Dùng layer của Keyforge để đặt trình mở nhanh trên hàng phím cơ sở.",
-        "Các phím tắt khác nhau có thể bắt đầu, tạm dừng và dừng cùng một kịch bản.",
+        "Các phím tắt khác nhau có thể bắt đầu, tạm dừng và dừng cùng một luồng.",
       ],
       faq: [
-        { q: "Một phím tắt có mở được nhiều ứng dụng không?", a: "Có, một kịch bản có thể mở bao nhiêu ứng dụng và trang web tùy thích, theo thứ tự." },
+        { q: "Một phím tắt có mở được nhiều ứng dụng không?", a: "Có, một luồng có thể mở bao nhiêu ứng dụng và trang web tùy thích, theo thứ tự." },
         { q: "Có thay thế menu Start không?", a: "Không, nó bổ sung thêm các phím tắt do bạn tự định nghĩa." },
       ],
     },
@@ -499,9 +499,9 @@ export const vi: SeoContent = {
       intro: "Sắp xếp lại cửa sổ sau mỗi lần khởi động lại tốn nhiều phút. AutoFlow có thể mở ứng dụng, focus và di chuyển từng cửa sổ đến vị trí và kích thước trên màn hình bạn chọn.",
       steps: [
         "Thêm bước Mở ứng dụng cho các chương trình bạn dùng.",
-        "Thêm bước Di chuyển/đổi kích thước cửa sổ với vị trí cho từng màn hình.",
-        "Thêm bước chờ cửa sổ để mỗi ứng dụng sẵn sàng trước khi di chuyển.",
-        "Gán phím tắt hoặc chạy kịch bản khi đăng nhập.",
+        "Thêm bước Cửa sổ để di chuyển hoặc đổi kích thước từng ứng dụng trên bất kỳ màn hình nào.",
+        "Mỗi bước Cửa sổ chờ tối đa 5 giây để ứng dụng mở xong trước khi di chuyển.",
+        "Gán phím tắt để khôi phục toàn bộ bố cục chỉ với một lần nhấn.",
       ],
       tips: [
         "Tạo bố cục riêng cho màn hình ở nhà và ở văn phòng.",
@@ -509,8 +509,8 @@ export const vi: SeoContent = {
         "Kết hợp với hồ sơ Keyforge tự chuyển theo ứng dụng đang mở.",
       ],
       faq: [
-        { q: "Có hoạt động trên nhiều màn hình không?", a: "Có. Vị trí được đặt theo từng màn hình." },
-        { q: "Có tự chạy khi tôi đăng nhập được không?", a: "Có, với trình kích hoạt khởi động ứng dụng hoặc lịch khi AutoFlow chạy ở khay hệ thống." },
+        { q: "Có hoạt động trên nhiều màn hình không?", a: "Có. Vị trí cửa sổ dùng chung một hệ tọa độ cho mọi màn hình, nên có thể chuyển cửa sổ sang bất kỳ màn hình nào." },
+        { q: "Có tự chạy khi tôi đăng nhập được không?", a: "Bản thân AutoFlow có thể tự khởi động khi bạn đăng nhập, nên phím tắt dùng được ngay. Hiện chưa có trình kích hoạt khi đăng nhập, nhưng lịch hoặc trình kích hoạt theo ứng dụng có thể chạy luồng." },
       ],
     },
     "clipboard-automation": {
@@ -528,10 +528,10 @@ export const vi: SeoContent = {
       tips: [
         "Dùng biểu thức chính quy cho văn bản có cấu trúc như mã đơn hàng.",
         "Lưu nhật ký các giá trị đã xử lý trong Ledger.",
-        "Gán kịch bản cho một nút chuột bằng Keyforge để dùng với một cú click.",
+        "Gán luồng cho một nút chuột bằng Keyforge để dùng với một cú click.",
       ],
       faq: [
-        { q: "Nội dung clipboard có bị tải lên đâu không?", a: "Không. Kịch bản chạy trên thiết bị của bạn; không có gì được gửi đi trừ khi một bước bạn thêm làm vậy." },
+        { q: "Nội dung clipboard có bị tải lên đâu không?", a: "Không. Luồng chạy trên thiết bị của bạn; không có gì được gửi đi trừ khi một bước bạn thêm làm vậy." },
         { q: "Biểu thức chính quy có an toàn không?", a: "Có. AutoFlow kiểm tra mẫu để tránh backtracking thảm họa trước khi chạy." },
       ],
     },
@@ -542,7 +542,7 @@ export const vi: SeoContent = {
       h1: "Tự động nhấn phím lặp lại",
       intro: "Một số việc cần nhấn một phím liên tục. AutoFlow lặp bất kỳ phím nào theo khoảng thời gian bạn chọn, còn Keyforge thêm chế độ lặp khi giữ và bật/tắt.",
       steps: [
-        "Trong Chế độ Dễ, chọn “Nhấn phím” và chọn phím.",
+        "Trong Chế độ Dễ, chọn “Phím” và thêm phím.",
         "Đặt khoảng thời gian và thời lượng lặp.",
         "Gán phím tắt bắt đầu/dừng.",
         "Hoặc trong Keyforge, đặt một phím lặp khi giữ hoặc bật/tắt.",
@@ -560,17 +560,17 @@ export const vi: SeoContent = {
     "no-code-rpa": {
       kw: "RPA không cần code",
       title: "Tự động hóa máy tính không cần code (RPA) | AutoFlow",
-      description: "Tự động hóa công việc trên máy tính không cần code: kịch bản trực quan với điều kiện, vòng lặp, biến, tệp, HTTP, OCR, tìm hình ảnh và nhật ký đầy đủ.",
+      description: "Tự động hóa công việc trên máy tính không cần code: luồng trực quan với điều kiện, vòng lặp, biến, tệp, HTTP, OCR, tìm hình ảnh và nhật ký đầy đủ.",
       h1: "Tự động hóa máy tính không cần code cho công việc hằng ngày",
       intro: "Tự động hóa quy trình bằng robot (RPA) không nhất thiết phải là dự án doanh nghiệp. AutoFlow cung cấp 34 loại bước — điều kiện, vòng lặp, biến, tệp, HTTP, OCR và tìm hình ảnh — trong trình soạn thảo trực quan, kèm nhật ký mỗi lần chạy.",
       steps: [
-        "Mô tả tác vụ trong Chế độ Dễ hoặc ghi lại một lần.",
-        "Chuyển sang Chế độ Pro để thêm điều kiện, vòng lặp, biến và xử lý lỗi.",
+        "Thiết lập một thao tác lặp đơn giản trong Chế độ Dễ, hoặc ghi lại tác vụ một lần.",
+        "Chuyển sang Chế độ Chuyên nghiệp để thêm điều kiện, vòng lặp, biến và xử lý lỗi.",
         "Chạy thử trên Practice Canvas với điểm dừng và biến hiển thị trực tiếp.",
         "Lên lịch hoặc kích hoạt bằng phím tắt, và xem kết quả trong Ledger.",
       ],
       tips: [
-        "Copilot có thể soạn nháp kịch bản từ mô tả bằng khóa AI của riêng bạn hoặc mô hình cục bộ.",
+        "Copilot có thể soạn nháp luồng từ mô tả bằng khóa AI của riêng bạn hoặc mô hình cục bộ.",
         "Bọc các đoạn rủi ro trong try/catch và thử lại với thời gian chờ tăng dần.",
         "Với mục đích kinh doanh, mỗi người tự động hóa công việc cần một giấy phép Business.",
       ],
@@ -587,13 +587,13 @@ export const vi: SeoContent = {
       h1: "Lựa chọn thay thế OP Auto Clicker, làm được nhiều hơn click",
       intro: "OP Auto Clicker là auto click miễn phí phổ biến trên Windows để lặp click theo khoảng thời gian. Nếu bạn muốn một công cụ click đơn giản tương tự, kèm mục tiêu hình ảnh, ghi macro, lịch chạy và ứng dụng Android đi kèm, AutoFlow đáp ứng được.",
       points: [
-        "Chế độ Dễ thiết lập auto click chỉ với bốn câu hỏi — khoảng cách từ 50 ms, số lần, thời gian hoặc đến khi dừng.",
-        "Click theo hình ảnh hoặc màu thay vì tọa độ cố định khi cửa sổ di chuyển.",
-        "Cùng một kịch bản chạy trên Windows, Android và canvas chạy thử trên trình duyệt.",
-        "Halt dừng mọi lần chạy trong chưa đầy nửa giây, và Safety Score giải thích từng kịch bản.",
+        "Chế độ Dễ thiết lập auto click chỉ với bốn câu hỏi — khoảng cách từ 10 ms, số lần, thời gian hoặc đến khi dừng.",
+        "Click theo hình ảnh hoặc phần tử trên màn hình thay vì tọa độ cố định khi cửa sổ di chuyển.",
+        "Cùng một luồng chạy trên Windows, Android và canvas chạy thử trên trình duyệt.",
+        "Halt dừng mọi lần chạy trong chưa đầy nửa giây, và Safety Score giải thích từng luồng.",
       ],
       faq: [
-        { q: "AutoFlow có đơn giản như auto click cơ bản không?", a: "Chế độ Dễ thì có: chọn click, vị trí, tốc độ và số lần. Chế độ Pro chỉ dành cho khi bạn cần nhiều hơn." },
+        { q: "AutoFlow có đơn giản như auto click cơ bản không?", a: "Chế độ Dễ thì có: chọn click, vị trí, tốc độ và số lần. Chế độ Chuyên nghiệp chỉ dành cho khi bạn cần nhiều hơn." },
         { q: "Có dùng khoảng thời gian ngẫu nhiên được không?", a: "Có. Thêm dao động cho thời gian và vị trí." },
       ],
     },
@@ -601,7 +601,7 @@ export const vi: SeoContent = {
       title: "Thay thế GS Auto Clicker cho Windows & Android | AutoFlow",
       description: "Cần phần mềm thay thế GS Auto Clicker? AutoFlow lặp click bằng phím tắt, thêm click nhiều điểm, ghi macro và ứng dụng Android. Miễn phí cho cá nhân.",
       h1: "Lựa chọn thay thế GS Auto Clicker cho Windows và Android",
-      intro: "GS Auto Clicker là công cụ Windows gọn nhẹ để lặp click chuột bằng phím tắt. AutoFlow làm cùng việc đó và thêm chuỗi nhiều điểm, mục tiêu hình ảnh và màu, ghi macro và phiên bản Android.",
+      intro: "GS Auto Clicker là công cụ Windows gọn nhẹ để lặp click chuột bằng phím tắt. AutoFlow làm cùng việc đó và thêm chuỗi nhiều điểm, mục tiêu hình ảnh, kiểm tra màu, ghi macro và phiên bản Android.",
       points: [
         "Bắt đầu và dừng bằng phím tắt toàn cục, có kiểm tra xung đột.",
         "Click nhiều điểm theo thứ tự, hoặc điểm ngẫu nhiên trong một vùng.",
@@ -615,18 +615,18 @@ export const vi: SeoContent = {
     },
     "speed-autoclicker": {
       title: "Thay thế Speed AutoClicker — kiểm soát & an toàn | AutoFlow",
-      description: "Cần thay thế Speed AutoClicker? AutoFlow click từ 50 ms với dao động, giới hạn và Halt tức thì, cùng mục tiêu hình ảnh và Android.",
+      description: "Cần thay thế Speed AutoClicker? AutoFlow click từ 10 ms với dao động, giới hạn và Halt tức thì, cùng mục tiêu hình ảnh và Android.",
       h1: "Lựa chọn thay thế Speed AutoClicker chú trọng kiểm soát",
-      intro: "Speed AutoClicker nổi tiếng với tốc độ click rất cao trên Windows. AutoFlow đi theo hướng có kiểm soát hơn: khoảng cách từ 50 ms, ngẫu nhiên hóa, giới hạn chạy và dừng tức thì, kèm mục tiêu hình ảnh và ứng dụng Android.",
+      intro: "Speed AutoClicker nổi tiếng với tốc độ click rất cao trên Windows. AutoFlow đi theo hướng có kiểm soát hơn: khoảng cách từ 10 ms, ngẫu nhiên hóa, giới hạn chạy và dừng tức thì, kèm mục tiêu hình ảnh và ứng dụng Android.",
       points: [
-        "Khoảng cách từ 50 ms (20 click mỗi giây) với dao động tùy chọn.",
-        "Thời gian chạy tối đa, giới hạn vòng lặp và thời gian nghỉ cho mọi kịch bản.",
+        "Khoảng cách từ 10 ms với dao động tùy chọn.",
+        "Thời gian chạy tối đa, giới hạn vòng lặp và thời gian nghỉ cho mọi luồng.",
         "Điều kiện hình ảnh, màu và OCR để click thông minh hơn.",
         "Halt bằng Ctrl+Alt+Esc dừng mọi thứ dưới 500 ms.",
       ],
       faq: [
-        { q: "Tại sao tối thiểu là 50 ms?", a: "Nhiều ứng dụng coi tốc độ nhanh hơn là lạm dụng và có thể làm treo chương trình chậm. 50 ms đáp ứng gần như mọi tác vụ thực tế." },
-        { q: "Có giữ nút chuột được không?", a: "Có. Bước chuột hỗ trợ nhấn, giữ và thả." },
+        { q: "Khoảng cách ngắn nhất là bao nhiêu?", a: "Khoảng cách tùy chỉnh có thể giảm đến 10 ms; dưới 50 ms, AutoFlow sẽ cảnh báo vì click quá nhanh có thể làm treo chương trình chậm. Với hầu hết tác vụ, 50 ms là đủ." },
+        { q: "Có giữ nút chuột được không?", a: "Có. Đặt thời gian giữ cho bước nhấp hoặc dùng bước kéo." },
       ],
     },
     "murgaa-auto-clicker": {
@@ -636,13 +636,13 @@ export const vi: SeoContent = {
       intro: "Murgaa Auto Clicker là công cụ click và ghi thao tác lâu đời trên Windows. AutoFlow cũng có cả hai, và biến bản ghi thành các bước có thể chỉnh sửa với điều kiện, lịch chạy và kiểm tra an toàn.",
       points: [
         "Ghi chuột và bàn phím, rồi sửa từng bước.",
-        "Click theo điểm cố định, vùng, hình ảnh hoặc màu.",
+        "Click theo điểm cố định, vùng, hình ảnh hoặc phần tử trên màn hình.",
         "Chạy theo lịch, bằng phím tắt hoặc khi một ứng dụng mở.",
         "Miễn phí cho cá nhân, có ứng dụng Android đi kèm.",
       ],
       faq: [
         { q: "Có nhập bản ghi từ công cụ khác được không?", a: "Không trực tiếp; ghi lại tác vụ một lần trong AutoFlow thường chỉ mất một phút." },
-        { q: "Có bản portable không?", a: "Có. Bản portable cho Windows có trên trang tải xuống." },
+        { q: "Có bản portable không?", a: "Không có bản portable để tải. Trình cài đặt chỉ cài AutoFlow cho tài khoản Windows của bạn nên không cần quyền quản trị viên." },
       ],
     },
     autohotkey: {
@@ -652,13 +652,13 @@ export const vi: SeoContent = {
       intro: "AutoHotkey là ngôn ngữ script miễn phí, mạnh mẽ cho phím tắt và tự động hóa trên Windows. Nếu bạn thích trình soạn thảo trực quan hơn viết script, AutoFlow đáp ứng phím tắt, đổi phím, mở rộng văn bản và macro mà không cần code.",
       points: [
         "Keyforge đổi phím và nút chuột, thêm layer và mở rộng văn bản.",
-        "Kịch bản trực quan với 34 loại bước thay vì tệp script.",
-        "Practice Canvas chạy thử kịch bản với điểm dừng trước khi chạm vào màn hình của bạn.",
-        "Copilot có thể soạn nháp kịch bản từ mô tả bằng ngôn ngữ thường.",
+        "Luồng trực quan với 34 loại bước thay vì tệp script.",
+        "Practice Canvas chạy thử luồng với điểm dừng trước khi chạm vào màn hình của bạn.",
+        "Copilot có thể soạn nháp luồng từ mô tả bằng ngôn ngữ thường.",
       ],
       faq: [
-        { q: "AutoFlow có chạy được script AutoHotkey không?", a: "Không. AutoFlow dùng định dạng kịch bản riêng; nhiều script thông dụng có thể dựng lại trực quan trong vài phút." },
-        { q: "Có linh hoạt như ngôn ngữ script không?", a: "Chế độ Pro có điều kiện, biến, vòng lặp, HTTP, tệp và biểu thức, đáp ứng hầu hết script hằng ngày." },
+        { q: "AutoFlow có chạy được script AutoHotkey không?", a: "Không. AutoFlow dùng định dạng luồng riêng; nhiều script thông dụng có thể dựng lại trực quan trong vài phút." },
+        { q: "Có linh hoạt như ngôn ngữ script không?", a: "Chế độ Chuyên nghiệp có điều kiện, biến, vòng lặp, HTTP, tệp và biểu thức, đáp ứng hầu hết script hằng ngày." },
       ],
     },
     autoit: {
@@ -673,8 +673,8 @@ export const vi: SeoContent = {
         "Ledger ghi lại từng bước của mỗi lần chạy.",
       ],
       faq: [
-        { q: "AutoFlow có biên dịch ra .exe được không?", a: "Không. Kịch bản chạy bên trong AutoFlow và có thể chia sẻ dưới dạng liên kết hoặc tệp." },
-        { q: "Có hỗ trợ biến và vòng lặp không?", a: "Có, trong Chế độ Pro, với ngôn ngữ biểu thức." },
+        { q: "AutoFlow có biên dịch ra .exe được không?", a: "Không. Luồng chạy bên trong AutoFlow và có thể chia sẻ dưới dạng liên kết hoặc tệp." },
+        { q: "Có hỗ trợ biến và vòng lặp không?", a: "Có, trong Chế độ Chuyên nghiệp, với ngôn ngữ biểu thức." },
       ],
     },
     tinytask: {
@@ -702,23 +702,23 @@ export const vi: SeoContent = {
         "Công cụ ghi với các bước có thể chỉnh sửa và mật khẩu được che.",
         "Điều kiện, vòng lặp, biến và xử lý lỗi.",
         "Kiểm tra hình ảnh, màu và OCR.",
-        "Ứng dụng Android và canvas trên trình duyệt dùng cùng định dạng kịch bản.",
+        "Ứng dụng Android và canvas trên trình duyệt dùng cùng định dạng luồng.",
       ],
       faq: [
         { q: "Giấy phép Business giá bao nhiêu?", a: "US$7.99 mỗi tháng hoặc US$79.99 mỗi năm, dạng gói mua một lần không tự gia hạn (₩9,900 / ₩99,000 tại Hàn Quốc)." },
-        { q: "Có xuất macro ra được không?", a: "Có. Xuất bất kỳ kịch bản nào thành tệp vào bất cứ lúc nào." },
+        { q: "Có xuất macro ra được không?", a: "Có. Xuất bất kỳ luồng nào thành tệp vào bất cứ lúc nào." },
       ],
     },
     "pulovers-macro-creator": {
       title: "Thay thế Pulover’s Macro Creator | AutoFlow",
       description: "Thay thế Pulover’s Macro Creator: ghi và dựng macro trực quan, không có script tự sinh, kèm tìm hình ảnh, lịch chạy và Android.",
       h1: "Lựa chọn thay thế Pulover’s Macro Creator",
-      intro: "Pulover’s Macro Creator là công cụ ghi miễn phí tạo ra script AutoHotkey. AutoFlow giữ mọi thứ trong kịch bản trực quan — không có script tự sinh cần bảo trì — kèm công cụ ghi, tìm hình ảnh và ứng dụng Android.",
+      intro: "Pulover’s Macro Creator là công cụ ghi miễn phí tạo ra script AutoHotkey. AutoFlow giữ mọi thứ trong luồng trực quan — không có script tự sinh cần bảo trì — kèm công cụ ghi, tìm hình ảnh và ứng dụng Android.",
       points: [
         "Ghi lại, rồi sửa các bước trong trình soạn thảo trực quan.",
-        "Không có tệp script: kịch bản được kiểm tra trước khi chạy.",
-        "Safety Score và giới hạn cho mọi kịch bản.",
-        "Chia sẻ kịch bản bằng liên kết với kiểm tra an toàn tự động.",
+        "Không có tệp script: luồng được kiểm tra trước khi chạy.",
+        "Safety Score và giới hạn cho mọi luồng.",
+        "Chia sẻ luồng bằng liên kết với kiểm tra an toàn tự động.",
       ],
       faq: [
         { q: "AutoFlow có cần cài AutoHotkey không?", a: "Không. AutoFlow có engine riêng." },
@@ -731,7 +731,7 @@ export const vi: SeoContent = {
       h1: "Lựa chọn thay thế Macro Express hiện đại",
       intro: "Macro Express là công cụ macro trả phí lâu đời trên Windows. AutoFlow cung cấp macro, mở rộng văn bản và phím tắt trong trình soạn thảo hiện đại, miễn phí cho cá nhân và có cả trên Android.",
       points: [
-        "Chế độ Dễ và Chế độ Pro cho macro đơn giản và nâng cao.",
+        "Chế độ Dễ và Chế độ Chuyên nghiệp cho macro đơn giản và nâng cao.",
         "Mở rộng văn bản và đổi phím với Keyforge.",
         "Kích hoạt bằng phím tắt, lịch và khi mở ứng dụng.",
         "12 ngôn ngữ và giao diện sáng/tối.",
@@ -743,14 +743,14 @@ export const vi: SeoContent = {
     },
     "power-automate-desktop": {
       title: "Thay thế Power Automate Desktop — RPA nhẹ hơn | AutoFlow",
-      description: "Lựa chọn nhẹ hơn Power Automate Desktop cho việc cá nhân: kịch bản trực quan, ghi macro, tìm hình ảnh và OCR trên Windows, cùng Android.",
+      description: "Lựa chọn nhẹ hơn Power Automate Desktop cho việc cá nhân: luồng trực quan, ghi macro, tìm hình ảnh và OCR trên Windows, cùng Android.",
       h1: "Lựa chọn nhẹ hơn thay thế Power Automate Desktop",
-      intro: "Power Automate Desktop là công cụ RPA cho máy tính của Microsoft. Với việc cá nhân và nhóm nhỏ muốn thứ gì đó nhẹ hơn, AutoFlow cung cấp kịch bản trực quan, công cụ ghi, tìm hình ảnh, OCR và ứng dụng Android.",
+      intro: "Power Automate Desktop là công cụ RPA cho máy tính của Microsoft. Với việc cá nhân và nhóm nhỏ muốn thứ gì đó nhẹ hơn, AutoFlow cung cấp luồng trực quan, công cụ ghi, tìm hình ảnh, OCR và ứng dụng Android.",
       points: [
         "Khởi động nhanh và chạy êm ở khay hệ thống.",
         "Không cần tài khoản; hoạt động hoàn toàn ngoại tuyến.",
-        "Chế độ Dễ cho việc đơn giản, Chế độ Pro cho điều kiện và dữ liệu.",
-        "Chạy cùng kịch bản trên Android.",
+        "Chế độ Dễ cho việc đơn giản, Chế độ Chuyên nghiệp cho điều kiện và dữ liệu.",
+        "Chạy cùng luồng trên Android.",
       ],
       faq: [
         { q: "AutoFlow có tích hợp Microsoft 365 không?", a: "Không tích hợp sẵn. Bước HTTP có thể gọi web API, và AutoFlow tự động hóa mọi ứng dụng qua màn hình." },
@@ -763,25 +763,25 @@ export const vi: SeoContent = {
       h1: "Lựa chọn thay thế UiPath đơn giản hơn cho việc cá nhân",
       intro: "UiPath là nền tảng tự động hóa doanh nghiệp. Nếu bạn chỉ cần tự động hóa công việc trên máy tính của mình, AutoFlow cung cấp trình soạn thảo trực quan, công cụ ghi, tìm hình ảnh, OCR và lịch chạy mà không cần dựng cả một nền tảng.",
       points: [
-        "Cài đặt và tạo kịch bản đầu tiên trong vài phút.",
+        "Cài đặt và tạo luồng đầu tiên trong vài phút.",
         "Miễn phí cho cá nhân; giấy phép Business theo người đơn giản cho công việc.",
-        "Practice Canvas chạy thử kịch bản an toàn trên trình duyệt.",
-        "Ứng dụng Windows và Android dùng chung một định dạng kịch bản.",
+        "Practice Canvas chạy thử luồng an toàn trên trình duyệt.",
+        "Ứng dụng Windows và Android dùng chung một định dạng luồng.",
       ],
       faq: [
         { q: "AutoFlow có chạy không giám sát trên máy chủ được không?", a: "Không. Nó được thiết kế cho người tự động hóa thiết bị của chính mình." },
-        { q: "Có hỗ trợ AI không?", a: "Copilot soạn nháp và giải thích kịch bản bằng khóa AI của riêng bạn hoặc mô hình cục bộ." },
+        { q: "Có hỗ trợ AI không?", a: "Copilot soạn nháp và giải thích luồng bằng khóa AI của riêng bạn hoặc mô hình cục bộ." },
       ],
     },
     "x-mouse-button-control": {
       title: "Thay thế X-Mouse Button Control | AutoFlow Keyforge",
       description: "Thay thế X-Mouse Button Control: đổi nút chuột, con lăn và phím với hồ sơ theo ứng dụng, layer và macro đầy đủ trong AutoFlow Keyforge.",
       h1: "Lựa chọn thay thế X-Mouse Button Control có sẵn macro",
-      intro: "X-Mouse Button Control là công cụ miễn phí phổ biến để đổi nút chuột theo từng ứng dụng trên Windows. Keyforge của AutoFlow cũng đổi nút và phím với hồ sơ theo ứng dụng, và bất kỳ nút nào cũng có thể khởi chạy một kịch bản đầy đủ.",
+      intro: "X-Mouse Button Control là công cụ miễn phí phổ biến để đổi nút chuột theo từng ứng dụng trên Windows. Keyforge của AutoFlow cũng đổi nút và phím với hồ sơ theo ứng dụng, và bất kỳ nút nào cũng có thể khởi chạy một luồng đầy đủ.",
       points: [
         "Nhấn đơn, nhấn đúp và nhấn giữ trên mỗi nút; con lăn theo hướng.",
         "Hồ sơ chuyển theo ứng dụng, giờ trong ngày hoặc thiết bị.",
-        "Gán nút cho phím, văn bản, ứng dụng, phím media hoặc kịch bản.",
+        "Gán nút cho phím, văn bản, ứng dụng, phím media hoặc luồng.",
         "Kiểm tra xung đột trước khi lưu.",
       ],
       faq: [
@@ -793,7 +793,7 @@ export const vi: SeoContent = {
       title: "Thay thế PowerToys Keyboard Manager | AutoFlow",
       description: "Thay thế PowerToys Keyboard Manager: đổi phím và phím tắt với layer, mở rộng văn bản, nút chuột và hồ sơ theo ứng dụng trong Keyforge.",
       h1: "Lựa chọn thay thế PowerToys Keyboard Manager có layer và macro",
-      intro: "PowerToys Keyboard Manager là công cụ miễn phí của Microsoft để đổi phím và phím tắt. Keyforge trong AutoFlow bổ sung layer, mở rộng văn bản, nút chuột, chế độ lặp và khả năng khởi chạy kịch bản đầy đủ.",
+      intro: "PowerToys Keyboard Manager là công cụ miễn phí của Microsoft để đổi phím và phím tắt. Keyforge trong AutoFlow bổ sung layer, mở rộng văn bản, nút chuột, chế độ lặp và khả năng khởi chạy luồng đầy đủ.",
       points: [
         "Layer biến hàng phím cơ sở thành phím mũi tên, số hoặc phím tắt.",
         "Mở rộng văn bản cho đoạn mẫu và chữ ký.",
@@ -813,7 +813,7 @@ export const vi: SeoContent = {
       points: [
         "Thay đổi áp dụng ngay, không cần khởi động lại.",
         "Hồ sơ theo ứng dụng và layer.",
-        "Gán phím cho văn bản, ứng dụng, phím media hoặc kịch bản, không chỉ phím khác.",
+        "Gán phím cho văn bản, ứng dụng, phím media hoặc luồng, không chỉ phím khác.",
         "Nút chuột ở cùng một chỗ.",
       ],
       faq: [
@@ -829,7 +829,7 @@ export const vi: SeoContent = {
       points: [
         "Đoạn mẫu có ngày tháng và giá trị động.",
         "Hồ sơ cho đoạn mẫu công việc và cá nhân.",
-        "Bất kỳ từ kích hoạt nào cũng có thể khởi chạy kịch bản đầy đủ.",
+        "Phím tắt hoặc phím đã gán lại có thể khởi chạy cả một luồng.",
         "Hoạt động ngoại tuyến, không cần tài khoản.",
       ],
       faq: [
@@ -843,10 +843,10 @@ export const vi: SeoContent = {
       h1: "Lựa chọn thay thế Tasker dễ hơn cho chạm và routine",
       intro: "Tasker là ứng dụng tự động hóa Android mạnh mẽ, lâu đời với các trình kích hoạt hệ thống sâu. Nếu mục tiêu chính của bạn là tự động chạm, vuốt và routine đơn giản với ít thiết lập hơn, AutoFlow là lựa chọn nhẹ nhàng hơn.",
       points: [
-        "Chế độ Dễ tạo kịch bản chạm và vuốt chỉ với bốn câu hỏi.",
+        "Chế độ Dễ tạo luồng chạm chỉ với bốn câu hỏi; chế độ Chuyên nghiệp thêm thao tác vuốt.",
         "Routine theo giờ trong ngày hoặc khi bắt đầu sạc.",
-        "Nút dừng nổi mỗi khi kịch bản chạy.",
-        "Cùng kịch bản trên Windows và trình duyệt.",
+        "Nút dừng nổi mỗi khi luồng chạy.",
+        "Cùng luồng trên Windows và trình duyệt.",
       ],
       faq: [
         { q: "AutoFlow có nhiều trình kích hoạt hệ thống như Tasker không?", a: "Không. Tasker tích hợp hệ thống sâu hơn nhiều. AutoFlow tập trung vào tự động hóa trên màn hình, với các trình kích hoạt phổ biến như giờ trong ngày hoặc khi bắt đầu sạc." },
@@ -855,12 +855,12 @@ export const vi: SeoContent = {
     },
     macrodroid: {
       title: "Thay thế MacroDroid, tự động hóa màn hình | AutoFlow",
-      description: "Thay thế MacroDroid tập trung vào tự động hóa trên màn hình: chạm, vuốt, kiểm tra hình ảnh và chữ trên Android, cùng kịch bản dùng được trên Windows.",
+      description: "Thay thế MacroDroid tập trung vào tự động hóa trên màn hình: chạm, vuốt, kiểm tra hình ảnh và chữ trên Android, cùng luồng dùng được trên Windows.",
       h1: "Lựa chọn thay thế MacroDroid cho tự động hóa trên màn hình",
-      intro: "MacroDroid là ứng dụng Android nổi tiếng xây dựng quanh trình kích hoạt, hành động và ràng buộc. AutoFlow tập trung vào những gì diễn ra trên màn hình — chạm, vuốt và đọc chữ — và dùng chung kịch bản với ứng dụng Windows.",
+      intro: "MacroDroid là ứng dụng Android nổi tiếng xây dựng quanh trình kích hoạt, hành động và ràng buộc. AutoFlow tập trung vào những gì diễn ra trên màn hình — chạm, vuốt và đọc chữ — và dùng chung luồng với ứng dụng Windows.",
       points: [
         "Chạm, nhấn giữ, vuốt và chuỗi chạm nhiều điểm.",
-        "Vị trí theo phần trăm màn hình, nên kịch bản chạy được trên nhiều thiết bị.",
+        "Vị trí theo phần trăm màn hình, nên luồng chạy được trên nhiều thiết bị.",
         "Mẫu Atlas cho đọc truyện, tự động chạm và routine.",
         "Miễn phí cho cá nhân, không quảng cáo.",
       ],
@@ -871,14 +871,14 @@ export const vi: SeoContent = {
     },
     "automate-llamalab": {
       title: "Thay thế Automate (LlamaLab) | AutoFlow cho Android",
-      description: "Thay thế LlamaLab Automate: kịch bản trực quan đơn giản hơn cho chạm, vuốt và routine trên Android, dùng chung định dạng với Windows.",
+      description: "Thay thế LlamaLab Automate: luồng trực quan đơn giản hơn cho chạm, vuốt và routine trên Android, dùng chung định dạng với Windows.",
       h1: "Lựa chọn thay thế Automate của LlamaLab",
-      intro: "Automate của LlamaLab xây dựng tự động hóa Android dưới dạng lưu đồ các khối. AutoFlow cung cấp trình soạn thảo đơn giản hơn tập trung vào chạm, vuốt và routine, và cùng kịch bản chạy được trên Windows và trình duyệt.",
+      intro: "Automate của LlamaLab xây dựng tự động hóa Android dưới dạng lưu đồ các khối. AutoFlow cung cấp trình soạn thảo đơn giản hơn tập trung vào chạm, vuốt và routine, và cùng luồng chạy được trên Windows và trình duyệt.",
       points: [
-        "Chế độ Dễ cho kịch bản chạm và vuốt nhanh.",
-        "Chế độ Pro với điều kiện, vòng lặp và biến.",
+        "Chế độ Dễ cho luồng chạm nhanh.",
+        "Chế độ Chuyên nghiệp với điều kiện, vòng lặp và biến.",
         "Safety Score và giới hạn trước mỗi lần chạy.",
-        "Một định dạng kịch bản cho Android, Windows và web.",
+        "Một định dạng luồng cho Android, Windows và web.",
       ],
       faq: [
         { q: "AutoFlow có phải trình soạn thảo lưu đồ không?", a: "Nó dùng danh sách bước với các nhóm lồng nhau, dễ đọc hơn trên điện thoại." },
@@ -897,7 +897,7 @@ export const vi: SeoContent = {
         "Giao diện tiếng Trung giản thể, phồn thể và 10 ngôn ngữ khác.",
       ],
       faq: [
-        { q: "Có chạy được script viết cho 按键精灵 không?", a: "Không. Kịch bản được tạo trong trình soạn thảo riêng của AutoFlow." },
+        { q: "Có chạy được script viết cho 按键精灵 không?", a: "Không. Luồng được tạo trong trình soạn thảo riêng của AutoFlow." },
         { q: "Có hỗ trợ nhiều màn hình không?", a: "Có, với Stage trên Windows." },
       ],
     },

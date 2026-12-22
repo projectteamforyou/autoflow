@@ -30,7 +30,7 @@ export function ProviderSettings() {
   const preset = ai.provider === "none" ? undefined : findProvider(ai.presetId);
   const selected = ai.provider === "none" ? "none" : (ai.presetId ?? "custom");
   const vaultName = keyName(ai);
-  useEffect(() => void vault.get(vaultName).then((k) => setHasKey(!!k)), [vaultName]);
+  useEffect(() => void vault.get(vaultName).then((k) => setHasKey(!!k), () => setHasKey(false)), [vaultName]);
   const set = (patch: Partial<typeof ai>) => void update({ ai: { ...ai, ...patch } });
   const groups: { region: ProviderRegion; label: string }[] = [
     { region: "global", label: t("copilot.group.global") },
@@ -165,6 +165,7 @@ export function CopilotPage() {
     const text = explainFlowEn(f);
     if (!(await confirmSend(text, ["copilot.inc.flowSummary"]))) return;
     setBusy(true);
+    setError(null);
     setReview(null);
     try {
       setReview(await askText(`You review desktop/mobile automation flows for reliability and safety. Answer in ${langName}. Be concise: up to 6 bullet points with concrete improvements (waits, stop conditions, error handling, safer targets). Never suggest bypassing CAPTCHAs, anti-cheat or security prompts.`, text));
@@ -220,7 +221,7 @@ export function CopilotPage() {
                     <div className="callout info small"><Icon name="Info" size={16} /> {t("copilot.draftNote")}</div>
                     <div className="row end">
                       <button className="btn" onClick={() => setResult(null)}>{t("common.discard")}</button>
-                      <button className="btn primary" onClick={async () => { const f = await save(result.flow!, { snapshot: false }); navigate(`/flows/${f.id}`); }}><Icon name="Save" size={15} /> {t("copilot.saveDraft")}</button>
+                      <button className="btn primary" onClick={() => void save(result.flow!, { snapshot: false, created: true }).then((f) => navigate(`/flows/${f.id}`), (e: unknown) => useStore.getState().toast("error", errorText(e)))}><Icon name="Save" size={15} /> {t("copilot.saveDraft")}</button>
                     </div>
                   </>
                 ) : (

@@ -3,22 +3,26 @@
 //! gestures).
 //!
 //! The hook thread runs only while at least one sink is registered. Callbacks must stay fast
-//! (Windows silently unhooks slow hooks), so sinks hand work to their own threads.
+//! (Windows silently unhooks slow hooks), so sinks hand work to their own threads. Because the whole PC
+//! can be too busy for a moment, the thread also checks that input still reaches it and reinstalls the
+//! hooks when it does not (see [`missed_input`]).
 
 use super::keymap::{key_name, produced_text};
 use super::INJECTED_MARKER;
 use crate::schema::{Modifier, MouseButton};
 use ::windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use ::windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use ::windows::Win32::System::SystemInformation::GetTickCount;
 use ::windows::Win32::System::Threading::GetCurrentThreadId;
-use ::windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, GetKeyState};
+use ::windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, GetKeyState, GetLastInputInfo, LASTINPUTINFO};
 use ::windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId, PeekMessageW, PostThreadMessageW, SetWindowsHookExW,
-    UnhookWindowsHookEx, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_INJECTED, LLMHF_INJECTED, MSG, MSLLHOOKSTRUCT, PM_NOREMOVE, WH_KEYBOARD_LL,
-    WH_MOUSE_LL, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEHWHEEL, WM_MOUSEMOVE,
-    WM_MOUSEWHEEL, WM_QUIT, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_USER, WM_XBUTTONDOWN, WM_XBUTTONUP,
+    CallNextHookEx, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId, PeekMessageW, PostThreadMessageW, SetTimer,
+    SetWindowsHookExW, UnhookWindowsHookEx, HC_ACTION, HHOOK, KBDLLHOOKSTRUCT, LLKHF_INJECTED, LLMHF_INJECTED, MSG, MSLLHOOKSTRUCT,
+    PM_NOREMOVE, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP,
+    WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_QUIT, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_TIMER, WM_USER,
+    WM_XBUTTONDOWN, WM_XBUTTONUP,
 };
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{mpsc, Arc, Mutex, RwLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -108,6 +112,76 @@ static CAPS_ON: AtomicBool = AtomicBool::new(false);
 /// CapsLock is physically down: a held key auto-repeats WM_KEYDOWN while Windows toggles the lock only once.
 static CAPS_DOWN: AtomicBool = AtomicBool::new(false);
 
+/// `GetTickCount` of the last event either hook was called for.
+static LAST_SEEN: AtomicU32 = AtomicU32::new(0);
+/// How often the hook thread checks that input still reaches it.
+const WATCHDOG_MS: u32 = 10_000;
+
+fn seen_now() {
+    // SAFETY: no preconditions.
+    LAST_SEEN.store(unsafe { GetTickCount() }, Ordering::Relaxed);
+}
+
+/// The system got input clearly later than the hooks did. Windows removes a hook that answered too
+/// late without telling the app ("there is no way for the application to know"), and remaps, gestures
+/// and recording would be dead until a restart. Input the hooks never see (touch, an elevated window)
+/// also looks like this; reinstalling is harmless then. Tick counts wrap after 49 days.
+fn missed_input(last_input: u32, last_seen: u32) -> bool {
+    let late = last_input.wrapping_sub(last_seen);
+    late > 1000 && late < u32::MAX / 2
+}
+
+/// The two installed hooks, removed on drop. Lives on the hook thread.
+struct Installed {
+    keyboard: HHOOK,
+    mouse: HHOOK,
+}
+
+impl Installed {
+    fn new() -> Option<Self> {
+        // SAFETY: the hook procedures live in this module for the whole process; the calling thread
+        // pumps messages.
+        unsafe {
+            let module = GetModuleHandleW(None).ok().map(|m| ::windows::Win32::Foundation::HINSTANCE(m.0));
+            let keyboard = SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_proc), module, 0).ok()?;
+            match SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_proc), module, 0) {
+                Ok(mouse) => {
+                    seen_now();
+                    Some(Self { keyboard, mouse })
+                }
+                Err(_) => {
+                    let _ignored = UnhookWindowsHookEx(keyboard);
+                    None
+                }
+            }
+        }
+    }
+}
+
+impl Drop for Installed {
+    fn drop(&mut self) {
+        // SAFETY: handles from SetWindowsHookExW; removing one Windows already dropped just fails.
+        unsafe {
+            let _ignored = UnhookWindowsHookEx(self.keyboard);
+            let _ignored = UnhookWindowsHookEx(self.mouse);
+        }
+    }
+}
+
+/// Reinstalls the hooks when input no longer reaches them. Returns whether it did.
+fn revive(hooks: &mut Option<Installed>) -> bool {
+    let mut last = LASTINPUTINFO { cbSize: u32::try_from(std::mem::size_of::<LASTINPUTINFO>()).unwrap_or(8), dwTime: 0 };
+    // SAFETY: `last` is a valid out-param with its size set.
+    let known = unsafe { GetLastInputInfo(&mut last) }.as_bool();
+    if hooks.is_some() && !(known && missed_input(last.dwTime, LAST_SEEN.load(Ordering::Relaxed))) {
+        return false;
+    }
+    // Old ones first: both sets installed at once would report an event twice.
+    *hooks = None;
+    *hooks = Installed::new();
+    hooks.is_some()
+}
+
 struct HookThread {
     thread_id: u32,
     join: JoinHandle<()>,
@@ -151,6 +225,7 @@ fn dispatch(e: &RawEvent) -> bool {
 }
 
 unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    seen_now();
     if code == HC_ACTION as i32 {
         // SAFETY: for HC_ACTION, lparam points to a KBDLLHOOKSTRUCT owned by the system.
         let k = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
@@ -201,6 +276,7 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
 }
 
 unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    seen_now();
     if code == HC_ACTION as i32 {
         let msg = u32::try_from(wparam.0).unwrap_or(0);
         if msg == WM_MOUSEMOVE && !WANT_MOVES.load(Ordering::Relaxed) {
@@ -252,25 +328,18 @@ fn start_thread() -> Result<HookThread, String> {
             unsafe {
                 let mut msg = MSG::default();
                 let _has = PeekMessageW(&mut msg, None, WM_USER, WM_USER, PM_NOREMOVE);
-                let module = GetModuleHandleW(None).ok().map(|m| ::windows::Win32::Foundation::HINSTANCE(m.0));
-                let kb = SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_proc), module, 0);
-                let ms = SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_proc), module, 0);
-                match (&kb, &ms) {
-                    (Ok(_), Ok(_)) => {
-                        let _sent = ready_tx.send(Ok(GetCurrentThreadId()));
+                let mut hooks = Installed::new();
+                if hooks.is_none() {
+                    let _sent = ready_tx.send(Err("Windows refused to install the input hooks".into()));
+                    return;
+                }
+                let _sent = ready_tx.send(Ok(GetCurrentThreadId()));
+                // A thread timer: ends with the thread.
+                let _timer = SetTimer(None, 0, WATCHDOG_MS, None);
+                while GetMessageW(&mut msg, None, 0, 0).0 > 0 {
+                    if msg.message == WM_TIMER {
+                        let _revived = revive(&mut hooks);
                     }
-                    _ => {
-                        let _sent = ready_tx.send(Err("Windows refused to install the input hooks".into()));
-                    }
-                }
-                if kb.is_ok() && ms.is_ok() {
-                    while GetMessageW(&mut msg, None, 0, 0).0 > 0 {}
-                }
-                if let Ok(h) = kb {
-                    let _ignored = UnhookWindowsHookEx(h);
-                }
-                if let Ok(h) = ms {
-                    let _ignored = UnhookWindowsHookEx(h);
                 }
             }
         })
@@ -326,4 +395,59 @@ pub fn remove_sink(name: &'static str) {
 /// Milliseconds since an instant, saturating.
 pub(crate) fn ms_since(start: Instant) -> u64 {
     u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missed_input_ignores_small_gaps_and_wraps() {
+        assert!(!missed_input(5_000, 5_000));
+        assert!(!missed_input(5_900, 5_000), "the hook call and the input stamp are not simultaneous");
+        assert!(!missed_input(4_000, 9_000), "the hooks saw something later");
+        assert!(missed_input(9_000, 5_000));
+        assert!(missed_input(2_000, u32::MAX - 500), "across the tick count wrap");
+        assert!(!missed_input(u32::MAX - 500, 2_000));
+    }
+
+    #[test]
+    #[ignore = "installs global hooks and injects input; run explicitly with --ignored on a desktop"]
+    fn hooks_windows_dropped_come_back() {
+        let mut msg = MSG::default();
+        let mut hooks = Installed::new();
+        assert!(hooks.is_some());
+        assert!(!revive(&mut hooks), "working hooks are left alone");
+        let old = hooks.as_ref().map(|h| (h.keyboard, h.mouse)).unwrap_or_default();
+        // What Windows does after a timeout.
+        // SAFETY: handles installed above on this thread.
+        unsafe {
+            let _ignored = UnhookWindowsHookEx(old.0);
+            let _ignored = UnhookWindowsHookEx(old.1);
+        }
+        std::thread::sleep(Duration::from_millis(1500));
+        let move_by = |d: i32| {
+            // SAFETY: plain pointer move; the pump lets the hook thread (this one) be called.
+            unsafe {
+                use ::windows::Win32::UI::Input::KeyboardAndMouse::{mouse_event, MOUSEEVENTF_MOVE};
+                mouse_event(MOUSEEVENTF_MOVE, d, d, 0, 0);
+            }
+        };
+        move_by(3);
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(revive(&mut hooks), "dead hooks are reinstalled");
+        LAST_SEEN.store(0, Ordering::Relaxed);
+        let sender = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(100));
+            move_by(-3);
+        });
+        let until = Instant::now() + Duration::from_millis(600);
+        while Instant::now() < until {
+            // SAFETY: pumps this thread's messages so the hook can be called.
+            let _any = unsafe { PeekMessageW(&mut msg, None, 0, 0, PM_NOREMOVE) };
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let _joined = sender.join();
+        assert_ne!(LAST_SEEN.load(Ordering::Relaxed), 0, "the new hooks see input");
+    }
 }

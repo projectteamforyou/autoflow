@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="accessibility_service_label">AutoFlow 自動化</string>
-    <string name="accessibility_service_summary">執行您建立並啟動的流程中的輕觸、滑動和輸入。</string>
-    <string name="accessibility_service_description">AutoFlow 僅將此無障礙服務用於執行您在自己建立的流程中設定的輕觸、滑動、長按、捲動、文字輸入和系統操作（例如返回或主畫面），並在流程執行時顯示浮動停止按鈕。它只會為了找到要輸入文字的欄位或流程指定的元素而查看螢幕。AutoFlow 不會收集、儲存或分享螢幕上的內容，絕不會在鎖定畫面、權限畫面或設定畫面上操作，而且只在您啟動流程或您設定的觸發條件觸發時才會執行。您可以隨時停止任何執行。</string>
+    <string name="accessibility_service_summary">執行你建立並啟動的流程中的輕觸、滑動和輸入。</string>
+    <string name="accessibility_service_description">AutoFlow 僅將此無障礙服務用於執行你在自己建立的流程中設定的輕觸、滑動、長按、捲動、文字輸入和系統操作（例如返回或主畫面），並在流程執行時顯示浮動停止按鈕。它只會為了找到要輸入文字的欄位或流程指定的元素而查看螢幕。AutoFlow 不會收集、儲存或分享螢幕上的內容，絕不會在鎖定畫面、權限畫面或設定畫面上操作，而且只在你啟動流程或你設定的觸發條件觸發時才會執行。你可以隨時停止任何執行。</string>
     <string name="notification_listener_label">AutoFlow 通知觸發條件</string>
     <string name="channel_runs">執行中的流程</string>
     <string name="channel_runs_desc">顯示正在執行的流程，並提供停止和暫停。</string>
@@ -32,9 +32,9 @@
     <string name="a11y_disclosure_agree">同意</string>
     <string name="a11y_disclosure_decline">不同意</string>
     <string name="capture_notification_title">螢幕擷取已開啟</string>
-    <string name="capture_notification_text">流程可以讀取螢幕 — 點選「停止」結束</string>
+    <string name="capture_notification_text">流程可以讀取螢幕 — 輕觸「停止」結束</string>
     <string name="capture_action_stop">停止擷取</string>
-    <string name="a11y_restricted_title">無法開啟 AutoFlow?</string>
+    <string name="a11y_restricted_title">無法開啟 AutoFlow？</string>
     <string name="a11y_restricted_body" formatted="true">如果 %1$s 開關呈灰色，或 Android 顯示「受限制的設定」，這是因為 AutoFlow 不是從 Google Play 安裝的，Android 封鎖了它。\n\n如要允許，請輕觸「開啟應用程式資訊」，再輕觸右上角 ⋮ ›「允許受限制的設定」並確認。之後回到 AutoFlow，再次開啟 %1$s。</string>
     <string name="a11y_restricted_open">開啟應用程式資訊</string>
 </resources>

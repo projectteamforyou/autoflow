@@ -192,6 +192,8 @@ pub struct Remapper {
     app: Option<String>,
     pending_hold: HashMap<MouseButton, PendingHold>,
     last_up: HashMap<MouseButton, u64>,
+    /// The button whose current press is the second of a `double`.
+    double_press: Option<MouseButton>,
 }
 
 fn same_mods(a: &[Modifier], b: &[Modifier]) -> bool {
@@ -243,6 +245,7 @@ impl Remapper {
         self.toggled_layers.clear();
         self.buffer.clear();
         self.pending_hold.clear();
+        self.double_press = None;
         self.profile = profile.filter(|p| p.enabled);
         out
     }
@@ -453,6 +456,7 @@ impl Remapper {
         if let Some(double) = self.mouse_mapping(button, Gesture::Double) {
             if self.last_up.get(&button).is_some_and(|t| now.saturating_sub(*t) <= DOUBLE_MS) {
                 self.last_up.remove(&button);
+                self.double_press = Some(button);
                 return self.start_mapping(src, &double, &[]);
             }
         }
@@ -472,11 +476,13 @@ impl Remapper {
             return Decision::swallow(actions);
         }
         let src = format!("mouse:{}", button.as_str());
-        if let Some(d) = self.release(&src) {
-            return d;
+        let released = self.release(&src);
+        // Also after a mapped single press: with single and double mapped on one button, the second press
+        // was never recognised. The release that ends a double press does not start another one.
+        if self.double_press.take() != Some(button) {
+            self.last_up.insert(button, now);
         }
-        self.last_up.insert(button, now);
-        Decision::pass()
+        released.unwrap_or_else(Decision::pass)
     }
 
     fn wheel(&mut self, direction: WheelDirection) -> Decision {
@@ -625,5 +631,33 @@ mod tests {
         r.handle(&RemapInput::MouseDown { button: MouseButton::X1 }, 1000);
         let d = r.handle(&RemapInput::MouseUp { button: MouseButton::X1 }, 1600);
         assert!(matches!(&d.actions[0], RemapAction::Key { key, action: KeyAction::Press, .. } if key == "F5"));
+    }
+
+    #[test]
+    fn single_and_double_on_one_button_both_work() {
+        let mouse = |gesture| InputSource::Mouse { button: MouseButton::X1, gesture };
+        let text = |t: &str| InputOutput::Text { text: t.into() };
+        let mut r = Remapper::new();
+        r.set_profile(Some(profile(
+            vec![Layer {
+                id: "base".into(),
+                name: "Base".into(),
+                mappings: vec![
+                    mapping("s", mouse(Gesture::Single), text("one"), RepeatMode::None),
+                    mapping("d", mouse(Gesture::Double), text("two"), RepeatMode::None),
+                ],
+            }],
+            vec![],
+        )));
+        let mut press = |at: u64| {
+            let d = r.handle(&RemapInput::MouseDown { button: MouseButton::X1 }, at);
+            r.handle(&RemapInput::MouseUp { button: MouseButton::X1 }, at + 20);
+            match d.actions.as_slice() {
+                [RemapAction::Text { text }] => text.clone(),
+                other => panic!("{other:?}"),
+            }
+        };
+        // Third press: a new single, not another double; far apart: singles.
+        assert_eq!([press(0), press(200), press(400), press(5000), press(9000)], ["one", "two", "one", "one", "one"]);
     }
 }

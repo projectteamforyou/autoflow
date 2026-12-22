@@ -1,8 +1,8 @@
-AutoFlow 1.3.6
-• Nút Chạy bị mờ giờ cho biết lý do
-• Lần chạy lỗi có nút Chi tiết và Bật Hỗ trợ tiếp cận
-• Android 13+: hướng dẫn mở khóa công tắc Hỗ trợ tiếp cận bị mờ (cài đặt bị hạn chế)
-• Bật Hỗ trợ tiếp cận xong sẽ quay lại AutoFlow
-• Màn hình luôn sáng khi đang chạy
-• Lặp lại dài ở chế độ Dễ không còn dừng sau 10 phút
-• Cảnh báo văn bản trống và thiếu hình ảnh
+AutoFlow 1.3.7
+• Dừng một luồng không còn dừng tất cả
+• Tìm hình ảnh thấy được mục trước đây bỏ sót
+• Lịch chạy đúng khi đổi múi giờ hoặc giờ mùa hè
+• Bản ghi dài lưu được và phát đến hết
+• Sao chép tệp vào chính nó không còn làm mất tệp
+• Đồng bộ không tạo bản sao xung đột giả
+• Liên kết xác minh email và mật khẩu hoạt động lại

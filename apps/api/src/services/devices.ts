@@ -31,8 +31,11 @@ export async function register(deps: AppDeps, auth: AuthContext, input: { name: 
   return deps.sql.begin(async (tx) => {
     await lockUser(tx, auth.user.id);
     // Re-registering from an already bound session updates that device instead of adding one.
-    if (auth.session.deviceId) {
-      const existing = await devices.updateDevice(tx, auth.user.id, auth.session.deviceId, { name: input.name, appVersion: input.appVersion ?? null });
+    // Read under the lock: a parallel registration of this session may have bound it since we authenticated.
+    const bound = await devices.sessionDevice(tx, auth.session.id);
+    if (bound) {
+      auth.session.deviceId = bound;
+      const existing = await devices.updateDevice(tx, auth.user.id, bound, { name: input.name, appVersion: input.appVersion ?? null });
       if (existing) return existing;
     }
     if ((await devices.countDevices(tx, auth.user.id)) >= deps.config.limits.devices.maxPerUser) {

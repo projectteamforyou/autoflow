@@ -83,7 +83,7 @@ export async function deleteAccount(deps: AppDeps, auth: AuthContext, password: 
     if (!(await deleteUser(tx, auth.user.id))) throw errors.notFound("Account");
   });
   deps.logger.info("account.deleted", { userId: auth.user.id });
-  await deps.mailer.send(accountDeletedMessage(auth.user.email));
+  await deps.mailer.send(accountDeletedMessage(auth.user.email, auth.user.locale));
 }
 
 export async function updateMe(deps: AppDeps, auth: AuthContext, patch: { displayName?: string | null; locale?: string; usageType?: UsageType }) {

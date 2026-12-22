@@ -136,7 +136,7 @@ export function cronProblem(expr: string): string | null {
     for (const part of fields[i]!.split(",")) {
       if (!part) return `empty item in "${fields[i]}"`;
       const [range, step, extra] = part.split("/");
-      if (extra !== undefined || (step !== undefined && (!/^\+?\d+$/.test(step) || Number(step) === 0))) return `invalid step in "${part}"`;
+      if (extra !== undefined || (step !== undefined && (!/^\+?\d+$/.test(step) || Number(step) === 0 || Number(step) > 0xffffffff))) return `invalid step in "${part}"`;
       let lo: number | null, hi: number | null;
       if (range === "*" || range === "?") [lo, hi] = [min, max];
       else if (range!.includes("-")) {

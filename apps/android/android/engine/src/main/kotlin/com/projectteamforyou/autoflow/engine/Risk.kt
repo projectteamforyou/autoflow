@@ -6,8 +6,8 @@ data class RiskFinding(val stepId: String?, val key: String, val weight: Int, va
 data class RiskReport(val score: Int, val level: String, val findings: List<RiskFinding>, val needsConfirm: Boolean, val permissions: List<String>)
 
 private val SENSITIVE_URL = Regex("(pay|checkout|bank|transfer|wallet|purchase|billing|order|captcha|login|signin|auth)", RegexOption.IGNORE_CASE)
-/** A stored secret leaving the vault: typed, copied, shown or sent anywhere (`SECRET` in risk.ts). */
-private val SECRET_REF = Regex("\\{\\{\\s*secret:")
+/** A stored secret leaving the vault: typed, copied, shown or sent anywhere (`SECRET` in risk.ts); every white space JavaScript's `\s` knows. */
+private val SECRET_REF = Regex("\\{\\{[\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]*secret:")
 /** `{{...}}` interpolation: the real target is only known at run time, so keyword checks can be dodged. */
 private val DYNAMIC = Regex("\\{\\{")
 
@@ -18,6 +18,7 @@ private fun isLocalIpv4(o: List<Int>): Boolean {
 }
 
 private val URL_SCHEME_RE = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
+private val MAX_PORT = 65535.toBigInteger()
 private val SPECIAL_SCHEMES = setOf("http", "https", "ws", "wss", "ftp")
 
 /**
@@ -38,7 +39,10 @@ internal fun whatwgHostname(url: String): String? {
     val host = if (authority.startsWith("[")) {
         if (']' !in authority) return null // "[::1" is a parse failure
         authority.substringBefore(']') + "]"
-    } else authority.substringBeforeLast(':')
+    } else authority.substringBefore(':')
+    // `new URL` refuses anything but digits up to 65535 after the host.
+    val port = authority.substring(host.length)
+    if (port.isNotEmpty() && (port[0] != ':' || !port.drop(1).all { it in '0'..'9' } || (port.drop(1).trimStart('0').ifEmpty { "0" }.toBigInteger() > MAX_PORT))) return null
     if (host.isEmpty() || host.any { it <= ' ' }) return null
     if (host.startsWith("[")) return host.lowercase()
     // UTS 46 mapping, approximately: full-width letters and dots fold to ASCII (`ＲＯＵＴＥＲ．ＬＡＮ`, `a。lan`).

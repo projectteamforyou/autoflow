@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { analyzeRisk, analyzeRiskWithCalls, hotkeyToString, type Flow, type Hotkey, type RiskLevel } from "@autoflow/core";
 import { Icon } from "./Icon";
@@ -9,6 +9,7 @@ import { invoke, shell } from "../platform";
 export function Modal({ title, icon, onClose, children, footer, wide }: { title: ReactNode; icon?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
+  const titleId = useId();
   // Callers pass inline arrows for onClose, so the trap must not re-run (and re-focus) on every render.
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -50,14 +51,14 @@ export function Modal({ title, icon, onClose, children, footer, wide }: { title:
   }, []);
   return (
     <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal${wide ? " wide" : ""}`} role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined} ref={ref}>
+      <div className={`modal${wide ? " wide" : ""}`} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref}>
         <div className="modal-head">
           {icon && (
             <div className="tile-icon" style={{ background: "var(--af-gradient)" }}>
               <Icon name={icon} />
             </div>
           )}
-          <h2 className="grow">{title}</h2>
+          <h2 id={titleId} className="grow">{title}</h2>
           <button className="btn ghost icon sm" onClick={onClose} aria-label={t("common.close")}>
             <Icon name="X" />
           </button>
@@ -79,8 +80,14 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
 }
 
 export function Field({ label, hint, children, error }: { label: ReactNode; hint?: ReactNode; children: ReactNode; error?: string | null }) {
+  // A click on the caption, hint or a gap goes to the first control inside. For a text box that is the point of a
+  // label; for a button it pressed the first one ("Middle" → "Left") without the user having touched it.
+  const onClick = (e: MouseEvent<HTMLLabelElement>) => {
+    const hit = (e.target as Element).closest("a, button, input, select, textarea, label");
+    if (hit === e.currentTarget && e.currentTarget.control instanceof HTMLButtonElement) e.preventDefault();
+  };
   return (
-    <label className="field">
+    <label className="field" onClick={onClick}>
       <span>{label}</span>
       {children}
       {error ? <small className="hint" style={{ color: "var(--af-danger)" }}>{error}</small> : hint ? <small className="hint">{hint}</small> : null}
@@ -88,11 +95,26 @@ export function Field({ label, hint, children, error }: { label: ReactNode; hint
   );
 }
 
-export function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: ReactNode; icon?: string; name?: string }[]; onChange: (v: T) => void; label?: string }) {
+/** A captioned group of buttons (a Seg): the caption names the group, not its first button as a <label> would. */
+export function Group({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="field" role="group" aria-label={label}>
+      <span>{label}</span>
+      {children}
+      {hint ? <small className="hint">{hint}</small> : null}
+    </div>
+  );
+}
+
+/**
+ * One of several options. Pressing the active one does nothing, so `onChange` may reset dependent values.
+ * `reselect`: the shown value is only an approximation of the real one, and pressing it still has a meaning.
+ */
+export function Seg<T extends string>({ value, options, onChange, label, reselect }: { value: T; options: { value: T; label: ReactNode; icon?: string; name?: string }[]; onChange: (v: T) => void; label?: string; reselect?: boolean }) {
   return (
     <div className="seg" role="group" aria-label={label}>
       {options.map((o) => (
-        <button key={o.value} type="button" aria-pressed={value === o.value} aria-label={o.name} title={o.name} onClick={() => onChange(o.value)}>
+        <button key={o.value} type="button" aria-pressed={value === o.value} aria-label={o.name} title={o.name} onClick={() => (reselect || o.value !== value) && onChange(o.value)}>
           {o.icon && <Icon name={o.icon} size={15} />}
           {o.label}
         </button>
@@ -198,7 +220,9 @@ export function HotkeyInput({ value, onChange, allowClear, label }: { value?: Ho
   return (
     // Leaving the field stops listening: clicking into another field and typing used to turn the first letter into
     // this hotkey (and swallow it).
-    <button type="button" className={`btn sm capture${listening ? " listening" : ""}`} onClick={() => setListening((v) => !v)} onBlur={() => setListening(false)} aria-label={label}>
+    // preventDefault: inside a <label> field, a click on the <kbd> (removed by the re-render) made the label click the
+    // button again, so listening stopped at once and the hotkey could not be changed with the mouse.
+    <button type="button" className={`btn sm capture${listening ? " listening" : ""}`} onClick={(e) => { e.preventDefault(); setListening((v) => !v); }} onBlur={() => setListening(false)} aria-label={label}>
       <Icon name="Keyboard" size={14} />
       {listening ? t("hotkey.listening") : value ? <kbd>{hotkeyToString(value)}</kbd> : t("hotkey.none")}
     </button>

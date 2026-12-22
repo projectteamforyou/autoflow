@@ -92,6 +92,10 @@ for (const file of files) {
   if (!lang) fail(rel, "missing <html lang>");
   else if (!LANGS.has(lang)) fail(rel, `unexpected lang "${lang}"`);
 
+  const domIds = [...html.matchAll(/<[a-z][^<>]*?\sid="([^"]+)"/gi)].map((m) => m[1]!);
+  const twice = domIds.filter((id, i) => domIds.indexOf(id) !== i);
+  if (twice.length) fail(rel, `duplicate id: ${[...new Set(twice)].join(", ")}`);
+
   const titleMatches = [...html.matchAll(/<title>([^<]*)<\/title>/g)];
   const title = decode(titleMatches[0]?.[1] ?? "").trim();
   if (titleMatches.length !== 1) fail(rel, `expected exactly one <title>, found ${titleMatches.length}`);
@@ -244,6 +248,9 @@ try {
 for (const f of ["favicon.ico", "favicon.svg", "icons/apple-touch-icon.png", "_headers", "_redirects", "404.html"]) if (!existsSync(join(DIST, f))) fail(f, "missing");
 if (existsSync(join(DIST, "_redirects")) && !readFileSync(join(DIST, "_redirects"), "utf8").includes("/app/verify-email /app/ 200")) fail("_redirects", "missing SPA fallback for /app/ email and share links");
 if (existsSync(join(DIST, "_headers")) && !/Content-Security-Policy:.*frame-ancestors 'none'/.test(readFileSync(join(DIST, "_headers"), "utf8"))) fail("_headers", "missing strict CSP");
+
+// client.js hides things with the `hidden` attribute; without this rule a class that sets `display` shows them anyway.
+if (!/\[hidden\]\s*\{\s*display:\s*none\s*!important/.test(readFileSync(join(DIST, "index.html"), "utf8"))) fail("index.html", "the inlined CSS must keep `[hidden]` elements hidden");
 
 /* ---------------------------------------------------------------- report */
 for (const w of warn) console.warn(`warn  ${w}`);

@@ -1,8 +1,8 @@
-AutoFlow 1.3.6
-• Ein ausgegrauter Ausführen-Knopf sagt jetzt, warum
-• Fehlgeschlagene Läufe bieten Details und „Bedienungshilfe einschalten“
-• Android 13+: Hilfe, wenn der Bedienungshilfe-Schalter ausgegraut ist (eingeschränkte Einstellung)
-• Nach dem Einschalten geht es automatisch zurück zu AutoFlow
-• Der Bildschirm bleibt während eines Laufs an
-• Lange Wiederholungen im Einfach-Modus enden nicht mehr nach 10 Minuten
-• Hinweise bei leerem Text und fehlenden Bildern
+AutoFlow 1.3.7
+• Einen Ablauf zu stoppen hält nicht mehr alle an
+• Die Bildsuche findet Treffer, die sie bisher übersah
+• Zeitpläne folgen Zeitzone und Zeitumstellung
+• Lange Aufnahmen werden gespeichert und laufen bis zum Ende
+• Eine Datei auf sich selbst zu kopieren löscht sie nicht mehr
+• Keine falschen Konfliktkopien beim Synchronisieren
+• Links für E-Mail-Bestätigung und Passwort funktionieren wieder

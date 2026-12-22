@@ -128,6 +128,9 @@ function RedeemForm({ onDone }: { onDone: (s: BillingStatus) => void }) {
   );
 }
 
+/** How long the buy buttons stay off while the browser opens the payment page. */
+const LEAVE_GRACE_MS = 10_000;
+
 /** `purchase`: the /business page — buy buttons show for personal accounts too; paying switches the account to business. */
 export function BillingSection({ user, onUser, purchase = false }: { user: User; onUser: (u: User) => void; purchase?: boolean }) {
   const t = useT();
@@ -170,6 +173,17 @@ export function BillingSection({ user, onUser, purchase = false }: { user: User;
     if (provider === "portone" && providerReady) void loadPortOne().catch(() => undefined);
   }, [provider, providerReady]);
 
+  // Back from the payment page: the browser may restore this page exactly as it was left, buttons off.
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      setBusy(false);
+      void refresh();
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, [refresh]);
+
   const setUsage = async (usageType: "personal" | "business") => {
     if (usageType === user.usageType) return;
     try {
@@ -184,11 +198,13 @@ export function BillingSection({ user, onUser, purchase = false }: { user: User;
     if (!providerReady) return;
     if (!consent) return toast("info", t("billing.consentNeeded"));
     setBusy(true);
+    let leaving = false;
     try {
       // The account becomes "business" only when the payment settles (server side), so closing the
       // payment window leaves a personal account as it was.
       const r = await startCheckout(provider, period);
-      if (r.kind === "failed") {
+      if (r.kind === "redirect") leaving = true;
+      else if (r.kind === "failed") {
         // The PG's own message is attacker-influenced and often English: show our copy, and cancel the order.
         void abandonOrder(r.orderId).then(() => refresh());
         toast("warning", /CANCEL/i.test(r.message) ? t("billing.cancelled") : t("billing.failedPg"));
@@ -203,7 +219,11 @@ export function BillingSection({ user, onUser, purchase = false }: { user: User;
       toast("error", errorText(e));
       void refresh();
     } finally {
-      setBusy(false);
+      // The payment page takes a second or two to open: keep the buttons off so a second click
+      // cannot start another order (see the pageshow handler for coming back).
+      // The timer is for a navigation that never happens (connection lost): the buttons must come back.
+      if (!leaving) setBusy(false);
+      else setTimeout(() => setBusy(false), LEAVE_GRACE_MS);
     }
   };
 

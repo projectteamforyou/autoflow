@@ -141,6 +141,21 @@ export function cdpErrorText(method, params) {
   return null;
 }
 
+/** Package of the activity in front, from `dumpsys activity activities` ("topResumedActivity", older: "mResumedActivity"). */
+export function resumedPackage(dump) {
+  const m = /\b(?:topResumedActivity|mResumedActivity|ResumedActivity)[=:]\s*ActivityRecord\{\S+ u\d+ ([\w.]+)\//.exec(dump ?? "");
+  return m ? m[1] : null;
+}
+
+/** AutoFlow's accessibility service as Android stores it in `enabled_accessibility_services`. */
+export const A11Y_SERVICE = `${PKG}/${PKG}.a11y.AutoFlowAccessibilityService`;
+
+/** The `enabled_accessibility_services` setting ("a/b:c/d", "null" when unset) with [service] added or removed. */
+export function toggleService(setting, on, service = A11Y_SERVICE) {
+  const rest = String(setting ?? "").trim().split(":").filter((s) => s && s !== "null" && s !== service);
+  return (on ? [...rest, service] : rest).join(":");
+}
+
 /** Minimal argv parser: --key value / --flag. */
 export function parseArgs(argv) {
   const out = {};

@@ -436,6 +436,34 @@ describe("PayPal checkout and capture", () => {
     expect(r.json.error.code).toBe("payment_not_completed");
     expect(state.captured).toBe(0);
   });
+
+  it("closes a checkout PayPal has dropped as cancelled, not failed, and does not ask about it again", async () => {
+    // PayPal answers 404 once an order nobody approved has expired on its side (seen in production after about 6 hours).
+    const state: PaypalState = { status: "PAYER_ACTION_REQUIRED", value: "7.99", captured: 0 };
+    const base = paypalMock(state) as (url: string | URL | Request, init?: RequestInit) => Promise<Response>;
+    let gone = false;
+    let lookups = 0;
+    const fetchGone = (async (url: string | URL | Request, init?: RequestInit) => {
+      if (gone && String(url).includes("/v2/checkout/orders/")) {
+        lookups++;
+        return Response.json({ name: "RESOURCE_NOT_FOUND" }, { status: 404 });
+      }
+      return base(url, init);
+    }) as typeof fetch;
+    const t = app({ fetch: fetchGone, now: () => new Date() });
+    const op = await operator(t);
+    await configure(t, op.token, { paypal: true });
+    const biz = await businessUser(t);
+    const co = await t.call("POST", "/v1/billing/checkout", { token: biz.token, body: { provider: "paypal", period: "month", returnUrl: "https://autoflowmacro.com/app/billing/return" } });
+    expect(co.status, co.text).toBe(201);
+    gone = true;
+    await reconcilePendingOrders(t.deps);
+    const mine = (await t.call("GET", "/v1/billing/status", { token: biz.token })).json.orders.find((o: { id: string }) => o.id === co.json.order.id);
+    expect(mine.status).toBe("cancelled");
+    const after = lookups;
+    await reconcilePendingOrders(t.deps);
+    expect(lookups).toBe(after);
+  });
 });
 
 describe("license keys", () => {

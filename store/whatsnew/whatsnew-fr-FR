@@ -1,8 +1,8 @@
-AutoFlow 1.3.6
-• Un bouton Exécuter grisé indique désormais pourquoi
-• Les exécutions échouées proposent Détails et Activer l'accessibilité
-• Android 13+ : comment débloquer l'interrupteur d'accessibilité grisé (paramètre restreint)
-• Activer l'accessibilité vous ramène dans AutoFlow
-• L'écran reste allumé pendant une exécution
-• Les longues répétitions du mode Facile ne s'arrêtent plus à 10 minutes
-• Alertes pour texte vide et images manquantes
+AutoFlow 1.3.7
+• Arrêter une automatisation n’arrête plus toutes les autres
+• La recherche d’image trouve ce qu’elle manquait
+• Les horaires suivent le fuseau et le changement d’heure
+• Les longs enregistrements vont jusqu’au bout
+• Copier un fichier sur lui-même ne l’efface plus
+• Plus de fausses copies de conflit à la synchronisation
+• Liens d’e-mail et de mot de passe réparés

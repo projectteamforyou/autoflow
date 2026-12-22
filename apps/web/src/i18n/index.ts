@@ -75,8 +75,16 @@ export function getLocale(): LocaleCode {
   return current;
 }
 
+let rules: { locale: string; r: Intl.PluralRules } | null = null;
+/** "1 action" next to "{n} actions": the entry `<key>#one` (or another CLDR form), where the dictionary has it. */
+function pluralForm(key: string, n: number): string | undefined {
+  if (rules?.locale !== current) rules = { locale: current, r: new Intl.PluralRules(current) };
+  // Languages without plural forms (ko, ja, zh, vi, id) only ever ask for "other", so English's "#one" stays out of them.
+  return dict[`${key}#${rules.r.select(n)}`];
+}
+
 export function t(key: MessageKey, params?: Record<string, string | number>): string {
-  const template = dict[key] ?? base[key] ?? String(key);
+  const template = (typeof params?.n === "number" ? pluralForm(key, params.n) : undefined) ?? dict[key] ?? base[key] ?? String(key);
   return params ? format(template, params) : template;
 }
 

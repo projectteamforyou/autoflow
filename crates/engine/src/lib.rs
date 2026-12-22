@@ -5,6 +5,7 @@
 //!
 //! - [`schema`] — serde types mirroring the zod Flow schema, plus validation ([`parse_flow`]).
 //! - [`expr`] — the safe expression language (`{{ }}` interpolation, secrets, limits).
+//! - [`safe_regex`] — the linear-time regular expressions behind `matches()`.
 //! - [`engine`] — the interpreter ([`FlowRun`]) with limits, pause/resume/stop, breakpoints,
 //!   error policies, `runFlow`, risk approval and unsupported-step preflight.
 //! - [`mock`] — a virtual-screen [`InputBackend`] for tests and dry runs.
@@ -34,6 +35,7 @@ pub mod mock;
 pub mod record;
 pub mod remap;
 pub mod risk;
+pub mod safe_regex;
 pub mod schedule;
 pub mod schema;
 pub mod value;

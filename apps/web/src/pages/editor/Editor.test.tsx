@@ -98,7 +98,7 @@ describe("editor page", () => {
     expect(nameInput().value).toBe("Beta");
     expect(stepIds()).toEqual(["b1"]);
     expect(btn("common.undo").disabled).toBe(true);
-    expect(host.querySelector('.node[aria-selected="true"]')).toBeNull();
+    expect(host.querySelector('.node[role="button"][aria-pressed="true"]')).toBeNull();
   });
 
   test("restoring a version is one undoable edit", async () => {

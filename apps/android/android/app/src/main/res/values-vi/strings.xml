@@ -32,7 +32,7 @@
     <string name="a11y_disclosure_agree">Đồng ý</string>
     <string name="a11y_disclosure_decline">Không, cảm ơn</string>
     <string name="capture_notification_title">Đang bật chụp màn hình</string>
-    <string name="capture_notification_text">Flow có thể đọc màn hình — nhấn Dừng để kết thúc</string>
+    <string name="capture_notification_text">Luồng có thể đọc màn hình — nhấn Dừng để kết thúc</string>
     <string name="capture_action_stop">Dừng chụp</string>
     <string name="a11y_restricted_title">Không bật được AutoFlow?</string>
     <string name="a11y_restricted_body" formatted="true">Nếu công tắc %1$s bị mờ hoặc Android báo “Chế độ cài đặt bị hạn chế”, Android đang chặn vì AutoFlow được cài đặt ngoài Google Play.\n\nĐể cho phép, nhấn “Mở thông tin ứng dụng”, rồi nhấn ⋮ (góc trên bên phải) › “Cho phép chế độ cài đặt bị hạn chế” và xác nhận. Sau đó quay lại AutoFlow và bật lại %1$s.</string>

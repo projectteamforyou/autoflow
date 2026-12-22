@@ -3,9 +3,9 @@ import { useEffect, useState } from "react";
 import { LOCALES, importFlow, type LocaleCode } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
-import { Field, HotkeyInput, Seg, Switch, download, pickFile } from "../components/ui";
+import { Field, Group, HotkeyInput, Seg, Switch, download, pickFile } from "../components/ui";
 import { DEFAULT_API_URL, useStore } from "../lib/store";
-import { ApiError, auth, type User } from "../lib/api";
+import { ACCOUNT_CHANGED, ApiError, auth, type User } from "../lib/api";
 import { deriveSyncKey, keyCheck } from "../lib/crypto";
 import { SyncKeyError, hasSyncKey, resetSyncState, setSyncKey, syncNow } from "../lib/sync";
 import { confirmDialog, promptDialog } from "../lib/dialog";
@@ -15,7 +15,7 @@ import { GestureSettingsCard } from "./GestureSettingsCard";
 import { isImeKey } from "../lib/ime";
 import { formatNumber, formatRelative, getLocale, setLocale, useLocale, useT } from "../i18n";
 import { usePublicStats } from "../lib/stats";
-import { hasNativeBridge, invoke } from "../platform";
+import { hasNativeBridge, invoke, shell } from "../platform";
 import { tryInvoke } from "../lib/native";
 import { hasWindowPrefs, setWindowPrefs, useWindowPrefs } from "../lib/windowPrefs";
 import type { WindowPrefs } from "@autoflow/core";
@@ -52,13 +52,13 @@ export function SettingsPage() {
               {LOCALES.map((l) => <option key={l.code} value={l.code}>{l.name} — {l.english}</option>)}
             </select>
           </Field>
-          <Field label={t("settings.theme")}>
+          <Group label={t("settings.theme")}>
             <Seg value={s.theme} onChange={(theme) => void update({ theme })} options={[{ value: "system", label: t("settings.theme.system"), icon: "Monitor" }, { value: "dark", label: t("settings.theme.dark"), icon: "Moon" }, { value: "light", label: t("settings.theme.light"), icon: "Sun" }]} />
-          </Field>
+          </Group>
           <div className="row between"><span className="label">{t("settings.reduceMotion")}</span><Switch checked={s.reduceMotion} onChange={(v) => void update({ reduceMotion: v })} label={t("settings.reduceMotion")} /></div>
-          <Field label={t("settings.defaultMode")}>
+          <Group label={t("settings.defaultMode")}>
             <Seg value={s.defaultMode} onChange={(defaultMode) => void update({ defaultMode })} options={[{ value: "easy", label: t("mode.easy") }, { value: "pro", label: t("mode.pro") }]} />
-          </Field>
+          </Group>
         </section>
 
         <section className="card stack">
@@ -239,9 +239,9 @@ function WindowSection() {
   return (
     <section className="card stack">
       <h3><Icon name="AppWindow" size={16} /> {t("settings.window")}</h3>
-      <Field label={t("settings.closeAction")} hint={prefs.closeAction === "tray" ? t("settings.closeAction.trayHint") : t("settings.closeAction.quitHint")}>
+      <Group label={t("settings.closeAction")} hint={prefs.closeAction === "tray" ? t("settings.closeAction.trayHint") : t("settings.closeAction.quitHint")}>
         <Seg value={prefs.closeAction} onChange={(closeAction) => set({ closeAction })} options={[{ value: "tray", label: t("settings.closeAction.tray"), icon: "EyeOff" }, { value: "quit", label: t("settings.closeAction.quit"), icon: "X" }]} />
-      </Field>
+      </Group>
       <div className="row between"><span className="label">{t("settings.minimizeToTray")}</span><Switch checked={prefs.minimizeToTray} onChange={(v) => set({ minimizeToTray: v })} label={t("settings.minimizeToTray")} /></div>
       <div className="row between"><span className="label">{t("settings.alwaysOnTop")}</span><Switch checked={prefs.alwaysOnTop} onChange={(v) => set({ alwaysOnTop: v })} label={t("settings.alwaysOnTop")} /></div>
     </section>
@@ -278,10 +278,12 @@ function AutostartRow() {
     });
     return () => { live = false; };
   }, []);
+  // Android never opens the app by itself: there the switch is about flows with the "device starts" trigger.
+  const label = t(shell === "capacitor" ? "settings.autostartAndroid" : "settings.autostart");
   return (
     <div className="row between">
-      <span className="label">{t("settings.autostart")}</span>
-      <Switch checked={on} onChange={async (v) => { try { await invoke("autostart_set", { enabled: v }); setOn(v); writeAutostart(v); } catch (e) { useStore.getState().toast("error", errorText(e)); } }} label={t("settings.autostart")} />
+      <span className="label">{label}</span>
+      <Switch checked={on} onChange={async (v) => { try { await invoke("autostart_set", { enabled: v }); setOn(v); writeAutostart(v); } catch (e) { useStore.getState().toast("error", errorText(e)); } }} label={label} />
     </div>
   );
 }
@@ -318,15 +320,20 @@ function AccountSection() {
         }
       })
       .catch((e) => {
-        // Offline / server unreachable is not "signed out": keep showing the account we know about.
+        // Offline, a 5xx or a rate limit is not "signed out" (that is a plain null): keep showing the account we know about.
         const s = useStore.getState().settings.sync;
-        if (e instanceof ApiError && e.status === 0 && s.accountId && s.email) {
+        if (e instanceof ApiError && s.accountId && s.email) {
           setUser({ id: s.accountId, email: s.email });
           setOffline(true);
         } else setUser(null);
       })
       .finally(() => setChecking(false));
   }, [update]);
+  useEffect(() => {
+    const refresh = () => void auth.me().then((u) => u && setUser(u)).catch(() => undefined);
+    window.addEventListener(ACCOUNT_CHANGED, refresh);
+    return () => window.removeEventListener(ACCOUNT_CHANGED, refresh);
+  }, []);
 
   const forgot = async () => {
     if (!email) return toast("info", t("account.enterEmail"));
@@ -394,6 +401,7 @@ function AccountSection() {
     try {
       const r = await syncNow();
       toast("success", t("sync.done", { up: r.uploaded, down: r.downloaded, conflicts: r.conflicts }));
+      if (r.newer) toast("warning", t("sync.newer", { n: r.newer }));
     } catch (e) {
       if (e instanceof ApiError && e.code === "business_plan_required") toast("warning", t("billing.requiredBody"));
       else if (e instanceof SyncKeyError) {
@@ -452,7 +460,7 @@ function AccountSection() {
             <button className="btn sm ghost" style={{ color: "var(--af-danger)" }} onClick={async () => {
               const pw = await promptDialog({ title: t("account.deleteTitle"), body: t("account.deleteBody"), tone: "danger", input: { label: t("account.password"), type: "password" }, confirmLabel: t("account.delete") });
               if (!pw) return;
-              try { await auth.deleteAccount(pw); setUser(null); await resetSyncState(); await update({ sync: { enabled: false } }); toast("success", t("account.deleted")); } catch (e) { toast("error", errorText(e)); }
+              try { await auth.deleteAccount(pw); setUser(null); await resetSyncState(); setUnlocked(false); await update({ sync: { enabled: false } }); toast("success", t("account.deleted")); } catch (e) { toast("error", errorText(e)); }
             }}><Icon name="Trash2" size={14} /> {t("account.delete")}</button>
             {user.isAdmin && <Link className="btn sm ghost" to="/admin"><Icon name="Shield" size={14} /> {t("admin.open")}</Link>}
           </div>

@@ -90,7 +90,10 @@ export class MemoryTokenBucket implements RateLimiter {
       // Full buckets carry no state worth keeping.
       if (b.tokens + (t - b.updatedAt) * this.perMs >= this.rule.capacity) this.buckets.delete(k);
     }
-    while (this.buckets.size > this.maxKeys) {
+    // Down to 90 %, not just below the cap: under a flood of new keys the full scan above would otherwise run on
+    // every single request.
+    const target = Math.floor(this.maxKeys * 0.9);
+    while (this.buckets.size > target) {
       const oldest = this.buckets.keys().next().value;
       if (oldest === undefined) break;
       this.buckets.delete(oldest);

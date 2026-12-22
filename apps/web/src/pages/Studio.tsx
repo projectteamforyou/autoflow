@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { sha256Hex } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
-import { Field, Seg, download } from "../components/ui";
+import { Field, Group, Seg, download } from "../components/ui";
 import { useStore } from "../lib/store";
 import { askText, generateImage, previewRequest, type ImageRequest } from "../lib/ai";
 import { confirmDialog } from "../lib/dialog";
@@ -100,11 +100,11 @@ export function StudioPage() {
           <div className="grid cols-2" style={{ alignItems: "start" }}>
             <div className="card stack">
               <Field label={t("studio.prompt")}><textarea className="textarea" rows={5} value={img.prompt} onChange={(e) => setImg({ ...img, prompt: e.target.value })} placeholder={t("studio.promptPlaceholder")} maxLength={4000} /></Field>
-              <Field label={t("studio.size")}><Seg value={img.size} onChange={(size) => setImg({ ...img, size })} options={[{ value: "1024x1024", label: "1:1" }, { value: "1536x1024", label: "3:2" }, { value: "1024x1536", label: "2:3" }]} /></Field>
-              <Field label={t("studio.background")}><Seg value={img.background} onChange={(background) => setImg({ ...img, background, format: background === "transparent" && img.format === "jpeg" ? "png" : img.format })} options={[{ value: "auto", label: t("studio.bg.auto") }, { value: "transparent", label: t("studio.bg.transparent") }, { value: "opaque", label: t("studio.bg.opaque") }]} /></Field>
+              <Group label={t("studio.size")}><Seg value={img.size} onChange={(size) => setImg({ ...img, size })} options={[{ value: "1024x1024", label: "1:1" }, { value: "1536x1024", label: "3:2" }, { value: "1024x1536", label: "2:3" }]} /></Group>
+              <Group label={t("studio.background")}><Seg value={img.background} onChange={(background) => setImg({ ...img, background, format: background === "transparent" && img.format === "jpeg" ? "png" : img.format })} options={[{ value: "auto", label: t("studio.bg.auto") }, { value: "transparent", label: t("studio.bg.transparent") }, { value: "opaque", label: t("studio.bg.opaque") }]} /></Group>
               <div className="grid cols-2">
-                <Field label={t("studio.format")}><Seg value={img.format} onChange={(format) => setImg({ ...img, format })} options={[{ value: "webp", label: "WebP" }, { value: "png", label: "PNG" }, { value: "jpeg", label: "JPG" }]} /></Field>
-                <Field label={t("studio.quality")}><Seg value={img.quality} onChange={(quality) => setImg({ ...img, quality })} options={[{ value: "low", label: t("studio.q.low") }, { value: "medium", label: t("studio.q.medium") }, { value: "high", label: t("studio.q.high") }]} /></Field>
+                <Group label={t("studio.format")}><Seg value={img.format} onChange={(format) => setImg({ ...img, format })} options={[{ value: "webp", label: "WebP" }, { value: "png", label: "PNG" }, { value: "jpeg", label: "JPG" }]} /></Group>
+                <Group label={t("studio.quality")}><Seg value={img.quality} onChange={(quality) => setImg({ ...img, quality })} options={[{ value: "low", label: t("studio.q.low") }, { value: "medium", label: t("studio.q.medium") }, { value: "high", label: t("studio.q.high") }]} /></Group>
               </div>
               <div className="row end"><button className="btn primary" onClick={makeImage} disabled={busy || ai.provider !== "openai" || !img.prompt.trim()}><Icon name="Sparkles" size={15} /> {busy ? t("copilot.thinking") : t("studio.generate")}</button></div>
               {ai.provider !== "openai" && ai.provider !== "none" && <p className="hint">{t("studio.needsOpenai")}</p>}

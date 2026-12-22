@@ -9,6 +9,7 @@ import { ApiError, errors } from "../errors.js";
 import type { AppDeps, AuthContext } from "../deps.js";
 import * as atlas from "../db/atlas.js";
 import type { AtlasTemplate, AtlasTemplateWithFlow, ReportReason, SearchQuery } from "../db/atlas.js";
+import { lockUser } from "../db/users.js";
 import { base62Id } from "../lib/crypto.js";
 import { isModerator } from "./auth.js";
 
@@ -88,25 +89,29 @@ export async function publish(
     throw new ApiError(403, "email_not_verified", "Verify your email address before publishing to Atlas");
   }
   const { flow, risk, contentHash, warnings } = await vetFlow(input.flow);
-  if ((await atlas.countAuthorTemplates(deps.sql, auth.user.id)) >= deps.config.limits.atlas.maxPerAuthor) {
-    throw new ApiError(403, "quota_exceeded", `You can publish at most ${deps.config.limits.atlas.maxPerAuthor} templates`);
-  }
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
-      const template = await atlas.insertTemplate(deps.sql, {
-        id: base62Id(10),
-        authorId: auth.user.id,
-        name: flow.name,
-        description: flow.description,
-        category: input.category,
-        locale: input.locale ?? auth.user.locale,
-        platforms: flow.targets,
-        flow,
-        contentHash,
-        riskLevel: risk.level,
-        riskScore: risk.score,
-        permissions: risk.permissions,
-        status: risk.level === "high" ? "pending_review" : "published",
+      const template = await deps.sql.begin(async (tx) => {
+        // Locked so that parallel publishes cannot all count the same free slot.
+        if (!(await lockUser(tx, auth.user.id))) throw new ApiError(401, "unauthorized", "Account no longer exists");
+        if ((await atlas.countAuthorTemplates(tx, auth.user.id)) >= deps.config.limits.atlas.maxPerAuthor) {
+          throw new ApiError(403, "quota_exceeded", `You can publish at most ${deps.config.limits.atlas.maxPerAuthor} templates`);
+        }
+        return atlas.insertTemplate(tx, {
+          id: base62Id(10),
+          authorId: auth.user.id,
+          name: flow.name,
+          description: flow.description,
+          category: input.category,
+          locale: input.locale ?? auth.user.locale,
+          platforms: flow.targets,
+          flow,
+          contentHash,
+          riskLevel: risk.level,
+          riskScore: risk.score,
+          permissions: risk.permissions,
+          status: risk.level === "high" ? "pending_review" : "published",
+        });
       });
       if (!template) throw new ApiError(409, "duplicate", "You already published this flow");
       deps.logger.info("atlas.published", { templateId: template.id, userId: auth.user.id, risk: risk.level, status: template.status });
@@ -167,9 +172,8 @@ export async function report(deps: AppDeps, auth: AuthContext, id: string, reaso
   const pending = await atlas.countPendingReports(deps.sql, id);
   let hidden = false;
   if (pending >= deps.config.limits.atlas.reportHideThreshold) {
-    await atlas.setTemplateStatus(deps.sql, id, "hidden");
-    hidden = true;
-    deps.logger.warn("atlas.auto_hidden", { templateId: id, pendingReports: pending });
+    hidden = await atlas.setTemplateStatus(deps.sql, id, "hidden", "published");
+    if (hidden) deps.logger.warn("atlas.auto_hidden", { templateId: id, pendingReports: pending });
   }
   return { hidden };
 }

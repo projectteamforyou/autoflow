@@ -10,6 +10,7 @@
  */
 import type { Step, Target } from "./schema.js";
 import { newId } from "./schema.js";
+import { scanPlaceholders } from "./expr.js";
 import { onDisplay, sortDisplays, type DisplayInfo } from "./displays.js";
 
 export type RecordedEvent =
@@ -35,10 +36,42 @@ export interface RecordOptions {
   displays?: DisplayInfo[];
 }
 
-/** Schema bounds of the generated steps (wait.ms, scroll.dx/dy): a recording must always save as a valid flow. */
+/** Schema bounds of the generated steps (wait.ms, holdMs, durationMs, scroll.dx/dy, type.text, steps per list): a recording must always save as a valid flow. */
 const MAX_WAIT_MS = 86_400_000;
+const MAX_TEXT = 10_000;
+const MAX_LIST_STEPS = 2000;
+/** Steps per group of a recording that does not fit in one list. */
+const GROUP_STEPS = 1000;
 const MAX_SCROLL = 10_000;
 const clampScroll = (v: number) => Math.max(-MAX_SCROLL, Math.min(MAX_SCROLL, Math.round(v)));
+
+/**
+ * Typed text as `type` steps that type exactly these characters. `{{name}}` typed while recording (a template, code) is
+ * text, not a placeholder: its braces are written as a string expression. Text beyond one step's limit continues in the next.
+ */
+function typedTexts(text: string): string[] {
+  const escape = (s: string) => (scanPlaceholders(s).length ? s.replace(/\{\{/g, '{{"{{"}}') : s);
+  const whole = escape(text);
+  if (whole.length <= MAX_TEXT) return [whole];
+  // Escaping makes text at most 4.5 times longer.
+  const out: string[] = [];
+  for (let i = 0; i < text.length; i += MAX_TEXT / 5) out.push(escape(text.slice(i, i + MAX_TEXT / 5)));
+  return out;
+}
+
+/**
+ * A list may hold 2000 steps: a longer recording (1000 clicks with their pauses) could not be saved at all, so it
+ * becomes numbered groups. Nothing is dropped; past MAX_TOTAL_STEPS (10 000) saving still reports the limit.
+ */
+function intoGroups(steps: Step[]): Step[] {
+  if (steps.length <= MAX_LIST_STEPS) return steps;
+  const out: Step[] = [];
+  for (let i = 0; i < steps.length; i += GROUP_STEPS) {
+    const body = steps.slice(i, i + GROUP_STEPS);
+    out.push({ id: newId(), type: "group", name: `${i + 1}–${i + body.length}`, body });
+  }
+  return out;
+}
 
 export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {}): Step[] {
   const minWait = opts.minWaitMs ?? 40;
@@ -76,7 +109,7 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
     if (textSensitive) {
       secretCount++;
       steps.push({ id: newId(), type: "type", label: "Sensitive input (masked)", text: `{{secret:recorded_${secretCount}}}`, perCharDelayMs: 0 });
-    } else steps.push({ id: newId(), type: "type", text: textBuf, perCharDelayMs: 0 });
+    } else for (const text of typedTexts(textBuf)) steps.push({ id: newId(), type: "type", text, perCharDelayMs: 0 });
     textBuf = "";
     textSensitive = false;
   };
@@ -121,7 +154,7 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
       if (lost) up = { ...e, kind: "mouseUp" };
       if (!up) continue;
       const moved = Math.hypot(up.x - e.x, up.y - e.y) > dragT;
-      const held = up.t - e.t;
+      const held = Math.min(MAX_WAIT_MS, up.t - e.t);
       const prevStep = steps[steps.length - 1];
       const isSecondClick = !moved && prevStep?.type === "click" && prevStep.clicks === 1 && prevStep.button === e.button && prevStep.holdMs === 0 && held < holdT && prevStep.target.kind === "point" && sameSpot(prevStep.target, point(e.x, e.y, e.displayId)) && lastT !== undefined && e.t - lastT < 350;
       if (!isSecondClick) pushWait(e.t);
@@ -151,7 +184,7 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
     }
   }
   flushText();
-  return steps;
+  return intoGroups(steps);
 }
 
 function sameSpot(a: Target, b: Target): boolean {

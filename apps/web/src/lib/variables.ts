@@ -9,9 +9,9 @@ import type { VariableDef } from "@autoflow/core";
 
 type Initial = VariableDef["initial"];
 
-/** "a, b, 3" → ["a", "b", "3"]; empty items are dropped. */
+/** "a, b, 3" → ["a", "b", "3"]; empty items are dropped. The full-width comma is what a Chinese or Japanese keyboard types. */
 export function parseListInitial(text: string): string[] {
-  return text.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 10_000);
+  return text.split(/[,，]/).map((x) => x.trim()).filter(Boolean).slice(0, 10_000);
 }
 
 export function showListInitial(v: Initial): string {
@@ -31,4 +31,12 @@ export function retypeVariable(v: VariableDef, type: VariableDef["type"]): Varia
     else initial = Array.isArray(old) ? old : typeof old === "string" ? parseListInitial(old) : [old as number];
   }
   return initial === undefined ? { ...rest, type } : { ...rest, type, initial };
+}
+
+/** "var1", "var2"… — the first one not used yet: counting the list gave a second "var2" after a removal. */
+export function nextVariableName(vars: readonly Pick<VariableDef, "name">[]): string {
+  const used = new Set(vars.map((v) => v.name));
+  let n = vars.length + 1;
+  while (used.has(`var${n}`)) n++;
+  return `var${n}`;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { LOCALES, hotkeyToString, walkSteps, type LocaleCode } from "@autoflow/core";
 import { Icon } from "./Icon";
@@ -7,7 +7,8 @@ import { StudioPromoLink } from "./StudioPromo";
 import { TrialChip } from "./TrialBanner";
 import { EditionNote } from "./Edition";
 import { useStore } from "../lib/store";
-import { useDialogs } from "../lib/dialog";
+import { cancelPageDialogs, useDialogs } from "../lib/dialog";
+import { openModalCount, popModal, pushModal } from "../lib/modalStack";
 import { blockImeSubmit, isImeKey } from "../lib/ime";
 import { haltAll, liveCounters, pauseRun, resumeRun, stopRun } from "../lib/runner";
 import { setLocale, useLocale, useT } from "../i18n";
@@ -45,11 +46,26 @@ export function Shell({ children, flush, title, actions, dense }: { children: Re
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setCmd((v) => !v);
+        // Not on top of an open dialog: running a command from there would leave the dialog behind on another page.
+        const free = openModalCount() === 0;
+        setCmd((v) => !v && free);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  // Toasts sit below the top bar, whose height depends on the page, language and width (it wraps on a phone).
+  const bar = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const root = document.documentElement.style;
+    const measure = () => root.setProperty("--af-topbar-bottom", `${Math.round(bar.current?.getBoundingClientRect().bottom ?? 0)}px`);
+    measure();
+    const ro = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
+    if (bar.current) ro?.observe(bar.current);
+    return () => {
+      ro?.disconnect();
+      root.removeProperty("--af-topbar-bottom");
+    };
   }, []);
   return (
     <div className="shell">
@@ -79,13 +95,13 @@ export function Shell({ children, flush, title, actions, dense }: { children: Re
           <StudioPromoLink />
           <ModeSwitch />
           <PlatformChip />
-          <button className="btn sm ghost" onClick={() => setCmd(true)} style={{ justifyContent: "flex-start" }}>
-            <Icon name="Command" size={15} /> {t("cmd.open")} <kbd style={{ marginLeft: "auto" }}>Ctrl K</kbd>
+          <button className="btn sm ghost cmd-open" onClick={() => setCmd(true)}>
+            <Icon name="Command" size={15} /> {t("cmd.open")} <kbd style={{ marginLeft: "auto", whiteSpace: "nowrap" }}>Ctrl K</kbd>
           </button>
         </div>
       </aside>
       <div className="main">
-        <header className={`topbar${dense ? " dense" : ""}`}>
+        <header ref={bar} className={`topbar${dense ? " dense" : ""}`}>
           <div className="topbar-title row">{title}</div>
           {actions && <div className="topbar-actions">{actions}</div>}
           <TrialChip />
@@ -158,9 +174,9 @@ function PlatformChip() {
   const t = useT();
   const label = shell === "tauri" ? "Windows" : shell === "capacitor" ? "Android" : t("platform.browser");
   return (
-    <NavLink to="/fleet" className="nav-link" style={{ fontSize: 12.5 }}>
+    <NavLink to="/fleet" className="nav-link" style={{ fontSize: 12.5, flexWrap: "wrap", rowGap: 4 }}>
       <Icon name={platform === "windows" ? "Monitor" : platform === "android" ? "Smartphone" : "Globe"} size={16} />
-      <span className="grow truncate">{label}</span>
+      <span style={{ flex: "1 0 auto" }}>{label}</span>
       <span className={`badge ${shell === "browser" ? "primary" : "ok"}`}>{shell === "browser" ? t("platform.sandbox") : t("platform.native")}</span>
     </NavLink>
   );
@@ -184,10 +200,18 @@ function LangMenu({ compact }: { compact?: boolean }) {
   );
 }
 
-export function applyTheme(theme: "system" | "dark" | "light") {
-  const root = document.documentElement;
-  if (theme === "system") root.removeAttribute("data-theme");
-  else root.setAttribute("data-theme", theme);
+/**
+ * Sets the theme on <html>; returns the clean-up. "System" is resolved here and follows the OS while the app is
+ * open: the light-only rules of app.css (badges, notes) match `data-theme="light"`, so without the attribute they
+ * kept their dark-theme colors on a light background.
+ */
+export function applyTheme(theme: "system" | "dark" | "light"): () => void {
+  const os = window.matchMedia?.("(prefers-color-scheme: light)");
+  const set = () => document.documentElement.setAttribute("data-theme", theme === "system" ? (os?.matches ? "light" : "dark") : theme);
+  set();
+  if (theme !== "system" || !os?.addEventListener) return () => undefined;
+  os.addEventListener("change", set);
+  return () => os.removeEventListener("change", set);
 }
 
 /** Windows app: keep the window above other windows (the tray's "Always on top" does the same). */
@@ -328,6 +352,14 @@ export function DialogHost() {
   const t = useT();
   const stack = useDialogs((s) => s.stack);
   const close = useDialogs((s) => s.close);
+  const { pathname } = useLocation();
+  const shown = useRef(pathname);
+  // A layout effect runs before the new page's own effects: a question that page asks on arrival is not closed.
+  useLayoutEffect(() => {
+    if (shown.current === pathname) return;
+    shown.current = pathname;
+    cancelPageDialogs();
+  }, [pathname]);
   const top = stack[stack.length - 1];
   const [value, setValue] = useState("");
   useEffect(() => setValue(top?.input?.value ?? ""), [top?.id]);
@@ -368,6 +400,22 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
   const [sel, setSel] = useState(0);
   const location = useLocation();
   useEffect(() => onClose, [location.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+  const listId = useId();
+  const list = useRef<HTMLUListElement>(null);
+  // Counts as an open dialog (Android Back closes it) and gives the focus back to where it was.
+  const [prev] = useState(() => document.activeElement as HTMLElement | null); // read before autoFocus moves it
+  useEffect(() => {
+    const id = pushModal();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !e.isComposing && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      popModal(id);
+      if (prev?.isConnected) prev.focus();
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // The arrow keys can move past the visible part of the list.
+  useEffect(() => list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest" }), [sel]);
   const items = useMemo(() => {
     const newFlow = useStore.getState().settings.defaultMode === "pro" ? "/new/pro" : "/new/click";
     const base: { icon: string; label: string; go: string | (() => void) }[] = [
@@ -413,13 +461,18 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
             if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(shown.length - 1, s + 1)); }
             if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
             if (e.key === "Enter") go(sel);
-            if (e.key === "Escape") onClose();
+            // The field is the only stop of this dialog; Tab must not wander into the page behind it.
+            if (e.key === "Tab") e.preventDefault();
           }}
           aria-label={t("cmd.placeholder")}
+          role="combobox"
+          aria-expanded
+          aria-controls={listId}
+          aria-activedescendant={shown[sel] ? `${listId}-${sel}` : undefined}
         />
-        <ul role="listbox">
+        <ul role="listbox" ref={list} id={listId} aria-label={t("cmd.open")} tabIndex={-1}>
           {shown.map((it, i) => (
-            <li key={`${it.label}-${i}`} role="option" aria-selected={i === sel} onMouseEnter={() => setSel(i)} onClick={() => go(i)}>
+            <li key={`${it.label}-${i}`} id={`${listId}-${i}`} role="option" aria-selected={i === sel} onMouseMove={() => setSel(i)} onClick={() => go(i)}>
               <Icon name={it.icon} size={16} />
               <span className="truncate">{it.label}</span>
             </li>

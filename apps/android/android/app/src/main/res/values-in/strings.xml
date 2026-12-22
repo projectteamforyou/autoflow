@@ -32,7 +32,7 @@
     <string name="a11y_disclosure_agree">Setuju</string>
     <string name="a11y_disclosure_decline">Tidak, terima kasih</string>
     <string name="capture_notification_title">Tangkapan layar aktif</string>
-    <string name="capture_notification_text">Flow dapat membaca layar — ketuk Berhenti untuk mengakhiri</string>
+    <string name="capture_notification_text">Alur dapat membaca layar — ketuk Berhenti untuk mengakhiri</string>
     <string name="capture_action_stop">Hentikan tangkapan</string>
     <string name="a11y_restricted_title">Tidak bisa mengaktifkan AutoFlow?</string>
     <string name="a11y_restricted_body" formatted="true">Jika tombol %1$s berwarna abu-abu atau Android menampilkan “Setelan terbatas”, Android memblokirnya karena AutoFlow dipasang dari luar Google Play.\n\nUntuk mengizinkannya, ketuk “Buka info aplikasi”, lalu ⋮ (kanan atas) › “Izinkan setelan terbatas” dan konfirmasi. Setelah itu kembali ke AutoFlow dan aktifkan %1$s lagi.</string>

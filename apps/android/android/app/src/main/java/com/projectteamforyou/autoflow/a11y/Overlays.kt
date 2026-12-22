@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -23,7 +24,9 @@ import com.projectteamforyou.autoflow.run.RunManager
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
 
 /**
  * Windows drawn by the accessibility service (TYPE_ACCESSIBILITY_OVERLAY — no "draw over other apps" permission).
@@ -55,15 +58,19 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
         false
     }
 
+    /**
+     * Not only when `isAttachedToWindow`: that turns true with the window's first frame, and a window taken down before
+     * it (a run or question that ended at once) stayed on screen for good. An unknown view only throws, caught here.
+     */
     fun remove(view: View?) {
-        if (view?.isAttachedToWindow == true) try {
+        if (view != null) try {
             wm.removeView(view)
         } catch (_: Exception) {
         }
     }
 
     fun update(view: View, p: WindowManager.LayoutParams) {
-        if (view.isAttachedToWindow) try {
+        try {
             wm.updateViewLayout(view, p)
         } catch (_: Exception) {
         }
@@ -136,12 +143,14 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
         var startX = 0
         var startY = 0
         var moved = false
+        var own = false
         v.setOnTouchListener { _, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = e.rawX; downY = e.rawY; startX = p.x; startY = p.y; moved = false
+                    own = isOwnTouch(e)
                 }
-                MotionEvent.ACTION_MOVE -> {
+                MotionEvent.ACTION_MOVE -> if (!own) {
                     val dx = e.rawX - downX
                     val dy = e.rawY - downY
                     if (moved || dx * dx + dy * dy > dp(8) * dp(8)) {
@@ -151,7 +160,7 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
                         update(v, p)
                     }
                 }
-                MotionEvent.ACTION_UP -> if (!moved) RunManager.haltAll("halt button")
+                MotionEvent.ACTION_UP -> if (!moved && !own) RunManager.haltAll("halt button")
             }
             true
         }
@@ -174,7 +183,27 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
         return (loc[0] + v.width / 2f) to (loc[1] + v.height / 2f)
     }
 
-    /** Runs [block] with the Halt button hidden if any gesture point would land on it. */
+    /** Where and until when the service's own cancelling touch lands on the Halt button (main thread only). */
+    private var ownTouch: Triple<Float, Float, Long>? = null
+
+    /** The next touch at exactly [at] is the service cancelling a gesture ([AutoFlowAccessibilityService.cancelGestures]). */
+    fun expectOwnTouch(at: Pair<Float, Float>) {
+        ownTouch = Triple(at.first, at.second, SystemClock.uptimeMillis() + OWN_TOUCH_MS)
+    }
+
+    private fun isOwnTouch(e: MotionEvent): Boolean {
+        val (x, y, until) = ownTouch ?: return false
+        // Injected coordinates arrive as sent (a pixel of rounding at most); a finger that lands on that very pixel in
+        // that moment only has to tap again.
+        if (SystemClock.uptimeMillis() > until || abs(e.rawX - x) > 1f || abs(e.rawY - y) > 1f) return false
+        ownTouch = null
+        return true
+    }
+
+    /**
+     * Runs [block] with the Halt button hidden if any gesture point would land on it. Hiding a window takes effect with
+     * the next frame: a gesture sent at once would still hit the button, and a tap on it stops every run.
+     */
     suspend fun <T> withHaltClear(points: List<Pair<Float, Float>>, block: suspend () -> T): T {
         val hide = withContext(Dispatchers.Main.immediate) {
             val v = halt ?: return@withContext false
@@ -186,6 +215,7 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
             hit
         }
         try {
+            if (hide) delay(WINDOW_SETTLE_MS)
             return block()
         } finally {
             // NonCancellable: a step timeout or Stop cancels this coroutine while the gesture is in flight, and a plain
@@ -324,4 +354,11 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
     internal fun paramsFor(touchable: Boolean) = params(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, touchable)
     internal fun dpx(v: Int) = dp(v)
     internal val brandBg get() = bg
+
+    companion object {
+        /** A few frames: until a window change (hidden, touches passing through) reaches the system's touch dispatch. */
+        const val WINDOW_SETTLE_MS = 50L
+        /** How long the service's own cancelling touch may take to arrive. */
+        private const val OWN_TOUCH_MS = 500L
+    }
 }

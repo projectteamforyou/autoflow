@@ -72,6 +72,7 @@ export function errorText(e: unknown): string {
         return e.message || t("err.generic");
     }
   }
+  if ((e as { name?: string } | null)?.name === "QuotaExceededError") return t("err.storageFull");
   if (e instanceof Error) return e.message || t("err.generic");
   if (typeof e === "string" && e) return e;
   return t("err.generic");

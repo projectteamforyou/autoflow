@@ -130,24 +130,26 @@ fn downscale(g: &Gray, s: usize) -> Gray {
     Gray { w, h, px }
 }
 
-fn zero_mean(t: &Gray) -> (Vec<f32>, f32) {
+/// The template with its mean removed, and its norm. Sums are `f64`: over a bright 200×120 template an `f32` sum
+/// of squares is off by more than the whole contrast of pale lines on white, which were then never found.
+fn zero_mean(t: &Gray) -> (Vec<f64>, f64) {
     #[allow(clippy::cast_precision_loss)]
-    let mean = t.px.iter().sum::<f32>() / t.px.len().max(1) as f32;
-    let z: Vec<f32> = t.px.iter().map(|v| v - mean).collect();
-    let norm = z.iter().map(|v| v * v).sum::<f32>().sqrt();
+    let mean = t.px.iter().map(|v| f64::from(*v)).sum::<f64>() / t.px.len().max(1) as f64;
+    let z: Vec<f64> = t.px.iter().map(|v| f64::from(*v) - mean).collect();
+    let norm = z.iter().map(|v| v * v).sum::<f64>().sqrt();
     (z, norm)
 }
 
 /// Zero-mean NCC of the template (pre-centred `tz`, norm `tn`) at (x, y).
-fn ncc_at(img: &Gray, tw: usize, th: usize, tz: &[f32], tn: f32, x: usize, y: usize) -> f32 {
+fn ncc_at(img: &Gray, tw: usize, th: usize, tz: &[f64], tn: f64, x: usize, y: usize) -> f32 {
     #[allow(clippy::cast_precision_loss)]
-    let n = (tw * th) as f32;
-    let (mut sum, mut sum_sq, mut cross) = (0f32, 0f32, 0f32);
+    let n = (tw * th) as f64;
+    let (mut sum, mut sum_sq, mut cross) = (0f64, 0f64, 0f64);
     for ty in 0..th {
         let row = (y + ty) * img.w + x;
         let trow = ty * tw;
         for tx in 0..tw {
-            let v = img.px[row + tx];
+            let v = f64::from(img.px[row + tx]);
             sum += v;
             sum_sq += v * v;
             cross += v * tz[trow + tx];
@@ -157,7 +159,9 @@ fn ncc_at(img: &Gray, tw: usize, th: usize, tz: &[f32], tn: f32, x: usize, y: us
     if var < 1e-3 || tn < 1e-3 {
         return 0.0;
     }
-    cross / (var.sqrt() * tn)
+    #[allow(clippy::cast_possible_truncation)]
+    let score = (cross / (var.sqrt() * tn)) as f32;
+    score
 }
 
 /// Best match of `tpl` inside `img`: top-left position and score.
@@ -184,11 +188,27 @@ pub fn find_template(img: &Gray, tpl: &Gray, control: &RunControl) -> Result<Opt
         }
     }
     candidates.sort_by(|a, b| b.0.total_cmp(&a.0));
-    candidates.truncate(8);
+    let r = 2 * s;
+    // Refining covers two coarse cells around a candidate, so its direct neighbours add nothing: without this the
+    // few places went to one look-alike and its neighbours, and an icon among similar ones was missed. Small
+    // templates can afford more places; the work stays bounded for large ones.
+    let places = (60_000_000 / (tpl.w * tpl.h * (2 * r + 1).pow(2))).clamp(8, 32);
+    let mut picked: Vec<(usize, usize)> = Vec::with_capacity(places);
+    for (_, x, y) in candidates {
+        if picked.iter().all(|(px, py)| px.abs_diff(x) > 1 || py.abs_diff(y) > 1) {
+            picked.push((x, y));
+            if picked.len() == places {
+                break;
+            }
+        }
+    }
     let (z, n) = zero_mean(tpl);
     let mut best: Option<(usize, usize, f32)> = None;
-    let r = 2 * s;
-    for (_, cx, cy) in candidates {
+    for (cx, cy) in picked {
+        // An exact copy was found: nothing can beat it.
+        if best.is_some_and(|b| b.2 > 0.9999) {
+            break;
+        }
         let (fx, fy) = (cx * s, cy * s);
         for y in fy.saturating_sub(r)..=(fy + r).min(img.h - tpl.h) {
             if control.interrupted() {
@@ -324,5 +344,62 @@ mod tests {
         control.arm_deadline(None);
         assert!(!control.interrupted());
         assert!(find_template(&img, &tpl, &control).is_ok());
+    }
+
+    /// Pseudo-random icon: `strokes` one-pixel lines of `fg` on `bg`.
+    fn drawing(seed: &mut u32, w: usize, h: usize, bg: f32, fg: f32, strokes: usize) -> Gray {
+        let mut next = |n: usize| {
+            *seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (*seed >> 8) as usize % n
+        };
+        let mut px = vec![bg; w * h];
+        for _ in 0..strokes {
+            let (mut x, mut y, dir, len) = (next(w), next(h), next(3), 4 + next(h));
+            for _ in 0..len {
+                if x < w && y < h {
+                    px[y * w + x] = fg;
+                }
+                x += usize::from(dir != 1);
+                y += usize::from(dir != 0);
+            }
+        }
+        Gray { w, h, px }
+    }
+
+    fn paste(img: &mut Gray, tpl: &Gray, x: usize, y: usize) {
+        for row in 0..tpl.h {
+            let at = (y + row) * img.w + x;
+            img.px[at..at + tpl.w].copy_from_slice(&tpl.px[row * tpl.w..(row + 1) * tpl.w]);
+        }
+    }
+
+    #[test]
+    fn finds_pale_lines_on_white() {
+        let mut seed = 7;
+        let mut img = drawing(&mut seed, 500, 300, 255.0, 247.0, 12);
+        let tpl = drawing(&mut seed, 200, 120, 255.0, 247.0, 6);
+        paste(&mut img, &tpl, 131, 77);
+        let (x, y, score) = find_template(&img, &tpl, &RunControl::new()).expect("not stopped").expect("found");
+        assert_eq!((x, y), (131, 77));
+        assert!((0.99..=1.001).contains(&score), "score {score}");
+    }
+
+    #[test]
+    fn finds_one_icon_among_many_similar_ones() {
+        let mut found = 0;
+        for i in 0..20u32 {
+            let mut seed = i * 977 + 5;
+            let mut img = drawing(&mut seed, 480, 320, 40.0, 220.0, 20);
+            for k in 0..40 {
+                let other = drawing(&mut seed, 32, 32, 40.0, 220.0, 8);
+                paste(&mut img, &other, (k % 10) * 47 + 3, (k / 10) * 60 + 5);
+            }
+            let tpl = drawing(&mut seed, 32, 32, 40.0, 220.0, 8);
+            paste(&mut img, &tpl, 222, 271);
+            if let Some((222, 271, _)) = find_template(&img, &tpl, &RunControl::new()).expect("not stopped") {
+                found += 1;
+            }
+        }
+        assert_eq!(found, 20);
     }
 }

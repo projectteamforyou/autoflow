@@ -32,7 +32,7 @@
     <string name="a11y_disclosure_agree">Согласен</string>
     <string name="a11y_disclosure_decline">Нет, спасибо</string>
     <string name="capture_notification_title">Захват экрана включён</string>
-    <string name="capture_notification_text">Потоки могут читать экран — нажмите «Стоп», чтобы завершить</string>
+    <string name="capture_notification_text">Сценарии могут читать экран — нажмите «Стоп», чтобы завершить</string>
     <string name="capture_action_stop">Остановить захват</string>
     <string name="a11y_restricted_title">Не получилось включить AutoFlow?</string>
     <string name="a11y_restricted_body" formatted="true">Если переключатель %1$s был серым или Android показал «Ограниченная настройка», Android блокирует его, потому что AutoFlow установлен не из Google Play.\n\nЧтобы разрешить, нажмите «Открыть сведения о приложении», затем ⋮ (вверху справа) › «Разрешить ограниченные настройки» и подтвердите. Потом вернитесь в AutoFlow и снова включите %1$s.</string>

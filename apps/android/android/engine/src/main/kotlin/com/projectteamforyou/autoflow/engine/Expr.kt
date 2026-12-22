@@ -45,7 +45,8 @@ private sealed class Tok(val p: Int) {
 }
 
 private val OPS = listOf("&&", "||", "==", "!=", "<=", ">=", "+", "-", "*", "/", "%", "!", "<", ">", "(", ")", ",", "?", ":", "[", "]")
-private val NUMBER_RE = Regex("^(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?")
+/** `[0-9]`, not `\d`: on Android `\d` also matches full-width and Arabic digits, which `toDouble()` refuses with a crash. */
+private val NUMBER_RE = Regex("^(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
 private val IDENT_RE = Regex("^[A-Za-z_][A-Za-z0-9_]*")
 
 private fun isDigit(c: Char?) = c != null && c in '0'..'9'
@@ -100,7 +101,7 @@ private fun tokenize(src: String): List<Tok> {
             i += m.length
             continue
         }
-        val op = OPS.firstOrNull { src.startsWith(it, i) } ?: throw ExprError("unexpected character \"$c\"", i)
+        val op = OPS.firstOrNull { src.startsWith(it, i) } ?: throw ExprError("unexpected character \"${String(Character.toChars(src.codePointAt(i)))}\"", i)
         out.add(Tok.Op(op, i))
         i += op.length
     }
@@ -372,7 +373,7 @@ val FUNCTIONS: Map<String, ExprFn> = mapOf(
     "str" to { a, _, _ -> arity("str", a, 1); Value.Str(toStr(a[0])) },
     "round" to { a, _, _ ->
         arity("round", a, 1, 2)
-        val d = if (a.size == 2) maxOf(0.0, minOf(10.0, toNum(a[1]))) else 0.0
+        val d = if (a.size == 2) Math.floor(maxOf(0.0, minOf(10.0, toNum(a[1])))) else 0.0
         val f = Math.pow(10.0, d)
         Value.Num(jsRound(toNum(a[0]) * f) / f)
     },
@@ -447,7 +448,7 @@ fun evaluate(node: Node, env: ExprEnv): Value {
             is Node.ListLit -> guard(Value.VList(n.items.map { ev(it) }))
             is Node.Un -> {
                 val v = ev(n.a)
-                if (n.op == "!") Value.of(!truthy(v)) else Value.Num(-toNum(v))
+                if (n.op == "!") Value.of(!truthy(v)) else guard(Value.Num(-toNum(v)))
             }
             is Node.Cond -> if (truthy(ev(n.c))) ev(n.a) else ev(n.b)
             is Node.Idx -> {
@@ -600,5 +601,6 @@ fun interpolate(text: String, env: ExprEnv, maskSecrets: Boolean = false, secret
         last = p.end
     }
     out.append(text, last, text.length)
+    if (out.length > MAX_STRING) throw ExprError("string too large")
     return out.toString()
 }

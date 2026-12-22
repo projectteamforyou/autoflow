@@ -252,3 +252,77 @@ fn keyforge_remaps_physical_keys_and_expands_text() {
     let _ = join.join();
     assert_eq!(text, "wHello");
 }
+
+#[test]
+#[ignore = "installs global keyboard hooks; run explicitly with --ignored"]
+fn quitting_releases_a_remapped_key_that_is_still_held() {
+    use autoflow_engine::input_profile::parse_profile;
+    use autoflow_engine::windows::keyforge::Keyforge;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{keybd_event, GetAsyncKeyState, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP};
+    let _turn = SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let profile = parse_profile(&json!({
+        "id": "test", "name": "Test", "createdAt": "2026-10-19T00:00:00.000Z", "updatedAt": "2026-10-19T00:00:00.000Z",
+        "layers": [{ "id": "base", "name": "Base", "mappings": [
+            { "id": "f8", "from": { "kind": "key", "key": "F8" }, "to": { "kind": "key", "key": "Control" } }
+        ] }]
+    }))
+    .expect("profile");
+    let kf = Keyforge::start(Arc::new(KfHost)).expect("keyforge");
+    kf.set_remap_foreign_injected(true);
+    kf.apply(vec![profile], true, &[], autoflow_engine::schema::default_stop_hotkey());
+    std::thread::sleep(Duration::from_millis(1200)); // watcher installs the hooks
+    let ctrl_down = || {
+        let state = unsafe { GetAsyncKeyState(0x11) };
+        state < 0
+    };
+    unsafe { keybd_event(0x77, 0, KEYBD_EVENT_FLAGS(0), 0) }; // F8 goes down and stays down
+    std::thread::sleep(Duration::from_millis(300));
+    let held = ctrl_down();
+    drop(kf);
+    std::thread::sleep(Duration::from_millis(100));
+    let stuck = ctrl_down();
+    unsafe { keybd_event(0x77, 0, KEYEVENTF_KEYUP, 0) };
+    if stuck {
+        unsafe { keybd_event(0x11, 0, KEYEVENTF_KEYUP, 0) };
+    }
+    assert!(held, "the remap holds Ctrl");
+    assert!(!stuck, "Ctrl stayed down after Keyforge ended");
+}
+
+#[test]
+#[ignore = "opens a window; run explicitly with --ignored"]
+fn stop_works_while_the_target_window_is_not_responding() {
+    let _turn = SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let (tx, rx) = mpsc::channel();
+    let hung = std::thread::spawn(move || unsafe {
+        let (class, title) = (wide("STATIC"), wide("AutoFlow hung window"));
+        let style = WS_OVERLAPPEDWINDOW | WS_VISIBLE;
+        let at = PCWSTR(class.as_ptr());
+        let w = CreateWindowExW(Default::default(), at, PCWSTR(title.as_ptr()), style, 50, 50, 300, 200, None, None, None, None).unwrap();
+        tx.send(()).unwrap();
+        // Never pumps messages: anything that waits for this window waits for the whole sleep.
+        std::thread::sleep(Duration::from_secs(6));
+        let _ = windows::Win32::UI::WindowsAndMessaging::DestroyWindow(w);
+    });
+    rx.recv_timeout(Duration::from_secs(10)).unwrap();
+    let flow = parse_flow(&json!({
+        "schemaVersion": "1.0", "id": "e2e", "name": "e2e",
+        "createdAt": "2026-10-19T00:00:00.000Z", "updatedAt": "2026-10-19T00:00:00.000Z",
+        "limits": { "countdownMs": 0 },
+        "steps": [{ "id": "m", "type": "window", "op": "move", "match": { "title": "AutoFlow hung window" },
+                    "rect": { "x": 10, "y": 10, "w": 200, "h": 150 } }]
+    }))
+    .expect("flow");
+    let run = FlowRun::new(flow, Box::new(WindowsBackend::new(Arc::new(NoHost))), RunOptions::default());
+    let handle = run.handle();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(500));
+        handle.stop("test");
+    });
+    let started = std::time::Instant::now();
+    let result = run.start();
+    let took = started.elapsed();
+    hung.join().unwrap();
+    assert_eq!(result.status, RunStatus::Stopped, "{:?}", result.error);
+    assert!(took < Duration::from_secs(3), "Stop took {took:?}");
+}

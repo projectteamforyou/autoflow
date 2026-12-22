@@ -117,11 +117,19 @@ object DeviceEventMonitor {
             val im = context.getSystemService(InputManager::class.java)
             if (im != null) {
                 val l = object : InputManager.InputDeviceListener {
+                    // A removed device can no longer be asked what it was, and Android also adds and removes virtual
+                    // ones (a gesture service, an on-screen keyboard, a test tool): only known external devices count.
+                    private val connected = HashSet<Int>()
+                    init {
+                        im.inputDeviceIds.forEach { id -> if (InputDevice.getDevice(id)?.let { countsAsDevice(it) } == true) connected.add(id) }
+                    }
                     override fun onInputDeviceAdded(deviceId: Int) {
                         val d = InputDevice.getDevice(deviceId) ?: return
-                        if (!d.isVirtual && externalDevice(d)) fire(context, "deviceConnected")
+                        if (countsAsDevice(d) && connected.add(deviceId)) fire(context, "deviceConnected")
                     }
-                    override fun onInputDeviceRemoved(deviceId: Int) = fire(context, "deviceDisconnected")
+                    override fun onInputDeviceRemoved(deviceId: Int) {
+                        if (connected.remove(deviceId)) fire(context, "deviceDisconnected")
+                    }
                     override fun onInputDeviceChanged(deviceId: Int) = Unit
                 }
                 im.registerInputDeviceListener(l, main)
@@ -146,7 +154,7 @@ object DeviceEventMonitor {
         }
     }.getOrDefault(emptyList())
 
-    private fun externalDevice(d: InputDevice): Boolean = if (android.os.Build.VERSION.SDK_INT >= 29) d.isExternal else true
+    private fun countsAsDevice(d: InputDevice): Boolean = !d.isVirtual && (android.os.Build.VERSION.SDK_INT < 29 || d.isExternal)
 
     private fun stop(context: Context) {
         active = false

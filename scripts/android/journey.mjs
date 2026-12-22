@@ -12,9 +12,12 @@
 //   1. cold start → welcome screen (time to first screen); the first-run Accessibility disclosure is declined
 //   2. intro: Next ×3 → "How do you want to start?" → Easy → the Easy editor of a new Auto clicker
 //   3. Library (Flows) shows the new flow; Settings opens
-//   4. activity recreation (font size change, which AutoFlow does not handle in configChanges) — twice: after each,
+//   4. Accessibility round trip: Agree → Android Settings → Back without the switch → the app is in front (with the
+//      "Restricted setting" hint where Android may block the switch); Agree again → the service is turned on → the
+//      app comes back to the front by itself, still with ONE WebView. The hint never shows at launch.
+//   5. activity recreation (font size change, which AutoFlow does not handle in configChanges) — twice: after each,
 //      exactly ONE WebView page may exist (a second one = the destroyed activity's WebView still running the app)
-//   5. the app still responds: Library again, the flow is still there
+//   6. the app still responds: Library again, the flow is still there
 // Fails on: any step timing out, an uncaught JS error / console.error in the app page (DevTools), or in logcat a
 // crash/ANR of the app, a "Handler on a dead thread" warning in the app, or an app console error (journey-lib.mjs).
 //
@@ -27,7 +30,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { calibrate, center, devtoolsSocket, findByText, parseEnTs, parseUiDump, toScreen } from "../play/demo-video-lib.mjs";
 import {
-  KNOWN_CONSOLE_NOISE, PKG, appPages, cdpErrorText, countAppEvents, describeTargets, pageTargets, parseAmStart, parseArgs, scanLogcat,
+  KNOWN_CONSOLE_NOISE, PKG, appPages, cdpErrorText, countAppEvents, describeTargets, pageTargets, parseAmStart, parseArgs, resumedPackage, scanLogcat, toggleService,
 } from "./journey-lib.mjs";
 
 const execFileP = promisify(execFile);
@@ -39,7 +42,10 @@ const PORT = +(args.port ?? 9223);
 const IDLE_S = +(args.idle ?? 5);
 
 const STRINGS_XML = readFileSync(join(ROOT, "apps/android/android/app/src/main/res/values/strings.xml"), "utf8");
-const DECLINE = /<string name="a11y_disclosure_decline">([^<]*)</.exec(STRINGS_XML)?.[1] ?? "No thanks";
+const xmlString = (name) => new RegExp(`<string name="${name}">([^<]*)<`).exec(STRINGS_XML)?.[1].replace(/\\(['"])/g, "$1");
+const DECLINE = xmlString("a11y_disclosure_decline") ?? "No thanks";
+const AGREE = xmlString("a11y_disclosure_agree") ?? "Agree";
+const RESTRICTED_TITLE = xmlString("a11y_restricted_title");
 const S = parseEnTs(readFileSync(join(ROOT, "apps/web/src/i18n/en.ts"), "utf8"));
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -378,6 +384,56 @@ async function recreate(ui, scale, label) {
   await shot(label.replace(/\s+/g, "-"));
 }
 
+const inFront = async () => resumedPackage(await sh("dumpsys activity activities", { allowFail: true }));
+
+/** Turns AutoFlow's accessibility service on or off the way Settings does (adb's shell may write secure settings). */
+async function setService(on) {
+  const next = toggleService(await sh("settings get secure enabled_accessibility_services", { allowFail: true }), on);
+  await sh(next ? `settings put secure enabled_accessibility_services ${next}` : "settings delete secure enabled_accessibility_services");
+  await sh(`settings put secure accessibility_enabled ${next ? 1 : 0}`);
+}
+
+/** Asks for Accessibility like the app's own button does, agrees in the native dialog and waits for Android Settings. */
+async function agreeAndOpenSettings(ui) {
+  await ui.cdp.eval(() => {
+    window.Capacitor.Plugins.AutoFlowNative.open_settings({ page: "accessibility" }).catch(() => undefined);
+  });
+  const node = await waitFor("Accessibility disclosure", async () => findByText(await uiNodes(), new RegExp(`^${AGREE}$`, "i")), { timeout: 15_000, interval: 800 });
+  await shot("disclosure-agree");
+  const c = center(node.bounds);
+  await sh(`input tap ${c.x} ${c.y}`);
+  await waitFor("Android Settings in front", async () => /settings/i.test((await inFront()) ?? ""), { timeout: 20_000 });
+  await sleep(1500);
+}
+
+async function accessibilityRoundTrip(ui) {
+  await setService(false);
+  await agreeAndOpenSettings(ui);
+  // Back without turning it on (Settings may need more than one Back to leave its own pages).
+  for (let i = 0; i < 4 && (await inFront()) !== PKG; i++) {
+    await sh("input keyevent KEYCODE_BACK");
+    await sleep(1200);
+  }
+  await waitFor("the app in front again after Back", async () => (await inFront()) === PKG, { timeout: 10_000 });
+  await sleep(1000);
+  await shot("back-without-service");
+  const nodes = await uiNodes();
+  if (findByText(nodes, RESTRICTED_TITLE)) {
+    const c = center((findByText(nodes, new RegExp(`^${xmlString("action_cancel")}$`, "i")) ?? fail("the restricted-setting hint has no Cancel button")).bounds);
+    await sh(`input tap ${c.x} ${c.y}`);
+    await waitFor("restricted-setting hint closed", async () => !findByText(await uiNodes(), RESTRICTED_TITLE), { timeout: 8000, interval: 800 });
+  } else if (+report.device.sdk >= 33) report.notes.push("no restricted-setting hint after coming back without the service (expected for an adb install on Android 13+)");
+
+  // No uiautomator from here until the app is back: its dump disconnects every accessibility service while it runs.
+  await agreeAndOpenSettings(ui);
+  await setService(true);
+  await waitFor("the app coming back to the front once the service is on", async () => (await inFront()) === PKG, { timeout: 20_000 });
+  await assertOnePage("after the Accessibility round trip");
+  if (ui.cdp.closed) fail("the WebView was replaced during the Accessibility round trip");
+  await shot("back-with-service");
+  await setService(false);
+}
+
 /* ================================================================== the journey */
 
 /** A main-navigation entry: the phone bottom bar, or the sidebar on a wide screen (only visible ones match). */
@@ -412,6 +468,7 @@ async function journey() {
       await ui.waitText("English welcome screen", S["common.next"], 15_000);
     }
     await shot("welcome");
+    if (findByText(await uiNodes(), RESTRICTED_TITLE)) fail("the restricted-setting hint showed at launch");
     // the launch itself must not leave a second WebView behind (the 1.3.2 smoke log had one)
     await assertOnePage("after launch");
     ui.cal = await calibrateTaps(ui.cdp);
@@ -440,6 +497,8 @@ async function journey() {
     await ui.waitFind("Settings page", { sel: ".topbar h2", text: S["nav.settings"] });
     await shot("settings");
   });
+
+  await step("Accessibility: Settings and back", () => accessibilityRoundTrip(ui));
 
   await step("activity recreation ×2 → one WebView", async () => {
     await recreate(ui, "1.3", "recreation 1");
@@ -482,6 +541,8 @@ async function finish(error) {
   writeFileSync(join(OUT, "report.json"), JSON.stringify(report, null, 2));
   await adb(["forward", "--remove", `tcp:${PORT}`], { allowFail: true });
   await sh("settings put system font_scale 1.0", { allowFail: true });
+  // Also after a failure in the middle of the round trip: the device is left as it was found.
+  await setService(false).catch(() => undefined);
 
   console.log("\n================ journey summary");
   for (const s of report.steps) console.log(`${s.ok ? "PASS" : "FAIL"}  ${s.name} (${(s.ms / 1000).toFixed(1)} s)${s.error ? ` — ${s.error}` : ""}`);

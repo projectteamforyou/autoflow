@@ -198,7 +198,14 @@ function EditorInner() {
     return ok;
   }, [persist, t]);
 
-  const lint = useMemo(() => (flow ? lintFlow(flow, { knownFlowIds: useStore.getState().flows.map((f) => f.id) }) : []), [flow]);
+  const lint = useMemo(
+    () =>
+      (flow ? lintFlow(flow, { knownFlowIds: useStore.getState().flows.map((f) => f.id) }) : []).map((l) =>
+        // A new "Run flow" step points nowhere yet: ask for the flow instead of saying that "f_unset" doesn't exist.
+        l.key === "lint.unknownFlow" && l.params?.id === "f_unset" ? { ...l, key: "editor.flowUnset", params: undefined } : l,
+      ),
+    [flow],
+  );
   const easyModel = useMemo(() => (flow ? toEasy(flow) : null), [flow]);
   const easyOk = easyModel !== null;
   // An Easy "type text" flow with no text runs every round and types nothing: the first run looks broken.
@@ -310,9 +317,12 @@ function EditorInner() {
             </span>
           )}
           <Seg
+            reselect
             value={flow.mode}
             label={t("editor.mode")}
             onChange={async (m) => {
+              // The active side again: nothing changed, so no edit (it used to save and add an empty undo step).
+              if (m === flow.mode && (m === "pro" || easyOk)) return;
               if (m === "easy" && !easyOk && flow.steps.length === 0) {
                 // Keep the flow's own stop/start hotkeys (the user's halt key, a start key already set).
                 update(applyEasy({ ...flow, mode: "easy" }, { ...defaultEasyModel(), stopHotkey: flow.hotkeys.stop ?? defaultEasyModel().stopHotkey, startHotkey: flow.hotkeys.start }));
@@ -393,7 +403,7 @@ function VersionsPanel({ flow, onRestore, onClose }: { flow: Flow; onRestore: (v
   const versions = useStore((s) => s.versions);
   const [list, setList] = useState<Version[] | null>(null);
   const [diff, setDiff] = useState<Version | null>(null);
-  useEffect(() => void versions(flow.id).then(setList), [flow.id, versions]);
+  useEffect(() => void versions(flow.id).then(setList, () => setList([])), [flow.id, versions]);
   return (
     <Modal wide title={t("editor.versions")} icon="History" onClose={onClose}>
       {!list ? (

@@ -77,7 +77,7 @@ export const vi: Content = {
       wellbeing: "Sức khỏe",
       gaming: "Trò chơi & idle",
     },
-    difficulty: { easy: "Dễ", pro: "Pro" },
+    difficulty: { easy: "Dễ", pro: "Chuyên nghiệp" },
     risk: { low: "Rủi ro thấp", medium: "Rủi ro trung bình", high: "Rủi ro cao" },
     openInApp: "Mở trong ứng dụng",
     tryCanvas: "Thử trên Practice Canvas",
@@ -126,7 +126,7 @@ export const vi: Content = {
     },
     eyebrow: "Mới trong 1.3 · Cử chỉ chuột trên Windows",
     newTag: "MỚI",
-    news: "1.3.6: bắt đầu dễ hơn — lỗi rõ ràng kèm bước tiếp theo, thiết lập Hỗ trợ tiếp cận trên Android không bế tắc, lần chạy không dừng khi màn hình sắp tắt, sửa khởi động cùng Windows",
+    news: "1.3.7: kiểm tra từ A đến Z — liên kết xác minh email và đặt lại mật khẩu hoạt động trở lại, bản ghi dài phát đến hết, tìm hình ảnh chính xác hơn, đồng bộ không còn xung đột giả",
     h1a: "Tự động hóa mọi việc bạn lặp lại.",
     h1b: "Một cách an toàn.",
     slogan: "Một thế giới mới: tưởng tượng gì, tạo nấy — và chạy ngay.",
@@ -163,9 +163,9 @@ export const vi: Content = {
     rows: [
       {
         id: "modes",
-        kicker: "Chế độ Dễ · Chế độ Pro",
+        kicker: "Chế độ Dễ · Chế độ Chuyên nghiệp",
         h2: "Bắt đầu trong ba mươi giây. Nâng cấp mà không phải làm lại.",
-        p: "Chọn lặp cái gì, ở đâu, nhanh cỡ nào — thế là có ngay một auto click. Khi cần điều kiện, biến hay vòng lặp, chuyển sang Pro: vẫn là luồng đó, không phải viết lại.",
+        p: "Chọn lặp cái gì, ở đâu, nhanh cỡ nào — thế là có ngay một auto click. Khi cần điều kiện, biến hay vòng lặp, chuyển sang chế độ Chuyên nghiệp: vẫn là luồng đó, không phải viết lại.",
         bullets: ["Vị trí lưu theo tỷ lệ màn hình nên đổi màn hình vẫn chạy đúng", "Ghi một lần, chỉnh từng bước", "Điều kiện, vòng lặp, try/catch và ngôn ngữ biểu thức an toàn"],
       },
       {
@@ -255,7 +255,7 @@ export const vi: Content = {
   features: {
     seo: {
       title: "Tính năng — macro, ghi thao tác, phím tắt | AutoFlow",
-      description: "Mọi thứ trong AutoFlow: chế độ Dễ và Pro, ghi thao tác, kích hoạt, Practice Canvas, Ledger, Keyforge, Atlas, Copilot, đồng bộ mã hóa, Guardrails và Halt.",
+      description: "Mọi thứ trong AutoFlow: hai chế độ, ghi thao tác, kích hoạt, Practice Canvas, Ledger, Keyforge, Atlas, Copilot, đồng bộ mã hóa, Guardrails và Halt.",
     },
     h1: "Mọi thứ để tự động hóa — không có gì phải lo.",
     lead: "Từ auto click làm trong một phút đến chuỗi thói quen nhiều bước có điều kiện, AutoFlow lớn lên cùng bạn và luôn để bạn cầm lái.",
@@ -263,8 +263,8 @@ export const vi: Content = {
       {
         h2: "Tạo",
         items: [
-          { icon: "wand", h3: "Chế độ Dễ", p: "Trả lời bốn câu — làm gì, ở đâu, nhanh cỡ nào, bao nhiêu lần — là có luồng. Khoảng cách từ 50 ms, lặp theo số lần, thời gian hoặc đến khi dừng." },
-          { icon: "code", h3: "Chế độ Pro", p: "34 loại bước: nhấp, kéo thả, phím, văn bản, chờ, điều kiện, biến, bộ nhớ tạm, cửa sổ, HTTP, tệp, OCR, tìm hình ảnh và luồng lồng nhau." },
+          { icon: "wand", h3: "Chế độ Dễ", p: "Trả lời bốn câu — làm gì, ở đâu, nhanh cỡ nào, bao nhiêu lần — là có luồng. Khoảng cách từ 10 ms, lặp theo số lần, thời gian hoặc đến khi dừng." },
+          { icon: "code", h3: "Chế độ Chuyên nghiệp", p: "34 loại bước: nhấp, kéo thả, phím, văn bản, chờ, điều kiện, biến, bộ nhớ tạm, cửa sổ, HTTP, tệp, OCR, tìm hình ảnh và luồng lồng nhau." },
           { icon: "record", h3: "Ghi thao tác", p: "Ghi chuột và bàn phím một lần rồi chỉnh từng bước. Ô mật khẩu được che, và chỉ ghi khi đèn báo đang hiển thị." },
           { icon: "bolt", h3: "Kích hoạt và phím tắt", p: "Bắt đầu luồng bằng phím tắt, lịch, khi mở ứng dụng hoặc (trên Android) khi bắt đầu sạc. Mỗi luồng có phím bắt đầu, tạm dừng và dừng riêng." },
           { icon: "cursor", h3: "Cử chỉ chuột", p: "Giữ một nút chuột và vẽ ↓→, ←, ↑↓… để chạy luồng. Theo ứng dụng hoặc toàn cục, 4 hoặc 8 hướng, vệt vẽ trên màn hình tùy chọn và kiểm tra xung đột." },
@@ -276,7 +276,7 @@ export const vi: Content = {
           { icon: "canvas", h3: "Practice Canvas", p: "Tập dượt mọi luồng trên màn hình mô phỏng trong trình duyệt bằng engine thật. Điểm dừng, chạy từng bước và xem biến trực tiếp." },
           { icon: "pulse", h3: "Pulse", p: "Thanh chạy luôn cho biết cái gì đang chạy, đến bước nào và dừng thế nào." },
           { icon: "ledger", h3: "Ledger", p: "Mỗi lần chạy để lại nhật ký từng bước — bắt đầu, kết thúc, thử lại, thay đổi biến — để lỗi tự giải thích." },
-          { icon: "retry", h3: "Chính sách xử lý lỗi", p: "Với từng bước: dừng, tiếp tục, thử lại có giãn cách hoặc nhảy bước. Bọc đoạn rủi ro trong try/catch. Mười loại lỗi, giải thích bằng lời dễ hiểu." },
+          { icon: "retry", h3: "Chính sách xử lý lỗi", p: "Với từng bước: dừng, tiếp tục, thử lại có giãn cách hoặc nhảy bước. Bọc đoạn rủi ro trong try/catch. Mười hai loại lỗi, giải thích bằng lời dễ hiểu." },
         ],
       },
       {
@@ -354,9 +354,9 @@ export const vi: Content = {
       h2: "Về quyền trợ năng",
       p: "Android chỉ cho phép ứng dụng chạm và vuốt thay bạn thông qua dịch vụ trợ năng. AutoFlow dùng nó đúng cho việc đó — và không gì khác.",
       does: "Những gì nó làm",
-      doesItems: ["Thực hiện các thao tác chạm, vuốt và thao tác hệ thống trong luồng bạn chạy", "Chỉ đọc chữ trên màn hình khi một bước bạn thêm yêu cầu, ví dụ “chờ đến khi chữ này xuất hiện”", "Nhận biết ứng dụng đang mở, chỉ dành cho kích hoạt theo ứng dụng mà bạn đã thiết lập"],
+      doesItems: ["Thực hiện các thao tác chạm, vuốt và thao tác hệ thống trong luồng bạn chạy", "Chỉ đọc cửa sổ phía trước để tìm mục tiêu của một bước, ví dụ một nút theo chữ trên nút, hoặc trong lúc bạn ghi", "Nhận biết ứng dụng đang mở, cho trình kích hoạt theo ứng dụng, hồ sơ phím và màn hình được bảo vệ"],
       never: "Những gì nó không bao giờ làm",
-      neverItems: ["Thu thập, lưu trữ hay gửi dữ liệu cá nhân", "Ghi lại những gì bạn gõ hoặc đọc mật khẩu", "Chạy khi dịch vụ đang tắt — bạn quản lý trong Cài đặt › Hỗ trợ tiếp cận"],
+      neverItems: ["Thu thập, lưu trữ hay gửi dữ liệu cá nhân", "Ghi lại những gì bạn gõ ngoài lúc bạn chủ động ghi luồng, hoặc đọc mật khẩu", "Chạy khi dịch vụ đang tắt — bạn quản lý trong Cài đặt › Hỗ trợ tiếp cận"],
     },
   },
   keyforge: {
@@ -457,7 +457,7 @@ export const vi: Content = {
       price: "0 ₫",
       period: "mãi mãi",
       desc: "Mọi tính năng trên mọi nền tảng cho cá nhân phi thương mại.",
-      items: ["Chế độ Dễ và Pro với đủ 34 loại bước", "Ghi thao tác, phím tắt, kích hoạt và cử chỉ chuột (Windows)", "Đổi phím, lớp và đoạn văn bản Keyforge", "Practice Canvas và Ledger", "Mẫu Atlas và liên kết chia sẻ", "Copilot dùng khóa riêng hoặc mô hình cục bộ", "Guardrails, điểm an toàn và Halt", "Đồng bộ mã hóa, miễn phí cá nhân"],
+      items: ["Chế độ Dễ và Chuyên nghiệp với đủ 34 loại bước", "Ghi thao tác, phím tắt, kích hoạt và cử chỉ chuột (Windows)", "Đổi phím, lớp và đoạn văn bản Keyforge", "Practice Canvas và Ledger", "Mẫu Atlas và liên kết chia sẻ", "Copilot dùng khóa riêng hoặc mô hình cục bộ", "Guardrails, điểm an toàn và Halt", "Đồng bộ mã hóa, miễn phí cá nhân"],
     },
     sync: {
       name: "Business",
@@ -491,10 +491,10 @@ export const vi: Content = {
       { q: "Thế nào là dùng cho doanh nghiệp?", a: "Bất cứ gì không phải cá nhân: dùng AutoFlow cho công việc, cho công ty, tổ chức, trường học, cơ quan, hoặc mục đích thương mại, kể cả freelancer hay hợp đồng. Ai dùng như vậy đều cần giấy phép Business. Nhập key license trong app tại Cài đặt › Gói & thanh toán." },
       { q: "Có cần tài khoản không?", a: "Không. AutoFlow chạy hoàn toàn offline mà không cần tài khoản. Bạn chỉ cần tài khoản để đồng bộ mã hóa giữa các thiết bị hoặc đăng mẫu lên Atlas." },
       { q: "Làm sao dừng một luồng đang chạy?", a: "Nhấn Ctrl+Alt+Esc trên Windows hoặc chạm nút dừng nổi trên Android. Halt dừng mọi luồng trong chưa đầy nửa giây, và thanh Pulse luôn cho biết cái gì đang chạy." },
-      { q: "Vì sao ứng dụng Android cần quyền trợ năng?", a: "Android chỉ cho phép ứng dụng chạm và vuốt thay bạn qua dịch vụ trợ năng. AutoFlow dùng nó để thực hiện cử chỉ trong luồng và chỉ đọc chữ trên màn hình khi một bước yêu cầu. Nó không bao giờ thu thập dữ liệu cá nhân, và bạn có thể tắt bất cứ lúc nào trong Cài đặt › Hỗ trợ tiếp cận." },
+      { q: "Vì sao ứng dụng Android cần quyền trợ năng?", a: "Android chỉ cho phép ứng dụng chạm và vuốt thay bạn qua dịch vụ trợ năng. AutoFlow dùng nó để thực hiện cử chỉ trong luồng và chỉ đọc nội dung màn hình khi một bước yêu cầu hoặc trong lúc bạn ghi thao tác. Nó không bao giờ thu thập dữ liệu cá nhân, và bạn có thể tắt bất cứ lúc nào trong Cài đặt › Hỗ trợ tiếp cận." },
       { q: "Dùng AutoFlow có bị khóa tài khoản game hay ứng dụng không?", a: "Có thể, nếu ứng dụng đó cấm tự động hóa. AutoFlow không che giấu bản thân và không bao giờ vượt chống gian lận hay CAPTCHA. Hãy đọc quy định của ứng dụng bạn tự động hóa — dùng luồng ở nơi được phép là trách nhiệm của bạn." },
       { q: "Practice Canvas là gì?", a: "Một màn hình ảo trong trình duyệt. Nó chạy mọi luồng bằng engine thật để bạn thấy từng cú nhấp, đặt điểm dừng và kiểm tra biến trước khi bất cứ thứ gì chạm vào màn hình thật." },
-      { q: "Khi dùng Copilot, khóa AI của tôi đi đâu?", a: "Khóa được mã hóa và lưu trên thiết bị, chỉ được gửi thẳng từ thiết bị tới nhà cung cấp AI bạn chọn. Chúng tôi không bao giờ nhận được. Với mô hình cục bộ, không có gì rời khỏi máy bạn." },
+      { q: "Khi dùng Copilot, khóa AI của tôi đi đâu?", a: "Khóa được mã hóa và lưu trên thiết bị, được gửi thẳng từ thiết bị tới nhà cung cấp AI bạn chọn. Nếu bạn bật relay tùy chọn của chúng tôi, yêu cầu sẽ đi qua máy chủ của chúng tôi nhưng không bao giờ được lưu hay ghi lại. Với mô hình cục bộ, không có gì rời khỏi máy bạn." },
       { q: "AutoFlow có đọc được các luồng đã đồng bộ của tôi không?", a: "Không. Đồng bộ được mã hóa đầu cuối: luồng được mã hóa trên thiết bị trước khi tải lên và máy chủ chỉ lưu bản mã. Nếu bạn mất mọi thiết bị và khóa mã hóa, chúng tôi cũng không thể khôi phục dữ liệu." },
       { q: "Nhập luồng người khác chia sẻ có an toàn không?", a: "Luồng nhập vào được đối chiếu mã băm, kiểm tra lại và chấm điểm an toàn kèm lý do trước khi bạn chạy. Nếu còn băn khoăn, hãy chạy thử trên Practice Canvas trước." },
       { q: "Có bản cho Mac hoặc iPhone không?", a: "Chưa có. Ứng dụng web chạy trên mọi trình duyệt hiện đại trên macOS và iOS — kể cả Atlas và Practice Canvas — nhưng để điều khiển thao tác thật thì cần ứng dụng Windows hoặc Android." },
@@ -503,7 +503,7 @@ export const vi: Content = {
       { q: "Làm sao cập nhật AutoFlow?", a: "Windows và ứng dụng web sẽ báo khi có phiên bản mới; bạn cũng có thể tải trình cài đặt mới nhất từ trang Tải xuống bất cứ lúc nào — nó cài đè lên bản cũ và giữ nguyên các luồng. Trên Android, cập nhật qua Google Play hoặc cài APK mới đè lên bản cũ (cùng chữ ký). Trang Có gì mới liệt kê mọi bản phát hành." },
       { q: "Bật cử chỉ chuột có làm hỏng chuột phải không?", a: "Không. Nhấn mà không di chuyển là một lần nhấp chuột phải bình thường và menu vẫn mở như cũ. Chỉ khi nét vẽ khớp với cử chỉ bạn đã cài thì cú nhấp mới được giữ lại; nếu không khớp, nó được trả lại." },
       { q: "Cử chỉ có hoạt động trong game, máy tính từ xa hoặc ứng dụng quyền quản trị không?", a: "Ứng dụng toàn màn hình (game, video, trình chiếu) được bỏ qua theo mặc định, còn máy tính từ xa và máy ảo nằm trong danh sách loại trừ để thao tác của chúng đi qua nguyên vẹn. Windows không cho ứng dụng thường gửi cử chỉ tới ứng dụng chạy với quyền quản trị; AutoFlow sẽ báo cho bạn thay vì đòi nâng quyền. Mọi thứ, kể cả độ nhạy, đều chỉnh được trong Cài đặt › Cử chỉ chuột." },
-      { q: "Làm sao gỡ AutoFlow hoặc tắt dịch vụ hỗ trợ tiếp cận?", a: "Windows: Cài đặt › Ứng dụng › AutoFlow › Gỡ cài đặt; các luồng vẫn ở thư mục dữ liệu ứng dụng trừ khi bạn xóa. Android: Cài đặt › Hỗ trợ tiếp cận › Tự động hóa AutoFlow › tắt để tạm dừng, hoặc gỡ ứng dụng như bình thường. Không có gì lưu trên máy chủ vì luồng nằm trên thiết bị của bạn." },
+      { q: "Làm sao gỡ AutoFlow hoặc tắt dịch vụ hỗ trợ tiếp cận?", a: "Windows: Cài đặt › Ứng dụng › AutoFlow › Gỡ cài đặt; các luồng vẫn ở thư mục dữ liệu ứng dụng trừ khi bạn xóa. Android: Cài đặt › Hỗ trợ tiếp cận › Tự động hóa AutoFlow › tắt để tạm dừng, hoặc gỡ ứng dụng như bình thường. Luồng chỉ nằm trên máy chủ của chúng tôi nếu bạn đã đồng bộ hoặc chia sẻ; để xóa dữ liệu đã đồng bộ, hãy xóa tài khoản trong ứng dụng trước." },
     ],
   },
   changelog: {
@@ -517,7 +517,7 @@ export const vi: Content = {
     lead: "Trang bạn tìm không tồn tại hoặc đã được chuyển đi.",
     back: "Về trang chủ",
   },
-  legalUi: { contents: "Mục lục", effective: "Ngày hiệu lực: 20 tháng 10 năm 2026", updated: "Cập nhật lần cuối: 18 tháng 12 năm 2026", other: "Xem thêm" },
+  legalUi: { contents: "Mục lục", effective: "Ngày hiệu lực: 20 tháng 10 năm 2026", updated: "Cập nhật lần cuối: 22 tháng 12 năm 2026", other: "Xem thêm" },
   templates: {
     "auto-clicker": { n: "Auto click cơ bản", d: "Nhấp chuột trái vào giữa màn hình 100 lần, bốn lần mỗi giây. Ctrl+Alt+Esc để dừng." },
     "multi-point": { n: "Chu kỳ nhấp ba điểm", d: "Nhấp lần lượt ba vị trí rồi lặp lại cho đến khi bạn dừng." },

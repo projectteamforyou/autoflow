@@ -5,10 +5,11 @@ import com.projectteamforyou.autoflow.engine.BackendException
 import com.projectteamforyou.autoflow.engine.ErrorCategory
 import com.projectteamforyou.autoflow.system.ScreenCapture
 import java.io.File
+import kotlin.math.abs
 import kotlin.math.sqrt
 
 /**
- * Template-image search used by `findImage` and image targets — a line-for-line port of crates/engine/src/imagematch.rs
+ * Template-image search used by `findImage` and image targets — a port of crates/engine/src/imagematch.rs
  * so a template scores the same on Windows and Android.
  *
  * Two-level zero-mean normalised cross-correlation: a coarse pass over a downscaled copy picks candidates, which are
@@ -84,36 +85,40 @@ object ImageMatch {
         return Gray(w, h, px)
     }
 
-    /** Template minus its mean, and the norm of that. */
-    private fun zeroMean(t: Gray): Pair<FloatArray, Float> {
-        var sum = 0f
+    /**
+     * Template minus its mean, and the norm of that. Sums are Double: over a bright 200×120 template a Float sum of
+     * squares is off by more than the whole contrast of pale lines on white, which were then never found.
+     */
+    private fun zeroMean(t: Gray): Pair<DoubleArray, Double> {
+        var sum = 0.0
         for (v in t.px) sum += v
-        val mean = sum / maxOf(1, t.px.size).toFloat()
-        val z = FloatArray(t.px.size) { t.px[it] - mean }
-        var sq = 0f
+        val mean = sum / maxOf(1, t.px.size)
+        val z = DoubleArray(t.px.size) { t.px[it] - mean }
+        var sq = 0.0
         for (v in z) sq += v * v
         return z to sqrt(sq)
     }
 
     /** Zero-mean NCC of the template (pre-centred [tz], norm [tn]) at (x, y). */
-    private fun nccAt(img: Gray, tw: Int, th: Int, tz: FloatArray, tn: Float, x: Int, y: Int): Float {
-        val n = (tw * th).toFloat()
-        var sum = 0f
-        var sumSq = 0f
-        var cross = 0f
+    private fun nccAt(img: Gray, tw: Int, th: Int, tz: DoubleArray, tn: Double, x: Int, y: Int): Float {
+        val n = (tw * th).toDouble()
+        val px = img.px
+        var sum = 0.0
+        var sumSq = 0.0
+        var cross = 0.0
         for (ty in 0 until th) {
             val row = (y + ty) * img.w + x
             val trow = ty * tw
             for (tx in 0 until tw) {
-                val v = img.px[row + tx]
+                val v = px[row + tx].toDouble()
                 sum += v
                 sumSq += v * v
                 cross += v * tz[trow + tx]
             }
         }
-        val variance = maxOf(sumSq - sum * sum / n, 0f)
-        if (variance < 1e-3f || tn < 1e-3f) return 0f
-        return cross / (sqrt(variance) * tn)
+        val variance = maxOf(sumSq - sum * sum / n, 0.0)
+        if (variance < 1e-3 || tn < 1e-3) return 0f
+        return (cross / (sqrt(variance) * tn)).toFloat()
     }
 
     /** Best match: top-left x, y and score. */
@@ -129,33 +134,57 @@ object ImageMatch {
         val ci = downscale(img, s)
         val ct = downscale(tpl, s)
         val (cz, cn) = zeroMean(ct)
-        // (score, x, y) candidates from the coarse pass.
-        val candidates = ArrayList<FloatArray>()
         val maxCy = maxOf(0, ci.h - ct.h)
         val maxCx = maxOf(0, ci.w - ct.w)
+        val cols = maxCx + 1
+        // Candidates of the coarse pass, packed as score bits over inverted position: sorted ascending, the best comes
+        // last and equal scores keep their scan order. A busy screen has millions, too many for an object each.
+        var candidates = LongArray(1024)
+        var count = 0
         for (y in 0..maxCy) {
             if (stopped()) throw Stopped()
             for (x in 0..maxCx) {
                 val score = nccAt(ci, ct.w, ct.h, cz, cn, x, y)
-                if (score > 0.4f) candidates.add(floatArrayOf(score, x.toFloat(), y.toFloat()))
+                if (score > 0.4f) {
+                    if (count == candidates.size) candidates = candidates.copyOf(count * 2)
+                    candidates[count++] = (score.toRawBits().toLong() shl 32) or (Int.MAX_VALUE - (y * cols + x)).toLong()
+                }
             }
         }
-        candidates.sortByDescending { it[0] }
-        val top = if (candidates.size > 8) candidates.subList(0, 8) else candidates
+        candidates.sort(0, count)
+        val r = 2 * s
+        // Refining covers two coarse cells around a candidate, so its direct neighbours add nothing: without this the
+        // few places went to one look-alike and its neighbours, and an icon among similar ones was missed. Small
+        // templates can afford more places; the work stays bounded for large ones.
+        val side = 2L * r + 1
+        val places = (60_000_000L / (tpl.w.toLong() * tpl.h * side * side)).coerceIn(8, 32).toInt()
+        val px = IntArray(places)
+        val py = IntArray(places)
+        var picked = 0
+        var i = count - 1
+        while (i >= 0 && picked < places) {
+            if (i and 0xFFFF == 0 && stopped()) throw Stopped()
+            val pos = Int.MAX_VALUE - candidates[i--].toInt()
+            val x = pos % cols
+            val y = pos / cols
+            if ((0 until picked).all { abs(px[it] - x) > 1 || abs(py[it] - y) > 1 }) {
+                px[picked] = x
+                py[picked++] = y
+            }
+        }
         val (z, n) = zeroMean(tpl)
         var best: Match? = null
-        val r = 2 * s
         val maxY = img.h - tpl.h
         val maxX = img.w - tpl.w
-        for (c in top) {
-            val fx = c[1].toInt() * s
-            val fy = c[2].toInt() * s
+        for (c in 0 until picked) {
+            if (best != null && best.score > 0.9999f) break // an exact copy: nothing can beat it
+            val fx = px[c] * s
+            val fy = py[c] * s
             for (y in maxOf(0, fy - r)..minOf(fy + r, maxY)) {
                 if (stopped()) throw Stopped()
                 for (x in maxOf(0, fx - r)..minOf(fx + r, maxX)) {
                     val score = nccAt(img, tpl.w, tpl.h, z, n, x, y)
-                    val b = best
-                    if (b == null || score > b.score) best = Match(x, y, score)
+                    if (best == null || score > best.score) best = Match(x, y, score)
                 }
             }
         }

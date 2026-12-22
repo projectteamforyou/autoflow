@@ -55,10 +55,10 @@ export async function insertShare(db: Db, s: Omit<Share, "views" | "createdAt">)
   return rows[0] ? mapShare(rows[0]) : null;
 }
 
-/** Fetch a live (unexpired) share and count the view. */
-export async function viewShare(db: Db, id: string, now: Date): Promise<Share | null> {
+/** Fetch a live (unexpired) share and count the view (`count: false` for link checkers that only ask for the headers). */
+export async function viewShare(db: Db, id: string, now: Date, count = true): Promise<Share | null> {
   const rows = await db<ShareRow[]>`
-    UPDATE shares SET views = views + 1
+    UPDATE shares SET views = views + ${count ? 1 : 0}
     WHERE id = ${id} AND (expires_at IS NULL OR expires_at > ${now})
     RETURNING *`;
   return rows[0] ? mapShare(rows[0]) : null;
@@ -72,6 +72,26 @@ export async function deleteShare(db: Db, id: string, ownerId: string): Promise<
 export async function listOwnerShares(db: Db, ownerId: string): Promise<Share[]> {
   const rows = await db<ShareRow[]>`SELECT * FROM shares WHERE owner_id = ${ownerId} ORDER BY created_at DESC`;
   return rows.map(mapShare);
+}
+
+export interface ShareSummary {
+  id: string;
+  name: string;
+  views: number;
+  createdAt: Date;
+  expiresAt: Date | null;
+}
+
+/** The owner's links as a list: the name only, not every flow behind it. */
+export async function listOwnerShareSummaries(db: Db, ownerId: string): Promise<ShareSummary[]> {
+  const rows = await db<{ id: string; name: string | null; views: string; created_at: Date; expires_at: Date | null }[]>`
+    SELECT id, flow->>'name' AS name, views, created_at, expires_at FROM shares WHERE owner_id = ${ownerId} ORDER BY created_at DESC`;
+  return rows.map((r) => ({ id: r.id, name: r.name ?? "", views: Number(r.views), createdAt: r.created_at, expiresAt: r.expires_at }));
+}
+
+export async function countOwnerShares(db: Db, ownerId: string): Promise<number> {
+  const [r] = await db<{ n: number }[]>`SELECT count(*)::int AS n FROM shares WHERE owner_id = ${ownerId}`;
+  return r!.n;
 }
 
 export async function purgeExpiredShares(db: Db, now: Date): Promise<number> {

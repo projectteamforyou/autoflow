@@ -21,3 +21,12 @@ export function trimStopHotkey(events: RecordedEvent[], hotkey: Hotkey): Recorde
   }
   return end === events.length ? events : events.slice(0, end);
 }
+
+/**
+ * The run limit a recording needs. Replaying takes as long as recording did, so with the usual 10 minutes a
+ * longer recording always stopped before its end. Never below the limit from Settings, at most the schema's 7 days.
+ */
+export function recordingRunLimit(events: readonly { t: number }[], settingMs: number): number {
+  const span = events.length ? events[events.length - 1]!.t - events[0]!.t : 0;
+  return Math.min(7 * 86_400_000, Math.max(settingMs, Math.ceil((span * 1.25) / 60_000 + 1) * 60_000));
+}

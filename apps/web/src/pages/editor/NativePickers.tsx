@@ -49,7 +49,7 @@ export function ImageRefField({ value, onChange }: { value: string; onChange: (r
     return (
       <label className="field">
         <span>{t("editor.imageRef")}</span>
-        <input className="input mono" value={value} onChange={(e) => onChange(e.target.value)} disabled={refs === undefined} spellCheck={false} />
+        <input className="input mono" value={value} maxLength={200} onChange={(e) => onChange(e.target.value)} disabled={refs === undefined} spellCheck={false} />
         <small className="hint">{hasNativeBridge ? t("editor.imageRefHint") : t("editor.image.browserHint")}</small>
       </label>
     );
@@ -137,7 +137,7 @@ export function ImageRefField({ value, onChange }: { value: string; onChange: (r
 function SuggestInput({ value, onChange, options, onRefresh, placeholder, label, mono }: { value: string; onChange: (v: string) => void; options: { value: string; label?: string }[] | null; onRefresh?: () => void; placeholder?: string; label?: string; mono?: boolean }) {
   const t = useT();
   const id = useId();
-  const input = <input className={`input${mono ? " mono" : ""}`} value={value} placeholder={placeholder} aria-label={label} list={options ? id : undefined} onChange={(e) => onChange(e.target.value)} spellCheck={false} />;
+  const input = <input className={`input${mono ? " mono" : ""}`} value={value} maxLength={260} placeholder={placeholder} aria-label={label} list={options ? id : undefined} onChange={(e) => onChange(e.target.value)} spellCheck={false} />;
   if (!options) return input;
   return (
     <div className="input-group">
@@ -167,7 +167,7 @@ export function AppInput({ value, onChange, placeholder, label }: { value: strin
           </select>
           <button type="button" className="btn ghost icon sm" onClick={() => void apps.refresh()} title={t("editor.pick.refresh")} aria-label={t("editor.pick.refresh")}><Icon name="RotateCcw" size={14} /></button>
         </div>
-        <input className="input mono" value={value} placeholder={placeholder} aria-label={label} onChange={(e) => onChange(e.target.value)} spellCheck={false} />
+        <input className="input mono" value={value} maxLength={260} placeholder={placeholder} aria-label={label} onChange={(e) => onChange(e.target.value)} spellCheck={false} />
       </div>
     );
   }

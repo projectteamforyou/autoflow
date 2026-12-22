@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   ExprError,
+  InputProfileSchema,
+  eventsToSteps,
+  explainFlowEn,
+  interpolate,
+  resolveActiveProfile,
+  type RecordedEvent,
   FlowRun,
   SandboxBackend,
   analyzeRisk,
@@ -425,7 +431,7 @@ describe("Easy mode: run limits fit what the model asks for", () => {
     expect(r.reason).toMatch(/maximum run time/);
     const d = applyEasy(createFlow({ name: "d" }), { ...defaultEasyModel("keys"), intervalMs: 50, repeat: { mode: "duration", ms: 3 * 3_600_000 } });
     expect(d.limits.maxActions).toBeGreaterThanOrEqual((3 * 3_600_000) / 50);
-  });
+  }, 30_000); // about 100 000 rounds: 2-3 s alone, longer on a busy runner
 
   it("limits are only raised, never lowered, and stay within the schema", () => {
     const base = createFlow({ name: "e", limits: { maxDurationMs: 3_600_000, maxActions: 5_000_000, maxIterations: 9_000_000 } });
@@ -491,5 +497,105 @@ describe("lint: steps that cannot do anything until the user fills them in", () 
     const shared = sanitizeForSharing(f);
     expect(lintFlow(shared).filter((i) => i.severity === "error")).toEqual([]);
     expect(lintFlow(shared).map((i) => i.key)).toContain("lint.imageMissing");
+  });
+});
+
+describe("recording always saves and types what was typed", () => {
+  const typed = (text: string): RecordedEvent[] => [...text].map((key, i) => ({ t: i * 5, kind: "keyDown" as const, key, modifiers: [] }));
+  const texts = (steps: Step[]) => steps.map((s) => (s.type === "type" ? interpolate(s.text, { vars: {} }) : "?")).join("");
+
+  it("splits a recording of more than 2000 steps into numbered groups", () => {
+    const events: RecordedEvent[] = [];
+    for (let i = 0; i < 3000; i++) events.push({ t: i * 1000, kind: "mouseDown", x: i % 700, y: 5, button: "left" }, { t: i * 1000 + 20, kind: "mouseUp", x: i % 700, y: 5, button: "left" });
+    const steps = eventsToSteps(events);
+    expect(steps.map((s) => (s.type === "group" ? s.name : s.type))).toEqual(["1–1000", "1001–2000", "2001–3000", "3001–4000", "4001–5000", "5001–5999"]);
+    mk([{ id: "outer", type: "group", name: "Recording", body: steps }]);
+    expect(eventsToSteps(events.slice(0, 2000)).every((s) => s.type !== "group")).toBe(true);
+  });
+
+  it("keeps typed braces as text instead of turning them into a placeholder", () => {
+    for (const text of ["Hi {{name}}!", "{{{a}}}", "{{ }}", "{{secret:x}}", "{{{{b}}{{c}}"]) {
+      const steps = eventsToSteps(typed(text));
+      expect(texts(steps)).toBe(text);
+    }
+    // Ordinary text and lone braces stay as they are.
+    expect(eventsToSteps(typed("if (a) { b }} {{")).map((s) => (s as { text?: string }).text)).toEqual(["if (a) { b }} {{"]);
+  });
+
+  it("continues text beyond one step's limit in the next step, and caps a button held for days", () => {
+    const text = "{{a}} b ".repeat(2000);
+    const steps = eventsToSteps(typed(text));
+    mk(steps);
+    expect(texts(steps)).toBe(text);
+    mk(eventsToSteps([{ t: 0, kind: "mouseDown", x: 1, y: 1, button: "left" }, { t: 2e8, kind: "mouseUp", x: 1, y: 1, button: "left" }]));
+  });
+});
+
+describe("lint: settings that cannot work", () => {
+  const keys = (steps: unknown[], extra: Partial<Flow> = {}, opts = {}) => lintFlow(mk(steps, extra), opts).map((i) => `${i.severity} ${i.key}`);
+  const trigger = (t: unknown) => ({ trigger: t as Flow["trigger"] });
+
+  it("a schedule that ends before it starts, and triggers without an app", () => {
+    const sch = (startAt: string, endAt: string) => keys([], trigger({ type: "schedule", everyMs: 60_000, startAt, endAt }));
+    expect(sch("2026-02-01T00:00:00Z", "2026-01-01T00:00:00Z")).toContain("warning lint.scheduleWindow");
+    expect(sch("2026-01-01T00:00:00Z", "2026-02-01T00:00:00Z")).not.toContain("warning lint.scheduleWindow");
+    expect(keys([], trigger({ type: "schedule", everyMs: 60_000, endAt: "2026-01-01T00:00:00Z" }))).not.toContain("warning lint.scheduleWindow");
+    expect(keys([], trigger({ type: "appEvent", event: "launched", app: " " }))).toContain("warning lint.triggerNoApp");
+    expect(keys([], trigger({ type: "notification", app: "" }))).toContain("warning lint.triggerNoApp");
+    expect(keys([], trigger({ type: "hotkey", hotkey: { key: "F6", modifiers: [] }, scope: "app" }))).toContain("warning lint.triggerNoApp");
+    expect(keys([], trigger({ type: "hotkey", hotkey: { key: "F6", modifiers: [] }, scope: "global" }))).not.toContain("warning lint.triggerNoApp");
+    expect(keys([], trigger({ type: "appEvent", event: "launched", app: "a.exe" }))).not.toContain("warning lint.triggerNoApp");
+  });
+
+  it("names a repeated variable once", () => {
+    const v = (name: string) => ({ name, type: "string" as const });
+    const dup = lintFlow(mk([], { variables: [v("a"), v("b"), v("a"), v("a")] })).filter((i) => i.key === "lint.duplicateVar");
+    expect(dup).toEqual([{ severity: "warning", key: "lint.duplicateVar", params: { name: "a" } }]);
+    expect(keys([], { variables: [v("a"), v("A")] })).not.toContain("warning lint.duplicateVar");
+  });
+
+  it("window move / resize without a rectangle, a blank app, a flow not chosen yet", () => {
+    const win = (op: string, rect?: unknown) => ({ id: "w", type: "window", op, match: { title: "x" }, rect });
+    expect(keys([win("move")])).toContain("error lint.windowNoRect");
+    expect(keys([win("resize")])).toContain("error lint.windowNoRect");
+    expect(keys([win("focus")])).toEqual([]);
+    expect(keys([win("move", { x: 0, y: 0, w: 10, h: 10 })])).toEqual([]);
+    expect(keys([{ ...win("move"), disabled: true }, win("focus")].map((s, i) => ({ ...s, id: `w${i}` })))).toEqual([]);
+    expect(keys([{ id: "l", type: "launchApp", app: "  " }])).toContain("error lint.launchNoApp");
+    const run = [{ id: "r", type: "runFlow", flowId: "f_unset" }];
+    expect(keys(run)).toEqual(["error lint.flowUnset"]);
+    expect(keys(run, {}, { knownFlowIds: ["other"] })).toEqual(["error lint.flowUnset"]);
+    expect(keys([{ id: "r", type: "runFlow", flowId: "f_gone" }], {}, { knownFlowIds: [] })).toEqual(["error lint.unknownFlow"]);
+  });
+});
+
+describe("explain: durations", () => {
+  it("rounds before splitting into units (no 60s)", () => {
+    const line = (ms: number) => explainFlowEn(mk([{ id: "w", type: "wait", ms }])).split("\n")[1]!.trim();
+    expect(line(119_990)).toBe("Wait 2m");
+    expect(line(59_999)).toBe("Wait 1m");
+    expect(line(3_599_900)).toBe("Wait 1h");
+    expect(line(59_900)).toBe("Wait 59.9s");
+    expect(line(90_000)).toBe("Wait 1m 30s");
+  });
+});
+
+describe("input profiles: time windows", () => {
+  const at = (from: string, to: string, days: number[], date: Date) => {
+    const now = "2026-01-01T00:00:00.000Z";
+    const p = InputProfileSchema.parse({ id: "p", name: "p", layers: [{ id: "base", name: "Base" }], rules: [{ kind: "time", from, to, days }], createdAt: now, updatedAt: now });
+    return resolveActiveProfile([p], { date }) !== undefined;
+  };
+  it("an overnight window belongs to the day it starts on", () => {
+    const fri = [5];
+    expect(at("22:00", "06:00", fri, new Date(2026, 0, 2, 23, 0))).toBe(true); // Friday night
+    expect(at("22:00", "06:00", fri, new Date(2026, 0, 3, 5, 59))).toBe(true); // Saturday morning
+    expect(at("22:00", "06:00", fri, new Date(2026, 0, 3, 6, 0))).toBe(false);
+    expect(at("22:00", "06:00", fri, new Date(2026, 0, 2, 3, 0))).toBe(false); // Friday morning: Thursday's night
+    expect(at("22:00", "06:00", [6], new Date(2026, 0, 4, 1, 0))).toBe(true); // Saturday night into Sunday
+  });
+  it("equal times cover the whole day", () => {
+    expect(at("00:00", "00:00", [5], new Date(2026, 0, 2, 12, 0))).toBe(true);
+    expect(at("00:00", "00:00", [5], new Date(2026, 0, 3, 12, 0))).toBe(false);
   });
 });

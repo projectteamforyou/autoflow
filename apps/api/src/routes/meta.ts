@@ -55,7 +55,7 @@ export function metaRoutes() {
         sync: { maxItems: l.sync.maxItems, maxBytes: l.sync.maxBytes, maxItemBytes: l.sync.maxItemBytes, maxPageSize: l.sync.maxPageSize },
         devices: { maxPerUser: l.devices.maxPerUser },
         atlas: { maxFlowBytes: l.atlas.maxFlowBytes, maxPerAuthor: l.atlas.maxPerAuthor },
-        shares: { maxFlowBytes: l.shares.maxFlowBytes, maxExpiryDays: l.shares.maxExpiryDays },
+        shares: { maxFlowBytes: l.shares.maxFlowBytes, maxExpiryDays: l.shares.maxExpiryDays, maxPerOwner: l.shares.maxPerOwner },
         relay: { maxBodyBytes: l.relay.maxBodyBytes, timeoutMs: l.relay.timeoutMs },
         session: { ttlDays: Math.round(l.session.ttlMs / 86_400_000) },
         password: { minLength: PASSWORD_MIN, maxLength: PASSWORD_MAX },

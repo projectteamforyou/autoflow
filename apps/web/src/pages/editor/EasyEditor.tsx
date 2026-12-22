@@ -4,10 +4,12 @@ import { INTERVAL_PRESETS, applyEasy, hotkeyToString, toEasy, type EasyModel, ty
 import { Icon } from "../../components/Icon";
 import { Field, HotkeyInput, Seg, keyFromEvent } from "../../components/ui";
 import { formatDuration, useT } from "../../i18n";
-import { hasNativeBridge, invoke } from "../../platform";
+import { hasNativeBridge } from "../../platform";
 import { NumberInput } from "../../components/DraftInput";
 import { AccessibilityCallout } from "../../components/AccessibilityNeeded";
+import { pickOnScreen } from "../../lib/pickPoint";
 import { useStore } from "../../lib/store";
+import { Group } from "./fields";
 
 /** Lint findings about the flow's own hotkeys: shown next to the hotkey fields. */
 const HOTKEY_ISSUES = new Set(["lint.hotkeyNoModifier", "lint.noStopHotkey"]);
@@ -65,7 +67,7 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
       {kindUi === "text" && (
         <section className="card pad-lg stack">
           <h2>{t("easy.textTitle")}</h2>
-          <textarea className="textarea" rows={4} value={model.text} onChange={(e) => set({ text: e.target.value })} placeholder={t("easy.textPlaceholder")} aria-label={t("easy.textTitle")} />
+          <textarea className="textarea" rows={4} maxLength={10_000} value={model.text} onChange={(e) => set({ text: e.target.value })} placeholder={t("easy.textPlaceholder")} aria-label={t("easy.textTitle")} />
           {model.text === "" ? <div className="callout warn small" role="status"><Icon name="TriangleAlert" size={16} /> {t("easy.textEmpty")}</div> : <p className="hint">{t("easy.textHint")}</p>}
         </section>
       )}
@@ -74,6 +76,7 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
         <h2>{t("easy.howFast")}</h2>
         <div className="row wrap">
           <Seg
+            reselect
             value={preset}
             // "Custom" has nothing to set by itself: it moves the cursor into the interval field next to it
             // (clicking it used to do nothing at all).
@@ -96,7 +99,7 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
         <h2>{t("easy.howLong")}</h2>
         <Seg
           value={model.repeat.mode}
-          onChange={(m) => set({ repeat: m === "count" ? { mode: "count", count: 100 } : m === "duration" ? { mode: "duration", ms: 60_000 } : { mode: "untilStopped" } })}
+          onChange={(m) => m !== model.repeat.mode && set({ repeat: m === "count" ? { mode: "count", count: 100 } : m === "duration" ? { mode: "duration", ms: 60_000 } : { mode: "untilStopped" } })}
           options={[
             { value: "count", label: t("easy.repeat.count"), icon: "Repeat" },
             { value: "duration", label: t("easy.repeat.duration"), icon: "Timer" },
@@ -119,12 +122,12 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
       <section className="card pad-lg stack">
         <h2>{t("easy.hotkeys")}</h2>
         <div className="grid cols-2">
-          <Field label={t("easy.startHotkey")} hint={t("easy.startHotkeyHint")}>
+          <Group label={t("easy.startHotkey")} hint={t("easy.startHotkeyHint")}>
             <HotkeyInput value={model.startHotkey} allowClear onChange={(h) => set({ startHotkey: h })} />
-          </Field>
-          <Field label={t("easy.stopHotkey")} hint={t("easy.stopHotkeyHint")}>
+          </Group>
+          <Group label={t("easy.stopHotkey")} hint={t("easy.stopHotkeyHint")}>
             <HotkeyInput value={model.stopHotkey} onChange={(h) => h && set({ stopHotkey: h })} />
-          </Field>
+          </Group>
         </div>
         {hotkeyErrors.length > 0 && <LintCallout issues={hotkeyErrors} />}
         <AccessibilityCallout flow={flow} />
@@ -180,26 +183,22 @@ function PointsSection({ model, set }: { model: EasyModel; set: (p: Partial<Easy
     const up = () => setDrag(null);
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    // The browser can take the gesture away (a call, a system swipe): the point must not follow the next touch.
+    window.addEventListener("pointercancel", up);
     return () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drag, pts]);
 
-  const pickOnScreen = async () => {
-    try {
-      const r = await invoke("pick_point", {});
-      // A point on another monitor is stored relative to that monitor (like the Pro editor's picker), so it stays
-      // on the board's 0..1 range and follows the monitor if the layout changes.
-      const d = r.displayId ? (await invoke("displays_list", {}).catch(() => [])).find((m) => m.id === r.displayId) : undefined;
-      const at = d && !d.primary ? { x: +((r.x - d.bounds.x) / d.bounds.w).toFixed(4), y: +((r.y - d.bounds.y) / d.bounds.h).toFixed(4), display: d.id } : { x: +(r.x / r.screen.width).toFixed(4), y: +(r.y / r.screen.height).toFixed(4) };
-      const next = [...pts, { ...at, button: "left" as const, clicks: 1 as const, holdMs: 0 }];
-      set({ points: next, kind: next.length > 1 ? "multiClick" : "click" });
-      setSelected(next.length - 1);
-    } catch {
-      /* cancelled */
-    }
+  const pick = async () => {
+    const at = await pickOnScreen();
+    if (!at) return;
+    const next = [...pts, { x: at.x, y: at.y, ...(at.display && !at.display.primary ? { display: at.display.id } : {}), button: "left" as const, clicks: 1 as const, holdMs: 0 }];
+    set({ points: next, kind: next.length > 1 ? "multiClick" : "click" });
+    setSelected(next.length - 1);
   };
 
   return (
@@ -210,7 +209,7 @@ function PointsSection({ model, set }: { model: EasyModel; set: (p: Partial<Easy
           <p className="muted small">{t("easy.whereHint")}</p>
         </div>
         {hasNativeBridge && (
-          <button className="btn" onClick={pickOnScreen}>
+          <button className="btn" onClick={() => void pick()} disabled={pts.length >= 20}>
             <Icon name="Target" size={16} /> {t("easy.pickOnScreen")}
           </button>
         )}

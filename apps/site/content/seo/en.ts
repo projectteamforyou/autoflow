@@ -54,13 +54,13 @@ export const en: SeoContent = {
     "auto-clicker": {
       kw: "Auto clicker",
       title: "Free auto clicker for Windows & Android | AutoFlow",
-      description: "Set up an auto clicker in seconds: pick a point, set the interval from 50 ms and repeat by count, time or until stopped. Free for personal use.",
+      description: "Set up an auto clicker in seconds: pick a point, set the interval from 10 ms and repeat by count, time or until stopped. Free for personal use.",
       h1: "Free auto clicker for Windows and Android",
       intro: "An auto clicker repeats a mouse click or screen tap for you. In AutoFlow you answer four questions — what, where, how fast and how often — and the clicker is ready, with a hotkey to start it and Halt to stop it instantly.",
       steps: [
-        "Open Easy mode and choose “Click” (left, right or double click; tap on Android).",
-        "Pick the spot: the current cursor position, a fixed point you select, or a region for random points.",
-        "Set the speed (from 50 ms) and how often: a number of clicks, a duration, or until you stop it.",
+        "Open Easy mode and choose “Clicks” (taps on Android).",
+        "Add one or more points on the screen map, then pick the button and single click, double click or hold. In Pro mode you can also use the current cursor position or random points in a region.",
+        "Set the speed (from 10 ms) and how often: a number of clicks, a duration, or until you stop it.",
         "Assign a start/stop hotkey, rehearse on Practice Canvas, then run it for real.",
       ],
       tips: [
@@ -69,7 +69,7 @@ export const en: SeoContent = {
         "Ctrl+Alt+Esc on Windows or the floating button on Android stops everything in under half a second.",
       ],
       faq: [
-        { q: "How fast can it click?", a: "Intervals start at 50 ms (20 clicks per second). Faster rates are blocked on purpose because many apps treat them as abuse." },
+        { q: "How fast can it click?", a: "The Fast preset clicks every 50 ms. A custom interval can go down to 10 ms, with a warning, because very fast clicks can overwhelm apps." },
         { q: "Can it click in several places?", a: "Yes. Choose multiple points in Easy mode or add more click steps in Pro mode; AutoFlow clicks them in order." },
       ],
     },
@@ -82,7 +82,7 @@ export const en: SeoContent = {
       steps: [
         "Create a flow and add Click, Drag and Scroll steps from the palette.",
         "Set each target as a point, a region, an image on screen or the current cursor.",
-        "Insert waits between steps, or wait until an image or color appears instead of guessing times.",
+        "Insert waits between steps, find an image, or wait for a color instead of guessing times.",
         "Give the macro a hotkey and test it on Practice Canvas before running it on your screen.",
       ],
       tips: [
@@ -104,7 +104,7 @@ export const en: SeoContent = {
       steps: [
         "Add Key steps for single keys or combinations such as Ctrl+Shift+S.",
         "Add Type text steps for words, sentences or values from variables.",
-        "Use waits or “wait for window” so keys land in the right program.",
+        "Use waits, or a Window step that brings the right program to the front first, so keys land where you expect.",
         "Assign a global hotkey; AutoFlow warns you if it clashes with another shortcut.",
       ],
       tips: [
@@ -224,7 +224,7 @@ export const en: SeoContent = {
       ],
       faq: [
         { q: "Does it work in every app?", a: "It works in apps that accept normal keyboard input, which covers most editors, browsers and chat apps." },
-        { q: "Can a snippet run a full flow?", a: "Yes. A key or trigger can start any AutoFlow flow." },
+        { q: "Can a snippet run a full flow?", a: "Snippets only insert text. To run a flow, give it a hotkey or another trigger, or map a key to it in Keyforge." },
       ],
     },
     "android-auto-tapper": {
@@ -257,17 +257,17 @@ export const en: SeoContent = {
       intro: "Auto swipe turns pages, scrolls feeds and moves through lists on a timer. AutoFlow’s swipe steps set the direction, distance and speed, and you can stop with one tap.",
       steps: [
         "Create a flow and add a Swipe step.",
-        "Draw the swipe or set start and end points as screen percentages.",
+        "Set the start and end points as screen percentages.",
         "Choose the swipe duration and the pause between swipes.",
         "Repeat by count or time, and start it from the app or a routine.",
       ],
       tips: [
         "Longer swipe durations look more like a finger and work better in some apps.",
-        "Combine with a wait-for-text step to stop at the end of a list.",
+        "Read the text on screen inside the loop to stop at the end of a list.",
         "Atlas has ready-made swipe reader templates you can adjust.",
       ],
       faq: [
-        { q: "Can it swipe left and right for e-books?", a: "Yes. Set the direction to horizontal and choose a page-turn interval." },
+        { q: "Can it swipe left and right for e-books?", a: "Yes. Place the end point to the left or right of the start point and choose a page-turn interval." },
         { q: "Does it need root?", a: "No. It uses Android’s Accessibility service." },
       ],
     },
@@ -284,7 +284,7 @@ export const en: SeoContent = {
         "Leave AutoFlow running in the tray (Windows) or allow it to run in the background (Android).",
       ],
       tips: [
-        "Add a wait-for-window step so the flow waits until the target app is ready.",
+        "Add a Window step: on Windows it waits up to 5 seconds for the target app to appear.",
         "Use notifications at the end of a flow to confirm it ran.",
         "The Ledger records every scheduled run.",
       ],
@@ -352,7 +352,7 @@ export const en: SeoContent = {
       tips: [
         "Select a tight region around the text for better accuracy.",
         "Clean numbers with the expression language before comparing them.",
-        "Combine with wait-for-text to pause until a message appears.",
+        "Repeat the reading step in a loop to pause until a message appears.",
       ],
       faq: [
         { q: "Which languages can it read?", a: "It reads the scripts supported by the system OCR engine, including Latin and CJK text on most setups." },
@@ -373,7 +373,7 @@ export const en: SeoContent = {
       ],
       tips: [
         "Record the form once to get the field order, then replace values with variables.",
-        "Add a wait-for-image after submitting so the next entry does not start too early.",
+        "Add a Find image step after submitting so the next entry does not start too early.",
         "Do not automate forms that forbid it, such as CAPTCHA-protected sign-ups.",
       ],
       faq: [
@@ -499,9 +499,9 @@ export const en: SeoContent = {
       intro: "Rearranging windows after every restart wastes minutes. AutoFlow can launch apps, focus them and move each window to a position and size on the monitor you choose.",
       steps: [
         "Add Launch app steps for the programs you use.",
-        "Add Move/resize window steps with positions for each monitor.",
-        "Add waits for windows so each app is ready before it is moved.",
-        "Assign a hotkey or run the flow at sign-in.",
+        "Add Window steps that move or resize each app, on any monitor.",
+        "Each Window step waits up to 5 seconds, so an app can finish opening before it is moved.",
+        "Assign a hotkey so one press restores the whole layout.",
       ],
       tips: [
         "Make separate layouts for home and office monitor setups.",
@@ -509,8 +509,8 @@ export const en: SeoContent = {
         "Combine with Keyforge profiles that switch with the app in front.",
       ],
       faq: [
-        { q: "Does it work across several monitors?", a: "Yes. Positions are set per monitor." },
-        { q: "Can it run automatically when I sign in?", a: "Yes, with an app-start or schedule trigger while AutoFlow runs in the tray." },
+        { q: "Does it work across several monitors?", a: "Yes. Window positions use one coordinate space across all monitors, so a window can go to any of them." },
+        { q: "Can it run automatically when I sign in?", a: "AutoFlow itself can start when you sign in, so your hotkeys are ready right away. There is no sign-in trigger yet, but a schedule or app trigger can run the flow." },
       ],
     },
     "clipboard-automation": {
@@ -542,7 +542,7 @@ export const en: SeoContent = {
       h1: "Repeat a key press automatically",
       intro: "Some tasks need one key pressed again and again. AutoFlow repeats any key at the interval you choose, and Keyforge adds repeat-while-held and toggle modes.",
       steps: [
-        "In Easy mode, choose “Press a key” and pick the key.",
+        "In Easy mode, choose “Keys” and add the key.",
         "Set the interval and how long to repeat.",
         "Assign a start/stop hotkey.",
         "Or, in Keyforge, set a key to repeat while held or toggle on and off.",
@@ -564,7 +564,7 @@ export const en: SeoContent = {
       h1: "No-code desktop automation for everyday work",
       intro: "Robotic process automation does not have to mean an enterprise project. AutoFlow gives you 34 step types — conditions, loops, variables, files, HTTP, OCR and image search — in a visual editor, with a log of every run.",
       steps: [
-        "Describe the task in Easy mode or record it once.",
+        "Set up a simple repeat in Easy mode, or record the task once.",
         "Switch to Pro mode to add conditions, loops, variables and error handling.",
         "Rehearse on Practice Canvas with breakpoints and live variables.",
         "Schedule it or trigger it from a hotkey, and review results in the Ledger.",
@@ -587,8 +587,8 @@ export const en: SeoContent = {
       h1: "An OP Auto Clicker alternative with more than clicks",
       intro: "OP Auto Clicker is a popular free Windows auto clicker for repeating clicks at a set interval. If you want the same simple clicker plus image targets, recording, schedules and a matching Android app, AutoFlow covers it.",
       points: [
-        "Easy mode sets up a clicker in four questions — interval from 50 ms, count, time or until stopped.",
-        "Click on images or colors instead of fixed coordinates when windows move.",
+        "Easy mode sets up a clicker in four questions — interval from 10 ms, count, time or until stopped.",
+        "Click on images or on-screen elements instead of fixed coordinates when windows move.",
         "The same flows run on Windows, Android and a browser rehearsal canvas.",
         "Halt stops any run in under half a second, and a Safety Score explains each flow.",
       ],
@@ -601,7 +601,7 @@ export const en: SeoContent = {
       title: "GS Auto Clicker alternative for Windows & Android | AutoFlow",
       description: "Want a GS Auto Clicker alternative? AutoFlow repeats clicks on a hotkey and adds multi-point clicks, recording and an Android app. Free for personal use.",
       h1: "A GS Auto Clicker alternative for Windows and Android",
-      intro: "GS Auto Clicker is a lightweight Windows tool for repeating mouse clicks with a hotkey. AutoFlow does the same job and adds multi-point sequences, image and color targets, recording and an Android version.",
+      intro: "GS Auto Clicker is a lightweight Windows tool for repeating mouse clicks with a hotkey. AutoFlow does the same job and adds multi-point sequences, image targets, color checks, recording and an Android version.",
       points: [
         "Start and stop with a global hotkey, with conflict checks.",
         "Click several points in order, or random points in a region.",
@@ -615,18 +615,18 @@ export const en: SeoContent = {
     },
     "speed-autoclicker": {
       title: "Speed AutoClicker alternative — controlled & safe | AutoFlow",
-      description: "Need a Speed AutoClicker alternative? AutoFlow clicks from 50 ms intervals with jitter, limits and instant Halt, plus image targets and Android.",
+      description: "Need a Speed AutoClicker alternative? AutoFlow clicks from 10 ms intervals with jitter, limits and instant Halt, plus image targets and Android.",
       h1: "A Speed AutoClicker alternative focused on control",
-      intro: "Speed AutoClicker is known for very high click rates on Windows. AutoFlow takes a more controlled approach: intervals from 50 ms, randomisation, run limits and an instant stop, with image targets and an Android app.",
+      intro: "Speed AutoClicker is known for very high click rates on Windows. AutoFlow takes a more controlled approach: intervals from 10 ms, randomisation, run limits and an instant stop, with image targets and an Android app.",
       points: [
-        "Intervals from 50 ms (20 clicks per second) with optional jitter.",
+        "Intervals from 10 ms with optional jitter.",
         "Maximum run time, loop limits and cooldowns on every flow.",
         "Image, color and OCR conditions for smarter clicking.",
         "Halt with Ctrl+Alt+Esc stops everything in under 500 ms.",
       ],
       faq: [
-        { q: "Why is there a 50 ms minimum?", a: "Faster rates are treated as abuse by many apps and can freeze slow programs. 50 ms covers nearly every real task." },
-        { q: "Can it hold the mouse button down?", a: "Yes. Mouse steps support press, hold and release." },
+        { q: "How short can the interval be?", a: "A custom interval can go down to 10 ms, and AutoFlow warns you below 50 ms because very fast clicks can freeze slow programs. For most tasks, 50 ms is plenty." },
+        { q: "Can it hold the mouse button down?", a: "Yes. Set a hold time on the click, or use a drag step." },
       ],
     },
     "murgaa-auto-clicker": {
@@ -636,13 +636,13 @@ export const en: SeoContent = {
       intro: "Murgaa Auto Clicker is a long-standing Windows clicker and recorder. AutoFlow offers both too, and turns recordings into editable steps with conditions, schedules and safety checks.",
       points: [
         "Record mouse and keyboard and edit every step.",
-        "Click by fixed point, region, image or color.",
+        "Click by fixed point, region, image or on-screen element.",
         "Run on a schedule, from a hotkey or when an app opens.",
         "Free for personal use, with a matching Android app.",
       ],
       faq: [
         { q: "Can I import recordings from other tools?", a: "Not directly; recording the task once in AutoFlow usually takes a minute." },
-        { q: "Is there a portable version?", a: "Yes. A portable Windows build is available on the download page." },
+        { q: "Is there a portable version?", a: "There is no portable download. The installer adds AutoFlow for your Windows account only, so you don’t need administrator rights." },
       ],
     },
     autohotkey: {
@@ -829,7 +829,7 @@ export const en: SeoContent = {
       points: [
         "Snippets with dates and dynamic values.",
         "Profiles for work and personal snippets.",
-        "Any trigger can start a full flow.",
+        "A hotkey or a remapped key can start a full flow.",
         "Works offline, no account required.",
       ],
       faq: [
@@ -843,7 +843,7 @@ export const en: SeoContent = {
       h1: "An easier Tasker alternative for taps and routines",
       intro: "Tasker is a powerful, long-standing Android automation app with deep system triggers. If your main goal is to automate taps, swipes and simple routines with less setup, AutoFlow is a lighter option.",
       points: [
-        "Easy mode builds tap and swipe flows in four questions.",
+        "Easy mode builds a tap flow in four questions; Pro mode adds swipes.",
         "Routines at a time of day or when charging starts.",
         "A floating stop button whenever a flow runs.",
         "The same flows on Windows and in the browser.",
@@ -875,7 +875,7 @@ export const en: SeoContent = {
       h1: "An alternative to LlamaLab’s Automate",
       intro: "Automate by LlamaLab builds Android automations as flowcharts of blocks. AutoFlow offers a simpler editor focused on taps, swipes and routines, and the same flows run on Windows and in the browser.",
       points: [
-        "Easy mode for quick tap and swipe flows.",
+        "Easy mode for quick tap flows.",
         "Pro mode with conditions, loops and variables.",
         "Safety Score and limits before every run.",
         "One flow format across Android, Windows and web.",

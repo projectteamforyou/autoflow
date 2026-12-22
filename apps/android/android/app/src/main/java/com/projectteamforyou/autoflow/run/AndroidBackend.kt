@@ -351,6 +351,8 @@ class AndroidBackend(private val context: Context) : Backend {
             "copy", "move" -> {
                 val dest = sandboxed(a.dest ?: throw BackendException("${a.op} needs a destination", ErrorCategory.VALIDATION))
                 if (!f.isFile) throw BackendException("file not found: ${a.path}", ErrorCategory.TARGET)
+                // Onto itself: copyTo would delete the file first and then have nothing left to copy.
+                if (dest == f) return@withContext null
                 dest.parentFile?.mkdirs()
                 f.copyTo(dest, overwrite = true)
                 if (a.op == "move") f.delete()

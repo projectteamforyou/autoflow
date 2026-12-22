@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { HotkeyInput, Modal } from "./ui";
+import { Field, Group, HotkeyInput, Modal, Seg } from "./ui";
 import type { Hotkey } from "@autoflow/core";
 import { isTopModal, openModalCount, popModal, pushModal } from "../lib/modalStack";
 
@@ -107,4 +107,50 @@ describe("HotkeyInput", () => {
     key("k", "KeyK", { ctrlKey: true, altKey: true });
     expect(got).toEqual([{ key: "K", modifiers: ["ctrl", "alt"] }]);
   });
+  test("a click on the shown combination starts listening inside a <label> field", () => {
+    act(() => root.render(<Field label="Stop"><HotkeyInput value={{ key: "F9", modifiers: [] }} onChange={() => {}} /></Field>));
+    const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+    act(() => void host.querySelector("kbd")!.dispatchEvent(click));
+    expect(host.querySelector("button")!.className).toContain("listening");
+    // The <kbd> is gone from the page by now, so the browser would let the label click the button a second time.
+    expect(click.defaultPrevented).toBe(true);
+  });
+});
+
+describe("Field, Group and Seg", () => {
+  const seg = (onChange: (v: string) => void, reselect?: boolean) => <Seg reselect={reselect} value="b" onChange={onChange} options={[{ value: "a", label: "A" }, { value: "b", label: "B" }]} />;
+  test("a click on a caption never presses a button, but still focuses a text box", () => {
+    const got: string[] = [];
+    act(() => root.render(<Field label="Size" hint="hint">{seg((v) => got.push(v))}</Field>));
+    act(() => host.querySelector<HTMLElement>(".field > span")!.click());
+    act(() => host.querySelector<HTMLElement>("small")!.click());
+    expect(got).toEqual([]);
+    act(() => host.querySelector("button")!.click());
+    expect(got).toEqual(["a"]);
+    let presses = 0;
+    act(() => root.render(<Field label="Name"><input onClick={() => presses++} /></Field>));
+    act(() => host.querySelector<HTMLElement>(".field > span")!.click());
+    expect(presses).toBe(1);
+  });
+  test("a Group is not a label and names the whole group", () => {
+    const got: string[] = [];
+    act(() => root.render(<Group label="Size">{seg((v) => got.push(v))}</Group>));
+    expect(host.querySelector("label")).toBeNull();
+    expect(host.querySelector('[role="group"][aria-label="Size"]')).not.toBeNull();
+  });
+  test("pressing the active option changes nothing, unless the caller asks for it", () => {
+    const got: string[] = [];
+    act(() => root.render(seg((v) => got.push(v))));
+    act(() => host.querySelectorAll("button")[1]!.click());
+    expect(got).toEqual([]);
+    act(() => root.render(seg((v) => got.push(v), true)));
+    act(() => host.querySelectorAll("button")[1]!.click());
+    expect(got).toEqual(["b"]);
+  });
+});
+
+test("a dialog whose title is not plain text still has a name", () => {
+  act(() => root.render(<Modal title={<span>My flow</span>} onClose={() => {}}>x</Modal>));
+  const d = document.querySelector("[role=dialog]")!;
+  expect(document.getElementById(d.getAttribute("aria-labelledby")!)!.textContent).toBe("My flow");
 });

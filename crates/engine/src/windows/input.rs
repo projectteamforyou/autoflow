@@ -17,7 +17,7 @@ use ::windows::Win32::UI::Input::KeyboardAndMouse::{
     MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP,
     MOUSEEVENTF_VIRTUALDESK, MOUSEEVENTF_WHEEL, MOUSEEVENTF_XDOWN, MOUSEEVENTF_XUP, MOUSEINPUT, MOUSE_EVENT_FLAGS, VIRTUAL_KEY,
 };
-use ::windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+use ::windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetSystemMetrics, SM_SWAPBUTTON};
 use std::time::Duration;
 
 /// Refuses to inject while the secure desktop (UAC consent, lock screen, Ctrl+Alt+Del) or any
@@ -243,8 +243,25 @@ pub fn glide_to(from: (i32, i32), to: (i32, i32), duration_ms: u64, control: &Ru
     Ok(())
 }
 
+/// The user (or a Keyforge profile) swapped the left and right mouse buttons.
+pub(crate) fn buttons_swapped() -> bool {
+    // SAFETY: plain query without preconditions.
+    unsafe { GetSystemMetrics(SM_SWAPBUTTON) != 0 }
+}
+
+/// The physical button that produces the logical `button`. `SendInput` takes physical buttons and
+/// Windows swaps them on the way to the target, exactly like a real mouse: with the buttons swapped
+/// (left-handed setting) a left click has to be sent as the right button.
+fn physical(button: MouseButton, swapped: bool) -> MouseButton {
+    match button {
+        MouseButton::Left if swapped => MouseButton::Right,
+        MouseButton::Right if swapped => MouseButton::Left,
+        other => other,
+    }
+}
+
 fn button_flags(button: MouseButton, up: bool) -> (MOUSE_EVENT_FLAGS, i32) {
-    match (button, up) {
+    match (physical(button, buttons_swapped()), up) {
         (MouseButton::Left, false) => (MOUSEEVENTF_LEFTDOWN, 0),
         (MouseButton::Left, true) => (MOUSEEVENTF_LEFTUP, 0),
         (MouseButton::Right, false) => (MOUSEEVENTF_RIGHTDOWN, 0),
@@ -363,6 +380,22 @@ pub fn pause(ms: u64, control: &RunControl) -> Result<(), BackendError> {
         }
         if control.wait_for_interrupt((deadline - now).min(Duration::from_millis(crate::engine::SLICE_MS))) {
             return Err(BackendError::aborted());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{physical, MouseButton};
+
+    #[test]
+    fn a_left_click_stays_a_left_click_with_swapped_buttons() {
+        assert_eq!(physical(MouseButton::Left, false), MouseButton::Left);
+        assert_eq!(physical(MouseButton::Right, false), MouseButton::Right);
+        assert_eq!(physical(MouseButton::Left, true), MouseButton::Right);
+        assert_eq!(physical(MouseButton::Right, true), MouseButton::Left);
+        for b in [MouseButton::Middle, MouseButton::X1, MouseButton::X2] {
+            assert_eq!(physical(b, true), b);
         }
     }
 }

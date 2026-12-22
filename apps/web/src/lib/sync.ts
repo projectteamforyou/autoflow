@@ -7,7 +7,7 @@
 import { InputProfileSchema, flowContentHash, newId, parseFlow, sha256Hex, stableStringify, type Flow, type InputProfile } from "@autoflow/core";
 import { api, ApiError } from "./api";
 import { open, seal } from "./crypto";
-import { kv } from "./db";
+import { db, kv } from "./db";
 import { useStore } from "./store";
 import { t } from "../i18n";
 
@@ -29,8 +29,12 @@ interface SyncPage {
   hasMore: boolean;
 }
 
-/** What this device last saw for each item: server revision and content hash. */
-type SyncState = Record<string, { rev: number; hash: string | null }>;
+/**
+ * What this device last saw for each item: the server revision, and the hash of the local copy at that
+ * moment (null: gone, or still to be uploaded). `newer`: the server holds a version that this app version
+ * (the value) could not read — it is left alone until the app is updated.
+ */
+type SyncState = Record<string, { rev: number; hash: string | null; newer?: string }>;
 
 let syncKey: CryptoKey | null = null;
 
@@ -54,10 +58,17 @@ export interface SyncReport {
   downloaded: number;
   conflicts: number;
   deleted: number;
+  /** Items saved by a newer app version that this one cannot read: neither downloaded nor overwritten. */
+  newer: number;
 }
 
 async function localHash(kind: Kind, value: Flow | InputProfile): Promise<string> {
   return kind === "flow" ? flowContentHash(value as Flow) : sha256Hex(stableStringify(value));
+}
+
+/** The same profile apart from its save time (a backup restored on two devices). */
+function sameProfile(a: InputProfile, b: InputProfile): boolean {
+  return stableStringify({ ...a, updatedAt: "" }) === stableStringify({ ...b, updatedAt: "" });
 }
 
 /** Applies one remote item locally. Counts a conflict when both sides changed; local data is never lost. */
@@ -66,6 +77,8 @@ async function applyRemote(item: RemoteItem, state: SyncState, report: SyncRepor
   const st = useStore.getState();
   const known = state[key];
   const kind = item.kind as Kind;
+  // Already applied by a sync that stopped later on (or asked for again after an update).
+  if (known && !known.newer && known.rev === item.revision) return;
   const local = kind === "flow" ? st.flows.find((f) => f.id === item.id) : st.profiles.find((p) => p.id === item.id);
   // Local hash vs. what this device last synced: a mismatch (or no record at all) means it was edited here.
   const lh = local ? await localHash(kind, local) : undefined;
@@ -97,17 +110,21 @@ async function applyRemote(item: RemoteItem, state: SyncState, report: SyncRepor
     // instead of a bare "OperationError" on every sync.
     throw new SyncKeyError(t("sync.wrongKey"));
   }
-  let remote: Flow | InputProfile;
+  let remote: Flow | InputProfile | undefined;
   if (kind === "flow") {
     const parsed = parseFlow(JSON.parse(plain));
-    if (!parsed.ok) return;
-    remote = parsed.flow;
+    if (parsed.ok) remote = parsed.flow;
   } else {
     const r = InputProfileSchema.safeParse(JSON.parse(plain));
-    if (!r.success) return;
-    remote = r.data;
+    if (r.success) remote = r.data;
   }
-  if (local && lh !== known?.hash && lh !== item.contentHash) {
+  if (!remote) {
+    // Saved by a newer app version. The revision stays the old one, so nothing here can overwrite it.
+    state[key] = { rev: known?.rev ?? 0, hash: known?.hash ?? null, newer: __APP_VERSION__ };
+    return;
+  }
+  const same = kind === "profile" && !!local && sameProfile(local as InputProfile, remote as InputProfile);
+  if (local && lh !== known?.hash && lh !== item.contentHash && !same) {
     // Both sides changed: keep the remote copy as a "(conflict)" duplicate and the local version as is;
     // it will be uploaded on top of the server revision.
     const name = t("sync.conflictName", { name: remote.name });
@@ -126,33 +143,65 @@ async function applyRemote(item: RemoteItem, state: SyncState, report: SyncRepor
     // edit of the steps must not move the flow out of its folder here or drop its star.
     const mine = local as Flow | undefined;
     const merged: Flow = mine ? { ...(remote as Flow), folder: mine.folder, favorite: mine.favorite } : (remote as Flow);
-    await st.saveFlow(merged, { snapshot: true, note: "sync" });
-  } else await st.saveProfile(remote as InputProfile);
-  state[key] = { rev: item.revision, hash: item.contentHash };
+    const saved = await st.saveFlow(merged, { snapshot: true, note: "sync" });
+    // The hash of what is stored here, not the server's: a profile gets a new save time, and fields only a
+    // newer app knows are dropped. With the server's hash the item would look edited and go straight back up
+    // (without those fields), and the two devices would hand it to each other on every sync.
+    state[key] = { rev: item.revision, hash: await localHash(kind, saved) };
+  } else {
+    if (!same) await st.saveProfile(remote as InputProfile);
+    const saved = useStore.getState().profiles.find((p) => p.id === item.id)!;
+    state[key] = { rev: item.revision, hash: await localHash(kind, saved) };
+    if (same) return;
+  }
   report.downloaded++;
 }
 
 export async function syncNow(): Promise<SyncReport> {
   if (!syncKey) throw new Error("sync key not unlocked");
-  const report: SyncReport = { uploaded: 0, downloaded: 0, conflicts: 0, deleted: 0 };
+  const session = syncKey;
+  const report: SyncReport = { uploaded: 0, downloaded: 0, conflicts: 0, deleted: 0, newer: 0 };
   const state: SyncState = (await kv.get<SyncState>(STATE)) ?? {};
   let cursor = useStore.getState().settings.sync.cursor ?? "0";
-
-  // 1. Pull everything that changed since our cursor.
-  for (;;) {
-    const page = await api<SyncPage>(`/v1/sync?since=${encodeURIComponent(cursor)}`);
-    for (const item of page.items) if (item.kind === "flow" || item.kind === "profile") await applyRemote(item, state, report);
-    cursor = page.cursor;
-    if (!page.hasMore) break;
+  // The app was updated since it met items it could not read: ask for everything again (known revisions are skipped).
+  if (Object.values(state).some((v) => v?.newer && v.newer !== __APP_VERSION__)) cursor = "0";
+  try {
+    // 1. Pull everything that changed since our cursor.
+    for (;;) {
+      const page = await api<SyncPage>(`/v1/sync?since=${encodeURIComponent(cursor)}`);
+      for (const item of page.items) if (item.kind === "flow" || item.kind === "profile") await applyRemote(item, state, report);
+      cursor = page.cursor;
+      if (!page.hasMore) break;
+    }
+    await pushLocal(state, report);
+  } finally {
+    // Also when the sync stopped half way (connection lost, server error): what was applied and uploaded so
+    // far is recorded, or the next try would keep the same conflict copies again.
+    report.newer = Object.values(state).filter((v) => v?.newer).length;
+    // Deletes made while this sync ran wrote their tombstones straight to the stored state: keep them.
+    await deleteQueue;
+    const stored: SyncState = (await kv.get<SyncState>(STATE)) ?? {};
+    for (const [key, v] of Object.entries(stored)) if (v && v.hash === null && state[key] && v.rev > state[key]!.rev) state[key] = v;
+    // Signed out meanwhile: this account's position must not reach the next one.
+    if (syncKey === session) {
+      await kv.set(STATE, state);
+      await useStore.getState().updateSettings({ sync: { ...useStore.getState().settings.sync, cursor } });
+    }
   }
+  if (syncKey === session) await useStore.getState().updateSettings({ sync: { ...useStore.getState().settings.sync, lastSyncAt: Date.now() } });
+  return report;
+}
 
+/** Uploads local changes and deletes. Throws at the end when the plan or the server refused some of them. */
+async function pushLocal(state: SyncState, report: SyncReport): Promise<void> {
+  const sealKey = syncKey!; // signing out must not turn this into the device key
   // 2. Push local changes with the last known server revision.
-  const push = async (kind: Kind, id: string, value: Flow | InputProfile, retry = true): Promise<void> => {
+  const push = async (kind: Kind, id: string, value: Flow | InputProfile, retries = 2): Promise<void> => {
     const key = `${kind}:${id}`;
     const hash = await localHash(kind, value);
     const known = state[key];
-    if (known && known.hash === hash) return;
-    const sealed = await seal(JSON.stringify(value), syncKey!);
+    if (known && (known.hash === hash || known.newer)) return;
+    const sealed = await seal(JSON.stringify(value), sealKey);
     try {
       const r = await api<{ item: RemoteItem }>(`/v1/sync/items/${kind}/${encodeURIComponent(id)}`, {
         method: "PUT",
@@ -162,13 +211,12 @@ export async function syncNow(): Promise<SyncReport> {
       state[key] = { rev: r.item.revision, hash };
       report.uploaded++;
     } catch (e) {
-      if (!(e instanceof ApiError) || e.status !== 409 || !retry) throw e;
+      if (!(e instanceof ApiError) || e.status !== 409 || retries < 1) throw e;
       const current = (e.body as { error?: { details?: { current?: RemoteItem | null } } })?.error?.details?.current;
       if (current) {
         await applyRemote(current, state, report);
-        if (state[key]) state[key]!.hash = known?.hash ?? null; // make sure our local copy is pushed next
         const latest = kind === "flow" ? useStore.getState().flows.find((f) => f.id === id) : useStore.getState().profiles.find((p) => p.id === id);
-        if (latest) await push(kind, id, latest, false);
+        if (latest) await push(kind, id, latest, retries - 1);
       }
     }
   };
@@ -201,10 +249,12 @@ export async function syncNow(): Promise<SyncReport> {
     const s = useStore.getState();
     const present = new Set<string>([...s.flows.map((f) => `flow:${f.id}`), ...s.unreadable.map((u) => `flow:${u.id}`), ...s.profiles.map((p) => `profile:${p.id}`)]);
     for (const [key, known] of Object.entries(state)) {
-      if (!known || known.hash === null || present.has(key)) continue;
+      if (!known || known.hash === null || known.newer || present.has(key)) continue;
       const cut = key.indexOf(":");
       const kind = key.slice(0, cut);
       if (kind !== "flow" && kind !== "profile") continue;
+      // Still stored, only not readable by this version (saved by a tab with a newer one): not a delete.
+      if ((await db.get(kind === "flow" ? "flows" : "profiles", key.slice(cut + 1))) !== undefined) continue;
       try {
         const r = await api<{ item: RemoteItem }>(`/v1/sync/items/${kind}/${encodeURIComponent(key.slice(cut + 1))}`, { method: "DELETE", headers: { "If-Match": String(known.rev) } });
         state[key] = { rev: r.item.revision, hash: null };
@@ -217,15 +267,8 @@ export async function syncNow(): Promise<SyncReport> {
     }
   }
 
-  // Deletes made while this sync ran wrote their tombstones straight to the stored state: keep them.
-  await deleteQueue;
-  const stored: SyncState = (await kv.get<SyncState>(STATE)) ?? {};
-  for (const [key, v] of Object.entries(stored)) if (v && v.hash === null && state[key] && v.rev > state[key]!.rev) state[key] = v;
-  await kv.set(STATE, state);
-  await useStore.getState().updateSettings({ sync: { ...useStore.getState().settings.sync, cursor, lastSyncAt: Date.now() } });
   if (paused) throw paused;
   if (refused) throw refused;
-  return report;
 }
 
 /** Forgets what this device synced (revisions/hashes). Called when the session ends so another account starts clean. */

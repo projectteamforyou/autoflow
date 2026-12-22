@@ -2,7 +2,7 @@
 
 use super::keymap::{modifier_vk, KeySpec};
 use super::{capture, clipboard, input, ocr, process, screen, shell, uia, wide, window};
-use crate::actions::{file_action, http_action};
+use crate::actions::{file_action, http_action, run_interruptible};
 use crate::display::DisplayInfo;
 use crate::engine::{BackendError, ErrorCategory, InputAction, InputBackend, RunControl, ScreenInfo};
 use crate::expr::default_random;
@@ -417,8 +417,14 @@ impl WindowsBackend {
                 let held = &mut self.held;
                 input::type_text_pausable(text, *per_char_delay_ms, control, &mut || hold_for_pause(held, control))?;
             }
-            InputAction::LaunchApp { app, args } => shell::launch_app(app, args)?,
-            InputAction::OpenUrl { url } => shell::open_url(url)?,
+            InputAction::LaunchApp { app, args } => {
+                let (app, args) = (app.clone(), args.clone());
+                run_interruptible(control, move || shell::launch_app(&app, &args))?;
+            }
+            InputAction::OpenUrl { url } => {
+                let url = url.clone();
+                run_interruptible(control, move || shell::open_url(&url))?;
+            }
             InputAction::Window { op, match_, rect } => window::apply(*op, match_, rect.as_ref(), control)?,
             InputAction::AndroidGlobal { .. } => {
                 return Err(BackendError::new(ErrorCategory::Unsupported, "Android system actions are not available on Windows"));
