@@ -5,6 +5,7 @@ import { initialLocale, setLocale, t } from "./i18n";
 import { useStore } from "./lib/store";
 import { warnUnreadableFlows } from "./lib/actions";
 import { shell } from "./platform";
+import { takeIncomingLink } from "./lib/incoming";
 import { installExternalLinks } from "./lib/site";
 import { IdentifyOverlay, identifyParams } from "./pages/IdentifyOverlay";
 import "./styles/app.css";
@@ -34,9 +35,10 @@ async function boot() {
     return;
   }
   routeBillingReturn();
+  // Email links (verify / reset) and server share links arrive on real paths; the router would drop their token.
+  const link = takeIncomingLink();
   await Promise.all([setLocale(initialLocale()), useStore.getState().init()]);
-  // Email links (verify / reset) and server share links arrive on real paths.
-  if (!/\/(index\.html)?$/.test(location.pathname)) void import("./lib/links").then((m) => m.handleIncomingLink());
+  if (link) void import("./lib/links").then((m) => m.handleIncomingLink(link));
   void import("./lib/stats").then((m) => m.startPresence());
   installExternalLinks();
   createRoot(document.getElementById("root")!).render(
