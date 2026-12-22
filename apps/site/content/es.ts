@@ -126,7 +126,7 @@ export const es: Content = {
     },
     eyebrow: "Novedad en 1.3 · Gestos del ratón en Windows",
     newTag: "NUEVO",
-    news: "1.3.7: revisado de la A a la Z — los enlaces de verificación y de restablecer contraseña vuelven a funcionar, las grabaciones largas llegan al final, la búsqueda de imágenes acierta más y la sincronización no crea conflictos falsos",
+    news: "1.3.8: mejoras de acabado — los toques dobles rápidos se graban completos en Android, más espacio para la pantalla de práctica en el móvil, editor mejor adaptado a lectores de pantalla y aviso si un archivo exportado contiene un lugar",
     h1a: "Automatiza todo lo que repites.",
     h1b: "Con seguridad.",
     slogan: "Un mundo nuevo: lo que imaginas, lo construyes, y funciona.",

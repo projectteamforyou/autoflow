@@ -192,6 +192,7 @@ export const en = {
   "share.placeTitle": "Share the exact place?",
   "share.placeBody": "This flow starts at a place you chose. Anyone who gets it can see the exact coordinates, which may be your home or workplace. To keep them private, change the trigger before sharing.",
   "share.placeOk": "Share anyway",
+  "share.placeInFile": "Exported. The file contains the exact place this flow starts at — check before you send it to anyone.",
   "share.text": "An AutoFlow automation",
 
   "editor.notFound": "Flow not found",
@@ -661,6 +662,7 @@ export const en = {
   "canvas.noFlows": "No flows yet — create one first.",
   "canvas.debug": "Debugger",
   "canvas.speed": "Speed",
+  "canvas.options": "Practice options",
   "canvas.run": "Run on canvas",
   "canvas.step": "Step",
   "canvas.record": "Record here",

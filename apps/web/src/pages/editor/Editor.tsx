@@ -279,7 +279,7 @@ function EditorInner() {
   if (!ready) return null;
   if (!flow) {
     return (
-      <Shell title={<h2>{t("editor.notFound")}</h2>}>
+      <Shell title={<h1>{t("editor.notFound")}</h1>}>
         <div className="page">
           <button className="btn" onClick={() => navigate("/flows")}><Icon name="ArrowLeft" size={16} /> {t("nav.flows")}</button>
         </div>
@@ -296,6 +296,7 @@ function EditorInner() {
       dense
       title={
         <div className="editor-bar grow">
+          <h1 className="sr-only">{flow.name}</h1>
           <button className="btn ghost icon sm" onClick={() => void mayLeave().then((ok) => {
             if (!ok) return;
             // Opened directly (new tab, shared link, app restart): there is no in-app page to go back to.

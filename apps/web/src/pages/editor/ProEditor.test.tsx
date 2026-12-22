@@ -46,7 +46,7 @@ function render() {
 }
 const node = (id: string) => host.querySelector<HTMLElement>(`[data-step-id="${id}"]`);
 const press = (key: string, init: KeyboardEventInit = {}, target: EventTarget = document.body) => act(() => void target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init })));
-const selectedId = () => host.querySelector<HTMLElement>('.node[role="button"][aria-pressed="true"]')?.dataset.stepId;
+const selectedId = () => host.querySelector<HTMLElement>('[role="button"][aria-pressed="true"]')?.closest<HTMLElement>("[data-step-id]")?.dataset.stepId;
 const button = (text: string) => [...host.querySelectorAll<HTMLButtonElement>(".inspector button")].find((b) => b.textContent?.includes(text))!;
 
 beforeEach(() => {
@@ -98,9 +98,11 @@ describe("ProEditor", () => {
   });
 
   test("nodes are labelled buttons; arrows walk the visible steps", () => {
-    const a = node("a")!;
-    expect(a.getAttribute("role")).toBe("button");
+    const a = node("a")!.querySelector<HTMLElement>('[role="button"]')!;
     expect(a.getAttribute("aria-label")).toMatch(/^step\.click: /);
+    // A button around other buttons is not announced: the tools stand beside it.
+    expect(host.querySelector('[role="button"] button, button button')).toBeNull();
+    expect(node("a")!.querySelectorAll(".tools button")).toHaveLength(2);
     act(() => a.click());
     expect(selectedId()).toBe("a");
     press("ArrowDown");

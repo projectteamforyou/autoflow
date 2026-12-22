@@ -14,20 +14,6 @@ export const PAIR: CSSProperties = { gridTemplateColumns: "repeat(auto-fit, minm
 export const COORDS: CSSProperties = { gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))" };
 
 /**
- * A captioned group of buttons or switches. Not a <label>: a click on a label's caption, hint or gap
- * presses the first button inside it, which silently changed the value (Middle → Left, POST → GET).
- */
-export function Group({ label, hint, children }: { label: ReactNode; hint?: ReactNode; children: ReactNode }) {
-  return (
-    <div className="field" role="group" aria-label={typeof label === "string" ? label : undefined}>
-      <span>{label}</span>
-      {children}
-      {hint ? <small className="hint">{hint}</small> : null}
-    </div>
-  );
-}
-
-/**
  * Typed text that is only handed up while `ok`. Follows outside changes (undo, a restored version)
  * unless the field is focused; text that is not valid yet stays visible, with its error, after leaving.
  */

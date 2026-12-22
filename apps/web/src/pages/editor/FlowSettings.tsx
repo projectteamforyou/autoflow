@@ -3,12 +3,12 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PLATFORMS, TRIGGER_CAPABILITIES, analyzeRiskWithCalls, describeDisplay, type Flow, type OnMissingDisplay, type Trigger, type VariableDef } from "@autoflow/core";
 import { Icon } from "../../components/Icon";
-import { Field, HotkeyInput, Switch } from "../../components/ui";
+import { Field, Group, HotkeyInput, Switch } from "../../components/ui";
 import { DraftInput, parseNumberDraft, NumberInput } from "../../components/DraftInput";
 import { formatDuration, tp, useT } from "../../i18n";
 import { platform } from "../../platform";
 import { isoToLocalInput, localInputToIso } from "../../lib/datetime";
-import { Group, PAIR, VarNameInput } from "./fields";
+import { PAIR, VarNameInput } from "./fields";
 import { AppInput } from "./NativePickers";
 import { GestureEditor } from "./GestureEditor";
 import { AccessibilityCallout } from "../../components/AccessibilityNeeded";
@@ -49,7 +49,7 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
 
   return (
     <div className="stack">
-      <h3><Icon name="Settings" size={16} /> {t("editor.flowSettings")}</h3>
+      <h2 className="h3"><Icon name="Settings" size={16} /> {t("editor.flowSettings")}</h2>
       <Field label={t("editor.description")}>
         <textarea className="textarea" rows={3} value={flow.description} maxLength={4000} onChange={(e) => onChange({ ...flow, description: e.target.value })} />
       </Field>
@@ -58,7 +58,7 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
       </Field>
 
       <div className="divider" />
-      <h3><Icon name="Zap" size={16} /> {t("editor.trigger")}</h3>
+      <h2 className="h3"><Icon name="Zap" size={16} /> {t("editor.trigger")}</h2>
       <Field label={t("editor.when")}>
         <select className="select" value={tr.type} onChange={(e) => setTrigger(defaultTrigger(e.target.value as Trigger["type"]))}>
           {TRIGGERS.map((ty) => {
@@ -151,7 +151,7 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
       )}
 
       <div className="divider" />
-      <h3><Icon name="Shield" size={16} /> {t("editor.guardrails")}</h3>
+      <h2 className="h3"><Icon name="Shield" size={16} /> {t("editor.guardrails")}</h2>
       <Group label={t("editor.stopHotkey")} hint={t("easy.stopHotkeyHint")}>
         <HotkeyInput value={flow.hotkeys.stop} onChange={(h) => h && onChange({ ...flow, hotkeys: { ...flow.hotkeys, stop: h } })} />
       </Group>
@@ -212,7 +212,7 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
       </div>
 
       <div className="divider" />
-      <h3><Icon name="MonitorPlay" size={16} /> {t("stage.title")}</h3>
+      <h2 className="h3"><Icon name="MonitorPlay" size={16} /> {t("stage.title")}</h2>
       <p className="small muted">{flow.stage ? t("stage.current", { display: tp(describeDisplay(flow.stage.display)) }) : t("stage.none")}</p>
       <Field label={t("stage.onMissing")}>
         <select className="select" value={flow.onMissingDisplay ?? ""} onChange={(e) => onChange({ ...flow, onMissingDisplay: (e.target.value || undefined) as OnMissingDisplay | undefined })}>
@@ -224,7 +224,7 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
       <button className="btn sm" onClick={() => navigate(`/stage?flow=${flow.id}`)}><Icon name="MonitorPlay" size={14} /> {t("stage.open")}</button>
 
       <div className="divider" />
-      <h3><Icon name="Variable" size={16} /> {t("editor.variables")}</h3>
+      <h2 className="h3"><Icon name="Variable" size={16} /> {t("editor.variables")}</h2>
       {flow.variables.map((v, i) => (
         <div key={i} className="card stack-sm" style={{ padding: 10, background: "var(--af-bg-2)" }}>
           <div className="row">
@@ -255,7 +255,7 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
       <button className="btn sm" onClick={() => setVars([...flow.variables, { name: nextVariableName(flow.variables), type: "string" }])}><Icon name="Plus" size={14} /> {t("editor.addVariable")}</button>
 
       <div className="divider" />
-      <h3><Icon name="Monitor" size={16} /> {t("editor.targets")}</h3>
+      <h2 className="h3"><Icon name="Monitor" size={16} /> {t("editor.targets")}</h2>
       <div className="row wrap">
         {PLATFORMS.map((p) => (
           <button key={p} aria-pressed={flow.targets.includes(p)} className={`btn sm${flow.targets.includes(p) ? " primary" : ""}`} onClick={() => {

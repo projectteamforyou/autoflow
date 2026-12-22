@@ -2,7 +2,7 @@ import { DurationInput, OptionalDurationInput } from "../../components/DurationI
 import { useState, type ReactNode } from "react";
 import { FUNCTION_NAMES, STEP_CAPABILITIES, checkExpr, type Flow, type LintIssue, type OnError, type Step, type Target } from "@autoflow/core";
 import { Icon } from "../../components/Icon";
-import { Field, HotkeyInput, Seg, Switch } from "../../components/ui";
+import { Field, Group, HotkeyInput, Seg, Switch } from "../../components/ui";
 import { DraftInput, parseNumberDraft, NumberInput } from "../../components/DraftInput";
 import { parseArgs, showArgs } from "../../lib/launchArgs";
 import { pickOnScreen } from "../../lib/pickPoint";
@@ -12,7 +12,7 @@ import { useStore } from "../../lib/store";
 import { useT } from "../../i18n";
 import { hasNativeBridge, platform } from "../../platform";
 import { ConditionEditor, DisplayPicker, MatchSceneFields, PixelCheckFields, WaitForPixelFields } from "./MultiMonitorFields";
-import { COORDS, Group, HeadersField, PAIR, UrlField, VarField } from "./fields";
+import { COORDS, HeadersField, PAIR, UrlField, VarField } from "./fields";
 import { AppInput, ImageRefField, WindowMatchFields } from "./NativePickers";
 
 type Props = {
@@ -45,7 +45,7 @@ export function StepForm({ step, flow, issues, onChange, onDelete, onDuplicate, 
           <Icon name={meta.icon} size={17} />
         </span>
         <div className="grow">
-          <h3>{t(`step.${step.type}`)}</h3>
+          <h2 className="h3">{t(`step.${step.type}`)}</h2>
           <div className="small subtle mono">{step.id}</div>
         </div>
         <button className="btn ghost icon sm" onClick={onClose} aria-label={t("common.close")}><Icon name="X" size={16} /></button>

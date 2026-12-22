@@ -40,7 +40,7 @@ export function ProviderSettings() {
   return (
     <div className="card stack">
       <div className="row between">
-        <h3><Icon name="Brain" size={16} /> {t("copilot.provider")}</h3>
+        <h2 className="h3"><Icon name="Brain" size={16} /> {t("copilot.provider")}</h2>
         <span className={`badge ${ai.provider === "none" ? "" : "ok"}`}>{ai.provider === "none" ? t("copilot.off") : t("copilot.on")}</span>
       </div>
       <p className="hint">{t("copilot.byok")}</p>
@@ -190,7 +190,7 @@ export function CopilotPage() {
         <div className="grid cols-2" style={{ alignItems: "start" }}>
           <div className="stack">
             <div className="card stack">
-              <h3><Icon name="Wand2" size={16} /> {t("copilot.describe")}</h3>
+              <h2 className="h3"><Icon name="Wand2" size={16} /> {t("copilot.describe")}</h2>
               <textarea className="textarea" rows={5} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={t("copilot.placeholder")} maxLength={4000} />
               <div className="row wrap">
                 {EXAMPLES.map((k) => <button key={k} className="badge" style={{ cursor: "pointer" }} onClick={() => setPrompt(t(k))}>{t(k).slice(0, 48)}…</button>)}
@@ -210,7 +210,7 @@ export function CopilotPage() {
                 ) : result.flow ? (
                   <>
                     <div className="row wrap">
-                      <h3 className="grow">{result.flow.name}</h3>
+                      <h2 className="h3 grow">{result.flow.name}</h2>
                       <SafetyBadge flow={result.flow} />
                       {result.lint.length > 0 && <span className="badge warn">{t("editor.problems", { n: result.lint.length })}</span>}
                     </div>
@@ -233,7 +233,7 @@ export function CopilotPage() {
               </div>
             )}
             <div className="card stack">
-              <h3><Icon name="ShieldCheck" size={16} /> {t("copilot.review")}</h3>
+              <h2 className="h3"><Icon name="ShieldCheck" size={16} /> {t("copilot.review")}</h2>
               <div className="row">
                 <select className="select" value={reviewFlow} onChange={(e) => setReviewFlow(e.target.value)} aria-label={t("editor.flow")}>
                   <option value="">—</option>

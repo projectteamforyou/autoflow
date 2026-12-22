@@ -95,10 +95,13 @@ export function Field({ label, hint, children, error }: { label: ReactNode; hint
   );
 }
 
-/** A captioned group of buttons (a Seg): the caption names the group, not its first button as a <label> would. */
-export function Group({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+/**
+ * A captioned group of buttons or switches. Not a <label>: a click on a label's caption, hint or gap
+ * presses the first button inside it, which silently changed the value (Middle → Left, POST → GET).
+ */
+export function Group({ label, hint, children }: { label: ReactNode; hint?: ReactNode; children: ReactNode }) {
   return (
-    <div className="field" role="group" aria-label={label}>
+    <div className="field" role="group" aria-label={typeof label === "string" ? label : undefined}>
       <span>{label}</span>
       {children}
       {hint ? <small className="hint">{hint}</small> : null}
@@ -167,7 +170,7 @@ export function Empty({ icon, title, body, action }: { icon: string; title: stri
       <div className="tile-icon">
         <Icon name={icon} size={26} />
       </div>
-      <h3>{title}</h3>
+      <h2 className="h3">{title}</h2>
       {body && <p className="small">{body}</p>}
       {action}
     </div>

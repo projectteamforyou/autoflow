@@ -1,8 +1,6 @@
-AutoFlow 1.3.7
-• Dừng một luồng không còn dừng tất cả
-• Tìm hình ảnh thấy được mục trước đây bỏ sót
-• Lịch chạy đúng khi đổi múi giờ hoặc giờ mùa hè
-• Bản ghi dài lưu được và phát đến hết
-• Sao chép tệp vào chính nó không còn làm mất tệp
-• Đồng bộ không tạo bản sao xung đột giả
-• Liên kết xác minh email và mật khẩu hoạt động lại
+AutoFlow 1.3.8
+• Chạm đúp nhanh được ghi đầy đủ
+• Màn hình luyện tập rộng hơn trên điện thoại
+• Trình chỉnh sửa hoạt động tốt hơn với TalkBack
+• Thông báo khi tệp xuất ra có chứa địa điểm
+• Câu chữ rõ ràng, nhất quán hơn

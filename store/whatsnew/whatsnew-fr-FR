@@ -1,8 +1,6 @@
-AutoFlow 1.3.7
-• Arrêter une automatisation n’arrête plus toutes les autres
-• La recherche d’image trouve ce qu’elle manquait
-• Les horaires suivent le fuseau et le changement d’heure
-• Les longs enregistrements vont jusqu’au bout
-• Copier un fichier sur lui-même ne l’efface plus
-• Plus de fausses copies de conflit à la synchronisation
-• Liens d’e-mail et de mot de passe réparés
+AutoFlow 1.3.8
+• Les doubles appuis rapides sont enregistrés en entier
+• Plus de place pour l’écran d’entraînement sur téléphone
+• Éditeur plus facile à utiliser avec TalkBack
+• Avertissement si un fichier exporté contient un lieu
+• Textes plus clairs et cohérents

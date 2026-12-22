@@ -1,8 +1,6 @@
-AutoFlow 1.3.7
-• Einen Ablauf zu stoppen hält nicht mehr alle an
-• Die Bildsuche findet Treffer, die sie bisher übersah
-• Zeitpläne folgen Zeitzone und Zeitumstellung
-• Lange Aufnahmen werden gespeichert und laufen bis zum Ende
-• Eine Datei auf sich selbst zu kopieren löscht sie nicht mehr
-• Keine falschen Konfliktkopien beim Synchronisieren
-• Links für E-Mail-Bestätigung und Passwort funktionieren wieder
+AutoFlow 1.3.8
+• Schnelles Doppeltippen wird vollständig aufgezeichnet
+• Mehr Platz für den Übungsbildschirm auf Handys
+• Editor besser mit TalkBack nutzbar
+• Hinweis, wenn eine exportierte Datei einen Ort enthält
+• Klarere, einheitliche Texte

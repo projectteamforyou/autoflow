@@ -2,14 +2,13 @@ import { DurationInput, durationText } from "../../components/DurationInput";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { INTERVAL_PRESETS, applyEasy, hotkeyToString, toEasy, type EasyModel, type EasyPoint, type Flow, type LintIssue } from "@autoflow/core";
 import { Icon } from "../../components/Icon";
-import { Field, HotkeyInput, Seg, keyFromEvent } from "../../components/ui";
+import { Field, Group, HotkeyInput, Seg, keyFromEvent } from "../../components/ui";
 import { formatDuration, useT } from "../../i18n";
 import { hasNativeBridge } from "../../platform";
 import { NumberInput } from "../../components/DraftInput";
 import { AccessibilityCallout } from "../../components/AccessibilityNeeded";
 import { pickOnScreen } from "../../lib/pickPoint";
 import { useStore } from "../../lib/store";
-import { Group } from "./fields";
 
 /** Lint findings about the flow's own hotkeys: shown next to the hotkey fields. */
 const HOTKEY_ISSUES = new Set(["lint.hotkeyNoModifier", "lint.noStopHotkey"]);

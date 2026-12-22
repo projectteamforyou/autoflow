@@ -14,6 +14,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.3.8",
+    date: "2026-12-22",
+    platforms: ["windows", "android", "web"],
+    items: [
+      "Android recording: taps that follow each other quickly are recorded whole and reach the app underneath as one double tap; the second tap used to be missing from the recording.",
+      "Phones: Practice Canvas and Stage have a much shorter top bar, so more of the practice screen is visible; speed, monitors and the debugger moved into one options sheet.",
+      "Screen readers: steps in the editor are read as one button with its tools beside it, every page has a proper title, and headings follow in order.",
+      "Exporting a flow that starts at a place now tells you that the file contains the exact location.",
+      "One consistent wording for flows and one form of address in German, French, Russian, Vietnamese, Indonesian and Chinese; labels on Stage no longer get cut off in longer languages.",
+    ],
+  },
+  {
     version: "1.3.7",
     date: "2026-12-22",
     platforms: ["windows", "android", "web"],

@@ -984,7 +984,7 @@ try {
           const out = [];
           const label = (el) => (el.getAttribute("aria-label") || el.getAttribute("title") || el.innerText || el.value || el.tagName).trim().replace(/\s+/g, " ").slice(0, 40);
           // A switch is a visually hidden checkbox inside its label: the label is what gets clicked.
-          for (const el of document.querySelectorAll("header.topbar :is(h2, input:not(.switch input), label.switch, select, button, a)")) {
+          for (const el of document.querySelectorAll("header.topbar :is(h1:not(.sr-only), h2, input:not(.switch input), label.switch, select, button, a)")) {
             if (el.getClientRects().length === 0) continue; // display: none — hidden on purpose at this size
             const b = el.getBoundingClientRect();
             const tag = `<${el.tagName.toLowerCase()}> “${label(el)}”`;

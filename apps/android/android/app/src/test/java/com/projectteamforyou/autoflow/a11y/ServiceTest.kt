@@ -178,6 +178,8 @@ class ServiceTest {
         val before = gestures().size
         tap(root, 300f, 700f)
         val p = root.layoutParams as WindowManager.LayoutParams
+        assertEquals("still records: a second tap may follow", 0, p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+        advance(TouchBurst.GAP_MS)
         assertNotEquals("touches pass through", 0, p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
         assertEquals("not before that has taken effect", before, gestures().size)
         advance(100)
@@ -195,6 +197,23 @@ class ServiceTest {
         assertTrue(events[2].contains("\"h\""))
         assertTrue("passwords only as placeholders", events.drop(6).all { "\"key\":\"x\"" in it && "\"sensitive\":true" in it })
         assertFalse(root in windows())
+    }
+
+    @Test
+    fun `a double tap while recording is recorded whole and reaches the app as one double tap`() {
+        service.overlays.recorder.start()
+        val root = windows().last() as ViewGroup
+        val before = gestures().size
+        tap(root, 300f, 700f)
+        advance(100)
+        tap(root, 302f, 701f)
+        advance(TouchBurst.GAP_MS + 100)
+        assertEquals("one gesture for both taps", before + 1, gestures().size)
+        val g = gestures().last().description()
+        assertEquals(2, g.strokeCount)
+        val gap = g.getStroke(1).startTime - (g.getStroke(0).startTime + g.getStroke(0).duration)
+        assertTrue("the pause between the taps is kept: $gap", gap in 50..150)
+        assertEquals("down and up of both", 4, service.overlays.recorder.stop().size)
     }
 
     @Test

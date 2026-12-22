@@ -17,7 +17,7 @@ export function ImportFlowPage() {
     else setResult({ ok: false, issues: [{ path: "", message: t("import.missingCode") }] });
   }, [params]);
   return (
-    <Shell title={<h2>{t("import.review")}</h2>}>
+    <Shell title={<h1>{t("import.review")}</h1>}>
       <div className="page">{result ? <ImportReview result={result} onClose={() => navigate("/flows")} /> : <p className="muted">{t("common.loading")}</p>}</div>
     </Shell>
   );

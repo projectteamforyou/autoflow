@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="accessibility_service_label">AutoFlow-Automationen</string>
-    <string name="accessibility_service_summary">Führt das Tippen, Wischen und Schreiben in Abläufen aus, die du erstellst und startest.</string>
-    <string name="accessibility_service_description">AutoFlow nutzt diesen Bedienungshilfendienst ausschließlich, um die Tipp- und Wischgesten, langen Drücke, das Scrollen, Texteingaben und Systemaktionen (z. B. Zurück oder Startbildschirm) auszuführen, die du in deine eigenen Abläufe einbaust, und um während eines Ablaufs eine schwebende Stopp-Taste anzuzeigen. Den Bildschirm betrachtet AutoFlow nur, um das Textfeld zu finden, in das geschrieben wird, oder ein Element, auf das dein Ablauf zielt. Bildschirminhalte werden weder erfasst noch gespeichert oder weitergegeben. AutoFlow handelt nie auf Sperr-, Berechtigungs- oder Einstellungsbildschirmen und nur dann, wenn du einen Ablauf startest oder ein von dir eingerichteter Auslöser greift. Du kannst jeden Ablauf jederzeit stoppen.</string>
+    <string name="accessibility_service_summary">Führt das Tippen, Wischen und Schreiben in Flows aus, die du erstellst und startest.</string>
+    <string name="accessibility_service_description">AutoFlow nutzt diesen Bedienungshilfendienst ausschließlich, um die Tipp- und Wischgesten, langen Drücke, das Scrollen, Texteingaben und Systemaktionen (z. B. Zurück oder Startbildschirm) auszuführen, die du in deine eigenen Flows einbaust, und um während eines Flows eine schwebende Stopp-Taste anzuzeigen. Den Bildschirm betrachtet AutoFlow nur, um das Textfeld zu finden, in das geschrieben wird, oder ein Element, auf das dein Flow zielt. Bildschirminhalte werden weder erfasst noch gespeichert oder weitergegeben. AutoFlow handelt nie auf Sperr-, Berechtigungs- oder Einstellungsbildschirmen und nur dann, wenn du einen Flow startest oder ein von dir eingerichteter Auslöser greift. Du kannst jeden Flow jederzeit stoppen.</string>
     <string name="notification_listener_label">AutoFlow-Benachrichtigungsauslöser</string>
-    <string name="channel_runs">Laufende Abläufe</string>
-    <string name="channel_runs_desc">Zeigt einen laufenden Ablauf mit Stopp und Pause.</string>
-    <string name="channel_flow">Ablauf-Nachrichten</string>
-    <string name="channel_flow_desc">Benachrichtigungen aus den Benachrichtigungsschritten deiner Abläufe.</string>
+    <string name="channel_runs">Laufende Flows</string>
+    <string name="channel_runs_desc">Zeigt einen laufenden Flow mit Stopp und Pause.</string>
+    <string name="channel_flow">Flow-Nachrichten</string>
+    <string name="channel_flow_desc">Benachrichtigungen aus den Benachrichtigungsschritten deiner Flows.</string>
     <string name="channel_confirm">Rückfragen</string>
-    <string name="channel_confirm_desc">Ja/Nein-Fragen aus den Bestätigungsschritten deiner Abläufe.</string>
+    <string name="channel_confirm_desc">Ja/Nein-Fragen aus den Bestätigungsschritten deiner Flows.</string>
     <string name="run_notification_one" formatted="true">Läuft: %1$s</string>
-    <string name="run_notification_many" formatted="true">%1$d Abläufe laufen</string>
+    <string name="run_notification_many" formatted="true">%1$d Flows laufen</string>
     <string name="run_state_countdown" formatted="true">Start in %1$d s …</string>
     <string name="run_state_paused">Pausiert</string>
     <string name="run_state_running">Läuft – zum Beenden auf Stopp tippen</string>
-    <string name="run_failed_title" formatted="true">Ablauf fehlgeschlagen: %1$s</string>
+    <string name="run_failed_title" formatted="true">Flow fehlgeschlagen: %1$s</string>
     <string name="run_failed_no_reason">Er wurde vor dem Abschluss beendet.</string>
     <string name="action_stop">Stopp</string>
     <string name="action_pause">Pause</string>
@@ -24,15 +24,15 @@
     <string name="confirm_title">AutoFlow fragt</string>
     <string name="confirm_yes">Ja</string>
     <string name="confirm_no">Nein</string>
-    <string name="halt_button">Alle Abläufe stoppen (Halt)</string>
+    <string name="halt_button">Alle Flows stoppen (Halt)</string>
     <string name="pick_point_hint">Tippe auf die gewünschte Stelle</string>
     <string name="recording_banner">● Aufnahme läuft – zum Beenden hier tippen</string>
     <string name="a11y_disclosure_title">AutoFlow nutzt den Bedienungshilfen-Dienst</string>
-    <string name="a11y_disclosure_body" formatted="true">AutoFlow ist eine Automatisierungs-App. Um die Abläufe auszuführen, die du erstellst, nutzt sie die Bedienungshilfen-API (Accessibility Service) von Android.\n\nWorauf AutoFlow zugreift und warum:\n• Aktionen auf dem Bildschirm: Sie führt die Tipps, Wischgesten, langen Drücke, Scrollvorgänge, Eingaben und Systemaktionen (Zurück, Startbildschirm, Letzte Apps) aus, die du in deine Abläufe einbaust.\n• Bildschirminhalt: Sie liest Text und Layout des Fensters im Vordergrund, um das Element oder Eingabefeld eines Schritts zu finden und um zu erkennen, welche App geöffnet ist (App-Auslöser, Tastenprofile, Schutz sensibler Bildschirme).\n• Gedrückte Tasten: auf einer Hardware-Tastatur, nur wenn du Hotkeys oder Tastenbelegungen eingerichtet hast.\n• Eingegebener Text: nur während du einen Ablauf aufzeichnest, um einen Eingabeschritt zu erstellen. Passwortfelder werden nie gelesen.\n\nDiese Daten werden nur auf deinem Gerät verarbeitet. AutoFlow erhebt sie nicht, sendet sie nicht an uns, teilt sie mit niemandem und nutzt sie nicht für Werbung. Aufgezeichneter Text wird nur in diesem Ablauf gespeichert.\n\nAutoFlow handelt nie auf dem Sperrbildschirm, in Berechtigungsdialogen oder in den Systemeinstellungen und nur dann, wenn du einen Ablauf startest oder ein von dir eingerichteter Auslöser greift. Du kannst den Dienst jederzeit unter Einstellungen › Bedienungshilfen ausschalten.\n\nTippe auf „Zustimmen“, um die Android-Einstellungen zu öffnen und „%1$s“ einzuschalten.</string>
+    <string name="a11y_disclosure_body" formatted="true">AutoFlow ist eine Automatisierungs-App. Um die Flows auszuführen, die du erstellst, nutzt sie die Bedienungshilfen-API (Accessibility Service) von Android.\n\nWorauf AutoFlow zugreift und warum:\n• Aktionen auf dem Bildschirm: Sie führt die Tipps, Wischgesten, langen Drücke, Scrollvorgänge, Eingaben und Systemaktionen (Zurück, Startbildschirm, Letzte Apps) aus, die du in deine Flows einbaust.\n• Bildschirminhalt: Sie liest Text und Layout des Fensters im Vordergrund, um das Element oder Eingabefeld eines Schritts zu finden und um zu erkennen, welche App geöffnet ist (App-Auslöser, Tastenprofile, Schutz sensibler Bildschirme).\n• Gedrückte Tasten: auf einer Hardware-Tastatur, nur wenn du Hotkeys oder Tastenbelegungen eingerichtet hast.\n• Eingegebener Text: nur während du einen Flow aufzeichnest, um einen Eingabeschritt zu erstellen. Passwortfelder werden nie gelesen.\n\nDiese Daten werden nur auf deinem Gerät verarbeitet. AutoFlow erhebt sie nicht, sendet sie nicht an uns, teilt sie mit niemandem und nutzt sie nicht für Werbung. Aufgezeichneter Text wird nur in diesem Flow gespeichert.\n\nAutoFlow handelt nie auf dem Sperrbildschirm, in Berechtigungsdialogen oder in den Systemeinstellungen und nur dann, wenn du einen Flow startest oder ein von dir eingerichteter Auslöser greift. Du kannst den Dienst jederzeit unter Einstellungen › Bedienungshilfen ausschalten.\n\nTippe auf „Zustimmen“, um die Android-Einstellungen zu öffnen und „%1$s“ einzuschalten.</string>
     <string name="a11y_disclosure_agree">Zustimmen</string>
     <string name="a11y_disclosure_decline">Nein danke</string>
     <string name="capture_notification_title">Bildschirmaufnahme aktiv</string>
-    <string name="capture_notification_text">Abläufe können den Bildschirm lesen – zum Beenden auf Stopp tippen</string>
+    <string name="capture_notification_text">Flows können den Bildschirm lesen – zum Beenden auf Stopp tippen</string>
     <string name="capture_action_stop">Aufnahme stoppen</string>
     <string name="a11y_restricted_title">AutoFlow lässt sich nicht einschalten?</string>
     <string name="a11y_restricted_body" formatted="true">Wenn der Schalter für %1$s ausgegraut war oder Android „Eingeschränkte Einstellung“ meldete, blockiert Android ihn, weil AutoFlow nicht über Google Play installiert wurde.\n\nSo erlaubst du es: Tippe auf „App-Info öffnen“, dann oben rechts auf ⋮ › „Eingeschränkte Einstellungen zulassen“ und bestätige. Kehre danach zu AutoFlow zurück und schalte %1$s erneut ein.</string>

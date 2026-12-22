@@ -72,7 +72,7 @@ export function FleetPage() {
         </div>
         <div className="grid cols-3">
           <div className="card stack-sm">
-            <div className="row"><Icon name={platform === "windows" ? "Monitor" : platform === "android" ? "Smartphone" : "Globe"} /><h3>{t("fleet.thisDevice")}</h3></div>
+            <div className="row"><Icon name={platform === "windows" ? "Monitor" : platform === "android" ? "Smartphone" : "Globe"} /><h2 className="h3">{t("fleet.thisDevice")}</h2></div>
             <div className="small muted">{shell === "browser" ? navigator.userAgent.slice(0, 120) : `${info?.os ?? ""} ${info?.osVersion ?? ""}`}</div>
             <div className="row wrap">
               <span className={`badge ${hasNativeBridge ? "ok" : "primary"}`}>{hasNativeBridge ? t("platform.native") : t("platform.sandbox")}</span>
@@ -82,18 +82,18 @@ export function FleetPage() {
             </div>
           </div>
           <div className="card stack-sm">
-            <div className="row"><Icon name="Monitor" /><h3>{t("fleet.screens")}</h3></div>
+            <div className="row"><Icon name="Monitor" /><h2 className="h3">{t("fleet.screens")}</h2></div>
             {info ? info.screens.map((s, i) => <div key={i} className="small">{s.primary ? "★ " : ""}{s.width}×{s.height} @{s.scale}x ({s.x},{s.y})</div>) : <div className="small muted">{window.screen.width}×{window.screen.height} @{window.devicePixelRatio}x</div>}
           </div>
           <div className="card stack-sm">
-            <div className="row"><Icon name="Keyboard" /><h3>{t("fleet.inputDevices")}</h3></div>
+            <div className="row"><Icon name="Keyboard" /><h2 className="h3">{t("fleet.inputDevices")}</h2></div>
             {info?.inputDevices.length ? info.inputDevices.map((d) => <div key={d.id} className="small row"><span className="badge">{t(`fleet.kind.${d.kind}`)}</span><span className="truncate">{d.name}</span></div>) : <div className="small muted">{hasNativeBridge ? t("fleet.noDevices") : t("fleet.nativeOnly")}</div>}
           </div>
         </div>
 
         {hasNativeBridge ? (
           <div className="card stack">
-            <h3><Icon name="Lock" size={16} /> {t("fleet.permissions")}</h3>
+            <h2 className="h3"><Icon name="Lock" size={16} /> {t("fleet.permissions")}</h2>
             {error && <div className="callout err small">{error}</div>}
             {perms.map((p) => (
               <div key={p.permission} className="row">
@@ -126,7 +126,7 @@ export function FleetPage() {
           </div>
         ) : (
           <div className="card stack">
-            <h3><Icon name="Globe" size={16} /> {t("fleet.browserCaps")}</h3>
+            <h2 className="h3"><Icon name="Globe" size={16} /> {t("fleet.browserCaps")}</h2>
             {browserCaps.map((c) => (
               <div key={c.k} className="row small"><Icon name={c.ok ? "Check" : "X"} size={15} /> {t(c.k)}</div>
             ))}
