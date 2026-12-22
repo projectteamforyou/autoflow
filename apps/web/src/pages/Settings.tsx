@@ -32,7 +32,7 @@ export function SettingsPage() {
   const update = useStore((x) => x.updateSettings);
   const loc = useLocale();
   return (
-    <Shell title={<h2>{t("nav.settings")}</h2>}>
+    <Shell title={<h1>{t("nav.settings")}</h1>}>
       <div className="page" style={{ maxWidth: 860 }}>
         {/* Phones have no sidebar, so this is the way to the permissions page (and the Accessibility disclosure). */}
         {hasNativeBridge && (
@@ -46,7 +46,7 @@ export function SettingsPage() {
           </Link>
         )}
         <section className="card stack">
-          <h3><Icon name="Palette" size={16} /> {t("settings.appearance")}</h3>
+          <h2 className="h3"><Icon name="Palette" size={16} /> {t("settings.appearance")}</h2>
           <Field label={t("settings.language")}>
             <select className="select" value={loc} onChange={(e) => void setLocale(e.target.value as LocaleCode).then((ok) => ok || useStore.getState().toast("error", t("err.network")))}>
               {LOCALES.map((l) => <option key={l.code} value={l.code}>{l.name} — {l.english}</option>)}
@@ -62,7 +62,7 @@ export function SettingsPage() {
         </section>
 
         <section className="card stack">
-          <h3><Icon name="Shield" size={16} /> {t("settings.safety")}</h3>
+          <h2 className="h3"><Icon name="Shield" size={16} /> {t("settings.safety")}</h2>
           <Field label={t("settings.halt")} hint={t("settings.haltHint")}>
             <HotkeyInput
               value={s.haltHotkey}
@@ -98,7 +98,7 @@ export function SettingsPage() {
         <AccountSection />
 
         <section className="card stack">
-          <h3><Icon name="FileJson" size={16} /> {t("settings.data")}</h3>
+          <h2 className="h3"><Icon name="FileJson" size={16} /> {t("settings.data")}</h2>
           <p className="hint">{t("settings.dataHint")}</p>
           <div className="row wrap">
             {/* Same file as the Library "Backup" button: flows, Keyforge profiles and settings (never secrets, sync or account state). */}
@@ -127,12 +127,12 @@ export function SettingsPage() {
         </section>
 
         <section className="card stack">
-          <h3><Icon name="Wrench" size={16} /> {t("settings.advanced")}</h3>
+          <h2 className="h3"><Icon name="Wrench" size={16} /> {t("settings.advanced")}</h2>
           <ApiUrlField />
         </section>
 
         <section className="card stack-sm">
-          <h3><Icon name="Info" size={16} /> {t("settings.about")}</h3>
+          <h2 className="h3"><Icon name="Info" size={16} /> {t("settings.about")}</h2>
           <div className="small muted">AutoFlow {__APP_VERSION__} · {t("settings.madeBy")}</div>
           <EditionNote />
           <LiveStats />
@@ -238,7 +238,7 @@ function WindowSection() {
   const set = (patch: Partial<WindowPrefs>) => void setWindowPrefs(patch).catch((e: unknown) => useStore.getState().toast("error", errorText(e)));
   return (
     <section className="card stack">
-      <h3><Icon name="AppWindow" size={16} /> {t("settings.window")}</h3>
+      <h2 className="h3"><Icon name="AppWindow" size={16} /> {t("settings.window")}</h2>
       <Group label={t("settings.closeAction")} hint={prefs.closeAction === "tray" ? t("settings.closeAction.trayHint") : t("settings.closeAction.quitHint")}>
         <Seg value={prefs.closeAction} onChange={(closeAction) => set({ closeAction })} options={[{ value: "tray", label: t("settings.closeAction.tray"), icon: "EyeOff" }, { value: "quit", label: t("settings.closeAction.quit"), icon: "X" }]} />
       </Group>
@@ -420,7 +420,7 @@ function AccountSection() {
   return (
     <>
     <section className="card stack">
-      <h3><Icon name="Cloud" size={16} /> {t("account.title")}</h3>
+      <h2 className="h3"><Icon name="Cloud" size={16} /> {t("account.title")}</h2>
       <p className="hint">{t("account.optional")}</p>
       {!checking && !user && <BillingPolicy />}
       {checking ? (

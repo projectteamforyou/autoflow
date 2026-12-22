@@ -4,7 +4,7 @@ import { createFlow, eventsToSteps, newId, previewPoint, walkSteps, type Flow, t
 import { Shell } from "../components/Shell";
 import { TrialAfterRun } from "../components/TrialBanner";
 import { Icon } from "../components/Icon";
-import { Seg, Switch } from "../components/ui";
+import { Group, Modal, Seg, Switch } from "../components/ui";
 import { EventRow } from "../components/EventRow";
 import { useStore } from "../lib/store";
 import { liveEvents, runInCanvas, stepRun, stopRun } from "../lib/runner";
@@ -62,6 +62,7 @@ export function CanvasPage() {
   const [events, setEvents] = useState<RunEvent[]>([]);
   const [hits, setHits] = useState<Record<number, number>>({});
   const [debug, setDebug] = useState(false);
+  const [options, setOptions] = useState(false);
   const [recording, setRecording] = useState(false);
   const recEvents = useRef<RecordedEvent[]>([]);
   const stage = useRef<HTMLDivElement>(null);
@@ -254,13 +255,18 @@ export function CanvasPage() {
   const lastState = [...events].reverse().find((e) => e.type === "state");
   const runFinished = !myActive && !!lastState && lastState.type === "state" && (lastState.state === "completed" || lastState.state === "stopped");
 
+  const monitorSeg = <Seg value={String(monitors)} onChange={(v) => void updateSettings({ practiceDisplays: Number(v) })} label={t("canvas.monitors")} options={["1", "2", "3", "4"].map((v) => ({ value: v, label: v === "1" ? t("canvas.oneScreen") : t("stage.nMonitors", { n: v }) }))} />;
+  const speedSeg = <Seg value={String(speed)} onChange={(v) => void updateSettings({ canvasSpeed: Number(v) })} label={t("canvas.speed")} options={["0.5", "1", "2", "4"].map((v) => ({ value: v, label: `${v}×` }))} />;
+  const debugSwitch = <Switch checked={debug} onChange={setDebug} label={t("canvas.debug")} />;
+
   return (
     <Shell
       flush
+      dense
       title={
         <div className="row grow">
-          <h2 className="truncate">{t("nav.canvas")}</h2>
-          <select className="select" style={{ width: "auto", maxWidth: 260, height: 32 }} value={flowId} onChange={(e) => { setFlowId(e.target.value); params.set("flow", e.target.value); setParams(params, { replace: true }); }} aria-label={t("canvas.pickFlow")} disabled={!!myActive}>
+          <h1 className="truncate">{t("nav.canvas")}</h1>
+          <select className="select" style={{ width: "auto", maxWidth: 260, minWidth: 0, flex: "0 1 auto", height: 32 }} value={flowId} onChange={(e) => { setFlowId(e.target.value); params.set("flow", e.target.value); setParams(params, { replace: true }); }} aria-label={t("canvas.pickFlow")} disabled={!!myActive}>
             {!flows.length && <option value="">{t("canvas.noFlows")}</option>}
             {flows.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
           </select>
@@ -268,9 +274,13 @@ export function CanvasPage() {
       }
       actions={
         <div className="row">
-          <Seg value={String(monitors)} onChange={(v) => void updateSettings({ practiceDisplays: Number(v) })} label={t("canvas.monitors")} options={["1", "2", "3", "4"].map((v) => ({ value: v, label: v === "1" ? t("canvas.oneScreen") : t("stage.nMonitors", { n: v }) }))} />
-          <label className="row small muted">{t("canvas.debug")}<Switch checked={debug} onChange={setDebug} label={t("canvas.debug")} /></label>
-          <Seg value={String(speed)} onChange={(v) => void updateSettings({ canvasSpeed: Number(v) })} label={t("canvas.speed")} options={["0.5", "1", "2", "4"].map((v) => ({ value: v, label: `${v}×` }))} />
+          {/* Wide windows show the options here; phones get one button and a sheet, or the bar takes half the screen. */}
+          <div className="row canvas-options">
+            {monitorSeg}
+            <label className="row small muted">{t("canvas.debug")}{debugSwitch}</label>
+            {speedSeg}
+          </div>
+          <button className="btn sm ghost icon canvas-options-btn" onClick={() => setOptions(true)} aria-label={t("canvas.options")} title={t("canvas.options")} aria-haspopup="dialog"><Icon name="SlidersHorizontal" size={16} /></button>
           {flow && <button className="btn sm ghost" onClick={() => navigate(`/flows/${flow.id}`)}><Icon name="Pen" size={14} /> {t("common.edit")}</button>}
           {recording ? (
             <button className="btn sm danger" onClick={stopRecording}><Icon name="Square" size={14} /> {t("canvas.stopRecording")}</button>
@@ -364,6 +374,13 @@ export function CanvasPage() {
         </aside>
       </div>
       </div>
+      {options && (
+        <Modal title={t("canvas.options")} icon="SlidersHorizontal" onClose={() => setOptions(false)}>
+          <Group label={t("canvas.speed")}>{speedSeg}</Group>
+          <Group label={t("canvas.monitors")}>{monitorSeg}</Group>
+          <div className="row between"><span className="label">{t("canvas.debug")}</span>{debugSwitch}</div>
+        </Modal>
+      )}
     </Shell>
   );
 }

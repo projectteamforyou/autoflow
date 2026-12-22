@@ -126,7 +126,7 @@ export const de: Content = {
     },
     eyebrow: "Neu in 1.3 · Mausgesten unter Windows",
     newTag: "NEU",
-    news: "1.3.7: von A bis Z geprüft — Links zur E-Mail-Bestätigung und zum Zurücksetzen des Passworts funktionieren wieder, lange Aufnahmen laufen bis zum Ende, die Bildsuche findet mehr, Synchronisierung ohne falsche Konflikte",
+    news: "1.3.8: Feinschliff — schnelles Doppeltippen wird auf Android vollständig aufgezeichnet, mehr Platz für den Übungsbildschirm auf Handys, Editor besser mit Screenreadern nutzbar, Hinweis, wenn eine exportierte Datei einen Ort enthält",
     h1a: "Automatisiere alles, was du wiederholst.",
     h1b: "Sicher.",
     slogan: "Eine neue Welt: Was du dir vorstellst, baust du – und es läuft.",

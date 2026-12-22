@@ -1,8 +1,6 @@
-AutoFlow 1.3.7
-• Menghentikan satu flow tidak lagi menghentikan semuanya
-• Pencarian gambar menemukan yang dulu terlewat
-• Jadwal mengikuti zona waktu dan perubahan jam
-• Rekaman panjang tersimpan dan diputar sampai selesai
-• Menyalin file ke lokasi yang sama tidak lagi menghapusnya
-• Sinkronisasi tanpa salinan konflik palsu
-• Tautan verifikasi email dan kata sandi berfungsi lagi
+AutoFlow 1.3.8
+• Ketukan ganda cepat terekam utuh
+• Layar latihan lebih lega di ponsel
+• Editor lebih mudah dipakai dengan TalkBack
+• Pemberitahuan jika file yang diekspor memuat lokasi
+• Teks lebih jelas dan konsisten

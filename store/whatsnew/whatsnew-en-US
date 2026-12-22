@@ -1,8 +1,6 @@
-AutoFlow 1.3.7
-• Stopping one flow no longer stops all of them
-• Image search finds exact matches it used to miss
-• Schedules follow your time zone and survive clock changes
-• Long recordings save and play to the end
-• Copying a file onto itself no longer deletes it
-• Sync no longer makes false conflict copies
-• Email verification and password reset links work again
+AutoFlow 1.3.8
+• Quick double taps are recorded whole
+• More room for the practice screen on phones
+• Editor works better with TalkBack
+• A notice when an exported file contains a place
+• Clearer, more consistent wording

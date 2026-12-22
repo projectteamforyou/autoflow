@@ -311,6 +311,17 @@ scripts/        release/publish-r2.mjs, play/publish.mjs, play/demo-video.mjs, w
 - 남은 후보: 편집기 단계 행 안의 중첩 버튼(axe serious), Canvas 상단 바 360px 높이, 독일어 호칭 du/Sie 통일, zh/ru/id 용어 통일, 녹화 재생 50ms 대기로 넓어진 빠른 탭 누락 구간.
 - 오너 할 일: Play 데이터 보안 양식(ML Kit 포함), Play 등록정보 게시, Cloudflare Web Analytics 꺼짐 확인, 바뀐 개인정보처리방침 문구 확인, 채팅에 노출된 `AZURE_CLIENT_SECRET` 교체.
 
+## 7-24. 완성도 개선 → 1.3.8 (2026-12-22)
+
+- 점검 방식: 화면 34종 × 폭 3종(360·768·1280) × 테마 2종 × 6개 언어(1,224개 화면)에서 넘침·잘림·미번역·axe를 자동 확인하고, 고친 뒤 바뀐 화면을 다시 확인.
+- 휴대폰 상단 바: `Shell`의 `dense` 화면(편집기·Canvas·Stage)은 640px 이하에서 언어·테마 버튼(`.topbar-prefs`)을 숨김(설정과 다른 화면에 그대로 있음). Canvas의 속도·모니터·디버거는 1880px 이하에서(넓은 화면에서도 상단이 2~3줄로 접히던 문제) `canvas.options` 시트로 이동. 상단 바 높이는 360px 기준 167~207px에서 121px로 감소.
+- 낭독기: 편집기 단계 카드는 `.node`(위치·끌기) 안의 `.node-main`이 버튼이고 접기·건너뛰기·삭제는 그 옆에 있음. 화면마다 h1 하나, 카드 제목은 `<h2 className="h3">`(모양은 `.h3`, 순서는 태그).
+- 용어: 독일어 du·Flow, 중국어 你, 러시아어 сценарий, 인도네시아어 alur, 프랑스어 flux, 베트남어 luồng으로 통일. 새 문구도 이 기준을 따를 것(제품명 Practice Canvas·Safety Score·Halt·Guardrails는 영어 유지).
+- Android 녹화: 빠르게 이어지는 탭은 `TouchBurst`(간격 180ms)로 모아 한 제스처로 전달. 대신 녹화 중 탭 하나가 아래 앱에 전달되는 시점이 180ms 늦어짐.
+- 위치 트리거가 있는 플로우를 파일로 내보내면 `share.placeInFile` 안내 표시.
+- 결제 기록 5년 뒤 자동 삭제는 만들지 않음(되돌릴 수 없고 첫 대상이 2031년경). 필요 시점 전에 결정할 것.
+- 실기기 확인 필요와 오너 할 일은 7-23과 같음.
+
 ## 8. 러너 메모
 - 회사 PC 러너(FELIXLEE*)는 2026-11-25 현재 **`ghrunner` 계정**으로 동작(예전엔 LocalSystem). WiX ICE 검사는 LocalSystem에서만 되므로 `windows.yml`이 그 외 계정에서는 `-sval`로 MSI를 만듦(7-10). 전체 ICE 검사를 되살리려면 러너 서비스를 LocalSystem으로 바꾸면 됨. Rust는 `CARGO_HOME=C:\Rust\cargo`
 - 집 PC 러너는 C 드라이브가 가득 참 → 정리 전까지 Windows 릴리스는 `runner_label: OFFICE`

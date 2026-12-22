@@ -131,7 +131,7 @@ export const en = {
     },
     eyebrow: "New in 1.3 · Mouse gestures on Windows",
     newTag: "NEW",
-    news: "1.3.7: checked from A to Z — email verification and password reset links work again, long recordings play to the end, image search finds what it missed, sync without false conflicts",
+    news: "1.3.8: polish — quick double taps are recorded whole on Android, more room for the practice screen on phones, the editor reads better with screen readers, and a notice when an exported file contains a place",
     h1a: "Automate anything you repeat.",
     h1b: "Safely.",
     slogan: "A new world where what you imagine is what you build — and it runs.",

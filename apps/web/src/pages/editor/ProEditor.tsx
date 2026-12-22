@@ -231,7 +231,7 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
           if (!items.length) return null;
           return (
             <div key={cat}>
-              <h4>{t(`stepcat.${cat}`)}</h4>
+              <h2 className="h4">{t(`stepcat.${cat}`)}</h2>
               {items.map((m) => {
                 const cap = STEP_CAPABILITIES[m.type][platform];
                 return (
@@ -290,7 +290,7 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
           <div className="node end">{t("editor.end")}</div>
           {lint.length > 0 && (
             <div className="card" style={{ marginTop: 24 }}>
-              <h3 style={{ marginBottom: 10 }}><Icon name="Bug" size={15} /> {t("editor.problems", { n: lint.length })}</h3>
+              <h2 className="h3" style={{ marginBottom: 10 }}><Icon name="Bug" size={15} /> {t("editor.problems", { n: lint.length })}</h2>
               <div className="lint-list">
                 {lint.map((l, i) => {
                   const body = (
@@ -506,7 +506,7 @@ function QuickAdd({ onPick, onClose }: { onPick: (t: Step["type"]) => void; onCl
       <div className="quick-add-list">
         {sections.map((s) => (
           <div key={s.key}>
-            {s.title && <h4>{s.title}</h4>}
+            {s.title && <h3 className="h4">{s.title}</h3>}
             <div className="quick-add-grid">
               {s.items.map((m) => {
                 const cap = STEP_CAPABILITIES[m.type][platform];
@@ -574,9 +574,6 @@ function StepNode({ step, ...p }: ListProps & { step: Step }) {
       <div
         className={cls}
         data-step-id={step.id}
-        role="button"
-        aria-pressed={p.selected === step.id}
-        aria-label={`${title}: ${desc}${step.disabled ? ` (${t("editor.disabledStep")})` : ""}`}
         onClick={(e) => {
           e.stopPropagation();
           p.setSelected(step.id);
@@ -585,13 +582,6 @@ function StepNode({ step, ...p }: ListProps & { step: Step }) {
         onDragStart={(e) => {
           e.stopPropagation();
           e.dataTransfer.setData(DND_MOVE, step.id);
-        }}
-        tabIndex={0}
-        onKeyDown={(e) => {
-          // Only the node itself: Enter / Space on its inner buttons must press those buttons.
-          if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
-          e.preventDefault();
-          p.setSelected(step.id);
         }}
       >
         {container && (
@@ -605,19 +595,34 @@ function StepNode({ step, ...p }: ListProps & { step: Step }) {
             <Icon name={collapsed ? "ChevronRight" : "ChevronDown"} size={14} />
           </button>
         )}
-        <span className="ic" style={{ background: meta.color }}>
-          <Icon name={meta.icon} size={16} />
-        </span>
-        <div className="grow" style={{ minWidth: 0 }}>
-          <div className="title row" style={{ gap: 6 }}>
-            {title}
-            {collapsed && <span className="badge" style={{ height: 18 }}>{countNested(step) === 1 ? t("editor.oneStep") : t("editor.nSteps", { n: countNested(step) })}</span>}
-            {step.breakpoint && <span className="badge err" style={{ height: 18 }}>●</span>}
-            {step.onError && step.onError.strategy !== "stop" && <span className="badge" style={{ height: 18 }}>{t(`onError.${step.onError.strategy}`)}</span>}
-            {cap.support !== "supported" && cap.noteKey !== "cap.sandbox" && <span className={`badge ${cap.support === "unsupported" ? "err" : "warn"}`} style={{ height: 18 }} title={cap.noteKey ? t(cap.noteKey) : undefined}>{t(`cap.${cap.support}`)}</span>}
+        {/* The step itself is a button beside its tool buttons, not around them: buttons inside a button are not
+            announced by screen readers. A click anywhere on the card still selects it (handler above). */}
+        <div
+          className="node-main"
+          role="button"
+          aria-pressed={p.selected === step.id}
+          aria-label={`${title}: ${desc}${step.disabled ? ` (${t("editor.disabledStep")})` : ""}`}
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" && e.key !== " ") return;
+            e.preventDefault();
+            p.setSelected(step.id);
+          }}
+        >
+          <span className="ic" style={{ background: meta.color }}>
+            <Icon name={meta.icon} size={16} />
+          </span>
+          <div className="grow" style={{ minWidth: 0 }}>
+            <div className="title row" style={{ gap: 6 }}>
+              {title}
+              {collapsed && <span className="badge" style={{ height: 18 }}>{countNested(step) === 1 ? t("editor.oneStep") : t("editor.nSteps", { n: countNested(step) })}</span>}
+              {step.breakpoint && <span className="badge err" style={{ height: 18 }}>●</span>}
+              {step.onError && step.onError.strategy !== "stop" && <span className="badge" style={{ height: 18 }}>{t(`onError.${step.onError.strategy}`)}</span>}
+              {cap.support !== "supported" && cap.noteKey !== "cap.sandbox" && <span className={`badge ${cap.support === "unsupported" ? "err" : "warn"}`} style={{ height: 18 }} title={cap.noteKey ? t(cap.noteKey) : undefined}>{t(`cap.${cap.support}`)}</span>}
+            </div>
+            <div className="desc">{desc}</div>
+            {issues.length > 0 && <div className="small" style={{ color: hasError ? "#f87171" : "#fbbf24", marginTop: 4 }}>{t(issues[0]!.key, issues[0]!.params as Record<string, string | number>)}</div>}
           </div>
-          <div className="desc">{desc}</div>
-          {issues.length > 0 && <div className="small" style={{ color: hasError ? "#f87171" : "#fbbf24", marginTop: 4 }}>{t(issues[0]!.key, issues[0]!.params as Record<string, string | number>)}</div>}
         </div>
         <div className="tools">
           {/* The icon shows what the button does: an open eye brings a skipped step back, a crossed one skips it. */}

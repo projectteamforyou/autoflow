@@ -455,7 +455,7 @@ export function BillingReturnPage() {
 
   const icon = state.kind === "ok" ? "BadgeCheck" : state.kind === "working" ? "Hourglass" : "Info";
   return (
-    <Shell title={<h2>{t("billing.returnTitle")}</h2>}>
+    <Shell title={<h1>{t("billing.returnTitle")}</h1>}>
       <div className="page" style={{ maxWidth: 640 }}>
         <section className="card stack">
           <div className={`callout ${state.kind === "ok" ? "info" : state.kind === "error" ? "err" : state.kind === "working" ? "" : "warn"}`}>

@@ -1,8 +1,6 @@
-AutoFlow 1.3.7
-• Parar um fluxo não para mais todos
-• A busca por imagem encontra o que antes escapava
-• Agendamentos seguem o fuso e a mudança de horário
-• Gravações longas são salvas e vão até o fim
-• Copiar um arquivo sobre ele mesmo não o apaga mais
-• A sincronização não cria cópias de conflito falsas
-• Links de verificação e de senha voltaram a funcionar
+AutoFlow 1.3.8
+• Toques duplos rápidos são gravados por inteiro
+• Mais espaço para a tela de prática no celular
+• Editor funciona melhor com o TalkBack
+• Aviso quando um arquivo exportado contém um local
+• Textos mais claros e consistentes

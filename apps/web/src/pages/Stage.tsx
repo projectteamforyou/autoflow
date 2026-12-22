@@ -341,6 +341,7 @@ export function StagePage() {
 
   return (
     <Shell
+      dense
       title={
         <div className="row grow">
           <h2 className="truncate">{t("nav.stage")}</h2>
@@ -383,7 +384,7 @@ export function StagePage() {
           {/* minmax(0…): the map's height limit and shape gave it a minimum width that pushed the card over its neighbour. */}
           <section className="card stack" style={{ gridTemplateColumns: "minmax(0, 1fr)" }} aria-label={t("stage.monitors")}>
             <div className="row between wrap">
-              <h3><Icon name="Monitor" size={16} /> {t("stage.monitors")}</h3>
+              <h2 className="h3"><Icon name="Monitor" size={16} /> {t("stage.monitors")}</h2>
               <div className="row wrap">
                 {practice && <Seg value={String(count)} onChange={(v) => void updateSettings({ practiceDisplays: Number(v) })} label={t("stage.practiceCount")} options={["2", "3", "4"].map((v) => ({ value: v, label: t("stage.nMonitors", { n: v }) }))} />}
                 <button className="btn sm" onClick={() => void identify()}><Icon name="Hash" size={14} /> {t("stage.identify")}</button>
@@ -423,7 +424,7 @@ export function StagePage() {
           </section>
 
           <section className="card stack" aria-label={t("stage.settings")}>
-            <h3><Icon name="MonitorPlay" size={16} /> {t("stage.settings")}</h3>
+            <h2 className="h3"><Icon name="MonitorPlay" size={16} /> {t("stage.settings")}</h2>
             {!flow ? (
               <p className="muted small">{t("canvas.noFlows")}</p>
             ) : (
@@ -459,7 +460,7 @@ export function StagePage() {
 
         <section className="card stack" aria-label={t("stage.hud")}>
           <div className="row between wrap">
-            <h3><Icon name="Activity" size={16} /> {t("stage.hud")}</h3>
+            <h2 className="h3"><Icon name="Activity" size={16} /> {t("stage.hud")}</h2>
             {myActive ? <span className="badge accent">{t(`pulse.state.${myActive.state}`)}</span> : <span className="badge">{t("stage.hud.idle")}</span>}
           </div>
           {tookOver && <div className="callout warn small"><Icon name="Hand" size={16} /> {t("stage.tookOver")}</div>}
@@ -489,7 +490,7 @@ export function StagePage() {
 
         <section className="card stack" aria-label={t("scene.title")}>
           <div className="row between wrap">
-            <h3><Icon name="Images" size={16} /> {t("scene.title")}</h3>
+            <h2 className="h3"><Icon name="Images" size={16} /> {t("scene.title")}</h2>
             <button className="btn sm" onClick={() => void testScenes()} disabled={busy || !flow?.scenes?.length}><Icon name="ScanEye" size={14} /> {t("scene.test")}</button>
           </div>
           <p className="small muted">{t("scene.sub")}</p>

@@ -94,6 +94,8 @@ export async function exportToFile(flow: Flow): Promise<void> {
   const text = await exportFlow(flow);
   const safe = flow.name.replace(/[^\p{L}\p{N}_-]+/gu, "-").slice(0, 40) || "flow";
   download(`${safe}.autoflow.json`, text);
+  // The file may be the user's own copy, so nothing to approve; but its place must not travel on unnoticed.
+  if (flow.trigger.type === "location") useStore.getState().toast("info", t("share.placeInFile"));
 }
 
 /** A location trigger holds an exact place, often someone's home: ask before it goes to other people. */

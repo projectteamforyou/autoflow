@@ -126,7 +126,7 @@ export const ptBR: Content = {
     },
     eyebrow: "Novo na 1.3 · Gestos do mouse no Windows",
     newTag: "NOVO",
-    news: "1.3.7: verificado de A a Z — os links de verificação de e-mail e de redefinição de senha voltaram a funcionar, gravações longas vão até o fim, a busca por imagem acerta mais e a sincronização não cria conflitos falsos",
+    news: "1.3.8: acabamento — toques duplos rápidos são gravados por inteiro no Android, mais espaço para a tela de prática no celular, editor melhor com leitores de tela e aviso quando um arquivo exportado contém um local",
     h1a: "Automatize tudo o que você repete.",
     h1b: "Com segurança.",
     slogan: "Um novo mundo: o que você imagina, você constrói — e funciona.",

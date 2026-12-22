@@ -211,6 +211,7 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
     <Shell
       title={
         <div className="row grow">
+          <h1 className="sr-only">{p.name}</h1>
           <button className="btn ghost icon sm" onClick={async () => {
             // An invalid profile is not saved: say so before the edits are lost.
             if (invalid && dirtyRef.current && !(await confirmDialog({ title: t("editor.leaveUnsaved.title"), body: t("editor.leaveUnsaved.body", { name: p.name }), confirmLabel: t("editor.leaveUnsaved.leave"), cancelLabel: t("editor.leaveUnsaved.stay"), tone: "danger" }))) return;
@@ -255,7 +256,7 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
           <>
             <div className="card stack">
               <div className="row between wrap">
-                <h3>{t("keyforge.keyboard")}</h3>
+                <h2 className="h3">{t("keyforge.keyboard")}</h2>
                 <span className="small muted">{t("keyforge.tester")}: <b className="mono">{testOut || t("keyforge.pressAny")}</b></span>
               </div>
               <div className="kb" aria-hidden="true">
@@ -280,7 +281,7 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
           <>
             <div className="grid cols-2">
               <div className="card stack">
-                <h3>{t("keyforge.buttons")}</h3>
+                <h2 className="h3">{t("keyforge.buttons")}</h2>
                 <MouseDiagram mappings={layer.mappings} onPick={(button) => addMapping({ kind: "mouse", button, gesture: "single" })} />
                 <div className="row wrap">
                   {(["up", "down", "left", "right"] as const).map((d) => (
@@ -289,7 +290,7 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
                 </div>
               </div>
               <div className="card stack">
-                <h3>{t("keyforge.mouseSettings")}</h3>
+                <h2 className="h3">{t("keyforge.mouseSettings")}</h2>
                 <p className="hint">{t("keyforge.mouseSettingsHint")}</p>
                 <div className="row between"><span className="label">{t("keyforge.swap")}</span><Switch checked={!!p.mouse.swapButtons} onChange={(v) => setP({ ...p, mouse: { ...p.mouse, swapButtons: v } })} label={t("keyforge.swap")} /></div>
                 <div className="row between"><span className="label">{t("keyforge.precision")}</span><Switch checked={!!p.mouse.enhancePrecision} onChange={(v) => setP({ ...p, mouse: { ...p.mouse, enhancePrecision: v } })} label={t("keyforge.precision")} /></div>
@@ -306,7 +307,7 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
 
         {tab === "text" && (
           <div className="card stack">
-            <h3>{t("keyforge.expansions")}</h3>
+            <h2 className="h3">{t("keyforge.expansions")}</h2>
             <p className="hint">{t("keyforge.expansionsHint")}</p>
             {p.textExpansions.map((x, i) => (
               <div key={x.id} className="row wrap">
@@ -322,7 +323,7 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
 
         {tab === "rules" && (
           <div className="card stack">
-            <h3>{t("keyforge.when")}</h3>
+            <h2 className="h3">{t("keyforge.when")}</h2>
             <p className="hint">{t("keyforge.rulesHint")}</p>
             <Field label={t("keyforge.priority")} hint={t("keyforge.priorityHint")}>
               <input className="input" type="number" min={0} max={1000} value={p.priority} onChange={(e) => setP({ ...p, priority: Math.max(0, Math.min(1000, Number(e.target.value) || 0)) })} style={{ maxWidth: 160 }} />

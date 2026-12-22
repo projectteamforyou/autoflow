@@ -1,8 +1,6 @@
-AutoFlow 1.3.7
-• Detener un flujo ya no detiene todos
-• La búsqueda de imágenes encuentra lo que antes pasaba por alto
-• Los horarios respetan la zona y el cambio de hora
-• Las grabaciones largas se guardan y llegan al final
-• Copiar un archivo sobre sí mismo ya no lo borra
-• La sincronización no crea copias de conflicto falsas
-• Vuelven a funcionar los enlaces de verificación y contraseña
+AutoFlow 1.3.8
+• Los toques dobles rápidos se graban completos
+• Más espacio para la pantalla de práctica en el móvil
+• El editor funciona mejor con TalkBack
+• Aviso si un archivo exportado contiene un lugar
+• Textos más claros y coherentes

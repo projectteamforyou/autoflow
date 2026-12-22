@@ -126,7 +126,7 @@ export const id: Content = {
     },
     eyebrow: "Baru di 1.3 · Gestur mouse di Windows",
     newTag: "BARU",
-    news: "1.3.7: diperiksa dari A sampai Z — tautan verifikasi email dan atur ulang kata sandi berfungsi lagi, rekaman panjang diputar sampai selesai, pencarian gambar lebih akurat, sinkronisasi tanpa konflik palsu",
+    news: "1.3.8: penyempurnaan — ketukan ganda cepat terekam utuh di Android, layar latihan lebih lega di ponsel, editor lebih baik dengan pembaca layar, pemberitahuan jika file yang diekspor memuat lokasi",
     h1a: "Otomatiskan semua yang Anda ulang.",
     h1b: "Dengan aman.",
     slogan: "Dunia baru: apa yang Anda bayangkan, Anda bangun — dan langsung berjalan.",

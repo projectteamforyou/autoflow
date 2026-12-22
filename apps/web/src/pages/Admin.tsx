@@ -67,7 +67,7 @@ export function AdminPage() {
   }, []);
   useEffect(check, [check]);
   return (
-    <Shell title={<h2>{t("admin.title")}</h2>}>
+    <Shell title={<h1>{t("admin.title")}</h1>}>
       <div className="page" style={{ maxWidth: 980 }}>
         {me === undefined ? (
           error ? <LoadError text={error} retry={check} /> : <p className="muted small">{t("common.loading")}</p>

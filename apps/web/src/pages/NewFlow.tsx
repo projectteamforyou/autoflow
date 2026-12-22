@@ -35,7 +35,7 @@ export function NewFlowPage() {
   }, [kind, navigate, fromIntro]);
   if (kind === "record") return hasNativeBridge ? <NativeRecorder /> : <RecordIntro />;
   return (
-    <Shell title={<h2>{t("flows.new")}</h2>}>
+    <Shell title={<h1>{t("flows.new")}</h1>}>
       <div className="page"><p className="muted">{t("common.loading")}</p></div>
     </Shell>
   );

@@ -106,8 +106,10 @@ export function Shell({ children, flush, title, actions, dense }: { children: Re
           {actions && <div className="topbar-actions">{actions}</div>}
           <TrialChip />
           <PinToggle />
-          <LangMenu compact={dense} />
-          <ThemeToggle />
+          <div className="topbar-prefs">
+            <LangMenu compact={dense} />
+            <ThemeToggle />
+          </div>
         </header>
         <main id="main" tabIndex={-1} className={`content${flush ? " flush" : ""}`}>{children}</main>
       </div>

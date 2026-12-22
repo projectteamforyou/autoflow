@@ -75,7 +75,7 @@ export function ImportReview({ result, onClose }: { result: ImportResult; onClos
     >
       <div className="stack">
         <div className="row wrap">
-          <h3 className="grow">{flow.name}</h3>
+          <h2 className="h3 grow">{flow.name}</h2>
           <SafetyBadge flow={flow} />
           {result.hashMatches === true && <span className="badge ok"><Icon name="BadgeCheck" size={13} /> {t("import.hashOk")}</span>}
           {result.hashMatches === false && <span className="badge err"><Icon name="ShieldAlert" size={13} /> {t("import.hashBad")}</span>}

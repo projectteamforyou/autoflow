@@ -24,7 +24,8 @@ import kotlinx.serialization.json.put
 /**
  * Recording on Android. Accessibility cannot observe other apps' touches, so while recording a transparent overlay
  * receives each touch, records it (mouseDown/mouseUp with physical px, like the desktop recorder's RecordedEvent) and
- * immediately replays the same tap or swipe into the app underneath with dispatchGesture. Typed text is taken from
+ * replays the same tap or swipe into the app underneath with dispatchGesture. Taps that follow each other quickly (a
+ * double tap) are replayed together, see [TouchBurst]. Typed text is taken from
  * text-change events; in password fields only placeholders flagged `sensitive` are recorded — never the characters —
  * so packages/core record.ts turns them into {{secret:…}}.
  *
@@ -35,6 +36,8 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
     private var overlay: FrameLayout? = null
     private var params: WindowManager.LayoutParams? = null
     private var t0 = 0L
+    private val burst = TouchBurst<Path>()
+    private val flush = Runnable { replay(burst.take()) }
     @Volatile var active = false
         private set
 
@@ -77,6 +80,7 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
         root.setOnTouchListener { _, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    service.main.removeCallbacks(flush)
                     downAt = SystemClock.uptimeMillis()
                     sx = e.rawX; sy = e.rawY; lx = sx; ly = sy
                     path.reset()
@@ -91,7 +95,8 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
                     lx = e.rawX; ly = e.rawY
                     path.lineTo(lx, ly)
                     record(buildJsonObject { put("t", now()); put("kind", "mouseUp"); put("x", lx.toInt()); put("y", ly.toInt()); put("button", "left") })
-                    replay(Path(path), (SystemClock.uptimeMillis() - downAt).coerceIn(1, 10_000))
+                    burst.add(Path(path), downAt, SystemClock.uptimeMillis())
+                    service.main.postDelayed(flush, if (burst.full) 0 else TouchBurst.GAP_MS)
                 }
             }
             true
@@ -107,16 +112,17 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
     }
 
     /**
-     * Passes the recorded touch through: overlay untouchable → same gesture → touchable again. The gesture waits until
+     * Passes the recorded touches through: overlay untouchable → same gesture → touchable again. The gesture waits until
      * the change has reached the system's touch dispatch; sent at once it could land on this overlay instead of the app
      * (and be recorded and replayed again).
      */
-    private fun replay(path: Path, durationMs: Long) {
+    private fun replay(strokes: List<TouchBurst.Stroke<Path>>) {
         val v = overlay ?: return
         val p = params ?: return
+        if (strokes.isEmpty()) return
         p.flags = p.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         overlays.update(v, p)
-        val g = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, durationMs.coerceAtMost(GestureDescription.getMaxGestureDuration()))).build()
+        val g = GestureDescription.Builder().apply { strokes.forEach { addStroke(GestureDescription.StrokeDescription(it.path, it.startMs, it.durationMs)) } }.build()
         val restore = Runnable {
             if (overlay === v) {
                 p.flags = p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
@@ -171,6 +177,8 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
 
     fun stopOverlay() {
         active = false
+        service.main.removeCallbacks(flush)
+        burst.take()
         overlay?.let { overlays.remove(it) }
         overlay = null
         params = null
@@ -180,5 +188,38 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
     fun stop(): List<JsonObject> {
         stopOverlay()
         return synchronized(events) { ArrayList(events).also { events.clear() } }
+    }
+}
+
+/**
+ * Touches that follow each other within [GAP_MS], replayed as one gesture with their own timing. Replaying each touch
+ * by itself made the overlay let touches through for the time of the replay: the second tap of a double tap then went
+ * past the recorder, and the app underneath got the two taps too far apart to be a double tap.
+ */
+internal class TouchBurst<P> {
+    class Stroke<P>(val path: P, val startMs: Long, val durationMs: Long)
+
+    private val strokes = ArrayList<Stroke<P>>()
+    private var first = 0L
+
+    /** No more room: replay now instead of waiting for another touch. */
+    val full: Boolean get() = strokes.size >= MAX_STROKES || strokes.lastOrNull()?.let { it.startMs + it.durationMs >= MAX_SPAN_MS } == true
+
+    fun add(path: P, downAt: Long, upAt: Long) {
+        if (strokes.isEmpty()) first = downAt
+        // Strokes of one gesture must not overlap: that would be a second finger.
+        val free = strokes.lastOrNull()?.let { it.startMs + it.durationMs + 1 } ?: 0
+        strokes.add(Stroke(path, (downAt - first).coerceAtLeast(free), (upAt - downAt).coerceIn(1, MAX_TOUCH_MS)))
+    }
+
+    fun take(): List<Stroke<P>> = ArrayList(strokes).also { strokes.clear() }
+
+    companion object {
+        /** Longer than the pause inside a quick double tap, short enough that a single tap still feels direct. */
+        const val GAP_MS = 180L
+        private const val MAX_TOUCH_MS = 10_000L
+        /** Android allows 20 strokes and 60 s per gesture. */
+        private const val MAX_STROKES = 10
+        private const val MAX_SPAN_MS = 10_000L
     }
 }

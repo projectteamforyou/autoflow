@@ -140,7 +140,7 @@ function RunDetail({ run, flow }: { run: RunRecord; flow?: Flow }) {
   const openStep = (stepId?: string) => flow && navigate(stepId ? `/flows/${flow.id}?step=${encodeURIComponent(stepId)}` : `/flows/${flow.id}`);
   return (
     <Shell
-      title={<div className="row"><button className="btn ghost icon sm" onClick={() => navigate("/ledger")} aria-label={t("common.back")}><Icon name="ArrowLeft" size={16} /></button><h2 className="truncate">{run.flowName}</h2></div>}
+      title={<div className="row"><button className="btn ghost icon sm" onClick={() => navigate("/ledger")} aria-label={t("common.back")}><Icon name="ArrowLeft" size={16} /></button><h1 className="truncate">{run.flowName}</h1></div>}
       actions={
         <div className="row">
           {flow && <button className="btn sm primary" onClick={() => void startFlow(flow, navigate)}><Icon name="Play" size={15} /> {t("ledger.runAgain")}</button>}
@@ -184,7 +184,7 @@ function RunDetail({ run, flow }: { run: RunRecord; flow?: Flow }) {
         <Slowest folded={folded} labels={labels} onOpen={flow ? openStep : undefined} />
         <div className="card stack-sm">
           <div className="row wrap between">
-            <h3>{t("ledger.timeline")}</h3>
+            <h2 className="h3">{t("ledger.timeline")}</h2>
             <div className="row wrap">
               {tab === "log" && (
                 <div className="input-group" style={{ width: 240 }}>
@@ -217,7 +217,7 @@ function Slowest({ folded, labels, onOpen }: { folded: FoldedRun; labels: Map<st
   const max = top[0]!.selfMs;
   return (
     <div className="card stack-sm">
-      <h3>{t("ledger.slowest")}</h3>
+      <h2 className="h3">{t("ledger.slowest")}</h2>
       <div className="stack-xs">
         {top.map((s) => (
           <div key={s.stepId} className="slow-step">

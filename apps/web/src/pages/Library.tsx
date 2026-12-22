@@ -305,7 +305,7 @@ export function Library() {
 
   return (
     <Shell
-      title={<h2>{t("nav.flows")}</h2>}
+      title={<h1>{t("nav.flows")}</h1>}
       actions={
         <div className="row">
           <button className="btn sm" onClick={onImportCode}><Icon name="Link" size={15} /> {t("import.code")}</button>

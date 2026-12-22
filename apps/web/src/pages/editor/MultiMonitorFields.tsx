@@ -6,8 +6,8 @@ import { DurationInput } from "../../components/DurationInput";
 import { type ReactNode } from "react";
 import { FUNCTION_NAMES, checkExpr, type Condition, type DisplayRef, type Flow } from "@autoflow/core";
 import { DraftInput, NumberInput, parseNumberDraft } from "../../components/DraftInput";
-import { Field, Seg, Switch } from "../../components/ui";
-import { COORDS, Group, HexInput, PAIR, VarField } from "./fields";
+import { Field, Group, Seg, Switch } from "../../components/ui";
+import { COORDS, HexInput, PAIR, VarField } from "./fields";
 import { useDisplays } from "../../lib/displays";
 import { useT } from "../../i18n";
 

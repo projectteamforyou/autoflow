@@ -59,11 +59,11 @@ export function ShortcutsSheet({ pro, onClose }: { pro: boolean; onClose: () => 
   );
   return (
     <Modal title={t("shortcuts.title")} icon="Keyboard" onClose={onClose} footer={<button className="btn primary" onClick={onClose}>{t("common.close")}</button>}>
-      <h4 className="shortcut-head">{t("shortcuts.general")}</h4>
+      <h3 className="shortcut-head">{t("shortcuts.general")}</h3>
       {table(general)}
       {pro && (
         <>
-          <h4 className="shortcut-head">{t("shortcuts.steps")}</h4>
+          <h3 className="shortcut-head">{t("shortcuts.steps")}</h3>
           {table(steps)}
         </>
       )}
