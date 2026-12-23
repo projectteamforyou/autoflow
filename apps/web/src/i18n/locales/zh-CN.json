@@ -1856,5 +1856,12 @@
   "copilot.reviewReady": "AI 建议已就绪。",
   "table.liveTitles": "文件的第一行是标题",
   "table.liveColumns": "正在使用的列：{names}。如需更改，请粘贴表格或打开文件。",
-  "editor.table.live": "来自 CSV 文件的表格"
+  "editor.table.live": "来自 CSV 文件的表格",
+  "easy.pickKey": "选择按键",
+  "studio.ready": "Studio 的结果已就绪。",
+  "lint.windowEmpty": "请输入窗口标题或应用。",
+  "lint.elementEmpty": "请描述要查找的元素：输入名称、文字或类型。",
+  "lint.unknownKey": "无法使用按键“{key}”。请选择其他按键。",
+  "editor.profileAuto": "自动（按配置规则）",
+  "risk.launchVars": "使用运行时才确定的值启动应用"
 }

@@ -52,12 +52,8 @@ async function boot() {
   warnUnreadableFlows();
   // Android Back (MainActivity): an open dialog closes first, like Esc; otherwise the shell goes back a screen.
   if (shell === "capacitor") {
-    const { openModalCount } = await import("./lib/modalStack");
-    (window as Window & { __afBack?: () => boolean }).__afBack = () => {
-      if (openModalCount() === 0) return false;
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-      return true;
-    };
+    const { closeOnBack } = await import("./lib/back");
+    (window as Window & { __afBack?: () => boolean }).__afBack = closeOnBack;
   }
   // Windows app: offer a newer installer once per session (never in the browser; see lib/version.ts).
   if (shell === "tauri") void import("./lib/version").then((m) => m.checkDesktopUpdate());

@@ -87,6 +87,13 @@ class ServiceTest {
         return RunManager.start(app, RunManager.StartRequest(f, approvedRisk = true, approvedScreenChange = false))
     }
 
+    private fun front(pkg: String, cls: String) {
+        val e = android.view.accessibility.AccessibilityEvent.obtain(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
+        e.packageName = pkg
+        e.className = cls
+        service.onAccessibilityEvent(e)
+    }
+
     private fun touch(v: View, action: Int, x: Float, y: Float) {
         val e = MotionEvent.obtain(0, android.os.SystemClock.uptimeMillis(), action, x, y, 0)
         v.dispatchTouchEvent(e)
@@ -111,9 +118,10 @@ class ServiceTest {
 
     @Test
     fun `stopping one run does not stop the others`() {
-        val a = start("a")
         val b = start("b")
         assertTrue(idleUntil { halt() != null })
+        val a = start("a", """{"id":"h","type":"click","holdMs":5000,"target":{"kind":"point","x":200,"y":300}}""")
+        assertTrue(idleUntil { advance(10); gestures().isNotEmpty() })
         val before = gestures().size
         RunManager.stop(a)
         assertTrue(idleUntil { gestures().size > before })
@@ -125,6 +133,59 @@ class ServiceTest {
         // The user's own tap on the very same spot still halts.
         tap(halt()!!, x, y)
         assertTrue(idleUntil { !RunManager.isActiveRun(b) })
+    }
+
+    @Test
+    fun `stopping a run that only waits leaves the gesture of another one alone`() {
+        start("press", """{"id":"h","type":"click","holdMs":5000,"target":{"kind":"point","x":200,"y":300}}""")
+        assertTrue(idleUntil { advance(10); gestures().size == 1 })
+        val waiting = start("waits")
+        RunManager.stop(waiting)
+        assertTrue(idleUntil { !RunManager.isActiveRun(waiting) })
+        assertFalse("no cancelling touch", idleUntil(300) { gestures().size > 1 })
+    }
+
+    @Test
+    fun `gestures of two runs come one after the other, and a cut-off tap is made again`() {
+        val tap = """{"id":"t","type":"click","target":{"kind":"point","x":200,"y":300}}"""
+        val a = start("a", tap)
+        val b = start("b", tap)
+        assertTrue(idleUntil { advance(10); gestures().size == 1 })
+        assertFalse("the second waits for the first", idleUntil(300) { advance(10); gestures().size > 1 })
+        gestures().last().callback()!!.onCancelled(null) // a finger on the screen
+        assertTrue("again", idleUntil { advance(10); gestures().size == 2 })
+        gestures().last().callback()!!.onCompleted(null)
+        assertTrue(idleUntil { advance(10); gestures().size == 3 })
+        gestures().last().callback()!!.onCompleted(null)
+        assertTrue(idleUntil { !RunManager.isActiveRun(a) && !RunManager.isActiveRun(b) })
+    }
+
+    @Test
+    fun `a run paused while its tap waited for its turn does not tap over Settings`() {
+        start("press", """{"id":"h","type":"click","holdMs":5000,"target":{"kind":"point","x":200,"y":300}}""")
+        assertTrue(idleUntil { advance(10); gestures().size == 1 })
+        val b = start("b", """{"id":"t","type":"click","target":{"kind":"point","x":200,"y":300}}""")
+        idleUntil(200) { advance(10); false }
+        assertEquals("Halt stays while a tap under it only waits", View.VISIBLE, halt()!!.visibility)
+        RunManager.pause(b)
+        front("com.android.settings", "com.android.settings.Settings")
+        val sent = gestures().size
+        gestures()[0].callback()!!.onCancelled(null)
+        assertFalse("nothing while it is paused", idleUntil(400) { advance(10); gestures().drop(sent).any { it.description().getStroke(0).duration > 1 } })
+        RunManager.resume(b)
+        assertTrue("and then it ends", idleUntil { advance(10); !RunManager.isActiveRun(b) })
+        assertFalse(gestures().drop(sent).any { it.description().getStroke(0).duration > 1 })
+    }
+
+    @Test
+    fun `a protected screen ends the runs that tap, not those that wait or are paused`() {
+        val waits = start("waits")
+        val taps = start("taps", """{"id":"w","type":"wait","ms":600000},{"id":"t","type":"click","target":{"kind":"point","x":1,"y":1}}""")
+        val paused = start("paused", """{"id":"w","type":"wait","ms":600000},{"id":"t","type":"click","target":{"kind":"point","x":1,"y":1}}""")
+        assertTrue(idleUntil { RunManager.pause(paused); RunManager.activeRuns().any { it.first == paused && it.second.state == com.projectteamforyou.autoflow.engine.RunState.PAUSED } })
+        RunManager.failAll("locked")
+        assertTrue(idleUntil { !RunManager.isActiveRun(taps) })
+        assertTrue(RunManager.isActiveRun(waits) && RunManager.isActiveRun(paused))
     }
 
     @Test

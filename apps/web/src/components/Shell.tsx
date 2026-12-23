@@ -7,7 +7,7 @@ import { StudioPromoLink } from "./StudioPromo";
 import { TrialChip } from "./TrialBanner";
 import { EditionNote } from "./Edition";
 import { useStore } from "../lib/store";
-import { cancelPageDialogs, useDialogs } from "../lib/dialog";
+import { cancelPageDialogs, useDialogs, OTHER } from "../lib/dialog";
 import { openModalCount, popModal, pushModal } from "../lib/modalStack";
 import { blockImeSubmit, isImeKey } from "../lib/ime";
 import { haltAll, liveCounters, liveVars, pauseRun, resumeRun, stopRun } from "../lib/runner";
@@ -412,6 +412,7 @@ export function DialogHost() {
       footer={
         <>
           <button className="btn" data-autofocus={top.tone === "warning" || top.tone === "danger" ? "" : undefined} onClick={() => close(top.id, { ok: false })}>{top.cancelLabel ?? t("common.cancel")}</button>
+          {top.otherLabel && <button className="btn" onClick={() => close(top.id, { ok: true, value: OTHER })}>{top.otherLabel}</button>}
           <button className={`btn ${top.tone === "danger" ? "danger" : "primary"}`} onClick={submit}>{top.confirmLabel ?? t("common.ok")}</button>
         </>
       }

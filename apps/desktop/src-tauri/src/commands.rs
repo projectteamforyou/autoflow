@@ -10,8 +10,8 @@ use crate::runs::{self, Origin};
 use crate::state::{emit, lock, AppState};
 use crate::triggers;
 use autoflow_engine::bridge::{
-    BridgeEvent, DeviceInfo, NativePermission, PermissionStatus, PickedPoint, ProfilesApplied, RecordingResult, RunStarted, SceneCaptured,
-    TriggersSynced, WindowEntry,
+    ActiveRuns, BridgeEvent, DeviceInfo, NativePermission, PermissionStatus, PickedPoint, ProfilesApplied, RecordingResult, RunStarted,
+    SceneCaptured, TriggersSynced, WindowEntry,
 };
 use autoflow_engine::display::{on_display, DisplayInfo};
 use autoflow_engine::input_profile::{parse_profile, InputProfile};
@@ -126,6 +126,12 @@ pub fn run_resume(app: AppHandle, run_id: String) -> Result<(), String> {
 #[tauri::command]
 pub fn run_stop(app: AppHandle, run_id: String, reason: Option<String>) -> Result<(), String> {
     runs::handle(&app, &run_id).map(|h| h.stop(reason.as_deref().unwrap_or("user")))
+}
+
+/// `runs_active`
+#[tauri::command]
+pub fn runs_active(app: AppHandle) -> ActiveRuns {
+    runs::active(&app)
 }
 
 /// `halt_all`

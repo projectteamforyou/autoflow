@@ -174,6 +174,15 @@ describe("risk: dynamic and local targets", () => {
     expect(risk([{ id: "o", type: "openUrl", url: "https://example.com/" }]).needsConfirm).toBe(false);
   });
 
+  it("values handed to a program need confirmation, secrets above all", () => {
+    const launch = (...args: string[]) => [{ id: "l", type: "launchApp", app: "notepad.exe", args }];
+    expect(risk(launch("a.txt")).needsConfirm).toBe(false);
+    expect(risk(launch("{{file}}")).needsConfirm).toBe(true);
+    expect(keys(launch("{{file}}"))).toContain("risk.launchVars");
+    expect(keys(launch("-c", "https://e.x/?{{secret:bank}}"))).toContain("risk.secretExposed");
+    expect(keys([{ id: "w", type: "window", op: "focus", match: { title: "{{ secret:x }}" } }])).toContain("risk.secretExposed");
+  });
+
   it("http GET with interpolated url/headers or a local host needs confirmation", () => {
     const get = (url: string, headers: Record<string, string> = {}) => [{ id: "h", type: "http", method: "GET", url, headers }];
     expect(risk(get("https://example.com/data")).needsConfirm).toBe(false);

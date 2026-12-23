@@ -1856,5 +1856,12 @@
   "copilot.reviewReady": "AI 建議已就緒。",
   "table.liveTitles": "檔案的第一列是標題",
   "table.liveColumns": "使用中的欄：{names}。如需變更，請貼上表格或開啟檔案。",
-  "editor.table.live": "來自 CSV 檔案的表格"
+  "editor.table.live": "來自 CSV 檔案的表格",
+  "easy.pickKey": "選擇按鍵",
+  "studio.ready": "Studio 的結果已就緒。",
+  "lint.windowEmpty": "請輸入視窗標題或應用程式。",
+  "lint.elementEmpty": "請描述要尋找的元素：輸入名稱、文字或類型。",
+  "lint.unknownKey": "無法使用按鍵「{key}」。請選擇其他按鍵。",
+  "editor.profileAuto": "自動（依設定檔規則）",
+  "risk.launchVars": "使用執行時才確定的值啟動應用程式"
 }

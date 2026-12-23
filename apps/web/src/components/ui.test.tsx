@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { Field, Group, HotkeyInput, Modal, Seg } from "./ui";
+import { Field, Group, HotkeyInput, Modal, Seg, keyFromEvent } from "./ui";
 import type { Hotkey } from "@autoflow/core";
 import { isTopModal, openModalCount, popModal, pushModal } from "../lib/modalStack";
 
@@ -153,4 +153,38 @@ test("a dialog whose title is not plain text still has a name", () => {
   act(() => root.render(<Modal title={<span>My flow</span>} onClose={() => {}}>x</Modal>));
   const d = document.querySelector("[role=dialog]")!;
   expect(document.getElementById(d.getAttribute("aria-labelledby")!)!.textContent).toBe("My flow");
+});
+
+test("a pressed key is stored as the engines know it, on every keyboard", () => {
+  const press = (key: string, code: string, held: { ctrl?: boolean; alt?: boolean; shift?: boolean; altGr?: boolean } = {}) => {
+    const e = new KeyboardEvent("keydown", { key, code, ctrlKey: held.ctrl, altKey: held.alt, shiftKey: held.shift, modifierAltGraph: held.altGr });
+    const h = keyFromEvent(e);
+    return h && [...h.modifiers, h.key].join("+");
+  };
+  expect(press("c", "KeyC", { ctrl: true })).toBe("ctrl+C");
+  expect(press("K", "KeyK", { ctrl: true, shift: true })).toBe("ctrl+shift+K");
+  // The number pad is not the row of digits.
+  expect(press("0", "Numpad0", { ctrl: true })).toBe("ctrl+Numpad0");
+  expect(press("+", "NumpadAdd", { ctrl: true })).toBe("ctrl+NumpadAdd");
+  expect(press("Enter", "NumpadEnter")).toBe("Enter");
+  expect(press("ArrowUp", "Numpad8")).toBe("ArrowUp"); // NumLock off
+  // French and German: the letter printed on the key.
+  expect(press("a", "KeyQ", { ctrl: true })).toBe("ctrl+A");
+  expect(press("z", "KeyY", { ctrl: true })).toBe("ctrl+Z");
+  expect(press("&", "Digit1")).toBe("1");
+  const french = new KeyboardEvent("keydown", { key: ",", code: "KeyM", ctrlKey: true, keyCode: 188 });
+  expect(keyFromEvent(french)).toEqual({ key: ",", modifiers: ["ctrl"] });
+  // Another script and a composing input method: the key's Latin letter.
+  expect(press("ф", "KeyA", { ctrl: true })).toBe("ctrl+A");
+  expect(press("ㅁ", "KeyA")).toBe("A");
+  expect(press("Process", "KeyA")).toBe("A");
+  // AltGr writes a character; alone it is a modifier.
+  expect(press("AltGraph", "AltRight", { altGr: true })).toBeNull();
+  expect(press("@", "KeyQ", { altGr: true, ctrl: true, alt: true })).toBe("@");
+  // No key at all, or one with another name.
+  expect(press("Dead", "Equal")).toBeNull();
+  expect(press("Process", "Space")).toBeNull();
+  expect(press("ß", "Minus")).toBe("ß");
+  expect(press("Cancel", "Pause", { ctrl: true })).toBe("ctrl+Pause");
+  expect(press("HangulMode", "Lang1")).toBe("HangulMode");
 });

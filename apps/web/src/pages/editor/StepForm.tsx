@@ -2,7 +2,7 @@ import { DurationInput, OptionalDurationInput } from "../../components/DurationI
 import { useState, type ReactNode } from "react";
 import { FUNCTION_NAMES, STEP_CAPABILITIES, checkExpr, type ClickLook, type Flow, type LintIssue, type OnError, type Step, type Target } from "@autoflow/core";
 import { Icon } from "../../components/Icon";
-import { Field, Group, HotkeyInput, Seg, Switch } from "../../components/ui";
+import { Field, Group, HotkeyInput, Seg, Switch, pressableKeys } from "../../components/ui";
 import { DraftInput, parseNumberDraft, NumberInput } from "../../components/DraftInput";
 import { parseArgs, showArgs } from "../../lib/launchArgs";
 import { pickOnScreen } from "../../lib/pickPoint";
@@ -214,7 +214,6 @@ function windowRect(op: string, rect: { x: number; y: number; w: number; h: numb
   return {};
 }
 
-const KEYS = ["Enter", "Tab", "Escape", "Space", "Backspace", "Delete", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "MediaPlayPause", "MediaTrackNext", "AudioVolumeUp", "AudioVolumeDown"];
 
 function TypeFields({ step, set, flow, onFlow }: { step: Step; set: (p: Record<string, unknown>) => void; flow: Flow; onFlow: (f: Flow) => void }) {
   const t = useT();
@@ -267,9 +266,9 @@ function TypeFields({ step, set, flow, onFlow }: { step: Step; set: (p: Record<s
           <Group label={t("editor.key")}>
             <div className="row wrap">
               <HotkeyInput value={{ key: step.key, modifiers: step.modifiers }} onChange={(h) => h && set({ key: h.key, modifiers: h.modifiers })} />
-              <select className="select" style={{ flex: "1 1 130px", width: "auto" }} value={KEYS.includes(step.key) ? step.key : ""} onChange={(e) => e.target.value && set({ key: e.target.value })} aria-label={t("editor.key")}>
+              <select className="select" style={{ flex: "1 1 130px", width: "auto" }} value={pressableKeys().find((k) => k.toUpperCase() === step.key.toUpperCase()) ?? ""} onChange={(e) => e.target.value && set({ key: e.target.value })} aria-label={t("editor.key")}>
                 <option value="">…</option>
-                {KEYS.map((k) => <option key={k}>{k}</option>)}
+                {pressableKeys().map((k) => <option key={k}>{k}</option>)}
               </select>
             </div>
           </Group>
@@ -452,7 +451,7 @@ function TypeFields({ step, set, flow, onFlow }: { step: Step; set: (p: Record<s
       return (
         <Field label={t("nav.keyforge")}>
           <select className="select" value={step.profileId} onChange={(e) => set({ profileId: e.target.value })}>
-            <option value="default">—</option>
+            <option value="default">{t("editor.profileAuto")}</option>
             {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </Field>
@@ -571,6 +570,9 @@ function TableButton({ step, flow, onFlow }: { step: Extract<Step, { type: "forE
   );
 }
 
+/** Kinds of element the Windows engine knows (control_type_id in uia.rs). */
+const ELEMENT_ROLES = ["button", "checkbox", "radiobutton", "edit", "combobox", "link", "menuitem", "tabitem", "listitem", "treeitem", "row", "text", "image", "slider", "spinner", "splitbutton", "document", "pane", "window"];
+
 export function TargetEditor({ target, onChange }: { target: Target; onChange: (t: Target) => void }) {
   const t = useT();
   const kinds: Target["kind"][] = ["point", "current", "region", "element", "image"];
@@ -621,8 +623,9 @@ export function TargetEditor({ target, onChange }: { target: Target; onChange: (
       {target.kind === "element" && (
         <div className="grid cols-2">
           {(["app", "window", "name", "role", "automationId", "text"] as const).map((k) => (
-            <Field key={k} label={k === "app" ? t("editor.app") : k === "window" ? t("editor.windowTitle") : t(`editor.sel.${k}`)}><input className="input" maxLength={k === "role" ? 64 : 260} value={target.selector[k] ?? ""} onChange={(e) => onChange({ ...target, selector: { ...target.selector, [k]: e.target.value || undefined } })} /></Field>
+            <Field key={k} label={k === "app" ? t("editor.app") : k === "window" ? t("editor.windowTitle") : t(`editor.sel.${k}`)}><input className="input" list={k === "role" ? "element-roles" : undefined} maxLength={k === "role" ? 64 : 260} value={target.selector[k] ?? ""} onChange={(e) => onChange({ ...target, selector: { ...target.selector, [k]: e.target.value || undefined } })} /></Field>
           ))}
+          <datalist id="element-roles">{ELEMENT_ROLES.map((r) => <option key={r} value={r} />)}</datalist>
         </div>
       )}
       {target.kind === "image" && (

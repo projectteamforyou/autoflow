@@ -5,6 +5,8 @@ import { Shell } from "../../components/Shell";
 import { Icon, FLOW_ICON_CHOICES } from "../../components/Icon";
 import { Modal, SafetyBadge, Seg } from "../../components/ui";
 import { useStore, type Version } from "../../lib/store";
+import { clip } from "../../lib/clip";
+import { goBack } from "../../lib/back";
 import { confirmDialog } from "../../lib/dialog";
 import { exportToFile, shareLink, startFlow } from "../../lib/actions";
 import { formatRelative, tp, useT } from "../../i18n";
@@ -206,7 +208,10 @@ function EditorInner() {
       clearTimeout(timer.current);
       // Flush the edit that is still inside the debounce window. In the "Not saved" state this is one
       // more attempt; if it is refused again the edits are lost with the editor, and a toast says so.
-      if (dirtyRef.current && flowRef.current) void persist(flowRef.current, "leaving");
+      // A name cleared and left that way would make a card without anything to open it by.
+      const f = flowRef.current;
+      const unnamed = !!f && !f.name.trim();
+      if (f && (dirtyRef.current || (unnamed && useStore.getState().flows.some((x) => x.id === f.id)))) void persist(unnamed ? { ...f, name: t("flows.new") } : f, "leaving");
     },
     [persist],
   );
@@ -327,14 +332,12 @@ function EditorInner() {
           <h1 className="sr-only">{flow.name}</h1>
           <button className="btn ghost icon sm" onClick={() => void mayLeave().then((ok) => {
             if (!ok) return;
-            // Opened directly (new tab, shared link, app restart): there is no in-app page to go back to.
-            if (((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0) navigate(-1);
-            else navigate("/flows");
+            goBack(navigate, "/flows");
           })} aria-label={t("common.back")}><Icon name="ArrowLeft" size={16} /></button>
           <button className="tile-icon" style={{ width: 32, height: 32, border: 0, cursor: "pointer", background: `linear-gradient(135deg, ${flow.color}, ${flow.color}99)` }} onClick={() => setPanel("icon")} aria-label={t("editor.icon")}>
             <Icon name={flow.icon} size={16} />
           </button>
-          <input className="name" value={flow.name === " " ? "" : flow.name} onChange={(e) => update({ ...flow, name: e.target.value.slice(0, 120) || " " })} onBlur={() => { if (!flow.name.trim()) update({ ...flow, name: t("flows.new") }); }} aria-label={t("editor.name")} />
+          <input className="name" value={flow.name === " " ? "" : flow.name} onChange={(e) => update({ ...flow, name: clip(e.target.value, 120) || " " })} onBlur={() => { if (!flow.name.trim()) update({ ...flow, name: t("flows.new") }); }} aria-label={t("editor.name")} />
           {saveError ? (
             <span className="small truncate save-error" role="status" title={t("editor.notSaved", { issue: saveError })}>{t("editor.notSaved", { issue: saveError })}</span>
           ) : (

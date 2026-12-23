@@ -54,8 +54,15 @@ fn modifiers(mods: &[Modifier]) -> HOT_KEY_MODIFIERS {
 
 fn register(id: i32, h: &Hotkey) -> Result<(), String> {
     let spec = key_spec(&h.key).ok_or_else(|| format!("unknown key \"{}\"", h.key))?;
+    // "?" is Shift+/ to Windows: without that Shift, "/" alone would start the flow.
+    let mut mods = modifiers(&h.modifiers);
+    for (needed, flag) in spec.implied.into_iter().zip([MOD_SHIFT, MOD_CONTROL, MOD_ALT]) {
+        if needed {
+            mods |= flag;
+        }
+    }
     // SAFETY: thread-level registration (no window) on the thread that runs the message loop.
-    unsafe { RegisterHotKey(None, id, modifiers(&h.modifiers), u32::from(spec.vk)) }
+    unsafe { RegisterHotKey(None, id, mods, u32::from(spec.vk)) }
         .map_err(|_| format!("{} is already used by Windows or another app", h.to_display_string()))
 }
 

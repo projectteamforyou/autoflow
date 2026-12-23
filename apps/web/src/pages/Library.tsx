@@ -1,5 +1,6 @@
 import { useDeferredValue, useMemo, useRef, useState, type DragEvent, useEffect } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { clip } from "../lib/clip";
 import { decodeShareCode, importFlow, walkSteps, type Flow } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
@@ -71,7 +72,7 @@ export function Library() {
   const [filter, setFilter] = useState<"all" | "favorites" | "easy" | "pro">("all");
   const [view, setView] = useState<"grid" | "list">(() => readPref("af.libView", ["grid", "list"], "grid"));
   const [sort, setSort] = useState<Sort>(() => readPref<Sort>("af.libSort", ["updated", "name", "created", "lastRun"], "updated"));
-  const [tag, setTag] = useState<string | null>(null);
+  const [tagSet, setTag] = useState<string | null>(null);
   const [pending, setPending] = useState<Awaited<ReturnType<typeof importFlow>> | null>(null);
   // The folder filter lives in the URL (#/flows?folder=Work) so the command palette can link to a folder.
   // No parameter = all flows; an empty value = flows without a folder.
@@ -86,6 +87,8 @@ export function Library() {
   const dragDepth = useRef(0);
 
   const tags = useMemo(() => [...new Set(flows.flatMap((f) => f.tags))].sort(), [flows]);
+  // The last flow with this tag is gone, and the row of tags with it: nothing would be left to turn the filter off.
+  const tag = tagSet !== null && tags.includes(tagSet) ? tagSet : null;
   const folderCount = useMemo(() => {
     const m = new Map<string, number>();
     for (const f of flows) if (f.folder) m.set(f.folder, (m.get(f.folder) ?? 0) + 1);
@@ -192,7 +195,7 @@ export function Library() {
 
   const rename = async (f: Flow) => {
     const name = await promptDialog({ title: t("flows.rename"), input: { label: t("flows.col.name"), value: f.name }, confirmLabel: t("common.save") });
-    const next = name?.trim().slice(0, 120);
+    const next = name && clip(name.trim(), 120);
     if (next && next !== f.name) await saveFlow({ ...f, name: next }, { snapshot: false });
   };
 
@@ -219,8 +222,11 @@ export function Library() {
   const onImportCode = async () => {
     const code = await promptDialog({ title: t("import.codeTitle"), input: { label: t("import.codeLabel"), placeholder: "https://…#/import?code=…" } });
     if (!code) return;
-    const m = /code=([A-Za-z0-9_-]+)/.exec(code);
-    setPending(await decodeShareCode(m ? m[1]! : code.trim()));
+    const read = (text: string) => decodeShareCode(/code=([A-Za-z0-9_-]+)/.exec(text)?.[1] ?? text.trim());
+    const asIs = await read(code);
+    // Mail programs break long links into lines, and people copy the quotes around them.
+    const joined = asIs.ok ? asIs : await read(code.replace(/[\s"'<>“”‘’]+/g, ""));
+    setPending(joined.ok ? joined : asIs);
   };
 
   const toggle = (id: string) =>
@@ -281,7 +287,7 @@ export function Library() {
                   <td>
                     <button className="row btn ghost" style={{ height: "auto", padding: 0 }} onClick={() => navigate(`/flows/${f.id}`)}>
                       <FlowIcon flow={f} size={30} />
-                      <span className="truncate" style={{ maxWidth: 320 }}>{f.name}</span>
+                      <span className="truncate" style={{ maxWidth: 320 }}>{f.name.trim() || t("flows.new")}</span>
                     </button>
                     {f.folder && folder === null && <div className="small subtle row" style={{ gap: 4, marginTop: 2 }}><Icon name="Folder" size={12} /> <span className="truncate" style={{ maxWidth: 260 }}>{f.folder}</span></div>}
                   </td>

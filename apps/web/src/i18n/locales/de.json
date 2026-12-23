@@ -1867,5 +1867,12 @@
   "copilot.reviewReady": "Die Vorschläge der KI sind fertig.",
   "table.liveTitles": "Die erste Zeile der Datei enthält Überschriften",
   "table.liveColumns": "Verwendete Spalten: {names}. Zum Ändern die Tabelle einfügen oder die Datei öffnen.",
-  "editor.table.live": "Tabelle aus einer CSV-Datei"
+  "editor.table.live": "Tabelle aus einer CSV-Datei",
+  "easy.pickKey": "Taste auswählen",
+  "studio.ready": "Studio: Das Ergebnis ist fertig.",
+  "lint.windowEmpty": "Gib den Titel oder die App des Fensters ein.",
+  "lint.elementEmpty": "Beschreibe das gesuchte Element: Gib Name, Text oder Typ ein.",
+  "lint.unknownKey": "Die Taste „{key}“ kennt AutoFlow nicht. Wähle eine andere.",
+  "editor.profileAuto": "Automatisch (nach den Regeln der Profile)",
+  "risk.launchVars": "Startet eine App mit Werten, die erst bei der Ausführung feststehen"
 }

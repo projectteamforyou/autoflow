@@ -1856,5 +1856,12 @@
   "copilot.reviewReady": "AIの改善案ができました。",
   "table.liveTitles": "ファイルの1行目は見出し",
   "table.liveColumns": "使用中の列：{names}。変更するには、表を貼り付けるかファイルを開いてください。",
-  "editor.table.live": "CSVファイルから読む表"
+  "editor.table.live": "CSVファイルから読む表",
+  "easy.pickKey": "キーを選択",
+  "studio.ready": "Studioの結果ができました。",
+  "lint.windowEmpty": "ウィンドウのタイトルまたはアプリを入力してください。",
+  "lint.elementEmpty": "探す要素の名前、テキスト、種類のいずれかを入力してください。",
+  "lint.unknownKey": "「{key}」キーは使えません。別のキーを選んでください。",
+  "editor.profileAuto": "自動（プロファイルのルールに従う）",
+  "risk.launchVars": "実行時に決まる値を渡してアプリを起動します"
 }

@@ -1856,5 +1856,12 @@
   "copilot.reviewReady": "Gợi ý của AI đã sẵn sàng.",
   "table.liveTitles": "Hàng đầu tiên của tệp là tiêu đề",
   "table.liveColumns": "Các cột đang dùng: {names}. Để thay đổi, hãy dán bảng hoặc mở tệp.",
-  "editor.table.live": "Bảng từ tệp CSV"
+  "editor.table.live": "Bảng từ tệp CSV",
+  "easy.pickKey": "Chọn phím",
+  "studio.ready": "Studio: kết quả đã sẵn sàng.",
+  "lint.windowEmpty": "Nhập tiêu đề hoặc ứng dụng của cửa sổ.",
+  "lint.elementEmpty": "Mô tả phần tử cần tìm: nhập tên, văn bản hoặc loại.",
+  "lint.unknownKey": "AutoFlow không biết phím “{key}”. Hãy chọn phím khác.",
+  "editor.profileAuto": "Tự động (theo quy tắc của hồ sơ)",
+  "risk.launchVars": "Mở ứng dụng với các giá trị chỉ biết khi luồng chạy"
 }

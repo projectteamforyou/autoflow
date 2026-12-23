@@ -915,13 +915,13 @@ export class FlowRun {
         }
         return;
       case "launchApp":
-        await this.perform({ type: "launchApp", app: s.app, args: s.args });
+        await this.perform({ type: "launchApp", app: s.app, args: s.args.map((a) => this.text(a)) });
         return;
       case "openUrl":
         await this.perform({ type: "openUrl", url: this.text(s.url) });
         return;
       case "window":
-        await this.perform({ type: "window", op: s.op, match: s.match, rect: s.rect });
+        await this.perform({ type: "window", op: s.op, match: { ...s.match, ...(s.match.title !== undefined ? { title: this.text(s.match.title) } : {}) }, rect: s.rect });
         return;
       case "androidGlobal":
         await this.perform({ type: "androidGlobal", action: s.action });

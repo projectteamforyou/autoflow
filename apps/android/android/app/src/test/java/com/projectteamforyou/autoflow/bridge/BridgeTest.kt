@@ -77,6 +77,22 @@ class BridgeTest {
     private val methods = AutoFlowNativePlugin::class.java.declaredMethods.filter { it.isAnnotationPresent(PluginMethod::class.java) }.map { it.name }.sorted()
 
     @Test
+    fun `a page that is loaded again finds the run that is under way`() {
+        val before = System.currentTimeMillis()
+        val flow = """{"schemaVersion":"1.0","id":"f_long","name":"Long","createdAt":"2026-10-19T00:00:00.000Z","updatedAt":"2026-10-19T00:00:00.000Z","limits":{"countdownMs":0},"steps":[{"id":"w","type":"wait","ms":600000}]}"""
+        fun runs() = (call("runs_active").value as org.json.JSONObject).getJSONArray("runs")
+        assertEquals(0, runs().length())
+        val id = (call("run_start", """{"flow":$flow,"approvedRisk":true,"approvedScreenChange":false}""").value as org.json.JSONObject).getString("runId")
+        val run = runs().getJSONObject(0)
+        assertEquals(id, run.getString("runId"))
+        assertEquals("f_long", run.getString("flowId"))
+        assertTrue(run.getLong("startedAt") in before..System.currentTimeMillis())
+        assertEquals(false, run.getBoolean("paused"))
+        // Only a run that has begun can be paused.
+        assertTrue(idleUntil { RunManager.pause(id); runs().getJSONObject(0).getBoolean("paused") })
+    }
+
+    @Test
     fun `malformed input is answered, never a crash`() {
         val big = "x".repeat(70_000)
         val values = listOf("null", "1", "-1e308", "true", "\"\"", "\"$big\"", "[]", "[null,1,\"a\"]", "{}", "{\"a\":{\"b\":[1]}}", "\"\\u0000\\ud800\"", "\"../../etc/passwd\"")

@@ -201,7 +201,11 @@ pub fn resolve_basic(t: &Target, random: &dyn Fn() -> f64) -> Result<Option<(i32
     Ok(Some(match t {
         Target::Point { x, y, space, monitor, .. } => {
             let (ox, oy, sx, sy) = frame(*space, *monitor)?;
-            (px(ox + x * sx), px(oy + y * sy))
+            if *space == Space::Normalized {
+                (px(crate::display::inside(*x, ox, sx)), px(crate::display::inside(*y, oy, sy)))
+            } else {
+                (px(ox + x * sx), px(oy + y * sy))
+            }
         }
         Target::Region { x, y, w, h, space, pick, .. } => {
             let (ox, oy, sx, sy) = frame(*space, None)?;

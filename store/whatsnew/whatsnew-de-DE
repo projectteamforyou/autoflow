@@ -1,7 +1,7 @@
-AutoFlow 1.5.0
+AutoFlow 1.5.1
 • Excel-Datei (.xlsx) öffnen und für jede Zeile wiederholen
 • Variablen während der Ausführung sehen
 • Ein Tippen wartet auf Schaltflächen, die später erscheinen
 • Text kommt an die Cursorposition, statt das Feld zu ersetzen
-• Tastenprofile behalten jede Änderung
-• Behoben: Wischen im Übungsbereich, Backup-Fehler, Headset-Auslöser
+• Schnelle Schleifen frieren die App nicht ein; Flows laufen bei ausgeschaltetem Bildschirm weiter
+• Behoben: Zurück-Taste im Editor und in Vorlagen, Regler beim Scrollen, Backup-Fehler, Headset-Auslöser

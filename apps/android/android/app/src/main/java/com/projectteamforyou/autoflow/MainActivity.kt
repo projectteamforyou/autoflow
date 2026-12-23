@@ -33,6 +33,16 @@ class MainActivity : BridgeActivity() {
         window.decorView.postDelayed({ if (!isDestroyed) AccessibilityDisclosure.maybeShowOnFirstRun(this) }, 700)
     }
 
+    override fun onStart() {
+        super.onStart()
+        onScreen = true
+    }
+
+    override fun onStop() {
+        onScreen = false
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         // Back from Android's Accessibility settings without the service on: explain a blocked ("Restricted") switch.
@@ -162,10 +172,12 @@ class MainActivity : BridgeActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) settings.safeBrowsingEnabled = true
     }
 
-    private companion object {
-        const val TAG = "AutoFlow"
+    companion object {
+        private const val TAG = "AutoFlow"
+        /** The app is on screen: Android then lets it open other apps. */
+        @Volatile internal var onScreen = false
         /** Survives recreate(): the activity instance is new, the process is not. */
-        var lastRendererGone = 0L
+        private var lastRendererGone = 0L
         /** How long Back waits for the web app's answer before falling back to history / leaving. */
         const val BACK_TIMEOUT_MS = 800L
         /** The page must answer this much before the fallback, so the two can never both act. */

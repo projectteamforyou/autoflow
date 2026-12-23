@@ -119,10 +119,16 @@ export function lintFlow(flow: Flow, opts: { knownFlowIds?: string[] } = {}): Li
           break;
         case "window":
           // The backend refuses it: "rect is required for move/resize".
+          checkText(s, s.match.title ?? "");
+          if (!s.match.title?.trim() && !s.match.app?.trim()) out.push({ severity: "error", stepId: s.id, key: "lint.windowEmpty" });
           if ((s.op === "move" || s.op === "resize") && !s.rect) out.push({ severity: "error", stepId: s.id, key: "lint.windowNoRect" });
+          break;
+        case "key":
+          if (!isKnownKey(s.key)) out.push({ severity: "warning", stepId: s.id, key: "lint.unknownKey", params: { key: s.key } });
           break;
         case "launchApp":
           if (!s.app.trim()) out.push({ severity: "error", stepId: s.id, key: "lint.launchNoApp" });
+          for (const a of s.args) checkText(s, a);
           break;
         case "stop":
           afterStop = true;
@@ -133,6 +139,8 @@ export function lintFlow(flow: Flow, opts: { knownFlowIds?: string[] } = {}): Li
       // Shared flows (links, Atlas, exports) never carry the author's template images (share.ts sanitizeForSharing):
       // without this the first run failed inside the backend with "template image is empty". A warning, not an
       // error: the Atlas gate refuses errors, and every shared flow that looks for an image has an empty ref.
+      // Nothing to go by: the first thing in the window would be clicked.
+      if (elementTargets(s).some((t) => !Object.values(t.selector).some((v) => typeof v === "string" && v.trim()))) out.push({ severity: "error", stepId: s.id, key: "lint.elementEmpty" });
       if (imageTargets(s).some((t) => !t.ref.trim())) out.push({ severity: "warning", stepId: s.id, key: "lint.imageMissing" });
       if (s.onError?.strategy === "goto" && (!s.onError.gotoStepId || !topIds.has(s.onError.gotoStepId))) out.push({ severity: "error", stepId: s.id, key: "lint.badGoto" });
       const loopish = s.type === "loop" || s.type === "forEach";
@@ -152,6 +160,7 @@ export function lintFlow(flow: Flow, opts: { knownFlowIds?: string[] } = {}): Li
   // once registered — the desktop refuses it; say so before the flow is saved or shared.
   const hotkeys: Array<Hotkey | undefined> = [flow.trigger.type === "hotkey" ? flow.trigger.hotkey : undefined, flow.hotkeys.start, flow.hotkeys.pause, flow.hotkeys.stop];
   for (const h of hotkeys) if (h && !isSafeGlobalHotkey(h)) out.push({ severity: "error", key: "lint.hotkeyNoModifier", params: { hotkey: [...h.modifiers, h.key].join("+") } });
+  for (const h of hotkeys) if (h && !isKnownKey(h.key)) out.push({ severity: "warning", key: "lint.unknownKey", params: { key: h.key } });
   if (flow.trigger.type === "schedule" && !flow.trigger.cron && !flow.trigger.everyMs) out.push({ severity: "error", key: "lint.scheduleEmpty" });
   // These start nothing by themselves (the flow still runs by hand): a time window that is never open, no app to watch.
   if (flow.trigger.type === "schedule" && flow.trigger.startAt && flow.trigger.endAt && Date.parse(flow.trigger.endAt) <= Date.parse(flow.trigger.startAt)) out.push({ severity: "warning", key: "lint.scheduleWindow" });
@@ -161,18 +170,12 @@ export function lintFlow(flow: Flow, opts: { knownFlowIds?: string[] } = {}): Li
 }
 
 /** The image targets of one step (findImage, click / move / scroll on an image, drag from / to an image). */
-function imageTargets(s: Step): Extract<Target, { kind: "image" }>[] {
-  const out: Extract<Target, { kind: "image" }>[] = [];
-  const add = (t: Target | undefined) => {
-    if (t?.kind === "image") out.push(t);
-  };
-  if (s.type === "findImage" || s.type === "click" || s.type === "move" || s.type === "scroll") add(s.target);
-  if (s.type === "drag") {
-    add(s.from);
-    add(s.to);
-  }
-  return out;
+function targets(s: Step): Target[] {
+  if (s.type === "drag") return [s.from, s.to];
+  return (s.type === "findImage" || s.type === "click" || s.type === "move" || s.type === "scroll") && s.target ? [s.target] : [];
 }
+const imageTargets = (s: Step) => targets(s).filter((t): t is Extract<Target, { kind: "image" }> => t.kind === "image");
+const elementTargets = (s: Step) => targets(s).filter((t): t is Extract<Target, { kind: "element" }> => t.kind === "element");
 
 function containsWait(list: Step[]): boolean {
   let found = false;
@@ -205,6 +208,15 @@ export function displayRefs(flow: Pick<Flow, "steps"> & Partial<Pick<Flow, "stag
     if ((s.type === "if" || s.type === "waitFor" || s.type === "loop") && s.condition?.pixel) add(s.condition.pixel.at.display);
   });
   return refs;
+}
+
+/** Names of keys the engines can press (keys.rs, KeyActions.kt); a single character always can be. */
+const KEY_NAMES = new Set(
+  "backspace tab clear enter return numpadenter shift control ctrl alt altgraph option pause break cancel capslock kanamode hangulmode hanjamode kanjimode escape esc convert nonconvert space spacebar pageup pgup pagedown pgdn pgdown end home arrowleft left arrowup up arrowright right arrowdown down select execute printscreen prtsc print insert ins delete del help meta win windows os super cmd command contextmenu apps menu sleep numlock scrolllock numpadmultiply numpadadd numpadsubtract numpaddecimal numpaddivide browserback browserforward browserrefresh browserstop browsersearch browserfavorites browserhome goback audiovolumemute audiovolumedown audiovolumeup volumemute mute volumedown volumeup mediatracknext medianexttrack medianext mediatrackprevious mediaprevioustrack mediaprev mediaprevious mediastop mediaplaypause mediaplay mediapause launchmail launchmediaplayer launchapplication1 launchapplication2".split(" "),
+);
+export function isKnownKey(name: string): boolean {
+  const key = name.trim() || name;
+  return [...key].length === 1 || KEY_NAMES.has(key.toLowerCase()) || /^(f([1-9]|1\d|2[0-4])|numpad\d|digit\d|key[a-z])$/i.test(key);
 }
 
 const MODIFIER_KEYS = new Set(["control", "ctrl", "shift", "alt", "altgraph", "meta", "os", "fn", "capslock", "numlock", "scrolllock"]);

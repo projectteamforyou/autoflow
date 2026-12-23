@@ -77,8 +77,12 @@ fun keepOnDisplay(list: List<DisplayInfo>, from: Pair<Double, Double>, to: Pair<
     return to.first.coerceIn(b.x, b.x + b.w - 1.0) to to.second.coerceIn(b.y, b.y + b.h - 1.0)
 }
 
+/** 100 % is the last pixel, not the first one beyond the edge. */
+private fun inside(v: Double, start: Double, size: Double): Double =
+    roundPx(start + v * size).let { if (v <= 1.0) minOf(it, start + size - 1.0) else it }
+
 fun placePoint(b: Target.Rect, x: Double, y: Double, space: String): Pair<Double, Double> = when (space) {
-    "normalized" -> roundPx(b.x + x * b.w) to roundPx(b.y + y * b.h)
+    "normalized" -> inside(x, b.x, b.w) to inside(y, b.y, b.h)
     "display" -> roundPx(b.x + x) to roundPx(b.y + y)
     else -> roundPx(x) to roundPx(y)
 }

@@ -1,8 +1,8 @@
 # AutoFlow — 인수인계 (새 채팅에서 이어서 작업용)
 
-갱신: 2026-12-23 KST · 저장소 `projectteamforyou/autoflow`(구 `work517/autoflow`) · 기본 브랜치 `main` · 작업 브랜치 `claude/intelligent-maxwell-4kcv1b` · 최신 릴리스 1.5.0 (7-27)
+갱신: 2026-12-23 KST · 저장소 `projectteamforyou/autoflow`(구 `work517/autoflow`) · 기본 브랜치 `main` · 작업 브랜치 `claude/intelligent-maxwell-4kcv1b` · 최신 릴리스 1.5.1 (7-28)
 
-## 1. 현재 배포 상태 (Windows·Android·웹 1.5.0, 7-27 참고) — 아래 표의 1.2.1 세부는 당시 기록
+## 1. 현재 배포 상태 (Windows·Android·웹 1.5.1, 7-28 참고) — 아래 표의 1.2.1 세부는 당시 기록
 | 항목 | 값 |
 |---|---|
 | 사이트 (12개 언어, 710페이지 — 가이드 24·대체 프로그램 21 × 12개 언어 포함) | https://autoflowmacro.com |
@@ -359,6 +359,20 @@ scripts/        release/publish-r2.mjs, play/publish.mjs, play/demo-video.mjs, w
 - 정지·긴급 정지: 네이티브가 거절하면 이유를 알리고, 모르는 실행이라고 답하거나 8초 안에 종료 소식이 없으면 앱이 기록을 끝낸다(`lib/runner.ts` `endLost`).
 - 최신 Chrome(158에서 확인)은 `scrollIntoView` 같은 스크롤 함수가 Promise를 돌려준다. `useEffect(() => el.scrollIntoView(...))`처럼 쓰면 React가 정리 함수로 착각해 화면 전체가 멈춘다(1.3.7~1.4.0의 명령 팔레트가 그랬음). 이런 effect에는 `void`를 붙일 것. `apps/web/test/setup.ts`가 모든 테스트에서 최신 Chrome처럼 Promise를 돌려준다. 화면 시험은 항상 `/opt/pw-browsers/chromium`(최신)으로 할 것.
 - 일부러 남긴 것: Windows 스토어 앱은 모두 `ApplicationFrameHost.exe`로 보여 앱별 규칙이 구분하지 못한다(실제 PC에서 확인하며 고쳐야 함).
+- 릴리스(2026-12-23 20:22 KST 완료): main 7dab5c8(PR 78), Windows 실행 51318263485(서명 5개), Android 실행 51318267410(versionCode 51, 에뮬레이터 6단계 통과, 첫 화면 2.8초), R2 `latest.json` 1.5.0과 파일 5개 SHA-256 일치. Play에는 올리지 않음(같은 날 밤 1.5.1만 제출).
+
+## 7-28. 첫 이용 과정 점검 → 1.5.1 (2026-12-23)
+- 방식: 최신 Chromium(158)에서 휴대폰·Windows·Android 셸로 첫 10분 사용 과정을 실제로 조작해 찾은 12건과 Android 장시간 실행 점검 결과를 고침.
+- **Windows 글자 키**: 편집기에서 눌러 만든 키는 대문자로 저장되는데(`keyFromEvent`), `keymap.rs`가 대문자를 Shift로 해석해 2026-11-24(1.2.x)부터 Ctrl+C가 Ctrl+Shift+C로, W가 Shift+W로 눌렸다. 이제 글자의 대소문자는 의미가 없고 Shift는 `modifiers`에 있을 때만 누른다(Android `KeyActions.kt`도 같음). 저장된 플로우는 그대로 정상 동작한다.
+- **키 저장 규칙**(`components/ui.tsx` `keyFromEvent`): 라틴 글자는 자판에 인쇄된 글자(`e.key`), 다른 문자·입력기 조합 중이면 자리(`e.code`), 숫자패드는 `Numpad0`·`NumpadAdd` 이름, AltGr는 만들어진 글자, `Dead`·`Process` 등은 저장하지 않는다. 예전에 저장된 "1"은 숫자패드와 윗줄 숫자 모두에 맞는다(Keyforge). 숫자패드 단축키는 예전 값으로는 구분할 수 없어 다시 지정해야 한다. 한/영은 `HangulMode`=`KanaMode`, 한자는 `HanjaMode`=`KanjiMode`로 같게 본다(`keys.rs`).
+- 화면에서 만든 값과 엔진 동작이 어긋나는 오류를 찾을 때는 Wine 드라이버(실제 `SendInput`과 대상 창)로 저장 형식 그대로 넣어 볼 것. 단위 테스트만으로는 Ctrl+C 오류를 한 달 동안 놓쳤다.
+- 100% 위치는 마지막 픽셀(`placePoint`, 세 엔진 같음). "앱 실행" 인자와 창 제목에도 `{{변수}}`를 넣을 수 있다. 앱 이름에는 일부러 넣지 않았다(승인 때 어떤 앱인지 보여야 함). 인자에 변수가 있으면 `risk.launchVars`, 저장된 비밀 값이 있으면 `risk.secretExposed`로 실행 전에 승인을 받는다(세 엔진 같음). "프로필 전환"의 `default`는 자동.
+- 이벤트 폭주: 대기 없는 반복은 초당 수십만 개의 이벤트를 만든다. Android `EventQueue.kt`, Windows `outbox.rs`가 50ms마다 묶음으로 보내고, 1,000개가 넘게 밀리면 오래된 단계 이벤트를 버린다(상태·종료·변수의 마지막 값은 유지, 버린 수는 `dropped`). 새 이벤트 종류를 넣을 때 버려도 되는지 두 곳에서 정할 것.
+- Android 실행: 제스처는 `Mutex`로 하나씩 보내고 끊긴 짧은 탭은 다시 한다. 입력 단계는 글 상자를 3초까지 기다린다. 접근성 서비스가 켜져 있는데 아직 연결되지 않았으면 5초까지 기다린다. 실행 중에는 부분 절전 잠금(WAKE_LOCK)을 최대 30분만 잡는다(Google Play의 과도한 절전 방해 집계를 피함). 제스처와 입력은 차례가 온 순간에 일시정지·보호 화면을 다시 확인한다. 잠금 화면·설정 화면은 탭·입력을 하는 실행만 멈춘다(`failAll`). 시계를 바꾸면(TIME_SET) 예약을 다시 잡는다.
+- 뒤로 가기: `apps/web/src/lib/back.ts`. 대화상자가 아닌 시트·메뉴는 `useBackCloses(open, close)`로 등록해야 Android 뒤로 가기로 닫힌다. 화면을 닫을 때는 부모 주소로 `navigate`하지 말고 `goBack(navigate, 부모)`를 쓸 것(부모를 새로 쌓으면 뒤로 가기가 같은 화면을 맴돈다).
+- 화면이 새로 만들어져도 실행이 이어 보임: 브리지 명령 `runs_active`(Windows `runs.rs` `active`, Android `RunManager.activeRuns`), 웹 `lib/runner.ts` `adopt`. 녹화 중이었다면 `lib/recording.ts` `rescueRecording`이 끝내고 저장한다.
+- 슬라이더는 `components/ui.tsx`의 `Range`를 쓸 것(손가락으로 넘기다 바뀐 값을 되돌림). 이름 자르기는 `lib/clip.ts`(이모지 반쪽 방지).
+- 표 공유 질문은 `chooseDialog`로 세 가지 답(넣기, 빼기, 취소)을 받는다.
 
 ## 8. 러너 메모
 - 회사 PC 러너(FELIXLEE*)는 2026-11-25 현재 **`ghrunner` 계정**으로 동작(예전엔 LocalSystem). WiX ICE 검사는 LocalSystem에서만 되므로 `windows.yml`이 그 외 계정에서는 `-sval`로 MSI를 만듦(7-10). 전체 ICE 검사를 되살리려면 러너 서비스를 LocalSystem으로 바꾸면 됨. Rust는 `CARGO_HOME=C:\Rust\cargo`

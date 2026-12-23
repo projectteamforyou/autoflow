@@ -15,6 +15,7 @@ pub mod crash;
 pub mod files;
 pub mod images;
 mod intervals;
+mod outbox;
 pub mod platform;
 pub mod run_window;
 pub mod runs;
@@ -46,6 +47,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let _created = std::fs::create_dir_all(&images_dir);
     app.manage(AppState::new(images_dir, data_dir.join("approved.json"), data_dir.join("intervals.json"), data_dir.join("window.json")));
     let handle = app.handle().clone();
+    app.state::<AppState>().outbox.start(&handle);
 
     let hk_app = handle.clone();
     match platform::Hotkeys::start(Arc::new(move |id| triggers::on_hotkey(&hk_app, id))) {
@@ -271,6 +273,7 @@ pub fn run() {
             commands::run_pause,
             commands::run_resume,
             commands::run_stop,
+            commands::runs_active,
             commands::halt_all,
             commands::triggers_sync,
             commands::record_start,

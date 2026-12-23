@@ -1856,5 +1856,12 @@
   "copilot.reviewReady": "Saran AI sudah siap.",
   "table.liveTitles": "Baris pertama file adalah judul",
   "table.liveColumns": "Kolom yang dipakai: {names}. Untuk mengubahnya, tempel tabel atau buka file.",
-  "editor.table.live": "Tabel dari file CSV"
+  "editor.table.live": "Tabel dari file CSV",
+  "easy.pickKey": "Pilih tombol",
+  "studio.ready": "Studio: hasilnya sudah siap.",
+  "lint.windowEmpty": "Isi judul atau aplikasi jendela.",
+  "lint.elementEmpty": "Jelaskan elemen yang dicari: isi nama, teks, atau jenisnya.",
+  "lint.unknownKey": "AutoFlow tidak mengenal tombol “{key}”. Pilih yang lain.",
+  "editor.profileAuto": "Otomatis (menurut aturan profil)",
+  "risk.launchVars": "Membuka aplikasi dengan nilai yang baru diketahui saat alur berjalan"
 }

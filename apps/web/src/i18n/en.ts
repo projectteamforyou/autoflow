@@ -1802,4 +1802,11 @@ export const en = {
   "table.liveTitles": "The first row of the file is titles",
   "table.liveColumns": "Columns in use: {names}. To change them, paste the table or open the file.",
   "editor.table.live": "Table from a CSV file",
+  "easy.pickKey": "Choose a key",
+  "studio.ready": "Studio: the result is ready.",
+  "lint.windowEmpty": "Enter the title or the app of the window.",
+  "lint.elementEmpty": "Describe the element to find: enter its name, text or type.",
+  "lint.unknownKey": "AutoFlow does not know the key “{key}”. Choose another one.",
+  "editor.profileAuto": "Automatic (by the rules of the profiles)",
+  "risk.launchVars": "Starts an app with values that are only known when the flow runs",
 } as const;

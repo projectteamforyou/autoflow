@@ -5,6 +5,7 @@ import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
 import { Empty, FlowIcon, Modal, SafetyBadge, Seg } from "../components/ui";
 import { forSharing } from "../lib/actions";
+import { goBack } from "../lib/back";
 import { useStore } from "../lib/store";
 import { api, ApiError, getToken } from "../lib/api";
 import { promptDialog } from "../lib/dialog";
@@ -163,7 +164,7 @@ export function AtlasPage() {
           </>
         )}
       </div>
-      {tplDetail && <TemplateDetail id={tplDetail.id} onClose={() => navigate("/atlas")} />}
+      {tplDetail && <TemplateDetail key={tplDetail.id} id={tplDetail.id} onClose={() => goBack(navigate, "/atlas")} />}
     </Shell>
   );
 }
@@ -178,6 +179,13 @@ function TemplateDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const tpl = TEMPLATES.find((x) => x.id === id)!;
   const risk = analyzeRisk(tpl.flow);
   const [busy, setBusy] = useState(false);
+  // Two quick taps on the ✕ before the page changed would go back two pages.
+  const closing = useRef(false);
+  const close = () => {
+    if (closing.current) return;
+    closing.current = true;
+    onClose();
+  };
   /** One action at a time: a double click must not save two copies. */
   const once = async (fn: () => Promise<void>) => {
     if (busy) return;
@@ -202,7 +210,7 @@ function TemplateDetail({ id, onClose }: { id: string; onClose: () => void }) {
       wide
       title={t(`tpl.${tpl.id}.name`)}
       icon={tpl.flow.icon}
-      onClose={onClose}
+      onClose={close}
       footer={
         <>
           <button className="btn" disabled={busy} onClick={() => void once(async () => { const f = await tryCopy(); if (f) navigate(tpl.flow.stage ? `/stage?flow=${f.id}` : `/canvas?flow=${f.id}&autorun=1`); })}><Icon name={tpl.flow.stage ? "MonitorPlay" : "Target"} size={15} /> {tpl.flow.stage ? t("atlas.tryOnStage") : t("atlas.tryInCanvas")}</button>

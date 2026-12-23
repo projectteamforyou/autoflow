@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { create } from "zustand";
 import { sha256Hex } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
@@ -22,24 +23,34 @@ interface StudioItem {
 const BRIEFS = ["studio.brief.landing", "studio.brief.screens", "studio.brief.copy", "studio.brief.flowchart"] as const;
 
 /** Studio: site/app planning and visual assets with the user's own AI provider. Nothing is published automatically. */
+/** What was generated, outside the page: it takes a minute and costs money, so it survives a look at another page. */
+const useStudio = create<{ preview: { url: string; blob: Blob; prompt: string } | null; text: string; busy: "image" | "text" | null; tab: "image" | "text" }>(() => ({ preview: null, text: "", busy: null, tab: "image" }));
+/** The Studio page is on screen. */
+let shown = false;
+
 export function StudioPage() {
   const t = useT();
   const ai = useStore((s) => s.settings.ai);
   const toast = useStore((s) => s.toast);
-  const [tab, setTab] = useState<"image" | "text">("image");
   const [img, setImg] = useState<ImageRequest>({ prompt: "", size: "1536x1024", background: "auto", format: "webp", quality: "high" });
-  const [preview, setPreview] = useState<{ url: string; blob: Blob } | null>(null);
+  const { preview, text, busy, tab } = useStudio();
+  const setTab = (tab: "image" | "text") => useStudio.setState({ tab });
+  const showStudio = () => ({ label: t("copilot.showDraft"), run: () => void (location.hash = "#/studio") });
+  const setText = (text: string) => useStudio.setState({ text });
+  const setBusy = (busy: "image" | "text" | null) => useStudio.setState({ busy });
+  useEffect(() => {
+    shown = true;
+    return () => void (shown = false);
+  }, []);
   const [brief, setBrief] = useState<(typeof BRIEFS)[number]>(BRIEFS[0]);
   const [idea, setIdea] = useState("");
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState<StudioItem[]>([]);
 
   useEffect(() => void kv.get<StudioItem[]>("studio:history").then((h) => setHistory(h ?? [])), []);
-  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
 
   const remember = async (item: StudioItem) => {
-    const next = [item, ...history].slice(0, 50);
+    // From the storage: the page, and what it knew, may be gone by now.
+    const next = [item, ...((await kv.get<StudioItem[]>("studio:history")) ?? [])].slice(0, 50);
     setHistory(next);
     await kv.set("studio:history", next);
   };
@@ -51,37 +62,43 @@ export function StudioPage() {
 
   const makeImage = async () => {
     if (!img.prompt.trim() || !(await ok(img.prompt))) return;
-    setBusy(true);
+    setBusy("image");
     try {
       const blob = await generateImage(img);
-      setPreview({ url: URL.createObjectURL(blob), blob });
+      const old = useStudio.getState().preview;
+      if (old) URL.revokeObjectURL(old.url);
+      useStudio.setState({ preview: { url: URL.createObjectURL(blob), blob, prompt: img.prompt } });
+      if (!shown) toast("success", t("studio.ready"), showStudio());
       await remember({ id: crypto.randomUUID(), kind: "image", prompt: img.prompt, model: ai.imageModel, at: Date.now() });
     } catch (e) {
       toast("error", errorText(e));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
   const saveImage = async () => {
     if (!preview) return;
-    const hash = (await sha256Hex(img.prompt + Date.now())).slice(0, 8);
+    // What it is, not what the format buttons say by now.
+    const extension = /jpe?g/.test(preview.blob.type) ? "jpg" : /webp/.test(preview.blob.type) ? "webp" : /png/.test(preview.blob.type) ? "png" : img.format === "jpeg" ? "jpg" : img.format;
+    const hash = (await sha256Hex(preview.prompt + Date.now())).slice(0, 8);
     const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 12);
-    download(`autoflow-studio-${stamp}-${hash}.${img.format === "jpeg" ? "jpg" : img.format}`, preview.blob, preview.blob.type);
+    download(`autoflow-studio-${stamp}-${hash}.${extension}`, preview.blob, preview.blob.type);
   };
 
   const makeText = async () => {
     const prompt = `${t(brief)}\n\n${idea}`;
     if (!idea.trim() || !(await ok(prompt))) return;
-    setBusy(true);
+    setBusy("text");
     try {
       const out = await askText("You are a senior product designer and copywriter helping plan websites and apps. Produce structured, practical Markdown. Respect accessibility, privacy and honest marketing.", prompt);
       setText(out);
+      if (!shown) toast("success", t("studio.ready"), showStudio());
       await remember({ id: crypto.randomUUID(), kind: "text", prompt: idea, model: ai.model, at: Date.now() });
     } catch (e) {
       toast("error", errorText(e));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -106,13 +123,13 @@ export function StudioPage() {
                 <Group label={t("studio.format")}><Seg value={img.format} onChange={(format) => setImg({ ...img, format })} options={[{ value: "webp", label: "WebP" }, { value: "png", label: "PNG" }, { value: "jpeg", label: "JPG" }]} /></Group>
                 <Group label={t("studio.quality")}><Seg value={img.quality} onChange={(quality) => setImg({ ...img, quality })} options={[{ value: "low", label: t("studio.q.low") }, { value: "medium", label: t("studio.q.medium") }, { value: "high", label: t("studio.q.high") }]} /></Group>
               </div>
-              <div className="row end"><button className="btn primary" onClick={makeImage} disabled={busy || ai.provider !== "openai" || !img.prompt.trim()}><Icon name="Sparkles" size={15} /> {busy ? t("copilot.thinking") : t("studio.generate")}</button></div>
+              <div className="row end"><button className="btn primary" onClick={makeImage} disabled={!!busy || ai.provider !== "openai" || !img.prompt.trim()}><Icon name="Sparkles" size={15} /> {busy === "image" ? t("copilot.thinking") : t("studio.generate")}</button></div>
               {ai.provider !== "openai" && ai.provider !== "none" && <p className="hint">{t("studio.needsOpenai")}</p>}
             </div>
             <div className="card stack">
               {preview ? (
                 <>
-                  <img src={preview.url} alt={img.prompt} style={{ width: "100%", borderRadius: 12, background: "repeating-conic-gradient(#8882 0 25%, transparent 0 50%) 0 0/20px 20px" }} />
+                  <img src={preview.url} alt={preview.prompt} style={{ width: "100%", borderRadius: 12, background: "repeating-conic-gradient(#8882 0 25%, transparent 0 50%) 0 0/20px 20px" }} />
                   <div className="row end"><button className="btn primary" onClick={saveImage}><Icon name="Download" size={15} /> {t("studio.save")}</button></div>
                   <p className="hint">{t("studio.reviewNote")}</p>
                 </>
@@ -130,7 +147,7 @@ export function StudioPage() {
                 </select>
               </Field>
               <Field label={t("studio.idea")}><textarea className="textarea" rows={6} value={idea} onChange={(e) => setIdea(e.target.value)} placeholder={t("studio.ideaPlaceholder")} maxLength={6000} /></Field>
-              <div className="row end"><button className="btn primary" onClick={makeText} disabled={busy || ai.provider === "none" || !idea.trim()}><Icon name="Sparkles" size={15} /> {busy ? t("copilot.thinking") : t("studio.write")}</button></div>
+              <div className="row end"><button className="btn primary" onClick={makeText} disabled={!!busy || ai.provider === "none" || !idea.trim()}><Icon name="Sparkles" size={15} /> {busy === "text" ? t("copilot.thinking") : t("studio.write")}</button></div>
             </div>
             <div className="card stack">
               {text ? (

@@ -3,7 +3,8 @@ import { HashRouter, Navigate, Route, Routes, useLocation } from "react-router-d
 import { calledFlows, hotkeyToString } from "@autoflow/core";
 import { useStore } from "../lib/store";
 import { applyTheme, DialogHost, PulseBar, Toasts } from "../components/Shell";
-import { keyFromEvent } from "../components/ui";
+import { keyFromEvent, withoutNumpad } from "../components/ui";
+import { rescueRecording } from "../lib/recording";
 import { attachRunBridge, haltAll, pauseRun, resumeRun, stopRun } from "../lib/runner";
 import { isTypingTarget } from "../pages/editor/Shortcuts";
 import { invoke, hasNativeBridge } from "../platform";
@@ -70,7 +71,10 @@ function Effects() {
       const active = useStore.getState().active;
       if (!h || !active) return;
       const pressed = hotkeyToString(h);
-      if (pressed === combo) {
+      // Saved before number pad keys had their own names.
+      const old = hotkeyToString(withoutNumpad(h));
+      const is = (saved: string) => pressed === saved || old === saved;
+      if (is(combo)) {
         e.preventDefault();
         haltAll();
         return;
@@ -79,10 +83,10 @@ function Effects() {
       // shells register them for real runs). A plain letter typed into a text field stays text.
       if (active.where !== "canvas" || e.repeat || (h.key.length === 1 && !h.modifiers.some((m) => m !== "shift") && isTypingTarget(e.target))) return;
       const keys = useStore.getState().flows.find((f) => f.id === active.flowId)?.hotkeys;
-      if (keys && pressed === hotkeyToString(keys.stop)) {
+      if (keys && is(hotkeyToString(keys.stop))) {
         e.preventDefault();
         stopRun(active.runId);
-      } else if (keys?.pause && pressed === hotkeyToString(keys.pause) && active.state !== "countdown") {
+      } else if (keys?.pause && is(hotkeyToString(keys.pause)) && active.state !== "countdown") {
         e.preventDefault();
         if (active.state === "paused") resumeRun(active.runId);
         else pauseRun(active.runId);
@@ -114,7 +118,9 @@ function Effects() {
   useAccessibilityWatch(ready);
   // Runs that triggers start natively show in the run bar and the Ledger like the app's own.
   useEffect(() => {
-    if (hasNativeBridge && ready) attachRunBridge();
+    if (!hasNativeBridge || !ready) return;
+    attachRunBridge();
+    void rescueRecording();
   }, [ready]);
   useEffect(() => {
     // Not before the library has loaded: an empty list would unregister every trigger for a moment.

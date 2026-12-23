@@ -35,7 +35,7 @@ import { Field, Seg, Switch } from "../components/ui";
 import { NumberInput } from "../components/DraftInput";
 import { useStore } from "../lib/store";
 import { practiceWorld, refFor, renderPractice, sameDisplay, useDisplays } from "../lib/displays";
-import { haltAll, liveCounters, liveEvents, pauseRun, resumeRun, runInCanvas, runNative, stopRun } from "../lib/runner";
+import { justStarted, haltAll, liveCounters, liveEvents, pauseRun, resumeRun, runInCanvas, runNative, stopRun } from "../lib/runner";
 import { collectInputs } from "../lib/actions";
 import { formatDuration, tp, useT } from "../i18n";
 import { hasNativeBridge, invoke } from "../platform";
@@ -226,6 +226,7 @@ export function StagePage() {
   const backend = useRef<SandboxBackend | null>(null);
   const [events, setEvents] = useState<RunEvent[]>([]);
   const [now, setNow] = useState(Date.now());
+  const starting = useRef(false);
   // Keyed by run id: the active-run object changes on every step, which would keep resetting the timer.
   const runId = myActive?.runId;
   useEffect(() => {
@@ -241,17 +242,21 @@ export function StagePage() {
   }, [runId]);
   // After a run, keep showing its log from the Ledger record.
   const runs = useStore((s) => s.runs);
+  // Another flow: its own last log, not that of the one before.
+  useEffect(() => setEvents(useStore.getState().runs.find((r) => r.flowId === flow?.id)?.events ?? []), [flow?.id]);
   useEffect(() => {
     if (!runId && runs[0] && runs[0].flowId === flow?.id) setEvents(runs[0].events);
   }, [runId, runs, flow?.id]);
 
   const run = useCallback(async () => {
-    if (!flow || myActive) return;
-    const inputs = await collectInputs(flow);
-    if (inputs === null) return;
-    if (useStore.getState().active) return toast("warning", t("run.alreadyRunning"));
-    setEvents([]);
+    // A double click on Run: one run.
+    if (!flow || myActive || starting.current) return;
+    starting.current = true;
     try {
+      const inputs = await collectInputs(flow);
+      if (inputs === null) return;
+      if (useStore.getState().active) return toast("warning", t("run.alreadyRunning"));
+      setEvents([]);
       if (hasNativeBridge) {
         await runNative(flow, inputs);
         return;
@@ -262,6 +267,8 @@ export function StagePage() {
       void r.done.finally(() => (backend.current = null));
     } catch (e) {
       toast("error", errorText(e));
+    } finally {
+      starting.current = false;
     }
   }, [flow, myActive, count, settings.canvasSpeed, toast, t]);
 
@@ -361,7 +368,7 @@ export function StagePage() {
               ) : (
                 <button className="btn sm" onClick={() => pauseRun(myActive.runId)}><Icon name="Pause" size={14} /> {t("pulse.pause")}</button>
               )}
-              <button className="btn sm danger" onClick={() => stopRun(myActive.runId)}><Icon name="Square" size={14} /> {t("pulse.stop")}</button>
+              <button className="btn sm danger" onClick={() => !justStarted(myActive) && stopRun(myActive.runId)}><Icon name="Square" size={14} /> {t("pulse.stop")}</button>
             </>
           ) : (
             <button className="btn sm primary" onClick={() => void run()} disabled={!flow}><Icon name="Play" size={14} /> {t("stage.run")}</button>

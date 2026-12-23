@@ -9,6 +9,8 @@ export interface DialogSpec {
   body?: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
+  /** A second answer between Cancel and the main one (see {@link chooseDialog}). */
+  otherLabel?: string;
   tone?: "default" | "danger" | "warning";
   /** When set the dialog shows a text field and resolves with its value. */
   input?: { label: string; value?: string; placeholder?: string; type?: "text" | "password" | "textarea" };
@@ -66,6 +68,13 @@ export async function confirmDialog(spec: DialogSpec, signal?: AbortSignal): Pro
     signal?.removeEventListener("abort", onAbort);
   }
 }
+
+/** Two ways to go on and Cancel, which Esc, the ✕ and Back mean too: null. */
+export async function chooseDialog(spec: DialogSpec & { otherLabel: string }): Promise<"main" | "other" | null> {
+  const r = await useDialogs.getState().open(spec);
+  return r.ok ? (r.value === OTHER ? "other" : "main") : null;
+}
+export const OTHER = "\u0000other";
 
 export async function promptDialog(spec: DialogSpec & { input: NonNullable<DialogSpec["input"]> }): Promise<string | null> {
   const r = await useDialogs.getState().open(spec);

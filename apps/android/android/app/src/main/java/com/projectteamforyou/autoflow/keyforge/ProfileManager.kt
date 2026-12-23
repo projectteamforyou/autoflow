@@ -44,7 +44,8 @@ object ProfileManager {
     }
 
     fun activate(profileId: String) {
-        pinned = profileId
+        // "Automatic" in the editor: the rules of the profiles decide again.
+        pinned = profileId.takeIf { id -> id != "default" || profiles.any { it.id == id } }
         recompute()
     }
 
@@ -63,6 +64,8 @@ object ProfileManager {
     }
 
     private fun mappingFor(combo: String) = active?.mappings?.firstOrNull { it.combo == combo }
+
+    fun hasMapping(combo: String) = mappingFor(combo) != null
 
     fun onKey(service: AutoFlowAccessibilityService, combo: String): Boolean {
         val m = mappingFor(combo) ?: return false

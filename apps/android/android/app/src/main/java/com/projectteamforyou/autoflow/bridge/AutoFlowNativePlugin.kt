@@ -25,6 +25,7 @@ import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
 import com.projectteamforyou.autoflow.a11y.AccessibilityDisclosure
 import com.projectteamforyou.autoflow.a11y.AutoFlowAccessibilityService
+import com.projectteamforyou.autoflow.engine.RunState
 import com.projectteamforyou.autoflow.engine.BackendException
 import com.projectteamforyou.autoflow.engine.FlowParseException
 import com.projectteamforyou.autoflow.engine.FlowParser
@@ -91,7 +92,7 @@ class AutoFlowNativePlugin : Plugin() {
      * anything but a plain run event (runEnded, triggerRun, hotkey, permission…) flushes the queue right away.
      */
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val outbox = ArrayList<JSObject>()
+    private val outbox = EventQueue()
     /** Guarded by [outbox]. */
     private var flushPosted = false
     /** Guarded by [outbox]; uptimeMillis of the last flush. */
@@ -102,9 +103,7 @@ class AutoFlowNativePlugin : Plugin() {
         // Never blocks: the stored triggers are restored on the trigger thread (usually already by AutoFlowApp).
         TriggerEngine.initAsync(context)
         unsubscribe = BridgeEvents.subscribe { event ->
-            val js = JSObject(event.toString())
-            val kind = (event["kind"] as? JsonPrimitive)?.content
-            enqueueEvent(js, urgent = kind != "run")
+            enqueueEvent(event, urgent = (event["kind"] as? JsonPrimitive)?.content != "run")
         }
         snapshotPermissions(emit = false)
         snapshotTriggerAccess()
@@ -121,9 +120,9 @@ class AutoFlowNativePlugin : Plugin() {
         super.handleOnDestroy()
     }
 
-    private fun enqueueEvent(js: JSObject, urgent: Boolean) {
+    private fun enqueueEvent(event: JsonObject, urgent: Boolean) {
         synchronized(outbox) {
-            outbox.add(js)
+            outbox.add(event)
             if (urgent) {
                 mainHandler.removeCallbacks(flushTask)
                 mainHandler.post(flushTask)
@@ -136,14 +135,16 @@ class AutoFlowNativePlugin : Plugin() {
         }
     }
 
-    /** Main thread: delivers every queued event, in order, as one "autoflow://event" notification each. */
+    /** Main thread: delivers the next queued events, in order, as one "autoflow://event" notification each. */
     private fun flushEvents() {
         val batch = synchronized(outbox) {
-            flushPosted = false
             lastFlush = SystemClock.uptimeMillis()
-            val copy = ArrayList(outbox)
-            outbox.clear()
-            copy
+            val next = outbox.take()
+            // The rest after the main thread had time for the user.
+            flushPosted = outbox.size > 0
+            mainHandler.removeCallbacks(flushTask)
+            if (flushPosted) mainHandler.postDelayed(flushTask, EVENT_FLUSH_MS)
+            next
         }
         if (bridge == null) return
         for (js in batch) {
@@ -330,14 +331,14 @@ class AutoFlowNativePlugin : Plugin() {
     fun run_start(call: PluginCall) = async(call) {
         val a = args(call)
         val flow = FlowParser.parse(a["flow"] ?: throw IllegalArgumentException("flow is required"))
-        // A second tap on Run started the same macro twice, both tapping at once.
-        check(!flow.limits.preventOverlap || a.bool("dryRun") || !RunManager.isRunning(flow.id)) { "“${flow.name}” is already running" }
         (a["library"] as? JsonArray)?.let { lib -> RunManager.rememberFlows(lib.mapNotNull { runCatching { FlowParser.parse(it) }.getOrNull() }) }
         val inputs = (a["inputs"] as? JsonObject)?.mapValues { (_, v) -> Value.fromJson(v) } ?: emptyMap()
-        val runId = RunManager.start(
-            context,
-            RunManager.StartRequest(flow, inputs, a.bool("approvedRisk"), a.bool("approvedScreenChange"), a.bool("dryRun"), transient = a.bool("transient")),
-        )
+        val request = RunManager.StartRequest(flow, inputs, a.bool("approvedRisk"), a.bool("approvedScreenChange"), a.bool("dryRun"), transient = a.bool("transient"))
+        // One at a time, like the triggers: a second tap on Run started the same macro twice, both tapping at once.
+        val runId = synchronized(RunManager) {
+            check(!flow.limits.preventOverlap || request.dryRun || !RunManager.isRunning(flow.id)) { "“${flow.name}” is already running" }
+            RunManager.start(context, request)
+        }
         buildJsonObject { put("runId", runId) }
     }
 
@@ -358,6 +359,19 @@ class AutoFlowNativePlugin : Plugin() {
         val a = args(call)
         RunManager.stop(a.string("runId") ?: return fail(call, "runId is required", "validation"), a.string("reason") ?: "user")
         ok(call)
+    }
+
+    @PluginMethod
+    fun runs_active(call: PluginCall) {
+        val list = RunManager.activeRuns().map { (id, a) ->
+            buildJsonObject {
+                put("runId", id)
+                put("flowId", a.flow.id)
+                put("startedAt", a.startedAt)
+                put("paused", a.state == RunState.PAUSED)
+            }
+        }
+        ok(call, buildJsonObject { put("runs", JsonArray(list)) })
     }
 
     @PluginMethod

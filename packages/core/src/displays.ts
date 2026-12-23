@@ -84,7 +84,9 @@ export function keepOnDisplay(list: readonly DisplayInfo[], from: { x: number; y
 
 /** A point in `space` relative to display bounds `b`, as absolute pixels. */
 export function placePoint(b: Rect, x: number, y: number, space: string): { x: number; y: number } {
-  if (space === "normalized") return { x: roundPx(b.x + x * b.w), y: roundPx(b.y + y * b.h) };
+  // 100 % is the last pixel, not the first one beyond the edge.
+  const inside = (v: number, start: number, size: number) => (v <= 1 ? Math.min(roundPx(start + v * size), start + size - 1) : roundPx(start + v * size));
+  if (space === "normalized") return { x: inside(x, b.x, b.w), y: inside(y, b.y, b.h) };
   if (space === "display") return { x: roundPx(b.x + x), y: roundPx(b.y + y) };
   return { x: roundPx(x), y: roundPx(y) };
 }

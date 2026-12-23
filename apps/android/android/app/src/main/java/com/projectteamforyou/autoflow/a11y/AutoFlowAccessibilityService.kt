@@ -29,6 +29,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -49,6 +51,8 @@ import kotlin.coroutines.resumeWithException
  */
 class AutoFlowAccessibilityService : AccessibilityService() {
     companion object {
+        private const val PAUSE_POLL_MS = 50L
+        private const val GESTURE_RETRY_MS = 150L
         private const val TAG = "AutoFlowA11y"
 
         @Volatile var instance: AutoFlowAccessibilityService? = null
@@ -205,6 +209,11 @@ class AutoFlowAccessibilityService : AccessibilityService() {
 
     /** Throws a fatal "permission" error when the screen in front must not be automated. */
     fun guardProtectedScreen() {
+        protectedReason()?.let { throw BackendException("AutoFlow will not act because $it.", ErrorCategory.PERMISSION, fatal = true) }
+    }
+
+    /** Why the screen in front must not be automated; null when it may. */
+    fun protectedReason(): String? {
         val root = try {
             rootInActiveWindow
         } catch (_: Exception) {
@@ -212,9 +221,7 @@ class AutoFlowAccessibilityService : AccessibilityService() {
         }
         val pkg = root?.packageName?.toString() ?: foregroundPackage
         val cls = if (pkg == foregroundPackage) foregroundClass else null
-        ProtectedScreens.reason(pkg, cls, keyguardLocked())?.let {
-            throw BackendException("AutoFlow will not act because $it.", ErrorCategory.PERMISSION, fatal = true)
-        }
+        return ProtectedScreens.reason(pkg, cls, keyguardLocked())
     }
 
     fun guardPackage(pkg: String) {
@@ -225,13 +232,45 @@ class AutoFlowAccessibilityService : AccessibilityService() {
 
     /* ----------------------------------------------------------- gestures */
 
-    /** Counts the gestures sent by [dispatch]; tells a stale cancel request from the gesture currently in flight. */
+    /** Counts the gestures sent by [send]; tells a stale cancel request from the gesture currently in flight. */
     private val gestureSeq = AtomicLong()
 
     /** Gestures sent and not answered yet (main thread only); [shutdown] fails them. */
     private val inFlight = HashSet<CancellableContinuation<Unit>>()
 
-    private suspend fun dispatch(gesture: GestureDescription) = withContext(Dispatchers.Main.immediate) {
+    /** One gesture at a time: Android cancels the one in flight when another arrives, so two runs broke each other's. */
+    private val gestures = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * Sends [gesture] when it is its turn. Looked at again right before it goes out, because its turn may come long after
+     * the step began: the run must not be [paused], and the screen in front none that flows never touch.
+     * [again]: how often one that was cut off is sent again (only for a single short tap: nothing, or nearly nothing,
+     * came of it, while a long press, a swipe or a double tap may have done something already).
+     * [points]: where the Halt button must be out of the way, only while this gesture is on the screen.
+     */
+    private suspend fun dispatch(gesture: GestureDescription, points: List<Pair<Float, Float>>, paused: () -> Boolean, again: Int = 0) {
+        var left = again
+        while (true) {
+            while (paused()) delay(PAUSE_POLL_MS)
+            try {
+                // Not waited for inside: a paused run must not hold up the others.
+                val sent = gestures.withLock {
+                    if (paused()) return@withLock false
+                    guardProtectedScreen()
+                    overlays.withHaltClear(points) { send(gesture) }
+                    true
+                }
+                if (sent) return
+            } catch (e: GestureCancelled) {
+                if (left-- <= 0) throw BackendException("the gesture was interrupted (the screen changed or was touched)", ErrorCategory.TARGET)
+                delay(GESTURE_RETRY_MS)
+            }
+        }
+    }
+
+    private class GestureCancelled : Exception()
+
+    private suspend fun send(gesture: GestureDescription) = withContext(Dispatchers.Main.immediate) {
         suspendCancellableCoroutine<Unit> { cont ->
             val seq = gestureSeq.incrementAndGet()
             inFlight.add(cont)
@@ -245,7 +284,7 @@ class AutoFlowAccessibilityService : AccessibilityService() {
 
                     override fun onCancelled(gestureDescription: GestureDescription?) {
                         inFlight.remove(cont)
-                        if (cont.isActive) cont.resumeWithException(BackendException("the gesture was interrupted (the screen changed or was touched)", ErrorCategory.TARGET))
+                        if (cont.isActive) cont.resumeWithException(GestureCancelled())
                     }
                 },
                 main,
@@ -269,21 +308,21 @@ class AutoFlowAccessibilityService : AccessibilityService() {
     private fun duration(ms: Long): Long = ms.coerceIn(1L, GestureDescription.getMaxGestureDuration())
 
     /** Tap, double/triple tap (one gesture, strokes 120 ms apart) or long press when [holdMs] > 0. */
-    suspend fun tap(x: Float, y: Float, holdMs: Long, clicks: Int) {
+    suspend fun tap(x: Float, y: Float, holdMs: Long, clicks: Int, paused: () -> Boolean = { false }) {
         val path = Path().apply { moveTo(x, y) }
         val press = if (holdMs > 0) duration(holdMs) else 40L
         val builder = GestureDescription.Builder()
         for (i in 0 until clicks.coerceIn(1, 3)) builder.addStroke(GestureDescription.StrokeDescription(path, i * (press + 80L), press))
-        overlays.withHaltClear(listOf(x to y)) { dispatch(builder.build()) }
+        dispatch(builder.build(), listOf(x to y), paused, again = if (holdMs <= 0 && clicks <= 1) 2 else 0)
     }
 
-    suspend fun swipe(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long) {
+    suspend fun swipe(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long, paused: () -> Boolean = { false }) {
         val path = Path().apply {
             moveTo(x1, y1)
             lineTo(x2, y2)
         }
         val g = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, duration(maxOf(durationMs, 50L)))).build()
-        overlays.withHaltClear(listOf(x1 to y1, x2 to y2)) { dispatch(g) }
+        dispatch(g, listOf(x1 to y1, x2 to y2), paused)
     }
 
     /**

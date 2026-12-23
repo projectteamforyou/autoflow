@@ -112,17 +112,25 @@ impl HookSink for Sink {
             return false;
         }
         let input = match e {
-            RawEvent::Key { base: key, symbol, text, down, modifiers, .. } => {
+            RawEvent::Key { vk, base: key, symbol, text, down, modifiers, .. } => {
+                let numpad = super::keymap::numpad_name(*vk).map(str::to_owned);
                 // Never let a remap capture the emergency stop, even with extra modifiers held
                 // (e.g. a Shift a flow left down).
                 if let Some(h) = &st.emergency {
                     let k = crate::keys::canonical_key(key);
-                    if *down && k == crate::keys::canonical_key(&h.key) && includes_all(modifiers, &h.modifiers) {
+                    let wanted = crate::keys::canonical_key(&h.key);
+                    if *down && (k == wanted || (numpad.is_some() && numpad == wanted)) && includes_all(modifiers, &h.modifiers) {
                         return false;
                     }
                 }
                 if *down {
-                    RemapInput::KeyDown { key: key.clone(), symbol: symbol.clone(), text: text.clone(), modifiers: modifiers.clone() }
+                    RemapInput::KeyDown {
+                        key: key.clone(),
+                        symbol: symbol.clone(),
+                        numpad,
+                        text: text.clone(),
+                        modifiers: modifiers.clone(),
+                    }
                 } else {
                     RemapInput::KeyUp { key: key.clone() }
                 }
@@ -211,7 +219,7 @@ fn run_action(a: &RemapAction, host: &Arc<dyn KeyforgeHost>, control: &RunContro
                     KeyAction::Down => input::key_transition(spec, modifiers, false),
                     KeyAction::Up => input::key_transition(spec, modifiers, true),
                 },
-                None if *action != KeyAction::Up => input::type_text(key, 0, control),
+                None if *action != KeyAction::Up && key.chars().count() == 1 => input::type_text(key, 0, control),
                 None => Ok(()),
             };
             if *action != KeyAction::Down {

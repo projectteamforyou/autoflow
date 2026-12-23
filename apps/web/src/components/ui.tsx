@@ -4,7 +4,7 @@ import { analyzeRisk, analyzeRiskWithCalls, hotkeyToString, type Flow, type Hotk
 import { Icon } from "./Icon";
 import { useT } from "../i18n";
 import { isTopModal, popModal, pushModal } from "../lib/modalStack";
-import { invoke, shell } from "../platform";
+import { invoke, shell, platform } from "../platform";
 import { useStore } from "../lib/store";
 import { errorText } from "../lib/errorText";
 
@@ -179,21 +179,50 @@ export function Empty({ icon, title, body, action }: { icon: string; title: stri
   );
 }
 
-const MOD_KEYS = new Set(["Control", "Alt", "Shift", "Meta", "OS"]);
+const MOD_KEYS = new Set(["Control", "Alt", "Shift", "Meta", "OS", "AltGraph"]);
 
+/** Keys of the number pad that have a name of their own: Ctrl+Numpad0 is not Ctrl+0 for Windows. */
+const NUMPAD = /^Numpad([0-9]|Add|Subtract|Multiply|Divide|Decimal)$/;
+/** What browsers report for a key that has no name or has not made its letter yet; nothing could be pressed or listened for. */
+const NO_KEY = new Set(["Dead", "Process", "Unidentified", "Compose", "ZenkakuHankaku", "Alphanumeric", ""]);
+
+/** The key as the engines know it; null while there is none (a modifier alone, a key that cannot be used). */
 export function keyFromEvent(e: KeyboardEvent | React.KeyboardEvent): Hotkey | null {
   if (MOD_KEYS.has(e.key)) return null;
+  // @ on a German keyboard is AltGr+Q: the character, whose keys the engine finds by itself. AltGr counts as Ctrl+Alt.
+  if (e.getModifierState?.("AltGraph") && [...e.key].length === 1) return { key: e.key, modifiers: e.metaKey ? ["meta"] : [] };
   const modifiers: Hotkey["modifiers"] = [];
   if (e.ctrlKey) modifiers.push("ctrl");
   if (e.altKey) modifiers.push("alt");
   // Shift counts for named keys, for letters and digits (Ctrl+Shift+K is not Ctrl+K), and whenever
   // another modifier is held. A bare shifted symbol ("?", "!") is just that character.
-  const plain = e.code.startsWith("Key") || e.code.startsWith("Digit");
+  const plain = e.code.startsWith("Key") || e.code.startsWith("Digit") || /^[a-z]$/i.test(e.key);
   if (e.shiftKey && (e.key.length !== 1 || plain || e.ctrlKey || e.altKey || e.metaKey)) modifiers.push("shift");
   if (e.metaKey) modifiers.push("meta");
-  let key = e.key === " " ? "Space" : e.key;
-  if (key.length === 1) key = e.code.startsWith("Key") ? e.code.slice(3) : e.code.startsWith("Digit") ? e.code.slice(5) : key.toUpperCase();
-  return { key, modifiers };
+  const key = keyName(e);
+  return key === null ? null : { key, modifiers };
+}
+
+/** The character of a number pad key ("Numpad0"), which hotkeys saved before 1.5.1 have; other keys as they are. */
+export const withoutNumpad = (h: Hotkey): Hotkey => {
+  const c = NUMPAD.exec(h.key)?.[1];
+  return c ? { ...h, key: { Add: "+", Subtract: "-", Multiply: "*", Divide: "/", Decimal: "." }[c] ?? c } : h;
+};
+
+function keyName(e: KeyboardEvent | React.KeyboardEvent): string | null {
+  if (NUMPAD.test(e.code) && e.key.length === 1) return e.code;
+  // A Latin letter is what the keyboard's layout says: "A" of a French keyboard is where "Q" is on others.
+  if (/^[a-z]$/i.test(e.key)) return e.key.toUpperCase();
+  // Another script, or an input method that is still composing: the letter Windows knows the key by.
+  // keyCode is Windows' own number for the key: a letter for "ф", but not for the "," a French keyboard has at KeyM.
+  if (e.code.startsWith("Key") && (e.keyCode === 0 || e.keyCode === 229 || (e.keyCode >= 65 && e.keyCode <= 90))) return e.keyCode >= 65 && e.keyCode <= 90 ? String.fromCharCode(e.keyCode) : e.code.slice(3);
+  if (e.code.startsWith("Digit")) return e.code.slice(5);
+  if (NO_KEY.has(e.key)) return null;
+  if (e.key === " ") return "Space";
+  if (e.key === "Cancel") return "Pause"; // Ctrl+Pause
+  if (e.key.length !== 1) return e.key;
+  const upper = e.key.toUpperCase();
+  return upper.length === 1 ? upper : e.key; // ß has no capital of one letter
 }
 
 /** Click, then press a key combination. Esc cancels; Backspace clears (when allowed). */
@@ -233,6 +262,21 @@ export function HotkeyInput({ value, onChange, allowClear, label }: { value?: Ho
     </button>
   );
 }
+
+/**
+ * A slider. A finger that scrolls the page over it first moves it to where it landed: when the browser takes the
+ * gesture for scrolling, the value it had comes back.
+ */
+export function Range({ value, onChange, ...p }: { value: number; onChange: (v: number) => void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type">) {
+  const before = useRef(value);
+  return <input {...p} type="range" value={value} onPointerDown={() => void (before.current = value)} onPointerCancel={() => onChange(before.current)} onChange={(e) => onChange(Number(e.target.value))} />;
+}
+
+/** Keys that can be chosen from a list: a phone has no keyboard to press them on. */
+export const NAMED_KEYS = ["Enter", "Tab", "Escape", "Space", "Backspace", "Delete", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "MediaPlayPause", "MediaTrackNext", "AudioVolumeUp", "AudioVolumeDown"];
+export const CHARACTER_KEYS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"];
+/** Those this device can press: Android has no way to send Delete, Home, End or function keys to another app. */
+export const pressableKeys = (): string[] => [...(platform === "android" ? NAMED_KEYS.filter((k) => !/^(F\d+|Delete|Home|End)$/.test(k)) : NAMED_KEYS), ...CHARACTER_KEYS];
 
 export function Kbd({ hotkey }: { hotkey: Hotkey }) {
   return <kbd>{hotkeyToString(hotkey)}</kbd>;

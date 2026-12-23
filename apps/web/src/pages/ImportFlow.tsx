@@ -18,7 +18,7 @@ export function ImportFlowPage() {
   }, [params]);
   return (
     <Shell title={<h1>{t("import.review")}</h1>}>
-      <div className="page">{result ? <ImportReview result={result} onClose={() => navigate("/flows")} /> : <p className="muted">{t("common.loading")}</p>}</div>
+      <div className="page">{result ? <ImportReview result={result} onClose={() => navigate("/flows", { replace: true })} /> : <p className="muted">{t("common.loading")}</p>}</div>
     </Shell>
   );
 }

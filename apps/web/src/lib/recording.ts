@@ -1,4 +1,9 @@
-import type { Hotkey, RecordedEvent } from "@autoflow/core";
+import { createFlow, eventsToSteps, newId, type BridgeResult, type Flow, type Hotkey, type RecordedEvent } from "@autoflow/core";
+import { hasNativeBridge, invoke } from "../platform";
+import { t } from "../i18n";
+import { errorText } from "./errorText";
+import { tryInvoke } from "./native";
+import { useStore } from "./store";
 
 const MODIFIER_KEYS = new Set(["control", "alt", "shift", "meta", "altgraph"]);
 
@@ -8,7 +13,9 @@ const MODIFIER_KEYS = new Set(["control", "alt", "shift", "meta", "altgraph"]);
  * does not finish by pressing the stop hotkey — replaying that would halt the run.
  */
 export function trimStopHotkey(events: RecordedEvent[], hotkey: Hotkey): RecordedEvent[] {
-  const key = hotkey.key.toLowerCase();
+  // The recorder reports what a number pad key types.
+  const pad = /^numpad(.+)$/i.exec(hotkey.key)?.[1]?.toLowerCase();
+  const key = pad ? ({ add: "+", subtract: "-", multiply: "*", divide: "/", decimal: "." }[pad] ?? pad) : hotkey.key.toLowerCase();
   let end = events.length;
   while (end > 0) {
     const e = events[end - 1]!;
@@ -29,4 +36,32 @@ export function trimStopHotkey(events: RecordedEvent[], hotkey: Hotkey): Recorde
 export function recordingRunLimit(events: readonly { t: number }[], settingMs: number): number {
   const span = events.length ? events[events.length - 1]!.t - events[0]!.t : 0;
   return Math.min(7 * 86_400_000, Math.max(settingMs, Math.ceil((span * 1.25) / 60_000 + 1) * 60_000));
+}
+
+/** Saves a recording; null when nothing was recorded. `byHotkey`: the stop hotkey at its end is not part of the macro. */
+export async function saveRecording(r: BridgeResult<"record_stop">, byHotkey = false): Promise<Flow | null> {
+  const { settings, saveFlow } = useStore.getState();
+  const events = byHotkey ? trimStopHotkey(r.events, settings.haltHotkey) : r.events;
+  // With several monitors, points are stored relative to the monitor they were recorded on.
+  const displays = await invoke("displays_list", {}).catch(() => []);
+  const multi = displays.length > 1;
+  const steps = eventsToSteps(events, { maskedLabel: t("record.maskedStep"), ...(multi ? { displays } : { screen: { width: r.screen.width, height: r.screen.height } }) });
+  if (!steps.length) return null;
+  return saveFlow(createFlow({ name: t("canvas.recordedName", { date: new Date().toLocaleString() }), id: newId("f"), mode: "pro", icon: "sparkles", color: "#EF4444", limits: { maxDurationMs: recordingRunLimit(events, settings.maxDurationMs) }, steps, ...(multi ? { onMissingDisplay: "ask" as const } : { screen: r.screen }) }), { snapshot: false, created: true });
+}
+
+/**
+ * The page was loaded again while the recorder was running (Android makes the screen anew, a reload): nothing on it
+ * would show or stop the recording, so it ends here and what it caught is kept.
+ */
+export async function rescueRecording(): Promise<void> {
+  if (!hasNativeBridge) return;
+  const r = await tryInvoke("record_stop", {});
+  if (!r.ok || !r.value?.events?.length) return;
+  try {
+    const f = await saveRecording(r.value);
+    if (f) useStore.getState().toast("success", t("canvas.recordingSaved", { name: f.name }), { label: t("copilot.showDraft"), run: () => void (location.hash = `#/flows/${f.id}`) });
+  } catch (e) {
+    useStore.getState().toast("error", errorText(e));
+  }
 }

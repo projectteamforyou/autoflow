@@ -9,7 +9,7 @@ import android.util.Log
 import com.projectteamforyou.autoflow.engine.Trigger
 
 /**
- * TIMEZONE_CHANGED: cron schedules move to the new local time ([Scheduler.onTimeZoneChanged]).
+ * TIMEZONE_CHANGED / TIME_SET: schedules move to the new local time ([Scheduler.onClockChanged]).
  * BOOT_COMPLETED / MY_PACKAGE_REPLACED: restores schedules (alarms do not survive a reboot) and fires
  * `deviceEvent: bootCompleted` flows — only when the user left "start with the device" (autostart_set) on.
  * The work (reading the stored triggers, scheduling) runs off the main thread; goAsync keeps the receiver alive
@@ -18,7 +18,7 @@ import com.projectteamforyou.autoflow.engine.Trigger
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
-        if (action != Intent.ACTION_BOOT_COMPLETED && action != Intent.ACTION_MY_PACKAGE_REPLACED && action != Intent.ACTION_TIMEZONE_CHANGED) return
+        if (action !in ACTIONS) return
         val app = context.applicationContext ?: context
         val pending = goAsync()
         try {
@@ -39,7 +39,7 @@ class BootReceiver : BroadcastReceiver() {
 
     private fun restore(context: Context, action: String) {
         TriggerEngine.init(context)
-        if (action == Intent.ACTION_TIMEZONE_CHANGED) return Scheduler.onTimeZoneChanged(context)
+        if (action == Intent.ACTION_TIMEZONE_CHANGED || action == Intent.ACTION_TIME_CHANGED) return Scheduler.onClockChanged(context)
         if (!TriggerEngine.autostart(context)) return
         val flows = TriggerEngine.all()
         flows.filter { it.trigger is Trigger.Schedule }.forEach { Scheduler.scheduleNext(context, it, replace = false) }
@@ -49,6 +49,7 @@ class BootReceiver : BroadcastReceiver() {
 
     private companion object {
         const val TAG = "AutoFlowBoot"
+        val ACTIONS = setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED)
     }
 }
 

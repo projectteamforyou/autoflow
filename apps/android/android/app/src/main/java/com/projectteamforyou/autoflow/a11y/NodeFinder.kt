@@ -13,6 +13,8 @@ import com.projectteamforyou.autoflow.engine.Target
  */
 object NodeFinder {
     private const val MAX_NODES = 5000
+    /** The editor's names for kinds of element (those of Windows) as Android calls them. */
+    private val CLASS_OF = mapOf("edit" to "EditText", "text" to "TextView", "image" to "ImageView", "combobox" to "Spinner", "slider" to "SeekBar")
 
     fun matches(sel: Target.ElementSelector, pkg: String?, text: String?, desc: String?, viewId: String?, cls: String?): Boolean {
         if (sel.app != null && !sel.app.equals(pkg, ignoreCase = true)) return false
@@ -24,7 +26,7 @@ object NodeFinder {
             if (!(id.equals(sel.automationId, ignoreCase = true) || id.endsWith(":id/${sel.automationId}", ignoreCase = true))) return false
         }
         val role = sel.role
-        if (role != null && (cls == null || !cls.endsWith(role, ignoreCase = true))) return false
+        if (role != null && (cls == null || !(cls.endsWith(role, ignoreCase = true) || CLASS_OF[role.trim().lowercase()]?.let { cls.endsWith(it) } == true))) return false
         return true
     }
 

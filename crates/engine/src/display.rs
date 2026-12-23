@@ -153,10 +153,20 @@ pub fn on_display(b: &Rect, x: f64, y: f64) -> bool {
     x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h
 }
 
+/// 100 % is the last pixel, not the first one beyond the edge.
+pub fn inside(v: f64, start: f64, size: f64) -> f64 {
+    let at = round_px(start + v * size);
+    if v <= 1.0 {
+        at.min(start + size - 1.0)
+    } else {
+        at
+    }
+}
+
 /// A point in `space` ("normalized", "display" or "screen") relative to `b`, in absolute px.
 pub fn place_point(b: &Rect, x: f64, y: f64, space: &str) -> (f64, f64) {
     match space {
-        "normalized" => (round_px(b.x + x * b.w), round_px(b.y + y * b.h)),
+        "normalized" => (inside(x, b.x, b.w), inside(y, b.y, b.h)),
         "display" => (round_px(b.x + x), round_px(b.y + y)),
         _ => (round_px(x), round_px(y)),
     }

@@ -225,7 +225,7 @@ export function FlowCard({ id, actions, select }: { id: string; actions?: ReactN
         {select && <input type="checkbox" className="check" checked={select.checked} onChange={select.onToggle} aria-label={t("flows.select.one", { name: flow.name })} />}
         <FlowIcon flow={flow} />
         <div className="grow" style={{ minWidth: 0 }}>
-          <HashLink to={`/flows/${flow.id}`} className="truncate" style={{ display: "block", fontWeight: 700, color: "inherit", textDecoration: "none" }}>{flow.name}</HashLink>
+          <HashLink to={`/flows/${flow.id}`} className="truncate" style={{ display: "block", fontWeight: 700, color: "inherit", textDecoration: "none" }}>{flow.name.trim() || t("flows.new")}</HashLink>
           <span className="small muted truncate" style={{ display: "block" }}>{tp(describeTrigger(flow.trigger))}</span>
         </div>
         <button

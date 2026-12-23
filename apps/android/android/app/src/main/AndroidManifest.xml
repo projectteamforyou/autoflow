@@ -18,6 +18,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <!-- Restore schedules after a reboot and run bootCompleted triggers (only if the user left autostart on). -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Waits inside a run started with the screen off (a notification, a schedule) go on in time. Held only while a run is active. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Exact times for schedule triggers under 15 minutes / cron; denied by default on Android 14+, user-granted. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- Play: never declare an advertising ID; strip it if any library merges it. -->
@@ -116,6 +118,7 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
             </intent-filter>
         </receiver>
         <receiver

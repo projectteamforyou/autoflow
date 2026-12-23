@@ -8,6 +8,7 @@ import { DraftInput, DraftTextarea, parseNumberDraft, NumberInput } from "../../
 import { formatDuration, tp, useT } from "../../i18n";
 import { platform } from "../../platform";
 import { isoToLocalInput, localInputToIso } from "../../lib/datetime";
+import { clip } from "../../lib/clip";
 import { PAIR, VarNameInput } from "./fields";
 import { AppInput } from "./NativePickers";
 import { GestureEditor } from "./GestureEditor";
@@ -56,7 +57,7 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
         <textarea className="textarea" rows={3} value={flow.description} maxLength={4000} onChange={(e) => onChange({ ...flow, description: e.target.value })} />
       </Field>
       <Field label={t("editor.tags")} hint={t("editor.tagsHint")}>
-        <DraftInput className="input" value={flow.tags} show={(tags) => tags.join(", ")} parse={(text) => text.split(",").map((x) => x.trim().slice(0, 32)).filter(Boolean).slice(0, 20)} onChange={(tags) => onChange({ ...flow, tags })} />
+        <DraftInput className="input" value={flow.tags} show={(tags) => tags.join(", ")} parse={(text) => [...new Set(text.split(",").map((x) => clip(x.trim().replace(/^#+\s*/, ""), 32).trim()).filter(Boolean))].slice(0, 20)} onChange={(tags) => onChange({ ...flow, tags })} />
       </Field>
 
       <div className="divider" />
