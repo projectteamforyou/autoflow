@@ -126,7 +126,7 @@ export const ptBR: Content = {
     },
     eyebrow: "Novo na 1.3 · Gestos do mouse no Windows",
     newTag: "NOVO",
-    news: "1.3.8: acabamento — toques duplos rápidos são gravados por inteiro no Android, mais espaço para a tela de prática no celular, editor melhor com leitores de tela e aviso quando um arquivo exportado contém um local",
+    news: "1.3.9: gravações fiéis — Ctrl+clique, teclados preditivos, pausas e deslizes são mantidos; teclas de símbolos remapeadas nunca ficam pressionadas e duas abas abertas não se sobrescrevem mais",
     h1a: "Automatize tudo o que você repete.",
     h1b: "Com segurança.",
     slogan: "Um novo mundo: o que você imagina, você constrói — e funciona.",

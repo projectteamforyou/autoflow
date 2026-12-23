@@ -2,7 +2,8 @@
  * Turns raw recorded input events into editable steps.
  * - mouse down/up pairs become clicks (or drags when the pointer moved),
  * - consecutive printable keys become one `type` step,
- * - pauses become `wait` steps (rounded, tiny gaps dropped),
+ * - pauses become `wait` steps (rounded, tiny gaps dropped), also between typed characters when they are long,
+ * - modifiers held during a click, drag or wheel turn are kept; a lone Win or Alt press is a step of its own,
  * - input into sensitive fields (password boxes, flagged apps) is never kept: it becomes
  *   {{secret:…}} so the value is supplied from the OS keystore at run time.
  * - with the device's displays, points are stored relative to the monitor they happened on
@@ -11,12 +12,17 @@
 import type { Step, Target } from "./schema.js";
 import { newId } from "./schema.js";
 import { scanPlaceholders } from "./expr.js";
+import { HangulComposer } from "./hangul.js";
 import { onDisplay, sortDisplays, type DisplayInfo } from "./displays.js";
 
 export type RecordedEvent =
   | { t: number; kind: "mouseDown" | "mouseUp"; x: number; y: number; button: "left" | "right" | "middle" | "x1" | "x2"; displayId?: string }
   | { t: number; kind: "wheel"; dx: number; dy: number; x: number; y: number; displayId?: string }
-  | { t: number; kind: "keyDown" | "keyUp"; key: string; modifiers: ("ctrl" | "alt" | "shift" | "meta")[]; sensitive?: boolean };
+  | { t: number; kind: "keyDown" | "keyUp"; key: string; modifiers: Modifier[]; sensitive?: boolean; ime?: "hangul" | "other"; dead?: boolean };
+
+type Modifier = "ctrl" | "alt" | "shift" | "meta";
+const MODIFIER_KEYS: Record<string, Modifier | null> = { Control: "ctrl", Alt: "alt", Shift: "shift", Meta: "meta", AltGraph: null };
+const MODIFIER_NAMES: Record<Modifier, string> = { ctrl: "Control", alt: "Alt", shift: "Shift", meta: "Meta" };
 
 export interface RecordOptions {
   /** Pauses shorter than this are dropped. */
@@ -43,6 +49,22 @@ const MAX_LIST_STEPS = 2000;
 /** Steps per group of a recording that does not fit in one list. */
 const GROUP_STEPS = 1000;
 const MAX_SCROLL = 10_000;
+/** A pause this long between two typed characters is meant (a game macro: 1, two seconds, 2), not typing speed. */
+const TYPING_PAUSE_MS = 1000;
+/** Dead keys and the combining mark they put on the next letter. */
+const ACCENTS: Record<string, string> = {
+  "`": "\u0300", "´": "\u0301", "'": "\u0301", "^": "\u0302", "~": "\u0303", "¯": "\u0304", "˘": "\u0306", "˙": "\u0307", "¨": "\u0308", '"': "\u0308", "°": "\u030a", "˚": "\u030a", "˝": "\u030b", "ˇ": "\u030c", "¸": "\u0327", "˛": "\u0328",
+};
+/** What a dead key and the key after it type: one letter where keyboards have it, else both characters. */
+function accented(accent: string, next: string): string {
+  if (next === " ") return accent;
+  // US-International: ' and " are quotes unless a vowel follows, and 'c is ç.
+  const quote = accent === "'" || accent === '"';
+  if (accent === "'" && /^c$/i.test(next)) return next === "c" ? "ç" : "Ç";
+  const one = (next + (ACCENTS[accent] ?? "")).normalize("NFC");
+  // Up to Latin Extended-A: letters such as ḧ or ẽ exist, but no keyboard makes them this way.
+  return [...one].length === 1 && one !== next && one.codePointAt(0)! <= 0x17f && (!quote || /^[aeiouy]$/i.test(next)) ? one : accent + next;
+}
 const clampScroll = (v: number) => Math.max(-MAX_SCROLL, Math.min(MAX_SCROLL, Math.round(v)));
 
 /**
@@ -94,6 +116,9 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
   let textBuf = "";
   let textSensitive = false;
   let secretCount = 0;
+  let accent = "";
+  let wheelMods: Modifier[] | undefined;
+  const hangul = new HangulComposer();
 
   const pushWait = (t: number) => {
     if (lastT === undefined) return;
@@ -105,6 +130,8 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
     else steps.push({ id: newId(), type: "wait", ms: gap, jitterMs: 0 });
   };
   const flushText = () => {
+    textBuf += hangul.take() + accent;
+    accent = "";
     if (!textBuf && !textSensitive) return;
     if (textSensitive) {
       secretCount++;
@@ -114,25 +141,94 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
     textSensitive = false;
   };
 
+  // Modifiers held at each event. One whose release was not recorded (lock screen, canvas) does not count.
+  const heldAt: Modifier[][] = [];
+  const altGrAt: boolean[] = [];
+  {
+    const lastUp = new Map<string, number>();
+    sorted.forEach((e, i) => e.kind === "keyUp" && lastUp.set(e.key, i));
+    const held = new Set<string>();
+    sorted.forEach((e, i) => {
+      if ((e.kind === "keyDown" || e.kind === "keyUp") && e.key in MODIFIER_KEYS) {
+        if (e.kind === "keyDown" && (lastUp.get(e.key) ?? -1) > i) held.add(e.key);
+        else held.delete(e.key);
+      } else if (e.kind === "keyDown") for (const k of [...held]) if (MODIFIER_KEYS[k] && !e.modifiers.includes(MODIFIER_KEYS[k]!)) held.delete(k);
+      altGrAt[i] = held.has("AltGraph");
+      // AltGr is Ctrl + Alt to Windows; it types characters and changes no click.
+      heldAt[i] = altGrAt[i] ? [] : [...held].flatMap((k) => MODIFIER_KEYS[k] ?? []);
+    });
+  }
+  /** Pressed and let go with nothing in between: opens the Start menu or the menu bar. */
+  const isLone = (i: number, key: string) => {
+    for (let j = i + 1; j < sorted.length; j++) {
+      const x = sorted[j]!;
+      if (x.kind === "keyUp" && x.key === key) return true;
+      if (x.kind !== "keyUp" && !(x.kind === "keyDown" && x.key === key)) return false;
+    }
+    return false;
+  };
+  const withKeysDown = (mods: Modifier[], step: Step) => {
+    for (const m of mods) steps.push({ id: newId(), type: "key", key: MODIFIER_NAMES[m], modifiers: [], action: "down", repeat: 1 });
+    steps.push(step);
+    for (const m of [...mods].reverse()) steps.push({ id: newId(), type: "key", key: MODIFIER_NAMES[m], modifiers: [], action: "up", repeat: 1 });
+  };
+  const sameKeys = (a: Modifier[], b: Modifier[]) => a.length === b.length && a.every((m) => b.includes(m));
+
   for (let i = 0; i < sorted.length; i++) {
     const e = sorted[i]!;
     if (e.kind === "keyDown") {
-      const printable = e.key.length === 1 && !e.modifiers.some((m) => m !== "shift");
-      if (printable) {
-        if (!textBuf && !textSensitive) {
+      // One character, which an emoji is too (two UTF-16 units); names of keys have more.
+      const altGr = altGrAt[i] && !e.modifiers.includes("meta");
+      const printable = [...e.key].length === 1 && (altGr || !e.modifiers.some((m) => m !== "shift"));
+      if (e.key === "Unidentified" || e.key === "Dead") continue; // no engine can press it: the flow would always fail there
+      if (e.key in MODIFIER_KEYS) {
+        // Held for the next key or click, which has it. Only on its own is it a step.
+        if ((e.key === "Meta" || e.key === "Alt") && isLone(i, e.key) && sorted[i - 1]?.kind !== "keyDown") {
+          flushText();
           pushWait(e.t);
+          steps.push({ id: newId(), type: "key", key: e.key, modifiers: [], action: "press", repeat: 1 });
+          lastT = e.t;
         }
+        continue;
+      }
+      if (printable && e.ime === "other") {
+        // Kana or Chinese typed through the input method: the same keys again, for it to turn into the same text.
+        flushText();
+        pushWait(e.t);
+        steps.push({ id: newId(), type: "key", key: e.key === " " ? "Space" : e.key, modifiers: e.modifiers, action: "press", repeat: 1 });
+        lastT = e.t;
+        continue;
+      }
+      if (printable) {
+        const typing = !!textBuf || !hangul.isEmpty || !!accent;
+        if (typing && !textSensitive && lastT !== undefined && e.t - lastT >= TYPING_PAUSE_MS) flushText();
+        if (!textBuf && hangul.isEmpty && !accent && !textSensitive) pushWait(e.t);
         if (e.sensitive) textSensitive = true;
-        else textBuf += e.key;
+        else if (e.ime === "hangul" && hangul.key(e.key, e.modifiers.includes("shift"))) {
+          /* the composer has it */
+        } else {
+          textBuf += hangul.take();
+          if (e.dead && !accent) accent = e.key;
+          else {
+            textBuf += accent ? (e.dead ? accent + e.key : accented(accent, e.key)) : e.key;
+            accent = "";
+          }
+        }
+        lastT = e.t;
+        continue;
+      }
+      // Text corrected while typing is recorded as it ended up. Android keyboards rewrite the word with every letter.
+      if (e.key === "Backspace" && e.modifiers.length === 0 && (textBuf || textSensitive || accent || !hangul.isEmpty)) {
+        if (textSensitive) {
+          /* what the secret ends up as is not known here */
+        } else if (accent) accent = "";
+        else if (!hangul.isEmpty) hangul.back();
+        else textBuf = [...textBuf].slice(0, -1).join("");
         lastT = e.t;
         continue;
       }
       flushText();
       pushWait(e.t);
-      if (["Control", "Alt", "Shift", "Meta"].includes(e.key)) {
-        lastT = e.t;
-        continue;
-      }
       steps.push({ id: newId(), type: "key", key: e.key, modifiers: e.modifiers, action: "press", repeat: 1 });
       lastT = e.t;
     } else if (e.kind === "mouseDown") {
@@ -156,16 +252,17 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
       const moved = Math.hypot(up.x - e.x, up.y - e.y) > dragT;
       const held = Math.min(MAX_WAIT_MS, up.t - e.t);
       const prevStep = steps[steps.length - 1];
-      const isSecondClick = !moved && prevStep?.type === "click" && prevStep.clicks === 1 && prevStep.button === e.button && prevStep.holdMs === 0 && held < holdT && prevStep.target.kind === "point" && sameSpot(prevStep.target, point(e.x, e.y, e.displayId)) && lastT !== undefined && e.t - lastT < 350;
+      const mods = heldAt[i]!;
+      const isSecondClick = !moved && prevStep?.type === "click" && sameKeys(prevStep.modifiers, mods) && prevStep?.type === "click" && prevStep.clicks === 1 && prevStep.button === e.button && prevStep.holdMs === 0 && held < holdT && prevStep.target.kind === "point" && sameSpot(prevStep.target, point(e.x, e.y, e.displayId)) && lastT !== undefined && e.t - lastT < 350;
       if (!isSecondClick) pushWait(e.t);
-      if (moved) steps.push({ id: newId(), type: "drag", from: point(e.x, e.y, e.displayId), to: point(up.x, up.y, up.displayId), durationMs: Math.max(50, Math.round(held / round) * round), button: e.button });
+      if (moved) withKeysDown(mods, { id: newId(), type: "drag", from: point(e.x, e.y, e.displayId), to: point(up.x, up.y, up.displayId), durationMs: Math.max(50, Math.round(held / round) * round), button: e.button });
       else {
         // merge a quick second click of the same button at the same spot into a double click (a right click
         // right after a left click, or a long press, stays its own step)
         if (isSecondClick && prevStep?.type === "click") {
           prevStep.clicks = 2;
         } else {
-          steps.push({ id: newId(), type: "click", target: point(e.x, e.y, e.displayId), button: e.button, clicks: 1, holdMs: held >= holdT ? Math.round(held / round) * round : 0, modifiers: [] });
+          steps.push({ id: newId(), type: "click", target: point(e.x, e.y, e.displayId), button: e.button, clicks: 1, holdMs: held >= holdT ? Math.round(held / round) * round : 0, modifiers: mods });
         }
       }
       lastT = up.t;
@@ -176,7 +273,17 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
       const dx = clampScroll(e.dx);
       const dy = clampScroll(e.dy);
       // Merged notches stay within the schema's ±10000 per step; a longer scroll continues in a new step.
-      if (prev && prev.type === "scroll" && lastT !== undefined && e.t - lastT < 150 && Math.abs(prev.dx + dx) <= MAX_SCROLL && Math.abs(prev.dy + dy) <= MAX_SCROLL) {
+      const mods = heldAt[i]!;
+      if (mods.length) {
+        // Ctrl + wheel (zoom): notches of one turn stay in the same step, before the keys are let go.
+        const last = steps[steps.length - 1 - mods.length];
+        const same = wheelMods && sameKeys(wheelMods, mods) && last?.type === "scroll" && lastT !== undefined && e.t - lastT < 150;
+        if (same && Math.abs(last.dx + dx) <= MAX_SCROLL && Math.abs(last.dy + dy) <= MAX_SCROLL) {
+          last.dx += dx;
+          last.dy += dy;
+        } else withKeysDown(mods, { id: newId(), type: "scroll", dx, dy, target: point(e.x, e.y, e.displayId) });
+        wheelMods = mods;
+      } else if (prev && prev.type === "scroll" && lastT !== undefined && e.t - lastT < 150 && Math.abs(prev.dx + dx) <= MAX_SCROLL && Math.abs(prev.dy + dy) <= MAX_SCROLL) {
         prev.dx += dx;
         prev.dy += dy;
       } else steps.push({ id: newId(), type: "scroll", dx, dy, target: point(e.x, e.y, e.displayId) });

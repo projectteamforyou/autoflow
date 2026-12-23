@@ -9,9 +9,17 @@ use super::hooks::{self, ms_since, HookSink, RawEvent};
 use super::{process, screen, uia};
 use crate::engine::ScreenInfo;
 use crate::record::RecordedEvent;
+use crate::schema::{Modifier, MouseButton};
+use ::windows::Win32::Foundation::{HWND, LPARAM, POINT, WPARAM};
+use ::windows::Win32::System::Threading::GetCurrentProcessId;
+use ::windows::Win32::UI::Input::Ime::ImmGetDefaultIMEWnd;
+use ::windows::Win32::UI::Input::KeyboardAndMouse::GetKeyboardLayout;
+use ::windows::Win32::UI::WindowsAndMessaging::{
+    GetAncestor, GetForegroundWindow, GetWindowThreadProcessId, SendMessageTimeoutW, WindowFromPoint, GA_ROOT, SMTO_ABORTIFHUNG,
+};
 use regex::Regex;
-use std::collections::HashMap;
-use std::sync::{mpsc, Arc, OnceLock};
+use std::collections::{HashMap, HashSet};
+use std::sync::{mpsc, Arc, Mutex, OnceLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -23,6 +31,93 @@ pub type RecordCallback = Arc<dyn Fn(&RecordedEvent) + Send + Sync>;
 struct Sink {
     start: Instant,
     tx: mpsc::Sender<(u64, RawEvent)>,
+    skip_own: bool,
+    /// Buttons and keys pressed on a window of this process: their release is skipped as well.
+    skipped: Mutex<HashSet<Held>>,
+}
+
+#[derive(PartialEq, Eq, Hash)]
+enum Held {
+    Button(MouseButton),
+    Key(u32),
+}
+
+fn own_window(hwnd: HWND) -> bool {
+    let mut pid = 0;
+    // SAFETY: plain queries; an invalid window leaves the pid at 0.
+    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) != 0 && pid == GetCurrentProcessId() }
+}
+
+impl Sink {
+    /// Input meant for AutoFlow itself is not part of the macro: the click on Stop ended every recording, and on
+    /// replay, with this window out of the way, it landed on whatever was underneath.
+    fn for_us(&self, e: &RawEvent) -> bool {
+        if !self.skip_own {
+            return false;
+        }
+        // SAFETY: plain queries.
+        // The top-level window: the page itself is drawn by a child window of the browser process.
+        let at = |x: i32, y: i32| own_window(unsafe { GetAncestor(WindowFromPoint(POINT { x, y }), GA_ROOT) });
+        let mut skipped = self.skipped.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        match e {
+            RawEvent::Button { button, down: true, x, y, .. } => {
+                let own = at(*x, *y);
+                if own {
+                    skipped.insert(Held::Button(*button));
+                }
+                own
+            }
+            RawEvent::Button { button, down: false, .. } => skipped.remove(&Held::Button(*button)),
+            RawEvent::Wheel { x, y, .. } => at(*x, *y),
+            RawEvent::Key { vk, down: true, .. } => {
+                // SAFETY: plain query.
+                let own = own_window(unsafe { GetForegroundWindow() });
+                if own {
+                    skipped.insert(Held::Key(*vk));
+                }
+                own
+            }
+            RawEvent::Key { vk, down: false, .. } => skipped.remove(&Held::Key(*vk)),
+            RawEvent::Move { .. } => false,
+        }
+    }
+}
+
+/// The input method that turns keys into characters in the window in front, if one is switched on. The hook sees the
+/// keys before it does: 한글 arrives as "gksrmf", and typed back like that it stays Latin.
+fn active_ime() -> Option<&'static str> {
+    const WM_IME_CONTROL: u32 = 0x0283;
+    const IMC_GETCONVERSIONMODE: usize = 1;
+    const IMC_GETOPENSTATUS: usize = 5;
+    // SAFETY: plain queries; the messages are bounded by a timeout.
+    unsafe {
+        let hwnd = GetForegroundWindow();
+        let layout = GetKeyboardLayout(GetWindowThreadProcessId(hwnd, None)).0 as usize & 0x3FF;
+        if !matches!(layout, 0x04 | 0x11 | 0x12) {
+            return None;
+        }
+        let ime = ImmGetDefaultIMEWnd(hwnd);
+        if ime.is_invalid() {
+            return None;
+        }
+        let ask = |what: usize| {
+            let mut out = 0usize;
+            let sent = SendMessageTimeoutW(ime, WM_IME_CONTROL, WPARAM(what), LPARAM(0), SMTO_ABORTIFHUNG, 50, Some(&mut out));
+            if sent.0 == 0 {
+                0
+            } else {
+                out
+            }
+        };
+        // IME_CMODE_NATIVE: Hangul, kana or Chinese characters rather than Latin letters.
+        if ask(IMC_GETCONVERSIONMODE) & 1 == 0 {
+            return None;
+        }
+        if layout == 0x12 {
+            return Some("hangul");
+        }
+        (ask(IMC_GETOPENSTATUS) != 0).then_some("other")
+    }
 }
 
 impl HookSink for Sink {
@@ -32,7 +127,7 @@ impl HookSink for Sink {
             // Moves are only dispatched while a gesture is drawn; recordings capture clicks, not paths.
             RawEvent::Move { .. } => return false,
         };
-        if !ours {
+        if !ours && !self.for_us(e) {
             let _sent = self.tx.send((ms_since(self.start), e.clone()));
         }
         false
@@ -71,11 +166,11 @@ pub struct Recorder {
 }
 
 impl Recorder {
-    /// Installs the hooks and starts recording.
+    /// Installs the hooks and starts recording. `skip_own`: leave out input into this process's own windows.
     ///
     /// # Errors
     /// Fails when the hooks cannot be installed.
-    pub fn start(mask_sensitive: bool, on_event: RecordCallback) -> Result<Self, String> {
+    pub fn start(mask_sensitive: bool, skip_own: bool, on_event: RecordCallback) -> Result<Self, String> {
         let (tx, rx) = mpsc::channel::<(u64, RawEvent)>();
         let worker = std::thread::Builder::new()
             .name("autoflow-recorder".into())
@@ -87,7 +182,7 @@ impl Recorder {
                 let displays = screen::displays();
                 while let Ok((t, raw)) = rx.recv() {
                     let ev = match raw {
-                        RawEvent::Key { vk, key, down, modifiers, .. } => {
+                        RawEvent::Key { vk, mut key, base, text, dead, down, modifiers, .. } => {
                             let sensitive = if down {
                                 let s = mask_sensitive && sens.current();
                                 held_sensitive.insert(vk, s);
@@ -97,7 +192,23 @@ impl Recorder {
                             };
                             let sensitive = sensitive.then_some(true);
                             let e = if down {
-                                RecordedEvent::KeyDown { t, key, modifiers, sensitive }
+                                let chord = modifiers.iter().any(|m| *m != Modifier::Shift);
+                                let letter = (0x41..=0x5A).contains(&vk);
+                                let ime = if sensitive.is_none() && !chord && text.is_some() { active_ime() } else { None }
+                                    .filter(|i| letter || *i != "hangul");
+                                if ime.is_some() {
+                                    key = base;
+                                } else if let Some(accent) = dead {
+                                    key = accent.to_string();
+                                }
+                                RecordedEvent::KeyDown {
+                                    t,
+                                    key,
+                                    modifiers,
+                                    sensitive,
+                                    ime: ime.map(str::to_owned),
+                                    dead: (dead.is_some() && ime.is_none()).then_some(true),
+                                }
                             } else {
                                 RecordedEvent::KeyUp { t, key, modifiers, sensitive }
                             };
@@ -132,7 +243,7 @@ impl Recorder {
                 out
             })
             .map_err(|e| format!("cannot start the recorder: {e}"))?;
-        hooks::add_sink(SINK, Arc::new(Sink { start: Instant::now(), tx }))?;
+        hooks::add_sink(SINK, Arc::new(Sink { start: Instant::now(), tx, skip_own, skipped: Mutex::default() }))?;
         Ok(Self { worker: Some(worker), screen: screen::primary_screen_info() })
     }
 

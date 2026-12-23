@@ -77,14 +77,39 @@ function EditorInner() {
    * edit and leaving the page try again), the bar shows "Not saved: …" and a toast appears once per
    * failing streak — or every time when the save was asked for explicitly (`loud`: Ctrl+S, Run).
    */
+  // The stored version this editor builds on, to tell its own saves from those of another tab or a sync.
+  const base = useRef<Flow | undefined>(stored);
+  const saving = useRef(0);
+  const syncWithStore = useCallback(() => {
+    if (saving.current) return; // its own save: checked again when that is done
+    const now = useStore.getState().flows.find((f) => f.id === id);
+    const before = base.current;
+    if (now === before) return;
+    base.current = now;
+    if (!before) return;
+    if (dirtyRef.current || saveFailing.current) {
+      // Edited in both places. This editor's version is about to be saved; the other one goes into the history.
+      if (!now) return;
+      sessionSnap.current = false;
+      useStore.getState().toast("warning", t("editor.changedElsewhere"));
+      return;
+    }
+    if (!now || JSON.stringify(now.steps) !== JSON.stringify(flowRef.current?.steps)) setHistory(createHistory());
+    flowRef.current = now;
+    setFlow(now);
+  }, [id, setHistory, t]);
+  useEffect(syncWithStore, [stored, syncWithStore]);
+
   const persist = useCallback(
     async (f: Flow, loud: boolean | "leaving" = false): Promise<Flow | null> => {
       dirtyRef.current = false;
+      saving.current++;
       try {
         // The store snapshots only when the steps differ from the stored flow (saveFlow). A save that
         // changed nothing but the name, or a Run, must not use up this session's one snapshot.
         const before = sessionSnap.current ? undefined : useStore.getState().flows.find((x) => x.id === f.id);
         const saved = await save(f, { snapshot: !sessionSnap.current });
+        base.current = saved;
         if (before && JSON.stringify(before.steps) !== JSON.stringify(saved.steps)) sessionSnap.current = true;
         saveFailing.current = false;
         setSaveError(null);
@@ -104,9 +129,12 @@ function EditorInner() {
         else if (loud || !saveFailing.current) useStore.getState().toast("error", t("editor.notSavedToast", { issue }));
         saveFailing.current = true;
         return null;
+      } finally {
+        saving.current--;
+        syncWithStore();
       }
     },
-    [save, t],
+    [save, t, syncWithStore],
   );
 
   /** Shows `next` and schedules the save — without touching the undo stack (undo, redo and restore use it directly). */

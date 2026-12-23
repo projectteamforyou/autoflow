@@ -179,13 +179,15 @@ export async function listAuthorTemplatesWithFlow(db: Db, authorId: string): Pro
 
 /**
  * Author's delete. A template removed by a moderator keeps its row ("removed"): its
- * UNIQUE (author_id, content_hash) entry is what stops the author republishing the same content.
+ * UNIQUE (author_id, content_hash) entry is what stops the author republishing the same content. One hidden after
+ * reports becomes "removed" the same way: deleted and published again it was public at once, without its reports.
  */
 export async function deleteTemplate(db: Db, id: string, authorId: string): Promise<"deleted" | "removed" | "not_found"> {
   const rows = await db<{ deleted: boolean }[]>`
     WITH own AS (SELECT id, status FROM atlas_templates WHERE id = ${id} AND author_id = ${authorId} FOR UPDATE),
-         del AS (DELETE FROM atlas_templates t USING own WHERE t.id = own.id AND own.status <> 'removed' RETURNING t.id)
-    SELECT EXISTS (SELECT 1 FROM del) AS deleted FROM own`;
+         del AS (DELETE FROM atlas_templates t USING own WHERE t.id = own.id AND own.status NOT IN ('removed', 'hidden') RETURNING t.id),
+         upd AS (UPDATE atlas_templates t SET status = 'removed', updated_at = now() FROM own WHERE t.id = own.id AND own.status = 'hidden' RETURNING t.id)
+    SELECT EXISTS (SELECT 1 FROM del UNION ALL SELECT 1 FROM upd) AS deleted FROM own`;
   if (!rows[0]) return "not_found";
   return rows[0].deleted ? "deleted" : "removed";
 }

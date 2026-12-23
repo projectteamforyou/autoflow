@@ -17,6 +17,7 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import com.projectteamforyou.autoflow.MainActivity
 import com.projectteamforyou.autoflow.R
@@ -170,6 +171,17 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
         }
     }
 
+    /** Halt stays above a full-screen question. */
+    private fun raiseHalt() {
+        val v = halt ?: return
+        val p = haltParams ?: return
+        try {
+            wm.removeViewImmediate(v)
+        } catch (_: Exception) {
+        }
+        if (!add(v, p)) halt = null
+    }
+
     private fun keepFlag(flags: Int, on: Boolean) =
         if (on) flags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON else flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON.inv()
 
@@ -242,12 +254,16 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
                     setTextColor(Color.parseColor("#A3A3C2"))
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                 })
-                addView(TextView(service).apply {
-                    text = message
-                    setTextColor(Color.WHITE)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-                    setPadding(0, dp(6), 0, dp(12))
-                })
+                // Scrolls when it does not fit (text read from the screen, large fonts, landscape): the buttons below it
+                // always keep their place. The question covers the whole screen; without them there was no way out.
+                addView(ScrollView(service).apply {
+                    addView(TextView(service).apply {
+                        text = if (message.length > MAX_QUESTION) message.take(MAX_QUESTION) + "…" else message
+                        setTextColor(Color.WHITE)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+                        setPadding(0, dp(6), 0, dp(12))
+                    })
+                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(LinearLayout(service).apply {
                     gravity = Gravity.END
                     addView(Button(service).apply { text = service.getString(R.string.confirm_no); setOnClickListener { answer.complete(false) } })
@@ -256,11 +272,13 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
             }
             val frame = FrameLayout(service).apply {
                 setBackgroundColor(Color.parseColor("#66000000"))
+                setPadding(dp(16), dp(32), dp(16), dp(32))
                 addView(card, FrameLayout.LayoutParams(dp(320), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
             }
             if (add(frame, params(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))) {
                 confirmView = frame
                 pendingConfirm = answer
+                raiseHalt()
             } else {
                 // The window could not be shown: answer "no" instead of waiting for a dialog nobody can see.
                 answer.complete(false)
@@ -360,5 +378,6 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
         const val WINDOW_SETTLE_MS = 50L
         /** How long the service's own cancelling touch may take to arrive. */
         private const val OWN_TOUCH_MS = 500L
+        private const val MAX_QUESTION = 4_000
     }
 }

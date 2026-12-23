@@ -1,6 +1,7 @@
-AutoFlow 1.3.8
-• Los toques dobles rápidos se graban completos
-• Más espacio para la pantalla de práctica en el móvil
-• El editor funciona mejor con TalkBack
-• Aviso si un archivo exportado contiene un lugar
-• Textos más claros y coherentes
+AutoFlow 1.3.9
+• Los teclados predictivos graban exactamente tu texto
+• Los gestos de Inicio y Atrás ya no añaden un toque
+• Se graban Buscar y Enviar
+• Las preguntas largas siempre muestran Sí y No
+• Una sola tecla puede iniciar y detener un flujo
+• Se lee mejor en horizontal y al cambiar de tema

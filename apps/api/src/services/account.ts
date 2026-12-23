@@ -1,7 +1,8 @@
 /** GDPR: full data export and account deletion (cascades to every user-owned row). */
 import type { AppDeps, AuthContext } from "../deps.js";
 import { deleteUser, listSessions, updateProfile, revokeUserSessions, updateUsageType, type UsageType } from "../db/users.js";
-import { listUserOrders, getEntitlement } from "../db/billing.js";
+import { listUserOrders, getEntitlement, listUserLicenseKeys } from "../db/billing.js";
+import { userLicenseDto } from "./billing.js";
 import { listDevices } from "../db/devices.js";
 import { listAllItems } from "../db/items.js";
 import { listAuthorTemplatesWithFlow, listUserInstalls, listUserRatings, listUserReports } from "../db/atlas.js";
@@ -15,7 +16,7 @@ import { errors } from "../errors.js";
 
 export async function exportData(deps: AppDeps, auth: AuthContext) {
   const uid = auth.user.id;
-  const [sessions, devices, items, templates, ratings, reports, installs, shares, orders, entitlement] = await Promise.all([
+  const [sessions, devices, items, templates, ratings, reports, installs, shares, orders, entitlement, licenseKeys] = await Promise.all([
     listSessions(deps.sql, uid, deps.now()),
     listDevices(deps.sql, uid),
     listAllItems(deps.sql, uid),
@@ -26,6 +27,7 @@ export async function exportData(deps: AppDeps, auth: AuthContext) {
     listOwnerShares(deps.sql, uid),
     listUserOrders(deps.sql, uid, 1000),
     getEntitlement(deps.sql, uid, "business"),
+    listUserLicenseKeys(deps.sql, uid, 1000),
   ]);
   return {
     format: "autoflow.account-export",
@@ -72,6 +74,8 @@ export async function exportData(deps: AppDeps, auth: AuthContext) {
         createdAt: o.createdAt.toISOString(),
         paidAt: o.paidAt?.toISOString() ?? null,
       })),
+      // Only the visible end of a key is stored, here as everywhere.
+      licenseKeys: licenseKeys.map(userLicenseDto),
     },
   };
 }

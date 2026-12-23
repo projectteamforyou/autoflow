@@ -25,3 +25,4 @@ apps/desktop/src-tauri/gen/
 .claude/worktrees/
 smoke-failure.png
 smoke-sync-failure.png
+.kotlin/

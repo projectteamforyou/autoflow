@@ -184,7 +184,7 @@ pub fn key_name(vk: u32, text: Option<&str>) -> String {
 
 /// Character produced by `vk` with the given modifier state on the foreground thread's layout,
 /// without disturbing dead-key state (`ToUnicodeEx` flag 0x4).
-pub fn produced_text(vk: u32, scan: u32, shift: bool, caps: bool, altgr: bool, layout_thread: u32) -> Option<String> {
+pub fn produced_text(vk: u32, scan: u32, shift: bool, caps: bool, altgr: bool, layout_thread: u32) -> Option<Produced> {
     let mut state = [0u8; 256];
     if shift {
         state[0x10] = 0x80;
@@ -202,9 +202,38 @@ pub fn produced_text(vk: u32, scan: u32, shift: bool, caps: bool, altgr: bool, l
         let hkl = GetKeyboardLayout(layout_thread);
         ToUnicodeEx(vk, scan, &state, &mut buf, 0x4, Some(hkl))
     };
-    if n <= 0 {
+    if n < 0 {
+        return char::from_u32(u32::from(buf[0])).filter(|c| *c != '\0').map(Produced::Dead);
+    }
+    if n == 0 {
         return None;
     }
     let s = String::from_utf16_lossy(&buf[..usize::try_from(n).unwrap_or(0).min(buf.len())]);
-    (!s.is_empty()).then_some(s)
+    (!s.is_empty()).then_some(Produced::Text(s))
+}
+
+/// What a key gives on a layout.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Produced {
+    /// Characters.
+    Text(String),
+    /// A dead key (^ ´ ~ …): an accent that waits for the next letter.
+    Dead(char),
+}
+
+impl Produced {
+    /// The characters it types by itself (a dead key types none).
+    pub fn text(self) -> Option<String> {
+        match self {
+            Self::Text(t) => Some(t),
+            Self::Dead(_) => None,
+        }
+    }
+    /// The character printed on the key.
+    pub fn symbol(self) -> String {
+        match self {
+            Self::Text(t) => t,
+            Self::Dead(c) => c.to_string(),
+        }
+    }
 }

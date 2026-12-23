@@ -4,7 +4,8 @@ import { calledFlows, hotkeyToString } from "@autoflow/core";
 import { useStore } from "../lib/store";
 import { applyTheme, DialogHost, PulseBar, Toasts } from "../components/Shell";
 import { keyFromEvent } from "../components/ui";
-import { attachRunBridge, haltAll } from "../lib/runner";
+import { attachRunBridge, haltAll, pauseRun, resumeRun, stopRun } from "../lib/runner";
+import { isTypingTarget } from "../pages/editor/Shortcuts";
 import { invoke, hasNativeBridge } from "../platform";
 import { armedFlows } from "../lib/triggers";
 import { errorText } from "../lib/errorText";
@@ -66,9 +67,25 @@ function Effects() {
     const combo = hotkeyToString(settings.haltHotkey);
     const onKey = (e: KeyboardEvent) => {
       const h = keyFromEvent(e);
-      if (h && hotkeyToString(h) === combo && useStore.getState().active) {
+      const active = useStore.getState().active;
+      if (!h || !active) return;
+      const pressed = hotkeyToString(h);
+      if (pressed === combo) {
         e.preventDefault();
         haltAll();
+        return;
+      }
+      // A run on the Practice Canvas: the flow's own stop and pause keys, as the run bar shows them (the native
+      // shells register them for real runs). A plain letter typed into a text field stays text.
+      if (active.where !== "canvas" || e.repeat || (h.key.length === 1 && !h.modifiers.some((m) => m !== "shift") && isTypingTarget(e.target))) return;
+      const keys = useStore.getState().flows.find((f) => f.id === active.flowId)?.hotkeys;
+      if (keys && pressed === hotkeyToString(keys.stop)) {
+        e.preventDefault();
+        stopRun(active.runId);
+      } else if (keys?.pause && pressed === hotkeyToString(keys.pause) && active.state !== "countdown") {
+        e.preventDefault();
+        if (active.state === "paused") resumeRun(active.runId);
+        else pauseRun(active.runId);
       }
     };
     window.addEventListener("keydown", onKey, true);
@@ -106,7 +123,7 @@ function Effects() {
       // Flows the armed ones call ("run flow") go along: a schedule that fires must be able to resolve them.
       const armed = armedFlows(flows, paused);
       const called = calledFlows(armed, (id) => flows.find((f) => f.id === id));
-      void invoke("triggers_sync", { flows: armed, emergencyStop: settings.haltHotkey, gestures: settings.gestures, ...(called.length ? { library: called } : {}) })
+      void invoke("triggers_sync", { flows: armed, emergencyStop: settings.haltHotkey, gestures: settings.gestures, known: flows.map((f) => f.id), ...(called.length ? { library: called } : {}) })
         .then((r) => {
           const st = useStore.getState();
           // Toast only what is newly failing (this runs after every library edit); the Library badge shows the reason for as long as it lasts.

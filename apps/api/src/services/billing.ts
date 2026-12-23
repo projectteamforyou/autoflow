@@ -62,6 +62,8 @@ export const MAX_PENDING_ORDERS = 5;
 /** How long a pending order is re-checked with the provider, and when it is given up on. */
 const RECONCILE_WINDOW_MS = 48 * 3_600_000;
 const PENDING_ORDER_TTL_MS = 72 * 3_600_000;
+/** A PayPal payment under review or an eCheck can take weeks to clear; refunds that failed are retried as long. */
+const CLEARING_WINDOW_MS = 30 * 24 * 3_600_000;
 const RECONCILE_BATCH = 200;
 
 export function orderDto(o: Order) {
@@ -274,9 +276,15 @@ export async function checkout(deps: AppDeps, auth: AuthContext, input: { provid
   // A personal account may start a checkout: it becomes "business" only once the payment settles (see `settle`),
   // so a buyer who closes the payment window keeps the plan they had instead of a Business account with no license.
   const s = await loadBillingSettings(deps);
-  // Keeps one account from piling up checkouts that never finish (they expire after 72 h, or cancel them).
-  if ((await db.countPendingOrders(deps.sql, auth.user.id)) >= MAX_PENDING_ORDERS)
-    throw new ApiError(409, "too_many_pending_orders", "Finish or cancel your pending orders before starting another checkout", { max: MAX_PENDING_ORDERS });
+  // Keeps one account from piling up checkouts that never finish (they expire after 72 h, or cancel them). Counted
+  // and inserted under the account's lock: ten clicks at once all counted zero.
+  const open = (o: Parameters<typeof db.insertOrder>[1]) =>
+    deps.sql.begin(async (tx) => {
+      await lockUser(tx, auth.user.id);
+      if ((await db.countPendingOrders(tx, auth.user.id)) >= MAX_PENDING_ORDERS)
+        throw new ApiError(409, "too_many_pending_orders", "Finish or cancel your pending orders before starting another checkout", { max: MAX_PENDING_ORDERS });
+      return db.insertOrder(tx, o);
+    });
   const currency = PROVIDER_CURRENCY[input.provider];
   const amount = priceFor(input.period, currency, s.prices);
   const base = { userId: auth.user.id, buyerEmail: auth.user.email, provider: input.provider, plan: PLAN, period: input.period, amount, currency };
@@ -285,7 +293,7 @@ export async function checkout(deps: AppDeps, auth: AuthContext, input: { provid
     if (!s.portone.ready) throw billingDisabled("portone");
     // The paymentId is ours: confirmation only accepts payments that match a pending order we created.
     const paymentId = `af-${base62Id(24)}`;
-    const order = await db.insertOrder(deps.sql, { ...base, providerPaymentId: paymentId });
+    const order = await open({ ...base, providerPaymentId: paymentId });
     deps.logger.info("billing.checkout", { userId: auth.user.id, orderId: order.id, provider: "portone", period: input.period });
     return {
       order: orderDto(order),
@@ -305,7 +313,7 @@ export async function checkout(deps: AppDeps, auth: AuthContext, input: { provid
   if (!s.paypal.ready) throw billingDisabled("paypal");
   if (!input.returnUrl) throw errors.badRequest("returnUrl is required for PayPal");
   const ret = validateReturnUrl(deps, input.returnUrl);
-  const order = await db.insertOrder(deps.sql, { ...base, providerPaymentId: null });
+  const order = await open({ ...base, providerPaymentId: null });
   const creds = { env: s.paypal.env, clientId: s.paypal.clientId, clientSecret: s.paypal.clientSecret! };
   let created: { id: string; approveUrl: string };
   try {
@@ -398,6 +406,11 @@ async function confirmPortone(deps: AppDeps, s: BillingSettings, order: Order): 
         const refunded = await pay.portoneCancel(deps, s.portone.apiSecret, paymentId, "Amount or currency did not match the order");
         return reject(deps, order, "failed", refunded ? "amount_mismatch_refunded" : "amount_mismatch", p, "payment_mismatch");
       }
+      if (!order.userId) {
+        // The account was deleted before the payment went through: there is nobody to give the license to.
+        const refunded = await pay.portoneCancel(deps, s.portone.apiSecret, paymentId, "The account was deleted before the payment completed");
+        return reject(deps, order, "failed", refunded ? "account_deleted_refunded" : "account_deleted", p, "payment_failed");
+      }
       return settle(deps, order, p);
     }
     case "FAILED":
@@ -439,6 +452,8 @@ async function confirmPaypal(deps: AppDeps, s: BillingSettings, order: Order): P
   if (ord.status === "APPROVED") {
     // Money only moves on our capture: an order we already closed (buyer cancelled, expired) is never captured.
     if (order.status !== "pending") throw notCompleted(ord.status);
+    // Nobody left to give the license to: do not take the money in the first place.
+    if (!order.userId) return reject(deps, order, "cancelled", "account_deleted_before_capture", ord, "payment_failed");
     const cap = await pay.paypalCaptureOrder(deps, creds, id, `capture-${order.id}`);
     if (cap.order) ord = cap.order;
     else if (cap.issue === "ORDER_ALREADY_CAPTURED") ord = (await pay.paypalGetOrder(deps, creds, id)) ?? ord;
@@ -449,12 +464,21 @@ async function confirmPaypal(deps: AppDeps, s: BillingSettings, order: Order): P
   }
   if (ord.status !== "COMPLETED") throw notCompleted(ord.status);
   const capture = ord.purchase_units?.[0]?.payments?.captures?.find((c) => c.status === "COMPLETED");
-  if (!capture) throw notCompleted(ord.purchase_units?.[0]?.payments?.captures?.[0]?.status ?? ord.status);
+  if (!capture) {
+    const waiting = ord.purchase_units?.[0]?.payments?.captures?.[0]?.status;
+    if (waiting === "PENDING") await db.markCapturePending(deps.sql, order.id);
+    if (waiting === "DECLINED" || waiting === "FAILED") return reject(deps, order, "failed", `paypal_capture_${waiting.toLowerCase()}`, ord, "payment_failed");
+    throw notCompleted(waiting ?? ord.status);
+  }
   if (!paypalAmountOk(order, capture.amount)) {
     deps.logger.error("billing.paypal_capture_mismatch", { orderId: order.id, captureId: capture.id });
     // Money moved but not for what we sold: refund it rather than keep it (same as PortOne).
     const refunded = capture.id ? await pay.paypalRefundCapture(deps, creds, capture.id, `refund-${order.id}`) : false;
     return reject(deps, order, "failed", refunded ? "capture_amount_mismatch_refunded" : "capture_amount_mismatch", ord, "payment_mismatch");
+  }
+  if (!order.userId) {
+    const refunded = capture.id ? await pay.paypalRefundCapture(deps, creds, capture.id, `refund-${order.id}`) : false;
+    return reject(deps, order, "failed", refunded ? "account_deleted_refunded" : "account_deleted", ord, "payment_failed");
   }
   return settle(deps, order, ord);
 }
@@ -522,8 +546,9 @@ export async function reconcilePendingOrders(deps: AppDeps): Promise<ReconcileRe
 async function reconcileOnce(deps: AppDeps): Promise<ReconcileResult> {
   const now = deps.now();
   const since = new Date(now.getTime() - RECONCILE_WINDOW_MS);
-  const orders = await db.listPendingOrdersToReconcile(deps.sql, since, RECONCILE_BATCH);
-  const refunds = await db.listOrdersAwaitingRefund(deps.sql, since, RECONCILE_BATCH);
+  const clearingSince = new Date(now.getTime() - CLEARING_WINDOW_MS);
+  const orders = await db.listPendingOrdersToReconcile(deps.sql, since, clearingSince, RECONCILE_BATCH);
+  const refunds = await db.listOrdersAwaitingRefund(deps.sql, clearingSince, RECONCILE_BATCH);
   const out: ReconcileResult = { checked: 0, settled: 0, rejected: 0, failed: 0, refunded: 0, refundPending: 0 };
   if (!orders.length && !refunds.length) return out;
   const s = await loadBillingSettings(deps);
@@ -532,7 +557,7 @@ async function reconcileOnce(deps: AppDeps): Promise<ReconcileResult> {
     out.refundPending++;
     try {
       let ok = false;
-      if (order.provider === "portone" && s.portone.apiSecret) ok = await pay.portoneCancel(deps, s.portone.apiSecret, order.providerPaymentId!, "Amount or currency did not match the order");
+      if (order.provider === "portone" && s.portone.apiSecret) ok = await pay.portoneCancel(deps, s.portone.apiSecret, order.providerPaymentId!, order.failureReason === "account_deleted" ? "The account was deleted before the payment completed" : "Amount or currency did not match the order");
       else if (order.provider === "paypal" && s.paypal.clientId && s.paypal.clientSecret) {
         const captureId = paypalCaptureIdFrom(await db.getOrderRaw(deps.sql, order.id));
         if (captureId) ok = await pay.paypalRefundCapture(deps, { env: s.paypal.env, clientId: s.paypal.clientId, clientSecret: s.paypal.clientSecret }, captureId, `refund-${order.id}`);
@@ -574,7 +599,7 @@ async function reconcileOnce(deps: AppDeps): Promise<ReconcileResult> {
 
 /** Pending orders older than 72 h (never paid, or paid outside the reconcile window and never confirmed) → cancelled. */
 export async function expirePendingOrders(deps: AppDeps): Promise<number> {
-  const expired = await db.expirePendingOrders(deps.sql, new Date(deps.now().getTime() - PENDING_ORDER_TTL_MS));
+  const expired = await db.expirePendingOrders(deps.sql, new Date(deps.now().getTime() - PENDING_ORDER_TTL_MS), new Date(deps.now().getTime() - CLEARING_WINDOW_MS));
   if (expired) deps.logger.info("billing.orders_expired", { expired });
   return expired;
 }

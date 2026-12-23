@@ -286,4 +286,22 @@ describe("rate limits", () => {
     expect((await t.call("GET", "/v1/meta", { headers: { "X-Forwarded-For": "3.3.3.3, 10.0.0.1" } })).status).toBe(429);
     expect((await t.call("GET", "/health", { headers: { "X-Forwarded-For": "10.0.0.1" } })).status).toBe(200);
   });
+
+  it("a sign-in with the old password during a reset leaves no session", async () => {
+    const t = makeApp(db);
+    const u = await t.signup();
+    await t.call("POST", "/v1/auth/password/forgot", { body: { email: u.email } });
+    const token = t.tokenFromMail(u.email, "password_reset");
+    const next = "another good password 42";
+    const [reset, ...logins] = await Promise.all([
+      t.call("POST", "/v1/auth/password/reset", { body: { token, password: next } }),
+      ...Array.from({ length: 6 }, async (_, i) => {
+        await new Promise((r) => setTimeout(r, i * 15));
+        return t.call("POST", "/v1/auth/login", { body: { email: u.email, password: u.password } });
+      }),
+    ]);
+    expect(reset.status, reset.text).toBeLessThan(300);
+    for (const l of logins) if (l.status === 200) expect((await t.call("GET", "/v1/me", { token: l.json.session.token })).status).toBe(401);
+    expect((await t.call("POST", "/v1/auth/login", { body: { email: u.email, password: next } })).status).toBe(200);
+  });
 });

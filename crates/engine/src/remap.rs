@@ -24,7 +24,7 @@
 use crate::input_profile::{Gesture, InputOutput, InputProfile, InputSource, LayerMode, Mapping, MediaAction, RepeatMode, WheelDirection};
 use crate::keys::{canonical_key, is_modifier};
 use crate::schema::{KeyAction, Modifier, MouseButton};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// A press shorter than this is a click, longer is a `hold` gesture.
 pub const HOLD_MS: u64 = 450;
@@ -39,6 +39,8 @@ pub enum RemapInput {
     KeyDown {
         /// W3C key name of the physical key (any spelling; canonicalized internally).
         key: String,
+        /// What the key is with Shift as it is held (`?` for Shift+/), when Shift is held.
+        symbol: Option<String>,
         /// Character the key produces with the current keyboard state, if any.
         text: Option<String>,
         /// Modifiers currently held (excluding the key itself).
@@ -186,6 +188,9 @@ pub struct Remapper {
     held_layers: Vec<(String, String)>,
     toggled_layers: Vec<String>,
     pressed: HashMap<String, Pressed>,
+    /// Keys whose press went through to the app: their auto-repeat and release do too. A mapping that became valid
+    /// while the key was held (Ctrl let go first) would otherwise swallow the release, and the key stay down.
+    passed: HashSet<String>,
     toggled_repeats: Vec<String>,
     active_repeats: Vec<String>,
     buffer: String,
@@ -244,6 +249,7 @@ impl Remapper {
         self.held_layers.clear();
         self.toggled_layers.clear();
         self.buffer.clear();
+        self.passed.clear();
         self.pending_hold.clear();
         self.double_press = None;
         self.profile = profile.filter(|p| p.enabled);
@@ -292,7 +298,7 @@ impl Remapper {
             return Decision::pass();
         }
         match input {
-            RemapInput::KeyDown { key, text, modifiers } => self.key_down(key, text.as_deref(), modifiers),
+            RemapInput::KeyDown { key, symbol, text, modifiers } => self.key_down(key, symbol.as_deref(), text.as_deref(), modifiers),
             RemapInput::KeyUp { key } => self.key_up(key),
             RemapInput::MouseDown { button } => self.mouse_down(*button, now_ms),
             RemapInput::MouseUp { button } => self.mouse_up(*button, now_ms),
@@ -386,21 +392,34 @@ impl Remapper {
         Some(Decision::swallow(actions))
     }
 
-    fn key_down(&mut self, key: &str, text: Option<&str>, modifiers: &[Modifier]) -> Decision {
+    fn key_down(&mut self, key: &str, symbol: Option<&str>, text: Option<&str>, modifiers: &[Modifier]) -> Decision {
         let Some(key) = canonical_key(key) else { return Decision::pass() };
         let src = format!("key:{key}");
         if let Some(p) = self.pressed.get(&src) {
             // OS auto-repeat of a mapped key: repeat the mapped output's key-down only.
             return Decision::swallow(p.on_autorepeat.clone());
         }
-        let found = self.find(|s| match s {
-            InputSource::Key { key: k, modifiers: m } => canonical_key(k).as_deref() == Some(key.as_str()) && same_mods(m, modifiers),
-            _ => false,
-        });
-        if let Some(m) = found {
-            return self.start_mapping(src, &m, modifiers);
+        if !self.passed.contains(&src) {
+            // The editor stores a shifted symbol as that symbol, with or without Shift among the modifiers.
+            let symbol = symbol.and_then(canonical_key).filter(|s| *s != key);
+            let but_shift = |m: &[Modifier]| m.iter().copied().filter(|x| *x != Modifier::Shift).collect::<Vec<_>>();
+            let found = self.find(|s| match s {
+                InputSource::Key { key: k, modifiers: m } => {
+                    let k = canonical_key(k);
+                    (k.as_deref() == Some(key.as_str()) && same_mods(m, modifiers))
+                        || (symbol.is_some() && k == symbol && same_mods(&but_shift(m), &but_shift(modifiers)))
+                }
+                _ => false,
+            });
+            if let Some(m) = found {
+                return self.start_mapping(src, &m, modifiers);
+            }
         }
-        self.track_text(&key, text, modifiers)
+        let d = self.track_text(&key, text, modifiers);
+        if !d.swallow {
+            self.passed.insert(src);
+        }
+        d
     }
 
     fn track_text(&mut self, key: &str, text: Option<&str>, modifiers: &[Modifier]) -> Decision {
@@ -438,7 +457,9 @@ impl Remapper {
 
     fn key_up(&mut self, key: &str) -> Decision {
         let Some(key) = canonical_key(key) else { return Decision::pass() };
-        self.release(&format!("key:{key}")).unwrap_or_else(Decision::pass)
+        let src = format!("key:{key}");
+        self.passed.remove(&src);
+        self.release(&src).unwrap_or_else(Decision::pass)
     }
 
     fn mouse_mapping(&self, button: MouseButton, gesture: Gesture) -> Option<Mapping> {
@@ -519,7 +540,60 @@ mod tests {
         }
     }
     fn down(k: &str, text: Option<&str>) -> RemapInput {
-        RemapInput::KeyDown { key: k.into(), text: text.map(str::to_owned), modifiers: vec![] }
+        RemapInput::KeyDown { key: k.into(), symbol: None, text: text.map(str::to_owned), modifiers: vec![] }
+    }
+    fn base(mappings: Vec<Mapping>) -> Remapper {
+        let mut r = Remapper::new();
+        r.set_profile(Some(profile(vec![Layer { id: "base".into(), name: "Base".into(), mappings }], vec![])));
+        r
+    }
+    fn to(k: &str) -> InputOutput {
+        InputOutput::Key { key: k.into(), modifiers: vec![] }
+    }
+
+    #[test]
+    fn symbols_map_however_the_editor_stored_them() {
+        let src = |k: &str, m: &[Modifier]| InputSource::Key { key: k.into(), modifiers: m.to_vec() };
+        let shifted = |k: &str, s: &str, m: &[Modifier]| RemapInput::KeyDown {
+            key: k.into(),
+            symbol: Some(s.into()),
+            text: None,
+            modifiers: m.to_vec(),
+        };
+        let (shift, ctrl) = (Modifier::Shift, Modifier::Ctrl);
+        let mut r = base(vec![
+            mapping("1", src("?", &[]), to("F1"), RepeatMode::None),
+            mapping("2", src("2", &[shift]), to("F2"), RepeatMode::None),
+            mapping("3", src("/", &[ctrl]), to("F3"), RepeatMode::None),
+            mapping("4", src("+", &[ctrl, shift]), to("F4"), RepeatMode::None),
+        ]);
+        let mut hit = |i: &RemapInput, k: &str| {
+            let d = r.handle(i, 0);
+            let up = r.handle(&up(k), 1);
+            assert_eq!(up.swallow, d.swallow, "the release goes where the press went");
+            match d.actions.first() {
+                Some(RemapAction::Key { key, .. }) => key.clone(),
+                _ => String::new(),
+            }
+        };
+        assert_eq!(hit(&shifted("/", "?", &[shift]), "/"), "F1");
+        assert_eq!(hit(&shifted("2", "@", &[shift]), "2"), "F2");
+        assert_eq!(hit(&RemapInput::KeyDown { key: "/".into(), symbol: None, text: None, modifiers: vec![ctrl] }, "/"), "F3");
+        assert_eq!(hit(&shifted("=", "+", &[ctrl, shift]), "="), "F4");
+        assert_eq!(hit(&down("/", Some("/")), "/"), "");
+        assert_eq!(hit(&down("2", Some("2")), "2"), "");
+    }
+
+    #[test]
+    fn a_key_that_went_through_is_not_mapped_half_way() {
+        let mut r = base(vec![mapping("q", key("q"), to("w"), RepeatMode::None)]);
+        let ctrl_q = RemapInput::KeyDown { key: "q".into(), symbol: None, text: None, modifiers: vec![Modifier::Ctrl] };
+        assert!(!r.handle(&ctrl_q, 0).swallow);
+        // Ctrl is let go, q keeps repeating.
+        assert!(!r.handle(&down("q", Some("q")), 500).swallow);
+        assert!(!r.handle(&up("q"), 600).swallow);
+        assert!(r.handle(&down("q", Some("q")), 700).swallow);
+        assert!(r.handle(&up("q"), 800).swallow);
     }
     fn up(k: &str) -> RemapInput {
         RemapInput::KeyUp { key: k.into() }

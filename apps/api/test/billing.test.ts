@@ -464,6 +464,83 @@ describe("PayPal checkout and capture", () => {
     await reconcilePendingOrders(t.deps);
     expect(lookups).toBe(after);
   });
+
+  it("waits for a payment PayPal is still clearing, for days, and does not let it be cancelled", async () => {
+    const id = "5O190127TN3647CLEAR";
+    let capture = "PENDING";
+    let customId = "";
+    const amount = { currency_code: "USD", value: "7.99" };
+    const c = clock(AFTER_CUTOFF);
+    const t = app({
+      now: c.now,
+      fetch: providerMock({
+        "POST api-m.sandbox.paypal.com/v1/oauth2/token": () => Response.json({ access_token: "A21.token", expires_in: 3600 }),
+        "POST api-m.sandbox.paypal.com/v2/checkout/orders": (_u, init) => {
+          customId = JSON.parse(String(init.body)).purchase_units[0].custom_id;
+          return Response.json({ id, status: "PAYER_ACTION_REQUIRED", links: [{ rel: "payer-action", href: `https://www.sandbox.paypal.com/checkoutnow?token=${id}` }] });
+        },
+        [`GET api-m.sandbox.paypal.com/v2/checkout/orders/${id}`]: () =>
+          Response.json({ id, status: "COMPLETED", purchase_units: [{ custom_id: customId, amount, payments: { captures: [{ id: "CAP9", status: capture, amount }] } }] }),
+      }),
+    });
+    const op = await operator(t);
+    await configure(t, op.token, { paypal: true });
+    const biz = await businessUser(t);
+    const co = await t.call("POST", "/v1/billing/checkout", { token: biz.token, body: { provider: "paypal", period: "month", returnUrl: "https://autoflowmacro.com/app/billing/return" } });
+    const orderId = co.json.order.id as string;
+    await db.sql`UPDATE orders SET created_at = ${c.t} WHERE id = ${orderId}`;
+    expect((await t.call("POST", "/v1/billing/confirm", { token: biz.token, body: { provider: "paypal", paymentId: id } })).json.error).toMatchObject({ code: "payment_not_completed", details: { providerStatus: "PENDING" } });
+    expect((await t.call("POST", `/v1/billing/orders/${orderId}/cancel`, { token: biz.token })).status).toBe(409);
+    c.t = new Date(c.t.getTime() + 90 * 3_600_000);
+    expect(await expirePendingOrders(t.deps)).toBe(0);
+    await reconcilePendingOrders(t.deps);
+    expect((await t.call("GET", "/v1/billing/status", { token: biz.token })).json.orders[0]).toMatchObject({ status: "pending", paymentId: id });
+    capture = "COMPLETED";
+    await reconcilePendingOrders(t.deps);
+    expect((await t.call("GET", "/v1/billing/status", { token: biz.token })).json).toMatchObject({ status: "business_active", orders: [{ status: "paid" }] });
+    // The keys are part of the account export, without the secret part.
+    const exported = await t.call("GET", "/v1/me/export", { token: biz.token });
+    expect(exported.json.billing.licenseKeys).toEqual([expect.objectContaining({ source: "purchase", period: "month" })]);
+  });
+});
+
+describe("payments nobody can use", () => {
+  it("refunds a payment that completes after the account was deleted, also when the answer to the refund was lost", async () => {
+    let refunds = 0;
+    const t = app({
+      now: () => AFTER_CUTOFF,
+      fetch: providerMock({
+        "GET api.portone.io/payments/*": (url) => portonePaid(decodeURIComponent(url.pathname.split("/").pop()!), 9_900),
+        "POST api.portone.io/payments/*": () => {
+          if (++refunds === 1) throw new Error("socket hang up");
+          return Response.json({ type: "PAYMENT_ALREADY_CANCELLED" }, { status: 409 });
+        },
+      }),
+    });
+    const op = await operator(t);
+    await configure(t, op.token, { portone: true });
+    const biz = await businessUser(t);
+    const co = await t.call("POST", "/v1/billing/checkout", { token: biz.token, body: { provider: "portone", period: "month" } });
+    await db.sql`UPDATE orders SET created_at = ${AFTER_CUTOFF} WHERE id = ${co.json.order.id}`;
+    expect((await t.call("DELETE", "/v1/me", { token: biz.token, body: { password: biz.password } })).status).toBe(204);
+    const order = async () => (await db.sql`SELECT status, failure_reason FROM orders WHERE id = ${co.json.order.id}`)[0];
+    await reconcilePendingOrders(t.deps);
+    expect(await order()).toMatchObject({ status: "failed", failure_reason: "account_deleted" });
+    await reconcilePendingOrders(t.deps);
+    expect(await order()).toMatchObject({ status: "failed", failure_reason: "account_deleted_refunded" });
+    await reconcilePendingOrders(t.deps);
+    expect(refunds).toBe(2);
+  });
+
+  it("holds the limit of open checkouts when many are started at once", async () => {
+    const t = app({ now: () => AFTER_CUTOFF });
+    const op = await operator(t);
+    await configure(t, op.token, { portone: true });
+    const biz = await businessUser(t);
+    const all = await Promise.all(Array.from({ length: 15 }, () => t.call("POST", "/v1/billing/checkout", { token: biz.token, body: { provider: "portone", period: "month" } })));
+    expect(all.filter((r) => r.status === 201)).toHaveLength(MAX_PENDING_ORDERS);
+    await db.sql`UPDATE orders SET status = 'failed', failure_reason = 'provider_failed' WHERE status = 'pending'`;
+  });
 });
 
 describe("license keys", () => {

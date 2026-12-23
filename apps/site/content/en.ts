@@ -131,7 +131,7 @@ export const en = {
     },
     eyebrow: "New in 1.3 · Mouse gestures on Windows",
     newTag: "NEW",
-    news: "1.3.8: polish — quick double taps are recorded whole on Android, more room for the practice screen on phones, the editor reads better with screen readers, and a notice when an exported file contains a place",
+    news: "1.3.9: recording gets it right — shortcuts with the mouse, Korean and predictive keyboards, pauses and swipes are kept as you made them; remapped symbol keys never stay down; two open tabs no longer overwrite each other",
     h1a: "Automate anything you repeat.",
     h1b: "Safely.",
     slogan: "A new world where what you imagine is what you build — and it runs.",

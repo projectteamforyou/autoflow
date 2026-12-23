@@ -22,6 +22,9 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
   const hotkeyErrors = errors.filter((e) => HOTKEY_ISSUES.has(e.key));
   const otherErrors = errors.filter((e) => !HOTKEY_ISSUES.has(e.key));
   const model = useMemo(() => toEasy(flow), [flow]);
+  // The flow holds one kind only. What was set up for the others stays here while the editor is open, so a look at
+  // "Keys" and back does not cost the points.
+  const kept = useRef<Partial<Pick<EasyModel, "points" | "keys" | "text">>>({});
   if (!model) return null;
   const set = (patch: Partial<EasyModel>) => onChange(applyEasy(flow, { ...model, ...patch }));
   const preset = (Object.entries(INTERVAL_PRESETS).find(([, v]) => v === model.intervalMs)?.[0] ?? "custom") as keyof typeof INTERVAL_PRESETS | "custom";
@@ -50,7 +53,17 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
               aria-pressed={kindUi === k}
               onClick={() => {
                 if (kindUi === k) return;
-                set({ kind: k, points: k === "click" ? (model.points.length ? model.points : [{ x: 0.5, y: 0.5, button: "left", clicks: 1, holdMs: 0 }]) : model.points, keys: k === "keys" && !model.keys.length ? [{ key: "Space", modifiers: [] }] : model.keys });
+                if (kindUi === "click") kept.current.points = model.points;
+                else if (kindUi === "keys") kept.current.keys = model.keys;
+                else kept.current.text = model.text;
+                const points = k === "click" ? kept.current.points ?? model.points : model.points;
+                const keys = k === "keys" ? kept.current.keys ?? model.keys : model.keys;
+                set({
+                  kind: k === "click" && points.length > 1 ? "multiClick" : k,
+                  points: k === "click" && !points.length ? [{ x: 0.5, y: 0.5, button: "left", clicks: 1, holdMs: 0 }] : points,
+                  keys: k === "keys" && !keys.length ? [{ key: "Space", modifiers: [] }] : keys,
+                  text: k === "text" ? kept.current.text ?? model.text : model.text,
+                });
               }}
             >
               <Icon name={k === "click" ? "MousePointerClick" : k === "keys" ? "Keyboard" : "Type"} />

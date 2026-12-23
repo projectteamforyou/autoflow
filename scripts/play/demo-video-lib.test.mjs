@@ -111,7 +111,7 @@ test("every app string the script uses exists in en.ts and ko.json", () => {
   const res = join(ROOT, "apps/android/android/app/src/main/res");
   for (const dir of ["values", "values-ko", "values-ja", "values-zh-rCN", "values-zh-rTW", "values-es", "values-fr", "values-de", "values-pt-rBR", "values-ru", "values-vi", "values-in"]) {
     const xml = readFileSync(join(res, dir, "strings.xml"), "utf8");
-    for (const k of ["title", "body", "agree", "decline"]) assert.match(xml, new RegExp(`<string name="a11y_disclosure_${k}">[^<]+</string>`), `${dir} is missing a11y_disclosure_${k}`);
+    for (const k of ["title", "body", "agree", "decline"]) assert.match(xml, new RegExp(`<string name="a11y_disclosure_${k}"[^>]*>[^<]+</string>`), `${dir} is missing a11y_disclosure_${k}`);
   }
   assert.match(readFileSync(join(res, "values", "strings.xml"), "utf8"), /<string name="a11y_disclosure_agree">Agree<\/string>/);
   assert.equal(fmt(en["run.stopped"], { name: "Auto clicker" }), "“Auto clicker” stopped.");

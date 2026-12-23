@@ -14,6 +14,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.3.9",
+    date: "2026-12-23",
+    platforms: ["windows", "android", "web"],
+    items: [
+      "Recording on Windows: Ctrl and Shift held during a click, drag or wheel turn are kept; the Win key on its own is recorded; pauses of a second or more between keys are kept; accents and AltGr characters are typed, not turned into key presses. The click on Stop is no longer part of the recording.",
+      "Recording on Android: keyboards with suggestions and Korean keyboards record the text you typed, once; Search and Send are recorded as Enter; Home and Back swipes no longer leave a stray tap; two thumbs are two taps, not a swipe.",
+      "Keyforge on Windows: a remapped symbol key such as ; or - no longer leaves the new key held down, and mappings of Shift+2 or Ctrl+/ work.",
+      "One key can start and stop a flow (F6 / F6), and the same hotkey can be used in two different apps.",
+      "A question with a long text always shows its Yes and No buttons on Android, and screen sharing no longer offers a single app, which made screen reading miss.",
+      "Your work: a flow or key profile open in two tabs is no longer overwritten; leaving a page while recording saves the recording; one unfinished entry in Keyforge no longer costs the edits after it.",
+      "Payments: a blocked payment window says so instead of \"card declined\"; PayPal payments that take days to clear are credited; a payment completed after the account was deleted is refunded.",
+      "Practice Canvas: the stop and pause keys shown while a flow runs work, and running another flow from the command palette switches to it. Copilot errors are shown in your language.",
+      "Downloads and sign-in no longer wait when our statistics are slow.",
+    ],
+  },
+  {
     version: "1.3.8",
     date: "2026-12-22",
     platforms: ["windows", "android", "web"],

@@ -39,9 +39,15 @@ export function CanvasPage() {
   const speed = useStore((s) => s.settings.canvasSpeed);
   const updateSettings = useStore((s) => s.updateSettings);
   const [flowId, setFlowId] = useState<string>(() => {
-    const wanted = params.get("flow");
+    // Without a choice in the address: the flow that is running here, else the newest one.
+    const wanted = params.get("flow") ?? (active?.where === "canvas" ? active.flowId : null);
     return wanted && flows.some((f) => f.id === wanted) ? wanted : flows[0]?.id ?? "";
   });
+  // Another flow was asked for while this page is open (command palette, "Practice").
+  useEffect(() => {
+    const wanted = params.get("flow");
+    if (wanted && useStore.getState().flows.some((f) => f.id === wanted)) setFlowId(wanted);
+  }, [params]);
   const flow = flows.find((f) => f.id === flowId);
   // `?flow=` may name a flow that no longer exists (or flows may load after mount): fall back to the first one.
   useEffect(() => {
@@ -65,9 +71,10 @@ export function CanvasPage() {
   const [options, setOptions] = useState(false);
   const [recording, setRecording] = useState(false);
   const recEvents = useRef<RecordedEvent[]>([]);
+  const recordingRef = useRef(false);
   const stage = useRef<HTMLDivElement>(null);
   const runRef = useRef<FlowRun | null>(null);
-  const autorun = useRef(params.get("autorun") === "1");
+  const autoran = useRef<URLSearchParams | null>(null);
 
   const myActive = active && active.where === "canvas" ? active : null;
 
@@ -112,7 +119,13 @@ export function CanvasPage() {
   );
 
   const start = useCallback(async () => {
-    if (!flow || myActive) return;
+    if (!flow) return;
+    const busy = useStore.getState().active;
+    if (busy) {
+      // Show the flow that is running, not the one that did not start.
+      if (busy.where === "canvas" && flows.some((f) => f.id === busy.flowId)) setParams({ flow: busy.flowId }, { replace: true });
+      return useStore.getState().toast("warning", t("run.alreadyRunning"));
+    }
     const inputs = await collectInputs(flow);
     if (inputs === null) return;
     // One run at a time, also when the second one was asked for behind the input question.
@@ -144,7 +157,7 @@ export function CanvasPage() {
       runRef.current = null;
       backendRef.current = null;
     });
-  }, [flow, myActive, onEffect, debug, speed, world, W, H, t]);
+  }, [flow, flows, setParams, onEffect, debug, speed, world, W, H, t]);
 
   /** Moves the virtual pointer onto monitor 1 as if you grabbed the mouse (Stage takeover guard). */
   const simulateTakeover = () => {
@@ -169,18 +182,20 @@ export function CanvasPage() {
 
   const runs = useStore((s) => s.runs);
   useEffect(() => {
-    // after a run ends, show its events from the ledger record
-    if (!myActive && runs[0]?.where === "canvas" && runs[0].flowId === flowId) setEvents(runs[0].events);
+    // after a run ends, show its events from the ledger record; another flow starts with an empty log
+    if (!myActive) setEvents(runs[0]?.where === "canvas" && runs[0].flowId === flowId ? runs[0].events : []);
   }, [myActive, runs, flowId]);
 
   useEffect(() => {
-    if (autorun.current && flow) {
-      autorun.current = false;
-      params.delete("autorun");
-      setParams(params, { replace: true });
-      void start();
-    }
-  }, [flow, start, params, setParams]);
+    if (params.get("autorun") !== "1" || autoran.current === params || !flow) return;
+    const wanted = params.get("flow");
+    if (wanted && wanted !== flow.id && flows.some((f) => f.id === wanted)) return; // shown with the next render
+    autoran.current = params;
+    const rest = new URLSearchParams(params);
+    rest.delete("autorun");
+    setParams(rest, { replace: true });
+    void start();
+  }, [flow, flows, start, params, setParams]);
 
   /* ---------------- recording on the stage ---------------- */
   const toVirtual = (e: { clientX: number; clientY: number }) => {
@@ -189,23 +204,30 @@ export function CanvasPage() {
   };
   const startRecording = () => {
     recEvents.current = [];
+    recordingRef.current = true;
     setRecording(true);
     setTyped("");
     stage.current?.focus();
   };
-  const stopRecording = async () => {
-    setRecording(false);
+  const stopRecording = async (leaving = false) => {
+    recordingRef.current = false;
+    if (!leaving) setRecording(false);
     const steps = eventsToSteps(recEvents.current, world ? { displays: world.displays } : { screen: { width: W, height: H } });
-    if (!steps.length) return useStore.getState().toast("info", t("canvas.recordEmpty"));
+    if (!steps.length) return leaving ? undefined : useStore.getState().toast("info", t("canvas.recordEmpty"));
     const f = createFlow({ name: t("canvas.recordedName", { date: new Date().toLocaleString() }), id: newId("f"), mode: "pro", icon: "sparkles", color: "#EF4444", limits: { maxDurationMs: recordingRunLimit(recEvents.current, useStore.getState().settings.maxDurationMs) }, steps: [{ id: newId(), type: "group", name: t("canvas.recording"), body: steps }], ...(world ? {} : { screen: { width: W, height: H, scale: 1 } }) });
     try {
       const saved = await save(f, { snapshot: false, created: true });
-      navigate(`/flows/${saved.id}`);
+      if (leaving) useStore.getState().toast("success", t("canvas.recordingSaved", { name: saved.name }));
+      else navigate(`/flows/${saved.id}`);
     } catch (e) {
       // Full storage: said out loud — the recording is not in the library.
       useStore.getState().toast("error", errorText(e));
     }
   };
+  // Leaving the page (Edit, the menu, Back) while recording: what was recorded is saved, not dropped.
+  const saveOnLeave = useRef(stopRecording);
+  saveOnLeave.current = stopRecording;
+  useEffect(() => () => void (recordingRef.current && saveOnLeave.current(true)), []);
   const recHandlers = recording
     ? {
         onPointerDown: (e: React.PointerEvent) => {
@@ -227,6 +249,8 @@ export function CanvasPage() {
           recEvents.current.push({ t: performance.now(), kind: "keyDown", key: e.key === " " ? " " : e.key, modifiers: [...mods] });
           setTyped((s) => (s + (e.key.length === 1 ? e.key : ` [${e.key}] `)).slice(-600));
         },
+        // Releases too: a modifier held during a click belongs to it.
+        onKeyUp: (e: React.KeyboardEvent) => recEvents.current.push({ t: performance.now(), kind: "keyUp", key: e.key, modifiers: [] }),
         onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
       }
     : {};
@@ -283,7 +307,7 @@ export function CanvasPage() {
           <button className="btn sm ghost icon canvas-options-btn" onClick={() => setOptions(true)} aria-label={t("canvas.options")} title={t("canvas.options")} aria-haspopup="dialog"><Icon name="SlidersHorizontal" size={16} /></button>
           {flow && <button className="btn sm ghost" onClick={() => navigate(`/flows/${flow.id}`)}><Icon name="Pen" size={14} /> {t("common.edit")}</button>}
           {recording ? (
-            <button className="btn sm danger" onClick={stopRecording}><Icon name="Square" size={14} /> {t("canvas.stopRecording")}</button>
+            <button className="btn sm danger" onClick={() => void stopRecording()}><Icon name="Square" size={14} /> {t("canvas.stopRecording")}</button>
           ) : (
             <button className="btn sm" onClick={startRecording} disabled={!!myActive}><Icon name="Radio" size={14} /> {t("canvas.record")}</button>
           )}

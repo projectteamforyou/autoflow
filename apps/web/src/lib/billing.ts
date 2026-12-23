@@ -116,11 +116,11 @@ export function loadPortOne(): Promise<NonNullable<Window["PortOne"]>> {
     const s = document.createElement("script");
     s.src = PORTONE_SDK;
     s.async = true;
-    s.onload = () => (window.PortOne ? resolve(window.PortOne) : reject(new Error("PortOne SDK unavailable")));
+    s.onload = () => (window.PortOne ? resolve(window.PortOne) : reject(new ApiError(0, "network", "PortOne SDK unavailable")));
     s.onerror = () => {
       sdk = null;
       s.remove();
-      reject(new Error("PortOne SDK could not be loaded"));
+      reject(new ApiError(0, "network", "PortOne SDK could not be loaded"));
     };
     document.head.appendChild(s);
   });
@@ -167,9 +167,9 @@ export async function startCheckout(provider: PaymentProvider, period: BillingPe
     windowType: { pc: "IFRAME", mobile: "REDIRECTION" },
     // Mobile (redirection) comes back here with ?paymentId=…&code=…; the server verifies either way.
     redirectUrl: returnUrl,
-  });
+  }).catch((e: unknown) => ({ code: "SDK", message: String((e as Error)?.message ?? e) }) as { code?: string; message?: string; paymentId?: string }); // e.g. the window could not open
   if (!res) return { kind: "redirect" };
-  if (res.code) return { kind: "failed", message: res.message ?? res.code, orderId: co.order.id };
+  if (res.code) return { kind: "failed", message: `${res.code} ${res.message ?? ""}`, orderId: co.order.id };
   return { kind: "confirm", provider: "portone", paymentId: res.paymentId ?? p.paymentId };
 }
 

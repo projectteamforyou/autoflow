@@ -218,7 +218,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     const code = (err as { code?: string }).code;
     // Foreign-key violation: the account, device or template was deleted while this request was running.
     if (code === "23503") return c.json(errorJson("not_found", "The account or resource was deleted meanwhile"), 404);
-    if (code && /^(ECONNREFUSED|ECONNRESET|ETIMEDOUT|CONNECT_TIMEOUT|CONNECTION_(CLOSED|ENDED|DESTROYED)|57P01|53300)$/.test(code)) {
+    if (code && /^(ECONNREFUSED|ECONNRESET|ETIMEDOUT|CONNECT_TIMEOUT|CONNECTION_(CLOSED|ENDED|DESTROYED)|57P01|57014|25P03|53300)$/.test(code)) {
       logger.error("db.unavailable", { requestId: c.get("requestId"), code });
       return c.json(errorJson("service_unavailable", "Service temporarily unavailable"), 503);
     }

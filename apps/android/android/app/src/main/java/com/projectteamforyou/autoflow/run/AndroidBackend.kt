@@ -342,7 +342,7 @@ class AndroidBackend(private val context: Context) : Backend {
                 if (f.length() > MAX_FILE_READ_BYTES) {
                     throw BackendException("file is larger than ${MAX_FILE_READ_BYTES / 1024 / 1024} MB", ErrorCategory.ACTION)
                 }
-                Value.Str(f.readText())
+                Value.Str(f.readText().removePrefix("\uFEFF")) // the byte order mark Windows programs write is not text
             }
             "write" -> { f.parentFile?.mkdirs(); f.writeText(a.content ?: ""); null }
             "append" -> { f.parentFile?.mkdirs(); f.appendText(a.content ?: ""); null }

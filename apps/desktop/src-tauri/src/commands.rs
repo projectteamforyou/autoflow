@@ -142,7 +142,13 @@ pub fn triggers_sync(
     emergency_stop: Hotkey,
     library: Option<Vec<serde_json::Value>>,
     gestures: Option<autoflow_engine::gesture::GestureSettings>,
+    known: Option<Vec<String>>,
 ) -> TriggersSynced {
+    // Deleted flows: a "run flow" step or a key mapping must not start them any more.
+    if let Some(known) = known {
+        let known: std::collections::HashSet<String> = known.into_iter().collect();
+        lock(&app.state::<AppState>().library).retain(|id, _| known.contains(id));
+    }
     remember_called_flows(&app, library);
     triggers::sync(&app, &flows, emergency_stop, gestures.unwrap_or_default())
 }

@@ -156,6 +156,8 @@ export function locate(root: Step[], id: string): Location | null {
 export function moveStep(root: Step[], id: string, to: Location): Step[] {
   const from = locate(root, id);
   if (!from) return root;
+  // Dropped where it already is: no change, so no save and no undo entry either.
+  if (from.parentId === to.parentId && from.slot === to.slot && (to.index === from.index || to.index === from.index + 1)) return root;
   const { steps, removed } = removeStep(root, id);
   if (!removed) return root;
   // forbid moving a container into itself

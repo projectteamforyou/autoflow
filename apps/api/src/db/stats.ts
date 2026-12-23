@@ -29,6 +29,7 @@ export async function touchPresence(db: Db, sessionId: string, surface: Surface)
     WITH old AS (
       SELECT surface, extract(epoch FROM last_seen - first_seen) AS secs FROM stats_presence
       WHERE session_id = ${sessionId} AND last_seen < now() - make_interval(secs => ${ONLINE_WINDOW_SECONDS})
+      FOR UPDATE -- of several pings at once only the first finds the tab quiet
     ), up AS (
       INSERT INTO stats_presence (session_id, surface, first_seen, last_seen) VALUES (${sessionId}, ${surface}, now(), now())
       ON CONFLICT (session_id) DO UPDATE SET
@@ -52,8 +53,22 @@ export function sessionBucket(seconds: number): SessionBucket {
   return "long";
 }
 
+/** One statement however many stretches ended: housekeeping after an outage may find thousands. */
 async function recordEnded(db: Db, rows: readonly { surface: Surface; secs: number | string | null }[]): Promise<void> {
-  for (const r of rows) await increment(db, `sess_${r.surface}_${sessionBucket(Number(r.secs ?? 0))}`);
+  if (!rows.length) return;
+  const n = new Map<string, number>();
+  for (const r of rows) {
+    const key = `sess_${r.surface}_${sessionBucket(Number(r.secs ?? 0))}`;
+    n.set(key, (n.get(key) ?? 0) + 1);
+  }
+  await db`
+    WITH k AS MATERIALIZED (SELECT key, n FROM unnest(${[...n.keys()]}::text[], ${[...n.values()]}::int[]) AS x(key, n) ORDER BY key),
+    c AS (
+      INSERT INTO stats_counters (key, value) SELECT key, n FROM k ORDER BY key
+      ON CONFLICT (key) DO UPDATE SET value = stats_counters.value + EXCLUDED.value
+    )
+    INSERT INTO stats_daily (day, key, value) SELECT (now() AT TIME ZONE 'utc')::date, key, n FROM k ORDER BY key
+    ON CONFLICT (day, key) DO UPDATE SET value = stats_daily.value + EXCLUDED.value`;
 }
 
 /**

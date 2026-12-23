@@ -233,7 +233,7 @@ mod imp {
     impl Recorder {
         /// Starts recording.
         pub fn start(mask: bool, cb: Arc<dyn Fn(&RecordedEvent) + Send + Sync>) -> Result<Self, String> {
-            recorder::Recorder::start(mask, cb).map(Recorder)
+            recorder::Recorder::start(mask, true, cb).map(Recorder)
         }
         /// Stops and returns the events.
         pub fn stop(self) -> (Vec<RecordedEvent>, ScreenInfo) {

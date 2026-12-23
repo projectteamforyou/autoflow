@@ -3,6 +3,7 @@
  * sent as parameterized statements — there is no string-built SQL in this codebase.
  */
 import postgres from "postgres";
+import { within } from "../lib/within.js";
 
 export type Sql = postgres.Sql;
 export type Tx = postgres.TransactionSql;
@@ -26,7 +27,9 @@ export function createDb(url: string, opts: DbOptions = {}): Sql {
     keep_alive: 10,
     // Suppress NOTICE output (e.g. "relation already exists, skipping").
     onnotice: () => {},
-    connection: { application_name: "autoflow-api" },
+    // A statement or a forgotten transaction may not hold one of the few connections for minutes when the database is
+    // slow (2026-12-22: its disk stalled for up to 190 s and requests waited 85 s). Migrations lift the first limit.
+    connection: { application_name: "autoflow-api", statement_timeout: 30_000, idle_in_transaction_session_timeout: 60_000 },
   });
 }
 
@@ -57,10 +60,9 @@ export async function retryOnDrop<T>(fn: () => Promise<T>, waitMs = 50): Promise
   }
 }
 
-export async function pingDb(sql: Sql): Promise<boolean> {
+export async function pingDb(sql: Sql, waitMs = 5_000): Promise<boolean> {
   try {
-    await sql`SELECT 1`;
-    return true;
+    return (await within(sql`SELECT 1`.then(() => true), waitMs)) ?? false;
   } catch {
     return false;
   }

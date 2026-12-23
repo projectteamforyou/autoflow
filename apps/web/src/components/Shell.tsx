@@ -209,7 +209,12 @@ function LangMenu({ compact }: { compact?: boolean }) {
  */
 export function applyTheme(theme: "system" | "dark" | "light"): () => void {
   const os = window.matchMedia?.("(prefers-color-scheme: light)");
-  const set = () => document.documentElement.setAttribute("data-theme", theme === "system" ? (os?.matches ? "light" : "dark") : theme);
+  const set = () => {
+    const now = theme === "system" ? (os?.matches ? "light" : "dark") : theme;
+    document.documentElement.setAttribute("data-theme", now);
+    // Android draws the clock and battery over the page. Left alone they keep the color of the phone's theme at start.
+    void window.Capacitor?.Plugins?.SystemBars?.setStyle?.({ style: now === "dark" ? "DARK" : "LIGHT" })?.catch(() => undefined);
+  };
   set();
   if (theme !== "system" || !os?.addEventListener) return () => undefined;
   os.addEventListener("change", set);
@@ -300,7 +305,7 @@ export function PulseBar() {
         </div>
       </div>
       {active.where === "canvas" && (
-        <button className="btn ghost icon sm" onClick={() => navigate("/canvas")} title={t("nav.canvas")} aria-label={t("nav.canvas")}>
+        <button className="btn ghost icon sm" onClick={() => navigate(`/canvas?flow=${encodeURIComponent(active.flowId)}`)} title={t("nav.canvas")} aria-label={t("nav.canvas")}>
           <Icon name="Eye" size={16} />
         </button>
       )}
