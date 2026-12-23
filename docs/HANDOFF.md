@@ -1,8 +1,8 @@
 # AutoFlow — 인수인계 (새 채팅에서 이어서 작업용)
 
-갱신: 2026-12-23 KST · 저장소 `projectteamforyou/autoflow`(구 `work517/autoflow`) · 기본 브랜치 `main` · 작업 브랜치 `claude/intelligent-maxwell-4kcv1b` · 최신 릴리스 1.4.0 (7-26)
+갱신: 2026-12-23 KST · 저장소 `projectteamforyou/autoflow`(구 `work517/autoflow`) · 기본 브랜치 `main` · 작업 브랜치 `claude/intelligent-maxwell-4kcv1b` · 최신 릴리스 1.5.0 (7-27)
 
-## 1. 현재 배포 상태 (Windows·Android·웹 1.4.0, 7-26 참고) — 아래 표의 1.2.1 세부는 당시 기록
+## 1. 현재 배포 상태 (Windows·Android·웹 1.5.0, 7-27 참고) — 아래 표의 1.2.1 세부는 당시 기록
 | 항목 | 값 |
 |---|---|
 | 사이트 (12개 언어, 710페이지 — 가이드 24·대체 프로그램 21 × 12개 언어 포함) | https://autoflowmacro.com |
@@ -344,6 +344,21 @@ scripts/        release/publish-r2.mjs, play/publish.mjs, play/demo-video.mjs, w
 - 모양으로 찾는 클릭(Windows, 녹화 화면의 스위치, 기본 꺼짐): 클릭 단계의 `look`(72×40 흑백 PNG base64). `crates/engine/src/look.rs`가 제자리 → 주변 → 모니터 전체 순으로 찾고, 칸별 비교(`same_thing`)로 글자가 다른 버튼을 걸러낸다. 최대 2초 뒤에도 없으면 `onMiss`(녹화 위치 클릭 또는 실패). Wine에서 옮겨진 창으로 확인했고 실제 Windows PC에서는 아직 확인하지 않았다. 공유 시 `sanitizeForSharing`이 그림을 뺀다(백업 파일에는 들어 있음).
 - 고친 오류: 실행 두 번 누르면 같은 매크로 두 개 실행(앱·Rust·Android 모두 막음), 예약 실행이 끝나면 긴 실행의 정지 버튼이 사라짐, 일시정지 시간이 제한 시간에 포함됨(세 엔진 `activeNow`), "플로우 실행"으로 부른 플로우가 자기 스테이지·장면을 잃음(공통 시험 `called-flow-own-stage-and-scenes`), Windows 간격 예약이 앱을 켤 때마다 처음부터 셈(`intervals.json`), 시계 변경일 예약 누락·중복, 백업 복원이 Keyforge 프로필을 덮어씀, 복사본 예약 중복 실행(`copyOf`), 버전 복원 때 폴더·별표 사라짐, 동작하지 않던 Keyforge 기기 규칙.
 - 일부러 남긴 것: 플로우 실행으로 부른 플로우의 지원 안 되는 단계·녹화 화면 크기 차이는 실행 전에 묻지 않는다(이미 쓰는 예약 실행이 멈출 수 있음). 쉬운 모드의 "N분 동안"은 일시정지 중에도 시계대로 끝난다. cron 시각에 PC가 꺼져 있으면 건너뛴다.
+- 릴리스(2026-12-23 17:53 KST 완료): main 7089379(PR 77), Windows 실행 51289099354, Android 실행 51289103277(versionCode 50, 에뮬레이터 6단계 통과, 첫 화면 4.5초), R2 `latest.json` 1.4.0과 파일 5개 SHA-256 일치, Play 업로드 51291053728, 프로덕션 제출 51291318613(Google 심사 대기).
+
+## 7-27. 야간 자동 개선 → 1.5.0 (2026-12-23)
+- 방식: 네이티브(Windows·Android)와 웹 화면을 따로 실제로 조작해 오류를 찾고, 재현된 것만 고친 뒤 같은 스크립트로 다시 확인했다. 공개 전 독립 검토를 두 영역에서 한 번 더 했다.
+- 엑셀 파일 바로 열기: `apps/web/src/lib/xlsx.ts`(외부 라이브러리 없이 첫 번째 보이는 시트와 날짜를 읽음. 전화번호 `000-0000-0000`, 앞자리 0, 백분율, 24시간 넘는 시간은 보이는 그대로 가져오고, 금액은 숫자만). 실행할 때마다 CSV 다시 읽기: 식 함수 `csv(text[, skip[, separator]])`를 세 엔진(`packages/core/src/csv.ts`, `crates/engine/src/csv.rs`, `Csv.kt`)에 똑같이 넣고, 화면의 스위치는 Windows에서만 보인다. 결과는 붙여넣은 표와 같은 형식(행마다 셀을 탭으로 이은 글자)이라 셀 이름 붙이기가 같고, 최대 200만 칸까지만 받는다(한 줄만 매우 긴 파일이 메모리를 다 쓰던 문제). 파일 읽기로 바꾸면 붙여넣었던 행은 플로우에서 빠진다. 1.4.0 이하 앱은 `csv()`를 모른다.
+- 실행 막대의 변수 보기: `lib/runner.ts` `liveVars`, `components/Shell.tsx` PulseBar. 화면에만 보이고 저장하거나 보내지 않는다.
+- 녹화 단계 이름(Windows): 클릭한 버튼 이름을 UI Automation `ElementFromPoint`로 읽어 단계 제목으로 쓴다. 비밀번호 입력 중, 숫자판·화면 키보드의 글자 하나짜리 버튼, 탭(브라우저 페이지 제목)은 남기지 않는다. Wine에는 이 기능이 없어 실제 Windows PC에서 확인이 필요하다.
+- 요소를 찾는 클릭은 최대 3초 기다린다(Windows `backend.rs` resolve, Android `AndroidBackend.kt`). 단축키로 시작한 플로우는 그 단축키의 Ctrl·Alt·Shift·Win을 뗄 때까지 최대 5초 기다린 뒤 입력한다(`input.rs` `wait_for_hotkey_release`, `runs.rs` `start_keys`). 프로그램이 대신 떼지 않는다: 떼면 Windows가 긴급 정지(Ctrl+Alt+Esc)를 알아보지 못한다.
+- Android: WorkManager를 앱 시작이 아니라 처음 쓸 때 준비한다(`AutoFlowApp`의 `Configuration.Provider`, 매니페스트에서 초기화 제거). 글자는 커서 위치에 넣고, 이어폰 연결은 한 번만 알린다. 알림 트리거는 진행률처럼 계속 갱신되는 알림이면 글이 바뀔 때만, 그 밖의 알림은 같은 글이라도 새로 올라오면 실행한다.
+- Keyforge: 고치다 만 항목이 있어도 나머지는 저장한다. 고치다 만 항목은 마지막으로 저장된 값으로, 규칙은 통째로 이전 값으로 되돌린다(`withoutInvalid`). 규칙 하나만 빠지면 프로필이 하루 종일 켜지기 때문이다.
+- 쉬운 편집기의 점 판은 눌렀다 뗄 때만 점을 추가한다(휴대폰에서 화면을 넘기다 점이 늘던 문제).
+- 편집기 속도: `ProEditor.tsx`의 단계 목록은 `sameNode`로 바뀐 단계만 다시 그린다. 단계에 새로 보여 줄 값을 추가하면 `NodeProps`와 `sameNode`에도 넣어야 화면이 갱신된다. 단계를 직접 고치지 말고 항상 새 객체로 바꿀 것.
+- 정지·긴급 정지: 네이티브가 거절하면 이유를 알리고, 모르는 실행이라고 답하거나 8초 안에 종료 소식이 없으면 앱이 기록을 끝낸다(`lib/runner.ts` `endLost`).
+- 최신 Chrome(158에서 확인)은 `scrollIntoView` 같은 스크롤 함수가 Promise를 돌려준다. `useEffect(() => el.scrollIntoView(...))`처럼 쓰면 React가 정리 함수로 착각해 화면 전체가 멈춘다(1.3.7~1.4.0의 명령 팔레트가 그랬음). 이런 effect에는 `void`를 붙일 것. `apps/web/test/setup.ts`가 모든 테스트에서 최신 Chrome처럼 Promise를 돌려준다. 화면 시험은 항상 `/opt/pw-browsers/chromium`(최신)으로 할 것.
+- 일부러 남긴 것: Windows 스토어 앱은 모두 `ApplicationFrameHost.exe`로 보여 앱별 규칙이 구분하지 못한다(실제 PC에서 확인하며 고쳐야 함).
 
 ## 8. 러너 메모
 - 회사 PC 러너(FELIXLEE*)는 2026-11-25 현재 **`ghrunner` 계정**으로 동작(예전엔 LocalSystem). WiX ICE 검사는 LocalSystem에서만 되므로 `windows.yml`이 그 외 계정에서는 `-sval`로 MSI를 만듦(7-10). 전체 ICE 검사를 되살리려면 러너 서비스를 LocalSystem으로 바꾸면 됨. Rust는 `CARGO_HOME=C:\Rust\cargo`

@@ -1,7 +1,7 @@
-AutoFlow 1.4.0
-• Cole uma tabela do Excel ou CSV: o AutoFlow digita linha por linha
-• Tocar duas vezes em Executar inicia o fluxo só uma vez
-• O tempo em pausa não conta mais no limite
-• Na mudança de horário, agendamentos rodam uma só vez
-• Backups não substituem mais perfis mais novos
-• Pergunta antes de compartilhar uma tabela
+AutoFlow 1.5.0
+• Abra um arquivo do Excel (.xlsx) e repita para cada linha
+• Veja as variáveis durante a execução
+• Um toque espera o botão que demora a aparecer
+• O texto entra no cursor sem substituir o campo
+• Os perfis de teclas mantêm cada alteração
+• Corrigido: deslizar na tela de prática, erros de backup, fone de ouvido

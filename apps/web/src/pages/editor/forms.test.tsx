@@ -200,3 +200,25 @@ test("the picture of a click goes when the click is moved", () => {
   expect(step().look).toBeUndefined();
   expect(host.querySelector("img.look")).toBeNull();
 });
+
+describe("easy editor: point board", () => {
+  test("a tap adds a point; a finger scrolling over the board and a point dropped at the edge do not", () => {
+    const f = createFlow({ name: "E", id: "f_board" });
+    mount(applyEasy(f, defaultEasyModel("click")), ({ flow, set }) => <EasyEditor flow={flow} onChange={set} />);
+    const board = document.querySelector<HTMLElement>(".point-board")!;
+    const dots = () => document.querySelectorAll(".point-dot").length;
+    const at = { bubbles: true, clientX: 5, clientY: 5 };
+    // Scrolling: pressed, then taken over by the browser. No click follows.
+    act(() => void board.dispatchEvent(new MouseEvent("pointerdown", at)));
+    act(() => void board.dispatchEvent(new MouseEvent("pointercancel", at)));
+    expect(dots()).toBe(1);
+    // A drag of the point that ends over the board: the click lands on the board.
+    act(() => void document.querySelector(".point-dot")!.dispatchEvent(new MouseEvent("pointerdown", at)));
+    act(() => void window.dispatchEvent(new MouseEvent("pointerup", at)));
+    act(() => board.click());
+    expect(dots()).toBe(1);
+    act(() => void board.dispatchEvent(new MouseEvent("pointerdown", at)));
+    act(() => board.click());
+    expect(dots()).toBe(2);
+  });
+});

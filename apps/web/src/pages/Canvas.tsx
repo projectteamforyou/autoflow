@@ -228,12 +228,15 @@ export function CanvasPage() {
   const saveOnLeave = useRef(stopRecording);
   saveOnLeave.current = stopRecording;
   useEffect(() => () => void (recordingRef.current && saveOnLeave.current(true)), []);
+  /** Where the pointer was last seen: a cancelled press has no position of its own. */
+  const lastPoint = useRef({ x: 0, y: 0 });
   const recHandlers = recording
     ? {
         onPointerDown: (e: React.PointerEvent) => {
           // The release counts too when the drag ends outside the stage: without it the drag was lost.
           e.currentTarget.setPointerCapture?.(e.pointerId);
           const p = toVirtual(e);
+          lastPoint.current = p;
           setCursor(p);
           recEvents.current.push({ t: performance.now(), kind: "mouseDown", ...p, button: e.button === 2 ? "right" : e.button === 1 ? "middle" : "left" });
           const id = ++fxSeq;
@@ -241,6 +244,13 @@ export function CanvasPage() {
           setTimeout(() => setFx((f) => f.filter((x) => x.id !== id)), 650);
         },
         onPointerUp: (e: React.PointerEvent) => recEvents.current.push({ t: performance.now(), kind: "mouseUp", ...toVirtual(e), button: e.button === 2 ? "right" : e.button === 1 ? "middle" : "left" }),
+        onPointerMove: (e: React.PointerEvent) => {
+          lastPoint.current = toVirtual(e);
+        },
+        // The browser took the press over (a gesture of its own): it ends where it was, instead of not being recorded.
+        onPointerCancel: () => recEvents.current.push({ t: performance.now(), kind: "mouseUp", ...lastPoint.current, button: "left" }),
+        // Text selected by a double click would be dragged by the next press, and that press lost.
+        onDragStart: (e: React.DragEvent) => e.preventDefault(),
         onWheel: (e: React.WheelEvent) => recEvents.current.push({ t: performance.now(), kind: "wheel", dx: Math.round(e.deltaX), dy: Math.round(e.deltaY), ...toVirtual(e) }),
         onKeyDown: (e: React.KeyboardEvent) => {
           if (e.key === "Escape" && e.ctrlKey && e.altKey) return void stopRecording();
@@ -334,7 +344,7 @@ export function CanvasPage() {
             className="stage"
             tabIndex={recording ? 0 : -1}
             aria-label={t("canvas.stageLabel")}
-            style={{ outline: recording ? "3px solid var(--af-danger)" : undefined, cursor: recording ? "crosshair" : "default", ...(world ? { aspectRatio: `${W} / ${H}`, width: "min(100%, 1500px)" } : {}) }}
+            style={{ outline: recording ? "3px solid var(--af-danger)" : undefined, cursor: recording ? "crosshair" : "default", ...(recording ? { userSelect: "none", WebkitUserSelect: "none", touchAction: "none" } : {}), ...(world ? { aspectRatio: `${W} / ${H}`, width: "min(100%, 1500px)" } : {}) }}
             {...recHandlers}
           >
             {world ? (

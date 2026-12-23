@@ -83,7 +83,7 @@ object ProfileManager {
             val to = m.to
             when (to.kind) {
                 "disabled" -> Unit
-                "text" -> service.text.focusedEditable()?.let { n -> service.text.setText(n, service.text.currentText(n) + (str(to, "text") ?: "")) }
+                "text" -> service.text.focusedEditable()?.let { n -> service.text.insert(n, str(to, "text") ?: "") }
                 "key" -> service.keys.send(str(to, "key") ?: return, (to.json["modifiers"] as? JsonArray)?.map { it.jsonPrimitive.content } ?: emptyList(), "press")
                 "launch" -> launch(service, str(to, "app") ?: return)
                 "flow" -> TriggerEngine.fireById(service, str(to, "flowId") ?: return, "keyforge")

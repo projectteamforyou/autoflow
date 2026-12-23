@@ -62,7 +62,7 @@ mod imp {
     use autoflow_engine::input_profile::InputProfile;
     use autoflow_engine::record::RecordedEvent;
     use autoflow_engine::schema::Rect;
-    use autoflow_engine::schema::{Hotkey, Platform};
+    use autoflow_engine::schema::{Hotkey, Modifier, Platform};
     use autoflow_engine::windows::{self as win, gestures, keyforge, recorder};
     use autoflow_engine::{InputBackend, RunControl, ScreenInfo};
     use std::path::PathBuf;
@@ -111,8 +111,8 @@ mod imp {
     }
 
     /// Real-input backend.
-    pub fn real_backend(hooks: Arc<dyn AppHooks>) -> Result<Box<dyn InputBackend>, String> {
-        Ok(Box::new(win::WindowsBackend::new(Arc::new(EngineHost(hooks)))))
+    pub fn real_backend(hooks: Arc<dyn AppHooks>, start_keys: Vec<Modifier>) -> Result<Box<dyn InputBackend>, String> {
+        Ok(Box::new(win::WindowsBackend::new(Arc::new(EngineHost(hooks))).started_with(start_keys)))
     }
 
     /// Primary screen.
@@ -296,7 +296,7 @@ mod imp {
     use autoflow_engine::input_profile::InputProfile;
     use autoflow_engine::record::RecordedEvent;
     use autoflow_engine::schema::Rect;
-    use autoflow_engine::schema::{Hotkey, Platform};
+    use autoflow_engine::schema::{Hotkey, Modifier, Platform};
     use autoflow_engine::{InputBackend, RunControl, ScreenInfo};
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
@@ -309,7 +309,7 @@ mod imp {
     pub fn init() {}
 
     /// Real input is Windows-only.
-    pub fn real_backend(_hooks: Arc<dyn AppHooks>) -> Result<Box<dyn InputBackend>, String> {
+    pub fn real_backend(_hooks: Arc<dyn AppHooks>, _start_keys: Vec<Modifier>) -> Result<Box<dyn InputBackend>, String> {
         Err(ONLY_WINDOWS.into())
     }
 

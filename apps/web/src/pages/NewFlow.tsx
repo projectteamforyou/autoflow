@@ -56,13 +56,14 @@ function TableStart() {
       <div className="page" />
       <TableDialog
         taken={TABLE_ITEM}
+        canReadFiles={platform === "windows"}
         note={() => t("table.fill")}
         confirmLabel={t("table.create")}
         onClose={() => navigate("/", { replace: true })}
-        onDone={(rows, columns) => {
+        onDone={(rows, columns, live) => {
           if (saving.current) return;
           saving.current = true;
-          createFromTable(rows, columns)
+          createFromTable(rows, columns, live)
             .then((f) => navigate(`/flows/${f.id}`, { replace: true }))
             .catch((e: unknown) => {
               saving.current = false;
@@ -108,9 +109,18 @@ function NativeRecorder() {
   // One stop at a time: the Stop button and the hotkey can arrive together.
   const stopping = useRef(false);
 
+  const [starting, setStarting] = useState(false);
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => void (here.current = false);
+  }, []);
   const start = async () => {
+    setStarting(true);
     try {
       await invoke("record_start", { maskSensitive: mask, ...(platform === "windows" ? { looks } : {}) });
+      // Left while it was starting: nothing on screen would say that keys and clicks are being recorded.
+      if (!here.current) return void (await invoke("record_stop", {}));
       setCount(0);
       setRecording(true);
     } catch (e) {
@@ -118,6 +128,8 @@ function NativeRecorder() {
       // (the app's own rejection is an English sentence with code "permission").
       if (platform === "android" && (e as { code?: unknown } | null)?.code === "permission") toast("error", t("record.a11yOff"), { label: t("triggers.a11y.turnOn"), run: () => void requestAccessibility() });
       else toast("error", errorText(e));
+    } finally {
+      setStarting(false);
     }
   };
   const stop = async (byHotkey = false, leaving = false) => {
@@ -130,7 +142,7 @@ function NativeRecorder() {
       // With several monitors, points are stored relative to the monitor they were recorded on.
       const displays = await invoke("displays_list", {}).catch(() => []);
       const multi = displays.length > 1;
-      const steps = eventsToSteps(events, multi ? { displays } : { screen: { width: r.screen.width, height: r.screen.height } });
+      const steps = eventsToSteps(events, { maskedLabel: t("record.maskedStep"), ...(multi ? { displays } : { screen: { width: r.screen.width, height: r.screen.height } }) });
       if (!steps.length) return leaving ? undefined : toast("info", t("canvas.recordEmpty"));
       const f = await save(createFlow({ name: t("canvas.recordedName", { date: new Date().toLocaleString() }), id: newId("f"), mode: "pro", icon: "sparkles", color: "#EF4444", limits: { maxDurationMs: recordingRunLimit(events, useStore.getState().settings.maxDurationMs) }, steps, ...(multi ? { onMissingDisplay: "ask" as const } : { screen: r.screen }) }), { snapshot: false, created: true });
       if (leaving) toast("success", t("canvas.recordingSaved", { name: f.name }));
@@ -186,7 +198,7 @@ function NativeRecorder() {
           {recording ? (
             <button className="btn danger lg" onClick={() => void stop()}><Icon name="Square" size={16} /> {t("canvas.stopRecording")}</button>
           ) : (
-            <button className="btn primary lg" onClick={start}><Icon name="Radio" size={16} /> {t("record.start")}</button>
+            <button className="btn primary lg" disabled={starting} onClick={() => void start()}><Icon name="Radio" size={16} /> {t("record.start")}</button>
           )}
         </div>
       </div>

@@ -126,7 +126,7 @@ export const de: Content = {
     },
     eyebrow: "Neu in 1.3 · Mausgesten unter Windows",
     newTag: "NEU",
-    news: "1.4.0: Tabelle aus Excel einfügen und Zeile für Zeile eintippen lassen; unter Windows finden aufgezeichnete Klicks eine Schaltfläche am Aussehen, auch wenn sie verschoben wurde; kein Makro startet mehr versehentlich doppelt",
+    news: "1.5.0: Excel-Dateien direkt öffnen, Variablen während der Ausführung sehen, aufgezeichnete Klicks tragen den Namen der Schaltfläche, und ein Klick wartet auf Schaltflächen, die später erscheinen",
     h1a: "Automatisiere alles, was du wiederholst.",
     h1b: "Sicher.",
     slogan: "Eine neue Welt: Was du dir vorstellst, baust du – und es läuft.",

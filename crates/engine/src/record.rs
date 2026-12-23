@@ -26,6 +26,9 @@ pub enum RecordedEvent {
         /// What was under the pointer, when the recording keeps pictures.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         look: Option<ClickLook>,
+        /// Name of the button, menu entry or tab that was clicked.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        name: Option<String>,
     },
     MouseUp {
         t: u64,

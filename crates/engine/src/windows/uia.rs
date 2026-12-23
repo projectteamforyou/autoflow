@@ -8,7 +8,7 @@ use crate::actions::run_interruptible;
 use crate::engine::{BackendError, ErrorCategory, RunControl};
 use crate::schema::{ElementSelector, WindowMatch};
 use ::windows::core::Interface;
-use ::windows::Win32::Foundation::RECT;
+use ::windows::Win32::Foundation::{POINT, RECT};
 use ::windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
 use ::windows::Win32::System::Variant::VARIANT;
 use ::windows::Win32::UI::Accessibility::{
@@ -41,13 +41,7 @@ fn automation() -> Result<IUIAutomation, BackendError> {
 /// How long the password check waits for an app (by default an answer may take up to 20 s).
 const FOCUS_TIMEOUT_MS: u32 = 1000;
 
-/// Whether the focused control is a password field (`None` when UIA cannot tell).
-///
-/// The recorder asks this while it works through the events, so an app that is not responding must not
-/// hold it (and "stop recording") up. No answer in time counts as a password field: a key masked for
-/// nothing is harmless, a password stored in clear text is not.
-pub fn focused_is_password() -> Option<bool> {
-    let a = automation().ok()?;
+fn limit_waiting(a: &IUIAutomation) {
     if let Ok(timeouts) = a.cast::<IUIAutomation2>() {
         // SAFETY: COM property writes on a valid interface pointer.
         unsafe {
@@ -55,6 +49,16 @@ pub fn focused_is_password() -> Option<bool> {
             let _ignored = timeouts.SetTransactionTimeout(FOCUS_TIMEOUT_MS);
         }
     }
+}
+
+/// Whether the focused control is a password field (`None` when UIA cannot tell).
+///
+/// The recorder asks this while it works through the events, so an app that is not responding must not
+/// hold it (and "stop recording") up. No answer in time counts as a password field: a key masked for
+/// nothing is harmless, a password stored in clear text is not.
+pub fn focused_is_password() -> Option<bool> {
+    let a = automation().ok()?;
+    limit_waiting(&a);
     let asked = Instant::now();
     // SAFETY: COM calls on valid interface pointers.
     let answer = unsafe { a.GetFocusedElement().and_then(|el| el.CurrentIsPassword()) };
@@ -65,6 +69,56 @@ pub fn focused_is_password() -> Option<bool> {
 /// says nothing about the field.
 fn password_answer(answer: Option<bool>, took: Duration) -> Option<bool> {
     answer.or((took >= Duration::from_millis(u64::from(FOCUS_TIMEOUT_MS) * 9 / 10)).then_some(true))
+}
+
+/// Controls whose name says what a click on them does. Not list entries, links or text: their names are often the
+/// user's own data (a mail subject, a contact), which does not belong into a step's title. Nor tabs: a browser's carry
+/// the titles of the pages.
+const NAMED_CONTROLS: [i32; 6] = [50000, 50002, 50003, 50011, 50013, 50031];
+
+/// The app took too long to answer: do not ask it again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NoAnswer;
+
+/// Name of the button, box or menu entry at a point.
+pub fn control_name_at(x: i32, y: i32) -> Result<Option<String>, NoAnswer> {
+    let Ok(a) = automation() else { return Ok(None) };
+    limit_waiting(&a);
+    let asked = Instant::now();
+    // SAFETY: COM calls on valid interface pointers.
+    let name = unsafe {
+        a.ElementFromPoint(POINT { x, y }).ok().and_then(|mut el| {
+            // The picture or word on a button is an element of its own: look at what it is on.
+            let walker = a.ControlViewWalker().ok()?;
+            for _ in 0..3 {
+                if el.CurrentControlType().is_ok_and(|t| NAMED_CONTROLS.contains(&t.0)) {
+                    return el.CurrentName().ok().map(|n| n.to_string());
+                }
+                if asked.elapsed() > Duration::from_millis(300) {
+                    return None;
+                }
+                el = walker.GetParentElement(&el).ok()?;
+            }
+            None
+        })
+    };
+    if asked.elapsed() > Duration::from_millis(700) {
+        return Err(NoAnswer);
+    }
+    Ok(name.and_then(|n| short_name(&n)))
+}
+
+/// One line of at most 60 characters. Not the keys of a number pad or an on-screen keyboard ("7", "a"): one after the
+/// other they are the PIN or password that was entered.
+fn short_name(name: &str) -> Option<String> {
+    let one_line = name.split_whitespace().collect::<Vec<_>>().join(" ");
+    if one_line.chars().any(char::is_control) {
+        return None;
+    }
+    let short: String = one_line.chars().take(60).collect();
+    let short = short.trim();
+    let word = short.chars().any(char::is_alphabetic) && (short.chars().count() > 1 || !short.is_ascii());
+    word.then(|| short.to_owned())
 }
 
 fn control_type_id(role: &str) -> Option<i32> {
@@ -237,6 +291,13 @@ fn find_element_blocking(sel: &ElementSelector) -> Result<RECT, BackendError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_are_short_single_lines() {
+        assert_eq!(short_name("  Save\r\n  as… "), Some("Save as…".into()));
+        assert_eq!(short_name(" \n "), None);
+        assert_eq!(short_name(&"가".repeat(80)).map(|n| n.chars().count()), Some(60));
+    }
 
     #[test]
     fn an_app_that_does_not_answer_counts_as_a_password_field() {

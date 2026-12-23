@@ -125,6 +125,8 @@ fn dismiss_message_box(tid: &AtomicU32, done: &mpsc::Receiver<bool>) {
 pub struct WindowsBackend {
     host: Arc<dyn Host>,
     held: HeldKeys,
+    /// Modifiers of the hotkey that started the run, until the first input (see [`input::wait_for_hotkey_release`]).
+    start_keys: Vec<crate::schema::Modifier>,
 }
 
 /// Keys a run holds down, and whether a pause has let go of them for now.
@@ -183,7 +185,14 @@ impl WindowsBackend {
     /// A backend using `host` for notifications, questions, profiles and template images.
     pub fn new(host: Arc<dyn Host>) -> Self {
         super::init_process();
-        Self { host, held: HeldKeys::default() }
+        Self { host, held: HeldKeys::default(), start_keys: Vec::new() }
+    }
+
+    /// The run was started by a hotkey with these modifiers: its first input waits until they are let go.
+    #[must_use]
+    pub fn started_with(mut self, modifiers: Vec<crate::schema::Modifier>) -> Self {
+        self.start_keys = modifiers;
+        self
     }
 
     fn track_down(&mut self, spec: KeySpec, modifiers: &[crate::schema::Modifier]) {
@@ -217,7 +226,22 @@ impl WindowsBackend {
             Some(p) => p,
             None => match t {
                 Target::Element { selector } => {
-                    let r = uia::find_element(selector, control)?;
+                    // Like an image target: a window that is still opening gets three seconds.
+                    let until = Instant::now() + Duration::from_secs(3);
+                    let r = loop {
+                        let found = uia::find_element(selector, control);
+                        // Paused while it was looked for: look again afterwards, the window may be elsewhere by then.
+                        if control.is_paused() {
+                            control.wait_while_paused().map_err(|_| BackendError::aborted())?;
+                            continue;
+                        }
+                        match found {
+                            Err(e) if e.category == Some(ErrorCategory::Target) && !e.aborted && Instant::now() < until => {
+                                input::pause(200, control)?;
+                            }
+                            other => break other?,
+                        }
+                    };
                     ((r.left + r.right) / 2, (r.top + r.bottom) / 2)
                 }
                 Target::Image(img) => {
@@ -384,6 +408,7 @@ impl WindowsBackend {
         );
         if is_input {
             input::ensure_default_desktop()?;
+            input::wait_for_hotkey_release(&std::mem::take(&mut self.start_keys), control)?;
         }
         match action {
             InputAction::Click { target, button, clicks, hold_ms, modifiers } => {

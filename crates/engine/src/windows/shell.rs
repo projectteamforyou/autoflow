@@ -115,8 +115,9 @@ pub fn quote_arg(a: &str) -> String {
 /// Launches an executable (path, name on PATH / App Paths) or a packaged app by AUMID
 /// (`Publisher.App_hash!App`).
 pub fn launch_app(app: &str, args: &[String]) -> Result<(), BackendError> {
+    let app = crate::actions::expand_path(app);
+    let app = app.as_str();
     crate::actions::check_launch_target(app)?;
-    let app = app.trim();
     let is_aumid = app.contains('!') && !app.contains(['\\', '/']);
     let file = if is_aumid { format!("shell:AppsFolder\\{app}") } else { app.to_owned() };
     let params = (!args.is_empty()).then(|| args.iter().map(|a| quote_arg(a)).collect::<Vec<_>>().join(" "));

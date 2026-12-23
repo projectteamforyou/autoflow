@@ -1,11 +1,199 @@
 {
   "vars": {
+    "odd": [
+      "\",a\tb\",\"",
+      " \t\"\t \n\"\r\ta,\"\n;\nab,, a\"\r,",
+      "a,\tb\r,\",a,\ta\ta\t b",
+      "\r\"\"\t\",\n\",b,\r;\na\" bb,,\r",
+      "\t\r \",\"\",a ;\n;\rb\"",
+      ",\t\"\n\n,\na\r;\"\n\"\r,\t\na\", ,",
+      "\n,b\rb\t",
+      "\t,;,\",b,\t\ra,\"b",
+      "\r\"b\",;\n,\", \r,\"\rbb,",
+      "\n,\"\n\" \n\n",
+      "a,\"\t\"\ra;\n\ta\n\r\"",
+      "\"\"\t,\t\r\n\n\n\r\n\"\t,b\";\" \"",
+      ",b\t,\r,b",
+      "\t \r ;\r;\rb,,\na",
+      "\tab;\r",
+      "b,\t\r,\nb",
+      "\r,a\ta \t\tb\"\"\"\t\n\"\r;;b\n\"",
+      ";\n,\n\" \"",
+      "\r\na\rb\",\t\t\r\"\n\r\t",
+      "\",a;",
+      ";\"\t \"b\"b\",, \"\t\", ,a",
+      ",\r;\r",
+      ",,b\";\t\";, ;",
+      ";\"\n\r\t,\"\r",
+      "\n,b\n\"\"\" ,,\"\ra \"\r",
+      ",\t;, \"\n\ra",
+      ", ,\",\r\r\"\",\n",
+      "b,, aa\n\", \",\nb",
+      "\t;\"\" ",
+      "\na\"\";\r,;\t\r;;;,a,,",
+      "\t  \"b\n\t  \";b\r\n",
+      "\tb\n\ra,\",\"\na,\t\t\"a,;\n,\"\"\"",
+      "\r,b\r;,,",
+      ",a\rb,\"\rb,\r,\na,;a,",
+      "bb,\"a\na a\t\r",
+      " \t\";\t,  bbb;\r\r\n, ",
+      "aab,b,,\"a,;\t\r,b\"\"",
+      "\n;,,, \r,\ta,,a;a\t; \t\n\n;\t,",
+      " ,\rb;a",
+      ";\n\n\"\t\"a ; b \t,,,\t;,;\n\n",
+      ", a\r",
+      "\" ;b, ",
+      "\n;\"\r;\"\t,\t\"\t,,\taba\t;;,",
+      " \"\"b,,\r\" a\t;,; ",
+      ",\t \"\",,,a\",\r\t,\" \" \n\"  \"",
+      ", \",\"\"\r\" bb\"",
+      ",a\r, ",
+      "\"a;,;\",\r,\r\r\"\r\t;\ta",
+      "\",\"\"\t\"b,\n\t\r\",\"\",;a",
+      ";,,,\r,,\t,\"\rb,\"\";\" \n",
+      ",\r\ra\t\n\",\r",
+      ",bba",
+      "a\r,,\",\" b;\n\t;,\"\ra\";b,,\n ;",
+      ",,\"\",,,,,\t,\r;\";a,\",b,",
+      ",b \n\t,;\n\r   ;\"aa",
+      "b ,\r",
+      ", b\";\n;\tb\"  ,,; a\" \r,b\n",
+      ",\r\",\"\t",
+      "b,\r\"b\t,,a\na\n\tb,",
+      " \"\n\n\"\tb\n;\";\t,;,,\"\n,b\n\" ",
+      "a\"b,\n ; \n;b\"\r\r,;\r\r\"",
+      ",;\t\t,,\r;,,,\t \r\r;;ba",
+      "\ra\n\"\r\r",
+      ";\n;aa,\" ",
+      "\"\n \"",
+      "\"\na, \"\"; \";\n\"\"\r\tb; \r",
+      "\r,\t\"\ta,\rb\n",
+      "\t\n, ,\" ,\t\n\n\tbb",
+      " \n\",\n\t \t\tb,b,;;\",b\n\",bb\"a",
+      ",\n\n\na\",;\n\r \"aa \t\n,,b,\t\"",
+      ",b\n\r\"\t\t,\r \r",
+      "a,\"\";",
+      "a\ra\n;\"\"\n;,",
+      ",\n \n;b \"",
+      ";;,\"\"\t\rb\t\t\t;\n;\"",
+      ",;\r;\t",
+      "\";\n\"\n\",\",\"\t\ra\r\r\"aa\"\"\",\";",
+      ",, a\"b",
+      ";\rb\"b\t\";\r a",
+      "\"\n\n \"\"\r ,\"aa\nbbbb \n\t",
+      "\r,a\r b\"\"\n\n\n\";\t,",
+      "\t,\n \t\n\n;\r,\"\t,\t\"\t\r\"a;\t \"",
+      "\ta,\"a,\",\n\",\"\" \"\t\r\r\",,,,",
+      "\"\nba\",\n\ta\r ",
+      "\r\n\n\"",
+      "\t\"\"\"\n ,bb\t,\r \"\n,,",
+      "b\"a,a;\"\n; \"\nb\t,\"\"\n,",
+      "\r\"\" \t\"\n;,\",,\"\" ; \"b\t,\t b\n",
+      "a ,,b\"\",\nb\ta \t\n,a\r\r\" ",
+      " \",,, ;,",
+      "b,\"\",bb\"\",abb\r;,",
+      ",a\r;\r\",,\r\",b \r;\"a\r\r\n",
+      "b,;,,a,;;\t\",\nbab , ",
+      "a,\t;\n\ta\"\"\"\t",
+      "\nb\na,,a\n\"ab\"ba\r,,a;\naa\",",
+      "a b\",;\r,,",
+      "\t\"\"a\rb",
+      "a\n \n\",\"\t,a,b\";\r \t,\r\" a",
+      ";\";b\"",
+      ",\",\",  \n;;\r\"; \";\",a",
+      "\" ,\"a\"a\r\n",
+      "\n\",, \r;\n baa\t\r\"\r bb\n,,,",
+      "\ra\ta\" ; ;\r",
+      "b  b\r\"b,\"a",
+      "\t,\n \"\r\"bb\t;\nab",
+      "\n\t\",\n,\" ,\"\r\n ; \"\" \"\n\nb",
+      ", \t\n;,\n,bb\" a\t",
+      ",,,\rbb;a",
+      ",\ta\"\n,b\ta\t;\t\r \n\"\"\t\r\"",
+      "\t, \";\"\n,",
+      ",\"\"b \t\rb\n,a ;a, ",
+      "a,\"\"",
+      ",,,\n\"\" \r\r\"b\n,,;\"\"\r",
+      "\"\",b\r;\tb\"\n\t\" \n ,b,",
+      ",,\n \"\r\t",
+      "\rb;\"",
+      "b,\t\"\t\t\"b\t\t\n b \n",
+      "\n\r b\na\tb\"\rb\r\"",
+      ";,\rb\n",
+      "\",\r\n\", \t\" \",,\n \" ,b\n\t;",
+      "\nb,\"bb;;, ;\na ,\"\"",
+      ",\r\t \"\na\n\";\"\t;\t\"",
+      ",a;\r\nb\rb\n\t,\t\r;\r\r\r\n\"\t\"b",
+      "\r\",\t;\",\r\t\"\r\";;",
+      " \"\r\"\"\t ,\n,,",
+      "\"a\t\r,\" \t\";b\"\r\n\tb\ra\"\"",
+      "\ta\"\"abaa",
+      "\" \"\",\"a",
+      "b\r  a,b; ,a",
+      "b \n,\t,\t a\",,b\"\"\"b\n\"\r\t\r",
+      "\r\tb;; ",
+      "\nb \r\t\";\"aa ",
+      "\n\"b,\tbab\",ab",
+      "\r\raa;,,ba\"\"\"",
+      ";\r a;b\" \n \r\"\"\r\r\"\nb\r\"\"a",
+      ",\"\",",
+      "\"\tb;ab",
+      "aa\r,,,,\"\r",
+      "\t;,\n\r ,,,,\t\"\n ",
+      ",\r \t\r,,a,\"\r,\"\t\r\" \t\r",
+      "b,\rb\r\n\t b\t\n\n\r\",,",
+      "b,\";\"",
+      "\r, b",
+      ",,\r;;b\",a, \n\n",
+      "\"\",,,;,b,a\"\n\" \t ,a\",;\n\"aa",
+      " ,\r\"b ;\",\n\"\r\"b\t a",
+      "\r\n\t \t,,ab\rb\t;\"\t,\"\na",
+      ";\",\n\n ,\na",
+      "\",\t;,\"a\r b,\"b\r,a ",
+      "\r;b,\ta,,,\t\t ,,; ;,,\"\r\"",
+      "ab\n,a, \n ,\n",
+      "\n,,\t;",
+      "\"\r\tb\r\"\n \t\r",
+      "\"\r,,,,\r\t\r;a\r\t,,a;\n;;",
+      "\r;, ,,\"\"\n",
+      "\n\",,,,\"b,\",\n\n\"\n\", \n\",\r;",
+      "\" \t;\t\r\r\n,\n,",
+      "\"\n\";\n\r \"b,",
+      ",\t\taa ,\r\n,\t,,,\",a",
+      "a,a\"bbb\t"
+    ],
     "cr": "a\rb",
     "nbsp": "a b",
     "nel": "ab",
     "nl": "\n",
     "nul": "a\u0000b",
     "abcnl": "abc\n",
+    "sheet": "﻿name,note\r\n\"Kim, Ann\",\"said \"\"hi\"\"\r\nbye\"\r\n\r\nLee\r\n",
+    "first": "\"이름\n(한글)\"\t전화\n김\t010",
+    "many": {
+      "$repeat": [
+        "a,b,c\n",
+        40000
+      ]
+    },
+    "jagged": {
+      "$repeat": [
+        ",",
+        20000
+      ]
+    },
+    "short": {
+      "$repeat": [
+        "\na",
+        20000
+      ]
+    },
+    "tooMany": {
+      "$repeat": [
+        "a\n",
+        100001
+      ]
+    },
     "tab": "a\tb",
     "big": {
       "$repeat": [
@@ -531,6 +719,1696 @@
       "expr": "num(\"0b２\")",
       "expect": {
         "error": "\"0b２\" is not a number"
+      }
+    },
+    {
+      "expr": "csv(sheet)",
+      "expect": {
+        "value": [
+          "name\tnote",
+          "Kim, Ann\tsaid \"hi\"\r\nbye",
+          "Lee\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(sheet, 1)",
+      "expect": {
+        "value": [
+          "Kim, Ann\tsaid \"hi\"\r\nbye",
+          "Lee\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(sheet, 99)",
+      "expect": {
+        "value": []
+      }
+    },
+    {
+      "expr": "csv(sheet, -3)",
+      "expect": {
+        "value": [
+          "name\tnote",
+          "Kim, Ann\tsaid \"hi\"\r\nbye",
+          "Lee\t"
+        ]
+      }
+    },
+    {
+      "expr": "split(csv(sheet, 1.9)[0], \"\\t\")[1]",
+      "expect": {
+        "value": "said \"hi\"\r\nbye"
+      }
+    },
+    {
+      "expr": "csv(\"a;1,5\nb;2,5\")",
+      "expect": {
+        "value": [
+          "a\t1,5",
+          "b\t2,5"
+        ]
+      }
+    },
+    {
+      "expr": "csv(\"one\rtwo\r\n\r\nthree\")",
+      "expect": {
+        "value": [
+          "one",
+          "two",
+          "three"
+        ]
+      }
+    },
+    {
+      "expr": "csv(\"\")",
+      "expect": {
+        "value": []
+      }
+    },
+    {
+      "expr": "csv(\"  \")",
+      "expect": {
+        "value": []
+      }
+    },
+    {
+      "expr": "csv('5\" pipe\\t3\\n\"tall\\t4')",
+      "expect": {
+        "value": [
+          "5\" pipe\t3",
+          "\"tall\t4"
+        ]
+      }
+    },
+    {
+      "expr": "csv(\"\tPrice\nPen\t3\")",
+      "expect": {
+        "value": [
+          "\tPrice",
+          "Pen\t3"
+        ]
+      }
+    },
+    {
+      "expr": "csv(first)",
+      "expect": {
+        "value": [
+          "이름\n(한글)\t전화",
+          "김\t010"
+        ]
+      }
+    },
+    {
+      "expr": "csv('a,b,,\\nc,\"d\"  ,,')",
+      "expect": {
+        "value": [
+          "a\tb",
+          "c\td"
+        ]
+      }
+    },
+    {
+      "expr": "csv('\"open, b\\nc,d')",
+      "expect": {
+        "value": [
+          "\"open\tb",
+          "c\td"
+        ]
+      }
+    },
+    {
+      "expr": "csv('a,\"x\"y,b')",
+      "expect": {
+        "value": [
+          "a\t\"x\"y\tb"
+        ]
+      }
+    },
+    {
+      "expr": "csv(\"a,b\", 0, \";\")",
+      "expect": {
+        "value": [
+          "a,b"
+        ]
+      }
+    },
+    {
+      "expr": "csv(\"Seoul, Gangnam 1\nBusan\", 0, \"\")",
+      "expect": {
+        "value": [
+          "Seoul, Gangnam 1",
+          "Busan"
+        ]
+      }
+    },
+    {
+      "expr": "csv('\"Seoul, Gangnam 1\"\nBusan', 0, \"\")",
+      "expect": {
+        "value": [
+          "Seoul, Gangnam 1",
+          "Busan"
+        ]
+      }
+    },
+    {
+      "expr": "csv(\"a\tb;c\", 0, \";\")",
+      "expect": {
+        "value": [
+          "a b\tc"
+        ]
+      }
+    },
+    {
+      "expr": "csv(\"a\tb;c\", 0, \"\t\")",
+      "expect": {
+        "value": [
+          "a\tb;c"
+        ]
+      }
+    },
+    {
+      "expr": "csv(\"a,b\", 1, 2)",
+      "expect": {
+        "error": "csv() separator must be a comma, a semicolon, a tab or empty"
+      }
+    },
+    {
+      "expr": "csv(\"a,b\", 1, \",\", 3)",
+      "expect": {
+        "error": "csv() expects 1-3 argument(s)"
+      }
+    },
+    {
+      "expr": "csv(\"a,b\", \"x\")",
+      "expect": {
+        "error": "\"x\" is not a number"
+      }
+    },
+    {
+      "expr": "len(csv(big))",
+      "expect": {
+        "value": 1
+      }
+    },
+    {
+      "expr": "csv(\"😀,한글  ,x\")",
+      "expect": {
+        "value": [
+          "😀\t한글\tx"
+        ]
+      }
+    },
+    {
+      "expr": "len(csv(many))",
+      "expect": {
+        "value": 40000
+      }
+    },
+    {
+      "expr": "csv(tooMany)",
+      "expect": {
+        "error": "list too large"
+      }
+    },
+    {
+      "expr": "csv(jagged + \"x\" + short)",
+      "expect": {
+        "error": "list too large"
+      }
+    },
+    {
+      "expr": "csv('\"  \" \"x\",2')",
+      "expect": {
+        "value": [
+          "\"  \" \"x\"\t2"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[0])",
+      "expect": {
+        "value": [
+          "\",a\tb\",\""
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[1])",
+      "expect": {
+        "value": [
+          "\ta,\"",
+          ";\t",
+          "ab,, a\"\t",
+          ",\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[2])",
+      "expect": {
+        "value": [
+          "a,\tb\t\t",
+          ",\",a,\ta\ta\tb"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[3])",
+      "expect": {
+        "value": [
+          "\t\",",
+          "\",b,\t",
+          ";\t",
+          "a\" bb,,\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[4])",
+      "expect": {
+        "value": [
+          ",\",a ;\n;\rb"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[5])",
+      "expect": {
+        "value": [
+          ",\t,\na\r;",
+          "\"\t",
+          ",\t",
+          "a\", ,\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[6])",
+      "expect": {
+        "value": [
+          "\tb",
+          "b\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[7])",
+      "expect": {
+        "value": [
+          "\t,;,\",b,",
+          "a,\"b\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[8])",
+      "expect": {
+        "value": [
+          "b\t;",
+          "\t, \r,",
+          "bb\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[9])",
+      "expect": {
+        "value": []
+      }
+    },
+    {
+      "expr": "csv(odd[10])",
+      "expect": {
+        "value": [
+          "a,\"\ta;\n a"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[11])",
+      "expect": {
+        "value": [
+          "\t,",
+          "\"\t,b\";\" \""
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[12])",
+      "expect": {
+        "value": [
+          ",b\t,",
+          ",b\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[13])",
+      "expect": {
+        "value": [
+          ";",
+          ";",
+          "b,,",
+          "a"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[14])",
+      "expect": {
+        "value": [
+          "\tab;"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[15])",
+      "expect": {
+        "value": [
+          "b,",
+          ",",
+          "b"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[16])",
+      "expect": {
+        "value": [
+          ",a\ta\t\tb\"\"\"",
+          ";;b\t\t\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[17])",
+      "expect": {
+        "value": [
+          ","
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[18])",
+      "expect": {
+        "value": [
+          "a",
+          "b\",",
+          "\""
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[19])",
+      "expect": {
+        "value": [
+          "\",a"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[20])",
+      "expect": {
+        "value": [
+          ";\"\t\"b\"b\",, \"\t\", ,a"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[21])",
+      "expect": {
+        "value": [
+          ","
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[22])",
+      "expect": {
+        "value": [
+          ",,b\";\t\";, ;"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[23])",
+      "expect": {
+        "value": [
+          "\t,"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[24])",
+      "expect": {
+        "value": [
+          "\tb",
+          "\" ,,\t",
+          "a \"\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[25])",
+      "expect": {
+        "value": [
+          ",\t;, \"",
+          "a\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[26])",
+      "expect": {
+        "value": [
+          "\t\t\""
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[27])",
+      "expect": {
+        "value": [
+          "b\t\taa",
+          ",\t\t",
+          "b\t\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[28])",
+      "expect": {
+        "value": [
+          "\t;\"\""
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[29])",
+      "expect": {
+        "value": [
+          "a\"\"\t\t\t",
+          ",\t\t\t",
+          "\t\t\t,a,,"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[30])",
+      "expect": {
+        "value": [
+          "\t\"b",
+          "\t\";b"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[31])",
+      "expect": {
+        "value": [
+          "\tb\t",
+          "a,\",\"\t\t",
+          "a,\t\ta,;\n,\""
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[32])",
+      "expect": {
+        "value": [
+          "\tb",
+          ";\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[33])",
+      "expect": {
+        "value": [
+          "\ta",
+          "b\t\"",
+          "b\t",
+          "a\t;a"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[34])",
+      "expect": {
+        "value": [
+          "bb\t\"a",
+          "a a\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[35])",
+      "expect": {
+        "value": [
+          "\t\";\t,  bbb;",
+          ",\t\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[36])",
+      "expect": {
+        "value": [
+          "aab,b,,\"a,;",
+          ",b\"\""
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[37])",
+      "expect": {
+        "value": [
+          ";\t\t\t",
+          "\ta\t\ta;a ;",
+          ";\t\t\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[38])",
+      "expect": {
+        "value": [
+          ",\t",
+          "b\ta"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[39])",
+      "expect": {
+        "value": [
+          "\" \"a\tb  ,,,\t,"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[40])",
+      "expect": {
+        "value": [
+          "\ta"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[41])",
+      "expect": {
+        "value": [
+          "\"\tb,"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[42])",
+      "expect": {
+        "value": [
+          ";\"\t\t\t\t\t",
+          ";\"\t,\t\"\t,,\taba\t;;,"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[43])",
+      "expect": {
+        "value": [
+          "\"\"b\t",
+          "\" a ;\t;"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[44])",
+      "expect": {
+        "value": [
+          ",\t\"\",,,a\",",
+          "\t,\" \""
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[45])",
+      "expect": {
+        "value": [
+          "\t\"",
+          "bb\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[46])",
+      "expect": {
+        "value": [
+          "\ta"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[47])",
+      "expect": {
+        "value": [
+          "a;,;",
+          "\"",
+          "; a"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[48])",
+      "expect": {
+        "value": [
+          "\",\"\"\t\"b,",
+          "\",\"\",;a\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[49])",
+      "expect": {
+        "value": [
+          ";\t\t\t",
+          "\t\t\tb,\";"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[50])",
+      "expect": {
+        "value": [
+          "a",
+          "\""
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[51])",
+      "expect": {
+        "value": [
+          "\tbba"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[52])",
+      "expect": {
+        "value": [
+          "a\t\t\t",
+          "\t\t\"\tb;\n ;,",
+          "a\";b\t\t\t",
+          ";\t\t\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[53])",
+      "expect": {
+        "value": [
+          ",,\"\",,,,,\t,",
+          ";\";a,\",b,\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[54])",
+      "expect": {
+        "value": [
+          ",b\t",
+          ",\t",
+          "\t\"aa"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[55])",
+      "expect": {
+        "value": [
+          "b"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[56])",
+      "expect": {
+        "value": [
+          "\tb\";\t",
+          "; b\"\t\t; a\"",
+          "\tb\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[57])",
+      "expect": {
+        "value": [
+          "\"\t\""
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[58])",
+      "expect": {
+        "value": [
+          "b\t\t",
+          "\"b\t\ta",
+          "a\t\t",
+          "b\t\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[59])",
+      "expect": {
+        "value": [
+          "\tb",
+          ";\";\t,;,,\"",
+          ",b\t",
+          "\"\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[60])",
+      "expect": {
+        "value": [
+          "a\"b,\t",
+          "\tb\"",
+          ",\t",
+          "\"\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[61])",
+      "expect": {
+        "value": [
+          ",;\t\t,,",
+          ";,,,\t\t",
+          ";;ba\t\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[62])",
+      "expect": {
+        "value": [
+          "a",
+          "\""
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[63])",
+      "expect": {
+        "value": [
+          "\taa,\""
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[64])",
+      "expect": {
+        "value": []
+      }
+    },
+    {
+      "expr": "csv(odd[65])",
+      "expect": {
+        "value": [
+          "a, \";",
+          "b"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[66])",
+      "expect": {
+        "value": [
+          ",\t\"\ta,",
+          "b\t\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[67])",
+      "expect": {
+        "value": [
+          ", ,\" ,\t",
+          "\tbb"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[68])",
+      "expect": {
+        "value": [
+          ",\n    b,b,;;\tb",
+          "\"\tbb\"a"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[69])",
+      "expect": {
+        "value": [
+          "a\"\t;",
+          "aa  \n,,b,\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[70])",
+      "expect": {
+        "value": [
+          "\tb",
+          "\"\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[71])",
+      "expect": {
+        "value": [
+          "a,\"\""
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[72])",
+      "expect": {
+        "value": [
+          "a\t",
+          "a\t",
+          "\t,"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[73])",
+      "expect": {
+        "value": [
+          ",\t",
+          "\tb \""
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[74])",
+      "expect": {
+        "value": [
+          ";;,\"\"\t\t\t",
+          "b\t\t\t;",
+          ";\"\t\t\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[75])",
+      "expect": {
+        "value": [
+          ","
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[76])",
+      "expect": {
+        "value": [
+          ";",
+          "\",\",\"",
+          "a",
+          "\"aa\"\"\",\""
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[77])",
+      "expect": {
+        "value": [
+          "\t\ta\"b"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[78])",
+      "expect": {
+        "value": [
+          "b\"b \"",
+          "a"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[79])",
+      "expect": {
+        "value": [
+          "\"",
+          ",\"aa",
+          "bbbb"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[80])",
+      "expect": {
+        "value": [
+          "\ta",
+          "b\"\"\t",
+          "\";\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[81])",
+      "expect": {
+        "value": [
+          "\t,\t",
+          ";\t\t",
+          ",\"\t,\t\"",
+          "a;\t\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[82])",
+      "expect": {
+        "value": [
+          "\ta,\"a,\",",
+          ",\"\t",
+          "\",,,,\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[83])",
+      "expect": {
+        "value": [
+          "ba",
+          "a"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[84])",
+      "expect": {
+        "value": [
+          "\""
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[85])",
+      "expect": {
+        "value": [
+          "\t\"\n ,bb ,",
+          ",,\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[86])",
+      "expect": {
+        "value": [
+          "b\"a,a\t;",
+          "b ,\"\"\t",
+          ",\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[87])",
+      "expect": {
+        "value": [
+          "\t\"\t",
+          ";,\",,\"\" ; \"b\t,\tb"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[88])",
+      "expect": {
+        "value": [
+          "a\t\tb\"\"",
+          "b a\t\t",
+          "\ta\t",
+          "\"\t\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[89])",
+      "expect": {
+        "value": [
+          "\"\t\t\t;"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[90])",
+      "expect": {
+        "value": [
+          "b\t\tbb\"\"\tabb",
+          ";\t\t\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[91])",
+      "expect": {
+        "value": [
+          ",a\t",
+          "\",,\t",
+          "\",b\t",
+          "\t\"a"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[92])",
+      "expect": {
+        "value": [
+          "b,;,,a,;;\t\",",
+          "bab ,\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[93])",
+      "expect": {
+        "value": [
+          "a,\t;",
+          "\ta\"\"\""
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[94])",
+      "expect": {
+        "value": [
+          "b\t\t",
+          "a\t\ta",
+          "\"ab\"ba\t\t",
+          "\t\ta;",
+          "aa\"\t\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[95])",
+      "expect": {
+        "value": [
+          "a b\"\t;"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[96])",
+      "expect": {
+        "value": [
+          "\t\"\"a",
+          "b\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[97])",
+      "expect": {
+        "value": [
+          "a\t\t\t",
+          "\"\t\"\ta\tb\";",
+          "\" a\t\t\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[98])",
+      "expect": {
+        "value": [
+          "\t;b"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[99])",
+      "expect": {
+        "value": [
+          ",\",\",\t",
+          ";\t\",a"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[100])",
+      "expect": {
+        "value": [
+          "\" ,\"a\"a"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[101])",
+      "expect": {
+        "value": [
+          ",, \r;\n baa",
+          "bb"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[102])",
+      "expect": {
+        "value": [
+          "a\ta\" ; ;"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[103])",
+      "expect": {
+        "value": [
+          "b  b",
+          "\"b,\"a"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[104])",
+      "expect": {
+        "value": [
+          "\t,",
+          "\"\t",
+          "\"bb\t;",
+          "ab\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[105])",
+      "expect": {
+        "value": [
+          "\t\",",
+          ",\" ,\"\t",
+          "; \"\" \"\t",
+          "b\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[106])",
+      "expect": {
+        "value": [
+          ",",
+          ";,",
+          ",bb\" a"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[107])",
+      "expect": {
+        "value": [
+          "bb;a"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[108])",
+      "expect": {
+        "value": [
+          ",\ta\"\t",
+          ",b\ta\t;",
+          "\"\t\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[109])",
+      "expect": {
+        "value": [
+          "\t, \";\"",
+          ",\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[110])",
+      "expect": {
+        "value": [
+          ",\"\"b",
+          "b",
+          ",a ;a,"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[111])",
+      "expect": {
+        "value": [
+          "a"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[112])",
+      "expect": {
+        "value": [
+          "\"b\t\t",
+          "\t\t;\"\""
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[113])",
+      "expect": {
+        "value": [
+          "\tb",
+          "; b\"\t",
+          "\"\t",
+          "\tb"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[114])",
+      "expect": {
+        "value": [
+          "\""
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[115])",
+      "expect": {
+        "value": [
+          "b\t\""
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[116])",
+      "expect": {
+        "value": [
+          "b,\t\"\t\t\"b",
+          "b\t\t\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[117])",
+      "expect": {
+        "value": [
+          "b",
+          "a b\"",
+          "b",
+          "\""
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[118])",
+      "expect": {
+        "value": [
+          "\t,",
+          "b\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[119])",
+      "expect": {
+        "value": [
+          "\",\t",
+          "\",\t\" \",,",
+          "\" ,b\t",
+          "\t;"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[120])",
+      "expect": {
+        "value": [
+          "b\t\"bb;;\t;",
+          "a\t\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[121])",
+      "expect": {
+        "value": [
+          ",\t",
+          "a\t;"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[122])",
+      "expect": {
+        "value": [
+          ",a",
+          "b",
+          "b",
+          ",",
+          "\" \"b"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[123])",
+      "expect": {
+        "value": [
+          "\",\t;\",",
+          "\t\"",
+          "\";;\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[124])",
+      "expect": {
+        "value": [
+          "\"\t",
+          "\t,",
+          ",,\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[125])",
+      "expect": {
+        "value": [
+          "a \r,\t;b",
+          "\tb",
+          "a\"\"\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[126])",
+      "expect": {
+        "value": [
+          "\ta\"\"abaa"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[127])",
+      "expect": {
+        "value": [
+          "\" \"\",\"a"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[128])",
+      "expect": {
+        "value": [
+          "b\t\t",
+          "a\tb;\ta"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[129])",
+      "expect": {
+        "value": [
+          "b\t\t\t\t",
+          "\t\ta\"\t\tb\"\"\"b",
+          "\"\t\t\t\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[130])",
+      "expect": {
+        "value": [
+          "\tb;;"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[131])",
+      "expect": {
+        "value": [
+          "b",
+          "\";\"aa"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[132])",
+      "expect": {
+        "value": [
+          "\"b,\tbab\",ab"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[133])",
+      "expect": {
+        "value": [
+          "aa;\t\tba\"\"\""
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[134])",
+      "expect": {
+        "value": [
+          "a\tb\"",
+          "\"\t",
+          "b\t",
+          "\"\"a\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[135])",
+      "expect": {
+        "value": []
+      }
+    },
+    {
+      "expr": "csv(odd[136])",
+      "expect": {
+        "value": [
+          "\"\tb;ab"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[137])",
+      "expect": {
+        "value": [
+          "aa\t\t\t\t",
+          "\t\t\t\t\""
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[138])",
+      "expect": {
+        "value": [
+          "\t;,",
+          ",,,,\t\""
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[139])",
+      "expect": {
+        "value": [
+          "\t\ta\t\"",
+          "\t\"\t\t",
+          "\"\t\t\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[140])",
+      "expect": {
+        "value": [
+          "b",
+          "b",
+          "b",
+          "\""
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[141])",
+      "expect": {
+        "value": [
+          "b\t;"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[142])",
+      "expect": {
+        "value": [
+          "\tb"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[143])",
+      "expect": {
+        "value": [
+          ";;b\"\ta"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[144])",
+      "expect": {
+        "value": [
+          "\"\",,,;,b,a\"\t",
+          "\"\t,a\",;",
+          "\"aa\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[145])",
+      "expect": {
+        "value": [
+          "b ;",
+          "\"",
+          "\"b  a"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[146])",
+      "expect": {
+        "value": [
+          "\t\t,,ab",
+          "b\t;\"\t,\"",
+          "a\t\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[147])",
+      "expect": {
+        "value": [
+          ";\"",
+          "a"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[148])",
+      "expect": {
+        "value": [
+          "\",\t;,\"a",
+          "b,\"b\t",
+          ",a\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[149])",
+      "expect": {
+        "value": [
+          ";b,\ta,,,\t\t,,; ;,,\"",
+          "\"\t\t\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[150])",
+      "expect": {
+        "value": [
+          "ab\t",
+          "\ta"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[151])",
+      "expect": {
+        "value": [
+          ",,\t;"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[152])",
+      "expect": {
+        "value": [
+          "b"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[153])",
+      "expect": {
+        "value": [
+          "\"\t\t",
+          ";a\t\t",
+          "\t\ta;",
+          ";;\t\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[154])",
+      "expect": {
+        "value": [
+          ";"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[155])",
+      "expect": {
+        "value": [
+          "\"\t\t\t\tb,",
+          "\"\t\t\t\t",
+          ";\t\t\t\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[156])",
+      "expect": {
+        "value": [
+          "\"\t;",
+          ",\t",
+          ",\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[157])",
+      "expect": {
+        "value": [
+          "\"b,"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[158])",
+      "expect": {
+        "value": [
+          ",\t\taa ,",
+          ",\t,,,\",a\t"
+        ]
+      }
+    },
+    {
+      "expr": "csv(odd[159])",
+      "expect": {
+        "value": [
+          "a,a\"bbb"
+        ]
       }
     }
   ]

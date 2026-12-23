@@ -175,6 +175,7 @@ function LintCallout({ issues }: { issues: LintIssue[] }) {
 function PointsSection({ model, set }: { model: EasyModel; set: (p: Partial<EasyModel>) => void }) {
   const t = useT();
   const board = useRef<HTMLDivElement>(null);
+  const pressedBoard = useRef(false);
   const [selected, setSelected] = useState(0);
   const [drag, setDrag] = useState<number | null>(null);
   const pts = model.points;
@@ -229,8 +230,11 @@ function PointsSection({ model, set }: { model: EasyModel; set: (p: Partial<Easy
       <div
         ref={board}
         className="point-board"
-        onPointerDown={(e) => {
-          if (e.target !== board.current || pts.length >= 20 || nativeRun) return;
+        // A click, not a press: a finger that scrolls the page over the board must not add a point.
+        onPointerDownCapture={(e) => void (pressedBoard.current = e.target === board.current)}
+        onClick={(e) => {
+          // A point dragged to the edge is let go over the board: that is not a new point.
+          if (e.target !== board.current || !pressedBoard.current || pts.length >= 20 || nativeRun) return;
           const p = toNorm(e);
           const next = [...pts, { ...p, button: "left" as const, clicks: 1 as const, holdMs: 0 }];
           set({ points: next, kind: next.length > 1 ? "multiClick" : "click" });

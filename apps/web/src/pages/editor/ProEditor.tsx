@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { STEP_CAPABILITIES, describeStep, describeTrigger, findStep, type Flow, type LintIssue, type Step } from "@autoflow/core";
 import { Icon } from "../../components/Icon";
 import { STEP_BY_TYPE, STEP_CATEGORIES, STEP_META, ancestorsOf, childLists, cloneWithNewIds, countNested, insertStep, isContainer, locate, moveStep, removeStep, siblingsAt, updateStep, visibleStepIds, wrapStep, type Location, type Slot, type WrapKind } from "../../lib/steps";
@@ -136,9 +136,16 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
     const timer = setTimeout(close, UNDO_TOAST_MS);
     undoToast.current = close;
   };
+  const lintBefore = useRef(new Map<string, LintIssue[]>());
   const lintBy = useMemo(() => {
     const m = new Map<string, LintIssue[]>();
     for (const l of lint) if (l.stepId) m.set(l.stepId, [...(m.get(l.stepId) ?? []), l]);
+    // The same findings as before keep their array, so that only steps whose findings changed are drawn again.
+    for (const [id, issues] of m) {
+      const old = lintBefore.current.get(id);
+      if (old && JSON.stringify(old) === JSON.stringify(issues)) m.set(id, old);
+    }
+    lintBefore.current = m;
     return m;
   }, [lint]);
 
@@ -231,10 +238,22 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  // What the step list calls. One object for the life of the editor: a new one on every keystroke redrew all 500 steps.
+  const latest = useRef({ add, remove, toggleFlag, toggleCollapse, setSteps });
+  useLayoutEffect(() => void (latest.current = { add, remove, toggleFlag, toggleCollapse, setSteps }));
+  const actions = useMemo<ListActions>(() => ({
+    onAdd: (type, loc) => latest.current.add(type, loc),
+    onMoveTo: (id, loc) => latest.current.setSteps(moveStep(flowRef.current.steps, id, loc)),
+    onDelete: (id) => latest.current.remove(id),
+    onToggleCollapse: (s) => latest.current.toggleCollapse(s),
+    onToggleDisabled: (id) => latest.current.toggleFlag(id, "disabled"),
+    setSelected,
+  }), []);
+
   const filtered = STEP_META.filter((m) => !q || t(`step.${m.type}`).toLowerCase().includes(q.toLowerCase()) || m.type.toLowerCase().includes(q.toLowerCase()));
 
   return (
-    <div className="editor">
+    <div className={`editor${selected ? " sheet-open" : ""}`}>
       <aside className="palette" aria-label={t("editor.palette")}>
         <div className="input-group">
           <Icon name="Search" size={15} />
@@ -299,7 +318,7 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
             </div>
             <span className="badge">{t("editor.settings")}</span>
           </div>
-          <StepList steps={flow.steps} parentId={null} slot="steps" flow={flow} setSteps={setSteps} selected={selected} setSelected={setSelected} activeStep={activeStep} lintBy={lintBy} onAdd={add} onDelete={remove} isCollapsed={isCollapsed} onToggleCollapse={toggleCollapse} onToggleDisabled={(id) => toggleFlag(id, "disabled")} />
+          <StepList steps={flow.steps} parentId={null} slot="steps" actions={actions} selected={selected} activeStep={activeStep} lintBy={lintBy} folded={folded} />
           <div className="connector" />
           <div className="node end">{t("editor.end")}</div>
           {lint.length > 0 && (
@@ -377,46 +396,65 @@ function positionOf(root: Step[], id: string): { first: boolean; last: boolean }
   return { first: loc.index === 0, last: loc.index >= siblingsAt(root, loc).length - 1 };
 }
 
-interface ListProps {
+interface ListActions {
+  onAdd: (type: Step["type"], loc: Location) => void;
+  onMoveTo: (id: string, loc: Location) => void;
+  onDelete: (id: string) => void;
+  onToggleCollapse: (s: Step) => void;
+  onToggleDisabled: (id: string) => void;
+  setSelected: (id: string | null) => void;
+}
+
+/** What a step and the steps inside it are drawn from. `actions` never changes. */
+interface NodeProps {
+  actions: ListActions;
+  selected: string | null;
+  activeStep?: string;
+  lintBy: Map<string, LintIssue[]>;
+  folded: ReadonlySet<string>;
+}
+
+interface ListProps extends NodeProps {
   steps: Step[];
   parentId: string | null;
   slot: Slot;
-  flow: Flow;
-  setSteps: (s: Step[]) => void;
-  selected: string | null;
-  setSelected: (id: string | null) => void;
-  activeStep?: string;
-  lintBy: Map<string, LintIssue[]>;
-  onAdd: (type: Step["type"], loc: Location) => void;
-  onDelete: (id: string) => void;
-  isCollapsed: (s: Step) => boolean;
-  onToggleCollapse: (s: Step) => void;
-  onToggleDisabled: (id: string) => void;
+}
+
+/** Nothing this step (or one inside it) shows has changed. Steps are never edited in place, so the same object is the same step. */
+function sameNode(a: NodeProps & { step: Step }, b: NodeProps & { step: Step }): boolean {
+  if (a.step !== b.step || a.actions !== b.actions) return false;
+  if (a.selected === b.selected && a.activeStep === b.activeStep && a.lintBy === b.lintBy && a.folded === b.folded) return true;
+  const same = (s: Step): boolean =>
+    (a.selected === s.id) === (b.selected === s.id) &&
+    (a.activeStep === s.id) === (b.activeStep === s.id) &&
+    a.lintBy.get(s.id) === b.lintBy.get(s.id) &&
+    a.folded.has(s.id) === b.folded.has(s.id) &&
+    childLists(s).every((list) => list.every(same));
+  return same(a.step);
 }
 
 function StepList(p: ListProps) {
   const t = useT();
   if (p.steps.length === 0 && p.parentId !== null) {
-    return <DropZone {...p} index={0} empty label={t("editor.dropHere")} />;
+    return <DropZone actions={p.actions} parentId={p.parentId} slot={p.slot} index={0} empty label={t("editor.dropHere")} />;
   }
+  const { steps, parentId, slot, ...node } = p;
+  const zone = { actions: p.actions, parentId, slot };
   return (
     <>
-      {p.steps.map((s, i) => (
+      {steps.map((s, i) => (
         <div key={s.id} style={{ display: "contents" }}>
-          {s.type === "wait" && !s.label ? null : <DropZone {...p} index={i} />}
-          {s.type === "wait" && !s.label ? (
-            <WaitPill step={s} {...p} index={i} />
-          ) : (
-            <StepNode step={s} {...p} />
-          )}
+          <DropZone {...zone} index={i} />
+          {s.type === "wait" && !s.label ? <WaitPill step={s} {...node} /> : <StepNode step={s} {...node} />}
         </div>
       ))}
-      <DropZone {...p} index={p.steps.length} />
+      <DropZone {...zone} index={steps.length} />
     </>
   );
 }
 
-function DropZone({ flow, parentId, slot, index, setSteps, onAdd, empty, label }: ListProps & { index: number; empty?: boolean; label?: string }) {
+const DropZone = memo(function DropZone({ actions, parentId, slot, index, empty, label }: { actions: ListActions; parentId: string | null; slot: Slot; index: number; empty?: boolean; label?: string }) {
+  const { onAdd } = actions;
   const t = useT();
   const [over, setOver] = useState(false);
   const loc: Location = { parentId, slot, index };
@@ -426,7 +464,7 @@ function DropZone({ flow, parentId, slot, index, setSteps, onAdd, empty, label }
     const n = e.dataTransfer.getData(DND_NEW);
     const m = e.dataTransfer.getData(DND_MOVE);
     if (n) onAdd(n as Step["type"], loc);
-    else if (m) setSteps(moveStep(flow.steps, m, loc));
+    else if (m) actions.onMoveTo(m, loc);
   };
   const handlers = {
     onDragOver: (e: DragEvent) => {
@@ -467,7 +505,7 @@ function DropZone({ flow, parentId, slot, index, setSteps, onAdd, empty, label }
       {menu && <QuickAdd onPick={(ty) => { onAdd(ty, loc); setMenu(false); }} onClose={(byKey) => { setMenu(false); if (byKey) plus.current?.focus(); }} />}
     </div>
   );
-}
+});
 
 const QUICK_TYPES: Step["type"][] = ["click", "key", "type", "wait", "if", "loop", "setVar", "notify", "drag", "scroll", "launchApp", "stop"];
 
@@ -499,8 +537,11 @@ function QuickAdd({ onPick, onClose }: { onPick: (t: Step["type"]) => void; onCl
   const first = sections[0]?.items[0];
   // A touch keyboard covering half the screen right away gets in the way; with a real keyboard, type to filter.
   const coarse = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+  const box = useRef<HTMLDivElement>(null);
+  // At the end of a flow the menu opened below the screen, and "+" looked dead on a phone.
+  useEffect(() => void box.current?.scrollIntoView?.({ block: "nearest" }), []);
   return (
-    <div className="card quick-add" role="dialog" aria-label={t("editor.addStep")} onClick={(e) => e.stopPropagation()}>
+    <div ref={box} className="card quick-add" role="dialog" aria-label={t("editor.addStep")} onClick={(e) => e.stopPropagation()}>
       <div className="input-group">
         <Icon name="Search" size={15} />
         <input
@@ -544,16 +585,15 @@ function QuickAdd({ onPick, onClose }: { onPick: (t: Step["type"]) => void; onCl
   );
 }
 
-function WaitPill({ step, index, ...p }: ListProps & { step: Extract<Step, { type: "wait" }>; index: number }) {
+const WaitPill = memo(function WaitPill({ step, ...p }: NodeProps & { step: Step }) {
+  useT(); // drawn again when the language changes
   return (
-    <>
-      <DropZone {...p} index={index} />
       <div className="connector" style={{ height: "auto", padding: "2px 0" }}>
         <button
           className={`wait-pill${p.selected === step.id ? " selected" : ""}`}
           data-step-id={step.id}
           aria-pressed={p.selected === step.id}
-          onClick={() => p.setSelected(step.id)}
+          onClick={() => p.actions.setSelected(step.id)}
           draggable
           onDragStart={(e) => e.dataTransfer.setData(DND_MOVE, step.id)}
           style={{ opacity: step.disabled ? 0.5 : 1, borderColor: p.activeStep === step.id ? "var(--af-accent)" : undefined }}
@@ -562,11 +602,10 @@ function WaitPill({ step, index, ...p }: ListProps & { step: Extract<Step, { typ
           <Icon name="Hourglass" size={12} /> {tp(describeStep(step))}
         </button>
       </div>
-    </>
   );
-}
+}, sameNode);
 
-function StepNode({ step, ...p }: ListProps & { step: Step }) {
+const StepNode = memo(function StepNode({ step, ...p }: NodeProps & { step: Step }) {
   const t = useT();
   const meta = STEP_BY_TYPE[step.type];
   const issues = p.lintBy.get(step.id) ?? [];
@@ -582,7 +621,7 @@ function StepNode({ step, ...p }: ListProps & { step: Step }) {
           ? [{ slot: "body", label: "", list: step.body }]
           : [];
   const container = isContainer(step);
-  const collapsed = container && p.isCollapsed(step);
+  const collapsed = container && (step.type === "group" ? !!step.collapsed : p.folded.has(step.id));
   const title = step.label ?? t(`step.${step.type}`);
   const desc = tp(describeStep(step));
   return (
@@ -592,7 +631,7 @@ function StepNode({ step, ...p }: ListProps & { step: Step }) {
         data-step-id={step.id}
         onClick={(e) => {
           e.stopPropagation();
-          p.setSelected(step.id);
+          p.actions.setSelected(step.id);
         }}
         draggable
         onDragStart={(e) => {
@@ -606,7 +645,7 @@ function StepNode({ step, ...p }: ListProps & { step: Step }) {
             aria-expanded={!collapsed}
             aria-label={collapsed ? t("editor.expand") : t("editor.collapse")}
             title={collapsed ? t("editor.expand") : t("editor.collapse")}
-            onClick={(e) => { e.stopPropagation(); p.onToggleCollapse(step); }}
+            onClick={(e) => { e.stopPropagation(); p.actions.onToggleCollapse(step); }}
           >
             <Icon name={collapsed ? "ChevronRight" : "ChevronDown"} size={14} />
           </button>
@@ -622,7 +661,7 @@ function StepNode({ step, ...p }: ListProps & { step: Step }) {
           onKeyDown={(e) => {
             if (e.key !== "Enter" && e.key !== " ") return;
             e.preventDefault();
-            p.setSelected(step.id);
+            p.actions.setSelected(step.id);
           }}
         >
           <span className="ic" style={{ background: meta.color }}>
@@ -642,10 +681,10 @@ function StepNode({ step, ...p }: ListProps & { step: Step }) {
         </div>
         <div className="tools">
           {/* The icon shows what the button does: an open eye brings a skipped step back, a crossed one skips it. */}
-          <button className="btn ghost icon sm" title={step.disabled ? t("editor.enable") : t("editor.disable")} aria-label={step.disabled ? t("editor.enable") : t("editor.disable")} onClick={(e) => { e.stopPropagation(); p.onToggleDisabled(step.id); }}>
+          <button className="btn ghost icon sm" title={step.disabled ? t("editor.enable") : t("editor.disable")} aria-label={step.disabled ? t("editor.enable") : t("editor.disable")} onClick={(e) => { e.stopPropagation(); p.actions.onToggleDisabled(step.id); }}>
             <Icon name={step.disabled ? "Eye" : "EyeOff"} size={14} />
           </button>
-          <button className="btn ghost icon sm" title={t("common.delete")} aria-label={t("common.delete")} onClick={(e) => { e.stopPropagation(); p.onDelete(step.id); }}>
+          <button className="btn ghost icon sm" title={t("common.delete")} aria-label={t("common.delete")} onClick={(e) => { e.stopPropagation(); p.actions.onDelete(step.id); }}>
             <Icon name="Trash2" size={14} />
           </button>
         </div>
@@ -658,4 +697,4 @@ function StepNode({ step, ...p }: ListProps & { step: Step }) {
       ))}
     </div>
   );
-}
+}, sameNode);

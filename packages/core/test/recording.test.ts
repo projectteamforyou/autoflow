@@ -91,4 +91,11 @@ describe("recording", () => {
   it("repeats the keys for other input methods, which turn them into text again", () => {
     expect(run((t) => t.press("k", [], { ime: "other" }).press("a", [], { ime: "other" }).press(" ", [], { ime: "other" }).press("Enter"))).toEqual(["press k", "press a", "press Space", "press Enter"]);
   });
+
+  it("names a click after the button it hit, once for a double click", () => {
+    const click = (t: number, name?: string): RecordedEvent[] => [{ t, kind: "mouseDown", x: 5, y: 5, button: "left", ...(name ? { name } : {}) }, { t: t + 30, kind: "mouseUp", x: 5, y: 5, button: "left" }];
+    const steps = eventsToSteps([...click(0, "저장"), ...click(150, "저장"), ...click(3000)]).filter((s) => s.type === "click");
+    expect(steps.map((s) => [s.label, s.type === "click" && s.clicks])).toEqual([["저장", 2], [undefined, 1]]);
+    expect(parseFlow({ ...createFlow({ name: "t" }), steps: eventsToSteps(click(0, "x".repeat(500))) }).ok).toBe(true);
+  });
 });

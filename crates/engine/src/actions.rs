@@ -54,9 +54,35 @@ pub fn is_network_path(path: &str) -> bool {
     !local_verbatim
 }
 
+/// A path as people paste it: without the quotes of Explorer's "Copy as path", with `%NAME%` filled in from the
+/// environment (unknown names stay as they are).
+pub fn expand_path(raw: &str) -> String {
+    let t = raw.trim();
+    let t = t.strip_prefix('"').and_then(|x| x.strip_suffix('"')).map_or(t, str::trim);
+    if !cfg!(windows) {
+        return t.to_owned();
+    }
+    let mut out = String::new();
+    let mut rest = t;
+    while let Some(start) = rest.find('%') {
+        let after = &rest[start + 1..];
+        let value = after.find('%').filter(|end| *end > 0).and_then(|end| std::env::var(&after[..end]).ok().map(|v| (v, end)));
+        out.push_str(&rest[..start]);
+        if let Some((v, end)) = value {
+            out.push_str(&v);
+            rest = &after[end + 1..];
+        } else {
+            out.push('%');
+            rest = after;
+        }
+    }
+    out + rest
+}
+
 /// Resolves a step path: `~` → home, must be absolute afterwards. Network paths are refused.
 pub fn resolve_path(raw: &str) -> Result<PathBuf, BackendError> {
-    let trimmed = raw.trim();
+    let expanded = expand_path(raw);
+    let trimmed = expanded.as_str();
     if trimmed.is_empty() {
         return Err(BackendError::new(ErrorCategory::Validation, "file path is empty"));
     }
@@ -102,12 +128,17 @@ fn decode_text(bytes: &[u8]) -> String {
 
 #[cfg(windows)]
 fn local_code_page(bytes: &[u8]) -> Option<String> {
-    use windows::Win32::Globalization::{MultiByteToWideChar, CP_ACP, MULTI_BYTE_TO_WIDE_CHAR_FLAGS};
+    in_code_page(bytes, windows::Win32::Globalization::CP_ACP)
+}
+
+#[cfg(windows)]
+fn in_code_page(bytes: &[u8], page: u32) -> Option<String> {
+    use windows::Win32::Globalization::{MultiByteToWideChar, MULTI_BYTE_TO_WIDE_CHAR_FLAGS};
     // SAFETY: the first call only measures; the second writes into a buffer of that size.
     unsafe {
-        let n = usize::try_from(MultiByteToWideChar(CP_ACP, MULTI_BYTE_TO_WIDE_CHAR_FLAGS(0), bytes, None)).ok().filter(|n| *n > 0)?;
+        let n = usize::try_from(MultiByteToWideChar(page, MULTI_BYTE_TO_WIDE_CHAR_FLAGS(0), bytes, None)).ok().filter(|n| *n > 0)?;
         let mut out = vec![0u16; n];
-        let written = MultiByteToWideChar(CP_ACP, MULTI_BYTE_TO_WIDE_CHAR_FLAGS(0), bytes, Some(&mut out));
+        let written = MultiByteToWideChar(page, MULTI_BYTE_TO_WIDE_CHAR_FLAGS(0), bytes, Some(&mut out));
         (written > 0).then(|| String::from_utf16_lossy(&out))
     }
 }
@@ -270,6 +301,51 @@ fn check_http_url(url: &str) -> Result<(), BackendError> {
     }
 }
 
+/// `text/html; charset="EUC-KR"` → `euc-kr`.
+#[cfg_attr(not(feature = "net"), allow(dead_code))]
+fn charset_of(content_type: &str) -> Option<String> {
+    content_type.split(';').skip(1).find_map(|p| {
+        let (k, v) = p.split_once('=')?;
+        k.trim().eq_ignore_ascii_case("charset").then(|| v.trim().trim_matches('"').to_ascii_lowercase()).filter(|v| !v.is_empty())
+    })
+}
+
+/// Windows code page of a charset that web servers name.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn code_page(charset: &str) -> Option<u32> {
+    Some(match charset {
+        "euc-kr" | "ks_c_5601-1987" | "cp949" | "windows-949" | "uhc" => 949,
+        "shift_jis" | "shift-jis" | "sjis" | "windows-31j" | "ms932" => 932,
+        "euc-jp" => 20932,
+        "gb2312" | "gbk" | "x-gbk" => 936,
+        "gb18030" => 54936,
+        "big5" | "big5-hkscs" => 950,
+        // Browsers read these two as Windows-1252, and pages count on it.
+        "iso-8859-1" | "latin1" | "windows-1252" => 1252,
+        "iso-8859-2" => 28592,
+        "iso-8859-9" | "windows-1254" => 1254,
+        "iso-8859-15" => 28605,
+        "koi8-r" => 20866,
+        "windows-1250" => 1250,
+        "windows-1251" => 1251,
+        "windows-1258" => 1258,
+        "windows-874" | "tis-620" => 874,
+        _ => return None,
+    })
+}
+
+/// Text of a response in the charset the server names; without one like a file ([`decode_text`]).
+#[cfg_attr(not(feature = "net"), allow(dead_code))]
+fn decode_body(bytes: &[u8], charset: Option<&str>) -> String {
+    let marked = matches!(bytes, [0xEF, 0xBB, 0xBF, ..] | [0xFF, 0xFE, ..] | [0xFE, 0xFF, ..]);
+    match charset {
+        Some("utf-8" | "utf8") if !marked => String::from_utf8_lossy(bytes).into_owned(),
+        #[cfg(windows)]
+        Some(name) if !marked => code_page(name).and_then(|cp| in_code_page(bytes, cp)).unwrap_or_else(|| decode_text(bytes)),
+        _ => decode_text(bytes),
+    }
+}
+
 #[cfg(feature = "net")]
 fn http_blocking(method: HttpMethod, url: &str, headers: &IndexMap<String, String>, body: Option<&str>) -> Result<Value, BackendError> {
     use ureq::Agent;
@@ -310,12 +386,14 @@ fn http_blocking(method: HttpMethod, url: &str, headers: &IndexMap<String, Strin
         let to = resp.headers().get("location").and_then(|v| v.to_str().ok()).unwrap_or("?").to_owned();
         return Err(BackendError::action(format!("HTTP {} redirect to {to} (redirects are not followed)", status.as_u16())));
     }
-    let text = resp
+    let charset = resp.headers().get("content-type").and_then(|v| v.to_str().ok()).and_then(charset_of);
+    let bytes = resp
         .body_mut()
         .with_config()
         .limit(MAX_BODY)
-        .read_to_string()
+        .read_to_vec()
         .map_err(|e| BackendError::action(format!("cannot read response: {e}")))?;
+    let text = decode_body(&bytes, charset.as_deref());
     if status.as_u16() >= 400 {
         return Err(BackendError::action(format!("HTTP {} {}", status.as_u16(), status.canonical_reason().unwrap_or(""))));
     }
@@ -343,6 +421,32 @@ pub fn http_action(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn responses_are_read_in_the_charset_they_name() {
+        assert_eq!(charset_of("text/html; charset=\"EUC-KR\""), Some("euc-kr".into()));
+        assert_eq!(charset_of("text/html;Charset=utf-8; x=1"), Some("utf-8".into()));
+        assert_eq!(charset_of("application/json"), None);
+        assert_eq!(decode_body("\u{feff}{\"a\":1}".as_bytes(), Some("utf-8")), "{\"a\":1}");
+        assert_eq!(decode_body(b"caf\xC3\xA9", None), "café");
+        // Never an error: one bad byte must not cost the whole page.
+        assert!(decode_body(b"ok \xFF", Some("utf-8")).starts_with("ok "));
+        #[cfg(windows)]
+        assert_eq!(decode_body(&[0xB1, 0xE8, b'!'], Some("euc-kr")), "김!");
+        #[cfg(windows)]
+        assert_eq!(decode_body(&[0xE9], Some("iso-8859-1")), "é");
+    }
+
+    #[test]
+    fn pasted_paths_lose_their_quotes() {
+        assert_eq!(expand_path(" \"C:\\my files\\a.txt\" "), "C:\\my files\\a.txt");
+        assert_eq!(expand_path("100% done"), "100% done");
+        #[cfg(windows)]
+        {
+            assert_eq!(expand_path("%SystemRoot%\\x"), format!("{}\\x", std::env::var("SystemRoot").expect("set")));
+            assert_eq!(expand_path("%no such name%\\%"), "%no such name%\\%");
+        }
+    }
 
     #[test]
     fn file_round_trip() {

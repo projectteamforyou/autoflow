@@ -5,6 +5,8 @@ import { Icon } from "./Icon";
 import { useT } from "../i18n";
 import { isTopModal, popModal, pushModal } from "../lib/modalStack";
 import { invoke, shell } from "../platform";
+import { useStore } from "../lib/store";
+import { errorText } from "../lib/errorText";
 
 export function Modal({ title, icon, onClose, children, footer, wide }: { title: ReactNode; icon?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const t = useT();
@@ -256,8 +258,11 @@ async function saveOnAndroid(name: string, blob: Blob): Promise<boolean> {
     });
     await invoke("file_save", { name, mime: blob.type || "application/octet-stream", base64 });
     return true;
-  } catch {
-    return false; // shells before 1.2.5 have no file_save
+  } catch (e) {
+    // Shells before 1.2.5 have no file_save. Anything else (full storage) is said: the user counts on this file.
+    if ((e as { code?: unknown } | null)?.code === "UNIMPLEMENTED" || /not implemented/i.test(e instanceof Error ? e.message : String(e))) return false;
+    useStore.getState().toast("error", errorText(e));
+    return true;
   }
 }
 

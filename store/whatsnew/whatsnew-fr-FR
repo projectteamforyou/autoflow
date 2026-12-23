@@ -1,7 +1,7 @@
-AutoFlow 1.4.0
-• Collez un tableau Excel ou CSV : AutoFlow le saisit ligne par ligne
-• Appuyer deux fois sur Lancer ne démarre qu’un seul flux
-• Le temps de pause ne compte plus dans la limite
-• Au changement d’heure, les planifications s’exécutent une seule fois
-• Les sauvegardes n’écrasent plus les profils plus récents
-• Demande avant de partager un tableau
+AutoFlow 1.5.0
+• Ouvrez un fichier Excel (.xlsx) et répétez pour chaque ligne
+• Suivez les variables pendant l’exécution
+• Un appui attend un bouton qui tarde à s’afficher
+• Le texte s’insère au curseur sans remplacer le champ
+• Les profils de touches gardent chaque modification
+• Corrigé : balayages à l’écran d’essai, erreurs de sauvegarde, casque

@@ -28,6 +28,7 @@ import { vault } from "./crypto";
 import { t } from "../i18n";
 import { hasNativeBridge, invoke, onBridgeEvent, platform } from "../platform";
 import { drivesInput } from "./triggers";
+import { errorText } from "./errorText";
 import { requestAccessibility } from "../components/AccessibilityNeeded";
 
 interface Live {
@@ -36,6 +37,8 @@ interface Live {
   engine?: FlowRun;
   /** What the run bar shows of this run, also while another one is in it. */
   shown: ActiveRun;
+  /** Latest value of every variable set so far, short enough to show. */
+  vars: Map<string, string>;
 }
 
 const live = new Map<string, Live>();
@@ -75,7 +78,7 @@ export async function askScreenChange(rec: ScreenInfo, now: ScreenInfo): Promise
 
 function begin(flow: Flow, where: "canvas" | "native", runId: string, plat: Platform, partial = false): Live {
   const record: RunRecord = { id: runId, flowId: flow.id, flowName: flow.name, platform: plat, where, status: "running", actions: 0, iterations: 0, durationMs: 0, startedAt: Date.now(), events: [], ...(partial ? { partial: true } : {}) };
-  const l: Live = { runId, record, shown: { runId, flowId: flow.id, flowName: flow.name, where, state: "preflight", startedAt: Date.now(), actions: 0 } };
+  const l: Live = { runId, record, shown: { runId, flowId: flow.id, flowName: flow.name, where, state: "preflight", startedAt: Date.now(), actions: 0 }, vars: new Map() };
   live.set(runId, l);
   useStore.getState().setActive(l.shown);
   return l;
@@ -109,6 +112,7 @@ function onEvent(l: Live, e: RunEvent): void {
     l.record.events.splice(0, 500);
     l.record.dropped = (l.record.dropped ?? 0) + 500; // the Ledger says how much of the log is missing
   }
+  if (e.type === "var") l.vars.set(e.name, typeof e.value === "string" ? e.value.slice(0, 200) : (JSON.stringify(e.value) ?? "").slice(0, 200));
   if (e.type === "state") show(l, { state: e.state, countdownMs: e.state === "countdown" ? l.shown.countdownMs : undefined });
   else if (e.type === "countdown") show(l, { countdownMs: e.remainingMs });
   else if (e.type === "stepStart") show(l, { stepId: e.stepId, stepType: e.stepType, actions: l.shown.actions + (["click", "move", "drag", "scroll", "key", "type"].includes(e.stepType) ? 1 : 0) });
@@ -325,13 +329,13 @@ export async function runNative(flow: Flow, inputs?: Record<string, unknown>, op
 export function pauseRun(runId: string): void {
   const l = live.get(runId);
   if (l?.engine) l.engine.pause();
-  else void invoke("run_pause", { runId }).catch(() => undefined);
+  else void invoke("run_pause", { runId }).catch((e) => notDone(runId, e));
 }
 
 export function resumeRun(runId: string): void {
   const l = live.get(runId);
   if (l?.engine) l.engine.resume();
-  else void invoke("run_resume", { runId }).catch(() => undefined);
+  else void invoke("run_resume", { runId }).catch((e) => notDone(runId, e));
 }
 
 export function stepRun(runId: string): void {
@@ -341,7 +345,26 @@ export function stepRun(runId: string): void {
 export function stopRun(runId: string, reason = "user"): void {
   const l = live.get(runId);
   if (l?.engine) l.engine.stop(reason);
-  else void invoke("run_stop", { runId, reason }).catch(() => undefined);
+  else void invoke("run_stop", { runId, reason }).then(() => settle([runId]), (e) => notDone(runId, e));
+}
+
+/** How long the executor has to report the end of a run it was told to stop (it takes well under a second). */
+const STOP_GRACE_MS = 8000;
+
+/** The executor stopped these runs but their end never arrived: the run bar and "already running" must not stay for ever. */
+function settle(runIds: string[]): void {
+  setTimeout(() => runIds.forEach(endLost), STOP_GRACE_MS);
+}
+
+function endLost(runId: string): void {
+  const l = live.get(runId);
+  if (l && !l.engine) void end(l, { status: "stopped", actions: l.shown.actions, iterations: 0, steps: 0, durationMs: Date.now() - l.record.startedAt, vars: {}, startedAt: l.record.startedAt, endedAt: Date.now() });
+}
+
+/** Stop or pause did not reach the run: say so, or clean up when the executor does not know the run any more. */
+function notDone(runId: string, e: unknown): void {
+  if (/is not active/.test(e instanceof Error ? e.message : String(e))) return endLost(runId);
+  useStore.getState().toast("error", errorText(e));
 }
 
 /** Halt: stop everything, everywhere, immediately. */
@@ -349,8 +372,17 @@ export function haltAll(): void {
   // Nothing running anywhere: no stop calls, no "halted" toast.
   if (live.size === 0 && !useStore.getState().active) return;
   for (const l of live.values()) l.engine?.stop("halt");
-  if (hasNativeBridge) void invoke("halt_all", {}).catch(() => undefined);
-  useStore.getState().toast("warning", t("pulse.halted"));
+  const halted = () => useStore.getState().toast("warning", t("pulse.halted"));
+  if (!hasNativeBridge) return halted();
+  const native = [...live.values()].filter((l) => !l.engine).map((l) => l.runId);
+  // "All automation stopped" only when it is.
+  void invoke("halt_all", {}).then(
+    () => {
+      halted();
+      settle(native);
+    },
+    (e) => useStore.getState().toast("error", errorText(e)),
+  );
 }
 
 export function liveEngine(runId: string): FlowRun | undefined {
@@ -360,6 +392,11 @@ export function liveEngine(runId: string): FlowRun | undefined {
 /** Live counters of a canvas run (loop rounds for the Stage HUD); native runs report none. */
 export function liveCounters(runId: string): { actions: number; iterations: number; steps: number } | undefined {
   return live.get(runId)?.engine?.counters;
+}
+
+/** Variables of a running flow with their latest values (run bar). */
+export function liveVars(runId: string): [string, string][] {
+  return [...(live.get(runId)?.vars ?? [])];
 }
 
 /** Live event buffer of a running flow (for the Practice Canvas log). */

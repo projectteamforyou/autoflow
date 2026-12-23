@@ -12,7 +12,7 @@ import { MAX_BACKUP_FILE_BYTES, MAX_FLOW_FILE_BYTES, backupFileName, buildBackup
 import { t } from "../i18n";
 import { errorText } from "./errorText";
 import { SITE_URL } from "./site";
-import { formFillFlow, tablesIn, withoutTableRows, type TableColumn } from "./table";
+import { formFillFlow, tablesIn, withCsvFile, withoutTableRows, type LiveFile, type TableColumn } from "./table";
 import { sameProfile } from "./sync";
 import { hasTrigger } from "./triggers";
 import { parseListInitial, showListInitial } from "./variables";
@@ -311,8 +311,11 @@ function newFlow(name: string): Flow {
   return createFlow({ name, id: newId("f"), limits: { countdownMs: s.countdownMs, maxDurationMs: s.maxDurationMs }, hotkeys: { stop: s.haltHotkey } });
 }
 
-export function createFromTable(rows: string[][], columns: TableColumn[]): Promise<Flow> {
-  const flow = { ...formFillFlow(newFlow(t("home.quick.table")), rows, columns), icon: "table", color: "#0EA5E9" };
+export function createFromTable(rows: string[][], columns: TableColumn[], live?: LiveFile): Promise<Flow> {
+  const base = { ...newFlow(t("home.quick.table")), icon: "table", color: "#0EA5E9" };
+  let flow = formFillFlow(base, rows, columns);
+  // The same steps, over a file that is read at every run: the rows themselves stay out of the flow.
+  if (live) flow = withCsvFile({ ...flow, variables: base.variables }, flow.steps[0]!.id, live, rows.length, columns);
   return useStore.getState().saveFlow(flow, { snapshot: false, created: true });
 }
 

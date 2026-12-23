@@ -98,13 +98,26 @@ object DeviceEventMonitor {
             if (am != null) {
                 val cb = object : AudioDeviceCallback() {
                     private var primed = false
+                    /** Connected Bluetooth outputs by id. One headset is two of them (calls and music), a moment apart. */
+                    private val bluetooth = HashMap<Int, String>()
+                    private fun note(added: Array<out AudioDeviceInfo>): Boolean {
+                        var fresh = false
+                        for (d in added) if (d.isSink && d.type in BT_TYPES) {
+                            val name = runCatching { d.productName?.toString() }.getOrNull().orEmpty() // a system callback: never throw
+                            if (name !in bluetooth.values) fresh = true
+                            bluetooth[d.id] = name
+                        }
+                        return fresh
+                    }
+                    override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = removed.forEach { bluetooth.remove(it.id) }
                     override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) {
+                        val headset = note(added)
                         // The first callback lists devices already connected at registration: not an event.
                         if (!primed) {
                             primed = true
                             return
                         }
-                        if (added.any { it.isSink && it.type in BT_TYPES }) fire(context, "bluetoothConnected")
+                        if (headset) fire(context, "bluetoothConnected")
                         if (added.any { it.type in WIRED_TYPES }) fire(context, "headsetPlugged")
                     }
                 }
