@@ -17,6 +17,7 @@
     <string name="run_state_running">Läuft – zum Beenden auf Stopp tippen</string>
     <string name="run_failed_title" formatted="true">Flow fehlgeschlagen: %1$s</string>
     <string name="run_failed_no_reason">Er wurde vor dem Abschluss beendet.</string>
+    <string name="run_blocked_by_paused">Die vorige Ausführung dieses Flows ist noch pausiert, deshalb wurde er nicht erneut gestartet. Setze sie in AutoFlow fort oder stoppe sie.</string>
     <string name="action_stop">Stopp</string>
     <string name="action_pause">Pause</string>
     <string name="action_resume">Fortsetzen</string>

@@ -113,6 +113,14 @@ impl Cron {
         (10..=MAX_GAP_MIN).contains(&jump) && (1..=jump).any(|m| self.matches(&(*now - chrono::Duration::minutes(m))))
     }
 
+    /// The PC slept over a time of this schedule and woke up shortly after it: it is due now instead of not at all, as
+    /// for intervals.
+    fn missed(&self, before_ms: i64, now_ms: i64, now: &NaiveDateTime) -> bool {
+        // Whole minutes nobody looked at, the latest ones: how long the PC slept does not matter, only how late it is.
+        let skipped = now_ms.div_euclid(60_000) - before_ms.div_euclid(60_000) - 1;
+        (1..=skipped.min(CATCH_UP_MIN)).any(|m| self.matches(&(*now - chrono::Duration::minutes(m))))
+    }
+
     /// True when the local wall-clock minute matches (Vixie semantics: when both day fields are
     /// restricted, either may match).
     pub fn matches(&self, t: &NaiveDateTime) -> bool {
@@ -154,6 +162,8 @@ pub struct Schedule {
 
 /// A look this long after the last one says nothing about where the wall clock jumped (the PC slept).
 const GAP_WATCH_MS: i64 = 5 * 60_000;
+/// A time missed by at most this many minutes (sleep, hibernation) is made up for.
+const CATCH_UP_MIN: i64 = 30;
 /// Longest jump that is a clock change rather than a trip to another time zone.
 const MAX_GAP_MIN: i64 = 120;
 
@@ -221,7 +231,7 @@ impl Schedule {
                 let minute = now_i.div_euclid(60_000);
                 let local_minute = local.with_second(0).and_then(|t| t.with_nanosecond(0));
                 let before = self.seen.replace((now_i, *local));
-                let skipped = before.is_some_and(|(at, wall)| c.matches_in_gap(now_i - at, &wall, local));
+                let skipped = before.is_some_and(|(at, wall)| c.matches_in_gap(now_i - at, &wall, local) || c.missed(at, now_i, local));
                 // A schedule for every hour goes on through the repeated hour; one for a time of day runs once.
                 let again = !c.every_hour()
                     && local_minute.is_some_and(|l| self.last_local.is_some_and(|last| l <= last))
@@ -338,6 +348,23 @@ mod tests {
         s = Schedule::from_trigger(&day(None), t0).expect("valid");
         s.resume_at(u64::MAX, t0, 60_000);
         assert_eq!(s.next_ms(), Some(t0 + 24 * H));
+    }
+
+    #[test]
+    fn a_time_slept_over_is_made_up_for_when_it_is_recent() {
+        let t = Trigger::Schedule { cron: Some("0 9 * * *".into()), every_ms: None, start_at: None, end_at: None };
+        let day = |h: u32, m: u32| (u64::from(h * 60 + m) * 60_000, at(19, h, m));
+        let run = |asleep: (u32, u32), awake: (u32, u32)| {
+            let mut s = Schedule::from_trigger(&t, 0).expect("valid");
+            let ((a, wa), (b, wb)) = (day(asleep.0, asleep.1), day(awake.0, awake.1));
+            assert!(!s.due(a, &wa));
+            (s.due(b, &wb), s.due(b + 1000, &wb), s.due(b + 60_000, &(wb + chrono::Duration::minutes(1))))
+        };
+        assert_eq!(run((8, 59), (9, 12)), (true, false, false));
+        assert_eq!(run((1, 0), (9, 5)), (true, false, false), "a night's sleep");
+        assert_eq!(run((8, 58), (9, 0)), (true, false, false), "in time");
+        assert_eq!(run((8, 59), (11, 0)), (false, false, false));
+        assert_eq!(run((9, 1), (9, 20)), (false, false, false));
     }
 
     #[test]

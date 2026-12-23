@@ -65,10 +65,10 @@ pub fn step_capability(step_type: &str, platform: Platform) -> CapabilityNote {
 /// `TRIGGER_CAPABILITIES[type][platform]`.
 pub fn trigger_capability(trigger_type: &str, platform: Platform) -> CapabilityNote {
     let row: [CapabilityNote; 3] = match trigger_type {
-        "hotkey" => [S, l("cap.hotkey.android"), l("cap.hotkey.web")],
-        "schedule" => [S, l("cap.schedule.android"), l("cap.schedule.web")],
+        "hotkey" => [S, l("cap.hotkey.android"), u("cap.native")],
+        "schedule" => [S, l("cap.schedule.android"), u("cap.native")],
         "appEvent" => [S, l("cap.appEvent.android"), u("cap.native")],
-        "deviceEvent" => [l("cap.deviceEvent.windows"), S, u("cap.native")],
+        "deviceEvent" => [l("cap.deviceEvent.windows"), l("cap.deviceEvent.android"), u("cap.native")],
         "location" => [u("cap.location.windows"), l("cap.location.android"), u("cap.native")],
         "notification" => [u("cap.notification.windows"), l("cap.notification.android"), u("cap.native")],
         "gesture" => [S, u("cap.gesture"), u("cap.gesture")],

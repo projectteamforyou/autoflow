@@ -10,7 +10,8 @@ import { ACCOUNT_CHANGED, api, ApiError, getToken } from "./api";
 import { open, seal } from "./crypto";
 import { db, kv } from "./db";
 import { useStore, type Settings } from "./store";
-import { hasTrigger } from "./triggers";
+import { hasTrigger, startsHere } from "./triggers";
+import { platform } from "../platform";
 import { t } from "../i18n";
 
 type Kind = "flow" | "profile";
@@ -63,6 +64,8 @@ export interface SyncReport {
   newer: number;
   /** Copies of other flows that arrived for the first time (see Flow.copyOf). */
   copies?: string[];
+  /** Flows that start by themselves and arrived for the first time: switched off here. */
+  armed?: string[];
   /** Items the server would not take (too large, storage full). They are tried again next time. */
   refused?: { name: string; error: ApiError }[];
 }
@@ -167,6 +170,7 @@ async function sealAnew(state: SyncState, report: SyncReport, key: CryptoKey, ke
     cursor = page.cursor;
     if (!page.hasMore) break;
   }
+  await switchOffArrived(report);
   await pushLocal(state, report, keyCheck, keys);
   return { cursor, keyRev: item.revision };
 }
@@ -265,7 +269,15 @@ async function applyRemote(item: RemoteItem, state: SyncState, report: SyncRepor
     const mine = local as Flow | undefined;
     const merged: Flow = mine ? { ...(remote as Flow), folder: mine.folder, favorite: mine.favorite } : (remote as Flow);
     const saved = await st.saveFlow(merged, { snapshot: true, note: "sync" });
-    if (!mine && saved.copyOf && hasTrigger(saved)) (report.copies ??= []).push(saved.id);
+    if (hasTrigger(saved) && (!mine || !hasTrigger(mine) || !startsHere(mine, platform))) {
+      if (saved.copyOf && !mine) (report.copies ??= []).push(saved.id);
+      // The device it was made on runs it already, and its owner has not seen it here: a schedule for a PC began to run
+      // on the phone, too. Later edits keep the switch as it is here.
+      else if (startsHere(saved, platform)) {
+        await st.setTriggerPaused([saved.id], true);
+        (report.armed ??= []).push(saved.id);
+      }
+    }
     // The hash of what is stored here, not the server's: a profile gets a new save time, and fields only a
     // newer app knows are dropped. With the server's hash the item would look edited and go straight back up
     // (without those fields), and the two devices would hand it to each other on every sync.
@@ -277,6 +289,17 @@ async function applyRemote(item: RemoteItem, state: SyncState, report: SyncRepor
     if (same) return;
   }
   report.downloaded++;
+}
+
+/** Copies and flows of other devices do not start by themselves here until somebody wants it. Says so once per sync. */
+async function switchOffArrived(report: SyncReport): Promise<void> {
+  const st = useStore.getState();
+  const copies = (report.copies ?? []).filter((id) => st.flows.some((f) => f.id === id));
+  if (copies.length) {
+    await st.setTriggerPaused(copies, true);
+    st.toast("info", t("import.copiesPaused"));
+  }
+  if (report.armed?.length) st.toast("info", t("sync.armedOff", { n: report.armed.length }));
 }
 
 let running: { key: CryptoKey; report: Promise<SyncReport> } | null = null;
@@ -327,13 +350,7 @@ async function syncOnce(): Promise<SyncReport> {
       cursor = page.cursor;
       if (!page.hasMore) break;
     }
-    // Another device kept a flow twice: its copy is no second schedule here either (unless the original is gone).
-    const have = new Map(useStore.getState().flows.map((f) => [f.id, f]));
-    const copies = (report.copies ?? []).filter((x) => have.has(have.get(x)?.copyOf ?? ""));
-    if (copies.length) {
-      await useStore.getState().setTriggerPaused(copies, true);
-      useStore.getState().toast("info", t("import.copiesPaused"));
-    }
+    await switchOffArrived(report);
     await pushLocal(state, report, keys.changed ? keyCheck : undefined, keys);
     keyRev = rev;
     finished = true;

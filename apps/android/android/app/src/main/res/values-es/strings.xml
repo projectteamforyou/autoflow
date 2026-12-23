@@ -17,6 +17,7 @@
     <string name="run_state_running">En ejecución: toca Detener para terminar</string>
     <string name="run_failed_title" formatted="true">Flujo fallido: %1$s</string>
     <string name="run_failed_no_reason">Se detuvo antes de terminar.</string>
+    <string name="run_blocked_by_paused">La ejecución anterior de este flujo sigue en pausa, así que no se inició de nuevo. Reanúdala o detenla en AutoFlow.</string>
     <string name="action_stop">Detener</string>
     <string name="action_pause">Pausar</string>
     <string name="action_resume">Reanudar</string>

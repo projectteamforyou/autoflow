@@ -21,6 +21,7 @@
     <string name="run_state_running">Running — tap Stop to end</string>
     <string name="run_failed_title" formatted="true">Flow failed: %1$s</string>
     <string name="run_failed_no_reason">It stopped before it could finish.</string>
+    <string name="run_blocked_by_paused">The previous run of this flow is still paused, so it was not started again. Resume or stop it in AutoFlow.</string>
     <string name="action_stop">Stop</string>
     <string name="action_pause">Pause</string>
     <string name="action_resume">Resume</string>

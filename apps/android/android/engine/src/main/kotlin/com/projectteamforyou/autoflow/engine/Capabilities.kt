@@ -52,10 +52,10 @@ val STEP_CAPABILITIES: Map<String, Map<Platform, CapabilityNote>> = mapOf(
 
 val TRIGGER_CAPABILITIES: Map<String, Map<Platform, CapabilityNote>> = mapOf(
     "manual" to row(S, S, S),
-    "hotkey" to row(S, l("cap.hotkey.android"), l("cap.hotkey.web")),
-    "schedule" to row(S, l("cap.schedule.android"), l("cap.schedule.web")),
+    "hotkey" to row(S, l("cap.hotkey.android"), u("cap.native")),
+    "schedule" to row(S, l("cap.schedule.android"), u("cap.native")),
     "appEvent" to row(S, l("cap.appEvent.android"), u("cap.native")),
-    "deviceEvent" to row(l("cap.deviceEvent.windows"), S, u("cap.native")),
+    "deviceEvent" to row(l("cap.deviceEvent.windows"), l("cap.deviceEvent.android"), u("cap.native")),
     "location" to row(u("cap.location.windows"), l("cap.location.android"), u("cap.native")),
     "notification" to row(u("cap.notification.windows"), l("cap.notification.android"), u("cap.native")),
     "gesture" to row(S, u("cap.gesture"), u("cap.gesture")),

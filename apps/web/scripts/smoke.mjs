@@ -613,23 +613,14 @@ try {
     await capture.locator("kbd", { hasText: /^Ctrl\+Alt\+K$/i }).waitFor();
     await savedFlow(two, (f) => f.trigger.hotkey?.key === "K" && f.trigger.hotkey.modifiers.length === 2, "Ctrl+Alt+K again after the undo");
 
+    // The browser runs no triggers: the library says so instead of offering a switch (the badge of the apps, with the
+    // switch and hotkey conflicts, is tested in src/components/TriggerBadge.test.tsx).
     await go("/flows");
-    const conflict = (name) => card(name).getByRole("button", { name: "Hotkey conflict" });
-    await conflict("Trig One").waitFor();
-    await conflict("Trig Two").waitFor();
-    assert((await conflict("Trig One").getAttribute("title")).includes("Trig Two") && (await conflict("Trig Two").getAttribute("title")).includes("Trig One"), "each conflict badge should name the other flow");
-    assert((await page.getByRole("button", { name: "Hotkey conflict" }).count()) === 2, "only the two clashing flows should show a conflict");
-
-    const sw = card("Trig One").locator("label.switch");
-    assert(await sw.locator("input").isChecked(), "the trigger switch should start on");
-    await sw.click();
-    await card("Trig One").getByText("Trigger paused").waitFor();
-    await until(async () => (await page.getByRole("button", { name: "Hotkey conflict" }).count()) === 0, "the conflict to disappear from both flows once one trigger is off");
-    assert((await storedFlow(one)).trigger.type === "hotkey", "pausing a trigger must not edit the flow");
-    await sw.click();
-    await conflict("Trig One").waitFor();
-    await conflict("Trig Two").waitFor();
-    step("Triggers: same Ctrl+Alt+K on two flows → conflict badge on both; switching one off clears it; plain “a” shows the modifier lint error");
+    for (const name of ["Trig One", "Trig Two"]) {
+      await card(name).getByText("Not on this device").waitFor();
+      assert((await card(name).locator("label.switch").count()) === 0, "no trigger switch in the browser");
+    }
+    step("Triggers: captured Ctrl+Alt+K is stored; plain “a” shows the modifier lint error; the browser says that triggers need the apps");
   });
 
   // --- 8. Settings → Secrets ----------------------------------------------------------------------

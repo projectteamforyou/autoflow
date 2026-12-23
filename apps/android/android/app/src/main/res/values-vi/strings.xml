@@ -17,6 +17,7 @@
     <string name="run_state_running">Đang chạy — chạm Dừng để kết thúc</string>
     <string name="run_failed_title" formatted="true">Luồng thất bại: %1$s</string>
     <string name="run_failed_no_reason">Luồng đã dừng trước khi hoàn tất.</string>
+    <string name="run_blocked_by_paused">Lần chạy trước của luồng này vẫn đang tạm dừng nên luồng không được khởi động lại. Hãy tiếp tục hoặc dừng trong AutoFlow.</string>
     <string name="action_stop">Dừng</string>
     <string name="action_pause">Tạm dừng</string>
     <string name="action_resume">Tiếp tục</string>

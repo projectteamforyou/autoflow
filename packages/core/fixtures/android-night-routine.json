@@ -31,13 +31,7 @@
     "preventOverlap": true,
     "cooldownMs": 0
   },
-  "variables": [
-    {
-      "name": "sleepApp",
-      "type": "string",
-      "initial": "com.google.android.deskclock"
-    }
-  ],
+  "variables": [],
   "steps": [
     {
       "id": "if",

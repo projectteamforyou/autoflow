@@ -3,6 +3,7 @@ package com.projectteamforyou.autoflow.run
 import android.content.Context
 import android.os.PowerManager
 import android.util.Log
+import com.projectteamforyou.autoflow.R
 import com.projectteamforyou.autoflow.a11y.AutoFlowAccessibilityService
 import com.projectteamforyou.autoflow.bridge.BridgeEvents
 import com.projectteamforyou.autoflow.engine.Approvals
@@ -48,6 +49,8 @@ object RunManager {
     }
 
     private val runs = ConcurrentHashMap<String, Active>()
+    /** Paused runs that were already named as the reason why a trigger did not start its flow. */
+    private val pausedNoticed: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val lastTriggerStart = ConcurrentHashMap<String, Long>()
 
     /** Flows the native side knows (from triggers_sync and run_start's optional library) for runFlow steps. */
@@ -155,9 +158,14 @@ object RunManager {
     fun startFromTrigger(context: Context, flow: Flow, origin: String): String? {
         if (flow.limits.preventOverlap && isRunning(flow.id)) {
             Log.i(TAG, "skip ${flow.id}: already running")
+            // A run somebody paused and forgot would keep a schedule from starting for good, without a word.
+            runs.values.firstOrNull { it.flow.id == flow.id && it.state == RunState.PAUSED }?.let {
+                if (pausedNoticed.add(it.run.id)) Notifications.postRunFailed(context, flow.id, flow.name, context.getString(R.string.run_blocked_by_paused))
+            }
             return null
         }
-        val now = System.currentTimeMillis()
+        // Not the wall clock: corrected by a day, it would hold the flow back for that day.
+        val now = android.os.SystemClock.elapsedRealtime()
         val last = lastTriggerStart[flow.id]
         if (last != null && flow.limits.cooldownMs > 0 && now - last < flow.limits.cooldownMs) {
             Log.i(TAG, "skip ${flow.id}: cooldown")

@@ -4,7 +4,7 @@
  * A flow is "armed" when the native side has something to watch for it: a non-manual trigger or a
  * start hotkey. Pausing keeps the flow untouched and only leaves it out of `triggers_sync`.
  */
-import { childLists, hotkeyToString, type Flow, type Hotkey, type Step } from "@autoflow/core";
+import { TRIGGER_CAPABILITIES, childLists, hotkeyToString, type Flow, type Hotkey, type Platform, type Step } from "@autoflow/core";
 
 /** Every new flow gets this stop hotkey, so sharing it is by design and never a conflict. */
 export const DEFAULT_STOP_HOTKEY: Hotkey = { key: "Escape", modifiers: ["ctrl", "alt"] };
@@ -25,15 +25,23 @@ export function hasTrigger(flow: Pick<Flow, "trigger" | "hotkeys">): boolean {
   return flow.trigger.type !== "manual" || !!flow.hotkeys.start;
 }
 
+/** Whether this flow can start by itself on `platform`: chosen under "Runs on", and something there watches its trigger. */
+export function startsHere(flow: Pick<Flow, "trigger" | "hotkeys" | "targets">, platform: Platform): boolean {
+  if (!flow.targets.includes(platform) || platform === "web") return false;
+  return !!flow.hotkeys.start || TRIGGER_CAPABILITIES[flow.trigger.type][platform].support !== "unsupported";
+}
+
 /**
  * Android: what of this flow only works through the AutoFlow accessibility service — key presses (a hotkey
- * trigger or a start hotkey) and the app in front (an app trigger). `triggers_sync` registers them anyway,
+ * trigger or a start hotkey), the app in front (an app trigger) and, once the app is closed, charging, Wi-Fi and the
+ * like (the service keeps the process alive that listens). `triggers_sync` registers them anyway,
  * so without the service they silently never fire. Empty = nothing needs it.
  */
-export function needsAccessibility(flow: Pick<Flow, "trigger" | "hotkeys">): Array<"hotkey" | "appEvent"> {
-  const out: Array<"hotkey" | "appEvent"> = [];
+export function needsAccessibility(flow: Pick<Flow, "trigger" | "hotkeys">): Array<"hotkey" | "appEvent" | "deviceEvent"> {
+  const out: Array<"hotkey" | "appEvent" | "deviceEvent"> = [];
   if (flow.trigger.type === "hotkey" || flow.hotkeys.start) out.push("hotkey");
   if (flow.trigger.type === "appEvent") out.push("appEvent");
+  if (flow.trigger.type === "deviceEvent" && flow.trigger.event !== "bootCompleted") out.push("deviceEvent");
   return out;
 }
 
@@ -44,17 +52,20 @@ const ANDROID_INPUT_STEPS = new Set<Step["type"]>(["click", "drag", "scroll", "k
  * Android: true when running these flows (a flow plus the flows it calls) drives input, so it fails at its
  * first tap while the accessibility service is off. Disabled steps are skipped.
  */
-export function drivesInput(flows: readonly Pick<Flow, "steps">[]): boolean {
+export const drivesInput = (flows: readonly Pick<Flow, "steps">[]): boolean => hasStep(flows, ANDROID_INPUT_STEPS);
+
+/** Whether any of these flows has an enabled step of these types. */
+export function hasStep(flows: readonly Pick<Flow, "steps">[], types: ReadonlySet<Step["type"]>): boolean {
   // A disabled container skips its whole body (also how "Run only this step" leaves the other steps out), so its
   // children do not count even though they are not marked disabled themselves.
-  const any = (steps: readonly Step[]): boolean => steps.some((s) => !s.disabled && (ANDROID_INPUT_STEPS.has(s.type) || childLists(s).some(any)));
+  const any = (steps: readonly Step[]): boolean => steps.some((s) => !s.disabled && (types.has(s.type) || childLists(s).some(any)));
   return flows.some((f) => any(f.steps));
 }
 
-/** Flows handed to `triggers_sync`: armed and not paused by the user. */
-export function armedFlows(flows: Flow[], paused: readonly string[] = []): Flow[] {
+/** Flows handed to `triggers_sync`: armed, not paused by the user and, with `platform`, meant for it. */
+export function armedFlows(flows: Flow[], paused: readonly string[] = [], platform?: Platform): Flow[] {
   const off = new Set(paused);
-  return flows.filter((f) => hasTrigger(f) && !off.has(f.id));
+  return flows.filter((f) => hasTrigger(f) && !off.has(f.id) && (!platform || f.targets.includes(platform)));
 }
 
 /** Comparison key: modifier order and letter case must not hide a clash. */

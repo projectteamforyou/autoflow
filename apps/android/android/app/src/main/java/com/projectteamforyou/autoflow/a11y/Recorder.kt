@@ -10,6 +10,7 @@ import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.SystemClock
+import android.text.InputType
 import android.util.DisplayMetrics
 import android.util.TypedValue
 import android.view.Display
@@ -18,6 +19,7 @@ import android.view.MotionEvent
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -27,6 +29,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 
 /**
  * Recording on Android. Accessibility cannot observe other apps' touches, so while recording a transparent overlay
@@ -51,9 +55,21 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
     private fun now() = SystemClock.uptimeMillis() - t0
 
     private fun record(e: JsonObject) {
-        synchronized(events) { if (events.size < 20_000) events.add(e) }
+        val full = synchronized(events) {
+            if (events.size >= MAX_EVENTS) return
+            events.add(e)
+            events.size >= MAX_EVENTS
+        }
         BridgeEvents.recording(e)
+        // No silent end: the banner goes and AutoFlow comes to the front, as with "Done".
+        if (full) service.main.post {
+            stopOverlay()
+            overlays.openApp()
+        }
     }
+
+    /** The screen as it is held now. A game is recorded lying down and the recording ended standing up. */
+    private fun screenNow() = DisplayMetrics().also { service.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)?.getRealMetrics(it) }
 
     /**
      * Password fields are masked whatever the app's "mask sensitive fields" switch says (that switch is for apps
@@ -118,6 +134,7 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
     private fun screenY(e: MotionEvent, i: Int) = (e.getY(i) + e.rawY - e.y).coerceAtLeast(0f)
 
     private fun fingerDown(fingers: MutableMap<Int, Finger>, e: MotionEvent, i: Int) {
+        rememberPasswordFields()
         service.main.removeCallbacks(flush)
         val x = screenX(e, i)
         val y = screenY(e, i)
@@ -138,9 +155,15 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
                 val down = maxOf(f.downAt - t0, lastUp + 1)
                 val up = maxOf(upAt - t0, down)
                 lastUp = up
-                record(buildJsonObject { put("t", down); put("kind", "mouseDown"); put("x", f.x.toInt()); put("y", f.y.toInt()); put("button", "left") })
-                record(buildJsonObject { put("t", up); put("kind", "mouseUp"); put("x", x.toInt()); put("y", y.toInt()); put("button", "left") })
+                val s = screenNow()
+                val on = buildJsonObject { put("width", s.widthPixels); put("height", s.heightPixels) }
+                record(buildJsonObject { put("t", down); put("kind", "mouseDown"); put("x", f.x.toInt()); put("y", f.y.toInt()); put("button", "left"); put("screen", on) })
+                record(buildJsonObject { put("t", up); put("kind", "mouseUp"); put("x", x.toInt()); put("y", y.toInt()); put("button", "left"); put("screen", on) })
             }
+            // Letters tapped just before reach the app in the same burst, and their text comes after this touch. And where
+            // Android lists no windows, a key of the keyboard cannot be told from a button of the app.
+            if (f.onKeyboard != null) keysInBurst = true
+            appTap = if (f.onKeyboard == null && !keysInBurst && windowsKnown()) upAt else 0
             enterTap = if (f.onKeyboard != null && isEnterKey(f.onKeyboard, x, y)) upAt - t0 else -1
             typing = f.onKeyboard != null && enterTap < 0
             burst.add(f.path, f.downAt, upAt)
@@ -156,6 +179,17 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
     private var lastText = -1L
     /** The last touch was on a key of the keyboard other than Enter: what changes in the text now was typed. */
     private var typing = false
+    /** When the app itself was touched last, 0 once a key of the keyboard was: a suggestion or key of its own writes text. */
+    private var appTap = 0L
+    /** Text fields (accessibility node hashes) that were password fields in this recording. */
+    private val secretFields: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+    /** The field that has the focus was one, for events that do not say which field they are about. */
+    @Volatile private var secretFocus = false
+    /** The burst that is being collected has touches on the keyboard. */
+    private var keysInBurst = false
+    private val scanner = Executors.newSingleThreadExecutor { r -> Thread(r, "autoflow-recorder").apply { isDaemon = true } }
+
+    private fun windowsKnown() = try { service.windows.isNotEmpty() } catch (_: Exception) { false }
     private val enter = Runnable {
         // "Search", "Go" and "Send" change no text, so no text event tells of them.
         // After the text it submits: letters tapped just before it reach the app, and are recorded, only with it.
@@ -177,7 +211,7 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
      * window can reach down to the screen edge, with the system's own keyboard button in the strip below that row.
      */
     private fun isEnterKey(k: Rect, x: Float, y: Float): Boolean {
-        val screen = DisplayMetrics().also { service.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)?.getRealMetrics(it) }
+        val screen = screenNow()
         val strip = if (Build.VERSION.SDK_INT >= 29 && k.bottom >= screen.heightPixels) overlays.dpx(48) else 0
         val bottom = k.bottom - strip
         return x > k.right - k.width() * 0.2f && y <= bottom && y > bottom - (k.height() - strip) * 0.22f
@@ -191,6 +225,7 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
         try {
             val info = service.serviceInfo ?: return
             info.notificationTimeout = if (on) 0 else IDLE_NOTIFICATION_MS
+            info.eventTypes = if (on) info.eventTypes or AccessibilityEvent.TYPE_VIEW_FOCUSED else info.eventTypes and AccessibilityEvent.TYPE_VIEW_FOCUSED.inv()
             info.flags = if (on) info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS else info.flags and AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS.inv()
             service.serviceInfo = info
         } catch (_: Exception) {
@@ -204,6 +239,7 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
      * (and be recorded and replayed again).
      */
     private fun replay(strokes: List<TouchBurst.Stroke<Path>>) {
+        keysInBurst = false
         val v = overlay ?: return
         val p = params ?: return
         if (strokes.isEmpty()) return
@@ -248,7 +284,7 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
         val added = e.addedCount.coerceAtLeast(0)
         val removed = e.removedCount.coerceAtLeast(0)
         if (added == 0 && removed == 0) return
-        if (e.isPassword) {
+        if (isSecret(e)) {
             // Never record password characters, not even towards the app's own WebView: placeholders only.
             if (added == 0) repeat(removed.coerceAtMost(MAX_KEYS)) { key("Backspace", sensitive = true) }
             else repeat(added.coerceAtMost(MAX_KEYS)) { key("x", sensitive = true) }
@@ -259,10 +295,15 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
         val old = part(e.beforeText?.toString() ?: "", from, removed)
         var same = 0
         while (same < new.length && same < old.length && new[same] == old[same]) same++
+        // The app put it there because of the tap before (its own suggestion, dial pad or "Paste"): that tap does it again.
+        if (added > 0 && appTap > 0 && SystemClock.uptimeMillis() - appTap in 0..APP_TEXT_MS) {
+            appTap = 0
+            return
+        }
         // Not between the halves of an emoji.
         if (same > 0 && new[same - 1].isHighSurrogate()) same--
         // A message app empties its box once the text is sent (Send on the keyboard or in the app): nobody deleted it.
-        if (added == 0 && removed > 1 && !typing && e.text.all { it.isNullOrEmpty() }) return
+        if (added == 0 && removed > 1 && old.codePointCount(0, old.length) > 1 && !typing && e.text.all { it.isNullOrEmpty() }) return
         val gone = if (old.length == removed) old.codePointCount(same, old.length) else removed
         lastText = now()
         if (enterTap >= 0 && (new.indexOf('\n', same) >= 0 || (new.length == same && gone > 0))) enterTap = -1
@@ -273,6 +314,50 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
             val c = new.substring(i, n)
             key(if (c == "\n") "Enter" else c, sensitive = false)
             i = n
+        }
+    }
+
+    /**
+     * A password field, also while its characters are shown: the eye button makes `isPassword` false, but the promise
+     * that passwords are never read holds. The field is still of a password type, or was one before (seen when it got
+     * the focus, or on the screen when the eye was tapped).
+     */
+    private fun isSecret(e: AccessibilityEvent): Boolean {
+        val node = try { e.source } catch (_: RuntimeException) { null }
+        if (node == null) return e.isPassword || secretFocus
+        if (e.isPassword || isPasswordField(node)) secretFields.add(node.hashCode())
+        secretFocus = node.hashCode() in secretFields
+        return secretFocus
+    }
+
+    private fun isPasswordField(node: AccessibilityNodeInfo): Boolean {
+        val variation = node.inputType and InputType.TYPE_MASK_VARIATION
+        return node.isPassword || when (node.inputType and InputType.TYPE_MASK_CLASS) {
+            InputType.TYPE_CLASS_TEXT -> variation in setOf(InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
+            InputType.TYPE_CLASS_NUMBER -> variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            else -> false
+        }
+    }
+
+    fun onFocus(e: AccessibilityEvent) {
+        if (active) isSecret(e)
+    }
+
+    /** Notes the password fields of the screen before a tap reaches it, which may be the one that shows their characters. */
+    private fun rememberPasswordFields() {
+        scanner.execute {
+            try {
+                val queue = ArrayDeque<AccessibilityNodeInfo>()
+                service.rootInActiveWindow?.let(queue::add)
+                var left = MAX_SCAN
+                while (active && queue.isNotEmpty() && left-- > 0) {
+                    val n = queue.removeFirst()
+                    if (isPasswordField(n)) secretFields.add(n.hashCode())
+                    for (k in 0 until n.childCount) n.getChild(k)?.let(queue::add)
+                }
+            } catch (_: RuntimeException) {
+                // The window went away.
+            }
         }
     }
 
@@ -293,6 +378,10 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
         lastText = -1
         typing = false
         lastUp = -1
+        appTap = 0
+        keysInBurst = false
+        secretFocus = false
+        secretFields.clear()
         burst.take()
         overlay?.let { overlays.remove(it) }
         overlay = null
@@ -311,6 +400,10 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
         /** How long after its key was tapped an app may take to show a new line. */
         const val ENTER_WAIT_MS = 400L
         const val MAX_KEYS = 500
+        const val MAX_EVENTS = 20_000
+        const val MAX_SCAN = 600
+        /** From a tap on the app to the text it writes itself; nobody starts typing this soon after tapping a field. */
+        const val APP_TEXT_MS = 700L
     }
 }
 

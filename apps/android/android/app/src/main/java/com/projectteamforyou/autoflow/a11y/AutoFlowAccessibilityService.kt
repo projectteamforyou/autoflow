@@ -125,6 +125,7 @@ class AutoFlowAccessibilityService : AccessibilityService() {
         event ?: return
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> onWindowChanged(event.packageName?.toString(), event.className?.toString())
+            AccessibilityEvent.TYPE_VIEW_FOCUSED -> if (::overlays.isInitialized) overlays.recorder.onFocus(event)
             AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> if (::overlays.isInitialized) overlays.recorder.onTextChanged(event)
         }
     }

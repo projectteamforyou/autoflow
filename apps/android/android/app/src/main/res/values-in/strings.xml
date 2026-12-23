@@ -17,6 +17,7 @@
     <string name="run_state_running">Berjalan — ketuk Berhenti untuk mengakhiri</string>
     <string name="run_failed_title" formatted="true">Alur gagal: %1$s</string>
     <string name="run_failed_no_reason">Alur berhenti sebelum selesai.</string>
+    <string name="run_blocked_by_paused">Proses alur ini sebelumnya masih dijeda, jadi tidak dimulai lagi. Lanjutkan atau hentikan di AutoFlow.</string>
     <string name="action_stop">Berhenti</string>
     <string name="action_pause">Jeda</string>
     <string name="action_resume">Lanjutkan</string>

@@ -21,8 +21,8 @@ use autoflow_engine::{
     RunStatus, Value,
 };
 use indexmap::IndexMap;
-use std::collections::HashMap;
-use std::sync::{Arc, OnceLock};
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 use std::time::Instant;
 use tauri::{AppHandle, Manager};
 
@@ -133,6 +133,15 @@ fn try_start(
     let state = app.state::<AppState>();
     // Also for a run started in the app: a double click on Run made two of them, clicking at once.
     if flow.limits.prevent_overlap && !dry_run && lock(&state.runs).values().any(|r| r.flow_id == flow.id) {
+        // A run somebody paused and forgot would keep a schedule from starting for good: say so, once per run.
+        let paused =
+            lock(&state.runs).iter().find(|(_, r)| r.flow_id == flow.id && r.handle.state() == RunState::Paused).map(|(id, _)| id.clone());
+        if let Some(id) = paused.filter(|_| !matches!(origin, Origin::Ui { .. })) {
+            static NOTICED: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Mutex::default);
+            if lock(&NOTICED).insert(id) {
+                return Err(StartError::Failed("Its previous run is still paused. Resume or stop it in AutoFlow.".into()));
+            }
+        }
         return Err(StartError::Skipped(format!("\u{201c}{}\u{201d} is already running", flow.name)));
     }
     if !matches!(origin, Origin::Ui { .. }) {

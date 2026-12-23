@@ -1,8 +1,9 @@
-AutoFlow 1.5.2
+AutoFlow 1.5.3
 • Open an Excel file (.xlsx) and repeat for each row
 • See variables while a flow runs
 • A tap waits for a button that appears late
+• Recording: shown passwords stay hidden; taps in landscape land right
+• “Every day from 9:00” runs at 9:00
 • Text goes in at the cursor instead of replacing the field
-• Fast loops no longer freeze the app, and flows go on with the screen off
 • Sync stays clean when you change accounts or sign in again
 • Fixed: the Back button in the editor and templates, sliders changing while scrolling, backup errors, headset trigger

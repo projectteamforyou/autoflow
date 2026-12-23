@@ -53,7 +53,7 @@ export async function saveRecording(r: BridgeResult<"record_stop">, byHotkey = f
   // With several monitors, points are stored relative to the monitor they were recorded on.
   const displays = await invoke("displays_list", {}).catch(() => []);
   const multi = displays.length > 1;
-  const steps = eventsToSteps(events, { maskedLabel: t("record.maskedStep"), ...(platform === "windows" ? { keyboard: true, doubleClickMs: DOUBLE_CLICK_MS } : {}), ...(multi ? { displays } : { screen: { width: r.screen.width, height: r.screen.height } }) });
+  const steps = eventsToSteps(events, { maskedLabel: t("record.maskedStep"), ...(platform === "windows" ? { keyboard: true, doubleClickMs: DOUBLE_CLICK_MS } : {}), ...(platform === "android" ? androidTouch(r.screen.scale) : {}), ...(multi ? { displays } : { screen: { width: r.screen.width, height: r.screen.height } }) });
   if (!steps.length) return null;
   const name = t("canvas.recordedName", { date: new Date().toLocaleString() });
   const parts = inParts(steps);
@@ -67,6 +67,9 @@ export async function saveRecording(r: BridgeResult<"record_stop">, byHotkey = f
     return saveFlow(createFlow({ name, id: newId("f"), mode: "pro", icon: "sparkles", color: "#EF4444", limits: { maxDurationMs: recordingRunLimit(events, settings.maxDurationMs) }, steps, ...(multi ? { onMissingDisplay: "ask" as const } : { screen: r.screen }) }), { snapshot: false, created: true });
   }
 }
+
+/** Android's own limits: how far a tap may slip (8 dp), when it is a long press, and how close two taps are a double tap. */
+const androidTouch = (scale = 1) => ({ dragThreshold: Math.round(8 * scale), holdThresholdMs: 400, doubleGapMs: 300 });
 
 /** Windows' own setting unless the user changed it. */
 export const DOUBLE_CLICK_MS = 500;

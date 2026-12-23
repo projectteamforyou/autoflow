@@ -14,6 +14,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.5.3",
+    date: "2026-12-24",
+    platforms: ["windows", "android", "web"],
+    items: [
+      "Android recording: a password shown with the eye button is hidden like any other. Before, its characters were recorded.",
+      "Android recording: taps made with the phone turned sideways are played where they were made, text an app fills in by itself is not typed twice, and an emoji deleted at the end of a message is no longer taken for Enter.",
+      "Android schedules: \"every 24 hours from 09:00\" runs at 09:00. It counted from the moment the flow was saved.",
+      "A flow that starts by itself and arrives through sync, or is duplicated, is switched off on this device at first and says so. It used to start running on both devices.",
+      "\"Runs on\" counts for triggers, too: a flow for Windows is no longer started on the phone, where it could only fail.",
+      "A time of day that was missed because the PC slept or the phone was off is made up for when the device is back within 30 minutes of it.",
+      "When a paused run keeps a schedule from starting, a notification says so. Flows that need your approval say so next to the trigger.",
+      "The browser says that schedules and hotkeys need the Windows or Android app; it offered them before and did not run them. The notes on charging, Wi-Fi and app triggers say what each device really does.",
+      "Templates: notifications, questions and the signature are in your language; the website check and the night routine no longer show settings without effect; the readers and the keep-alive end as finished instead of failed. \"Clean clipboard text\" removes every line break on Windows.",
+      "Android asks for the notification permission before a flow that needs it, not after it failed.",
+    ],
+  },
+  {
     version: "1.5.2",
     date: "2026-12-23",
     platforms: ["windows", "android", "web"],

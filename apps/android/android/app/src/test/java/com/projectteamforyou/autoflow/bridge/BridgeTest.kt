@@ -47,6 +47,8 @@ class BridgeTest {
     @Before
     fun setUp() {
         newProcess()
+        // A service another test left connected would wait for a person's answer (pick_point).
+        org.robolectric.util.ReflectionHelpers.setStaticField(com.projectteamforyou.autoflow.a11y.AutoFlowAccessibilityService::class.java, "instance", null)
         installWebView()
         activity = Robolectric.buildActivity(MainActivity::class.java).setup()
         plugin = activity.get().bridge.getPlugin("AutoFlowNative")

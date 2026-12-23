@@ -201,4 +201,76 @@ class RecorderTest {
         textChange("", 0, 0, 2, "hi")
         assertEquals(listOf("Backspace", "Backspace"), keys(recorded()))
     }
+
+    @Test
+    fun `a password stays hidden while the eye button shows it`() {
+        val act = Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
+        val edit = EditText(act).apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
+        act.setContentView(edit)
+        // Shown: the event no longer says "password", the field is still of a password type.
+        edit.transformationMethod = null
+        val node = edit.createAccessibilityNodeInfo()
+        val e = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED).apply { text.add("Ab9"); fromIndex = 2; addedCount = 1; beforeText = "Ab"; isPassword = false }
+        shadowOf(e).setSourceNode(node)
+        service.onAccessibilityEvent(e)
+        val r = recorded()
+        assertEquals(listOf("x"), keys(r))
+        assertTrue(r.toString(), r.all { "\"sensitive\":true" in it } && r.none { "9" in it.substringAfter("\"key\"").substringBefore("}") })
+    }
+
+    @Test
+    fun `a password is hidden also when it was shown before the first letter, or the field is not named`() {
+        val act = Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
+        fun event(edit: EditText?, type: Int, char: String = "") = AccessibilityEvent.obtain(type).apply {
+            if (char.isNotEmpty()) { text.add(char); addedCount = 1 }
+            isPassword = false
+            if (edit != null) shadowOf(this).setSourceNode(edit.createAccessibilityNodeInfo())
+        }
+        val shown = EditText(act).apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD }
+        val plain = EditText(act).apply { inputType = InputType.TYPE_CLASS_TEXT }
+        act.setContentView(android.widget.LinearLayout(act).apply { addView(shown); addView(plain) })
+        service.onAccessibilityEvent(event(shown, AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED, "9"))
+        service.onAccessibilityEvent(event(null, AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED, "8"))
+        service.onAccessibilityEvent(event(plain, AccessibilityEvent.TYPE_VIEW_FOCUSED))
+        service.onAccessibilityEvent(event(null, AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED, "a"))
+        service.onAccessibilityEvent(event(plain, AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED, "b"))
+        assertEquals(listOf("x", "x", "a", "b"), keys(recorded()))
+    }
+
+    @Test
+    fun `a letter typed right before a button of the app is not lost`() {
+        showKeyboard()
+        tap(200f, 1500f); advance(60); tap(900f, 700f)
+        advance(400); gestures().last().callback()!!.onCompleted(null)
+        textChange("ok", 1, 1, 0, "o")
+        assertEquals(listOf("k"), keys(recorded()))
+    }
+
+    @Test
+    fun `text the app writes because of a tap is not typed once more`() {
+        showKeyboard()
+        tap(300f, 700f); advance(350); gestures().last().callback()!!.onCompleted(null)
+        textChange("seoul weather", 0, 13, 1, "s")
+        tap(400f, 1500f); advance(350); gestures().last().callback()!!.onCompleted(null)
+        textChange("seoul weathers", 13, 1, 0, "seoul weather")
+        assertEquals(listOf("s"), keys(recorded()))
+    }
+
+    @Test
+    fun `an emoji deleted where Enter is on other keyboards is a deletion, not Enter`() {
+        showKeyboard()
+        tap(950f, 1900f); advance(400); gestures().last().callback()!!.onCompleted(null)
+        textChange("", 0, 0, 2, "\uD83D\uDE00")
+        advance(600)
+        assertEquals(listOf("Backspace"), keys(recorded()))
+    }
+
+    @Test
+    fun `each touch carries the screen as it was held`() {
+        tap(300f, 700f); advance(400)
+        org.robolectric.RuntimeEnvironment.setQualifiers("+land")
+        tap(500f, 300f); advance(400)
+        val s = recorded().filter { "mouseDown" in it }.map { Regex("\"width\":(\\d+),\"height\":(\\d+)").find(it)!!.groupValues.drop(1).map(String::toInt) }
+        assertTrue(s.toString(), s[0][0] < s[0][1] && s[1][0] > s[1][1])
+    }
 }

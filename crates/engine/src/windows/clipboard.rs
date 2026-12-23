@@ -50,12 +50,14 @@ pub fn get_text() -> Result<String, BackendError> {
         }
         let text = String::from_utf16_lossy(std::slice::from_raw_parts(p, len));
         let _unlocked = GlobalUnlock(hg);
-        Ok(text)
+        // Windows ends lines with \r\n; flows look for \n, and a \r left over went into every line.
+        Ok(text.replace("\r\n", "\n"))
     }
 }
 
 /// Replaces the clipboard with text.
 pub fn set_text(text: &str) -> Result<(), BackendError> {
+    let text = text.replace("\r\n", "\n").replace('\n', "\r\n");
     let units: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
     let bytes = units.len() * 2;
     let fail = |what: &str, e: ::windows::core::Error| BackendError::new(ErrorCategory::Environment, format!("{what}: {e}"));

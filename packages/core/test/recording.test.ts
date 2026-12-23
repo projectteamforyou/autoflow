@@ -142,3 +142,22 @@ describe("a real keyboard (Windows)", () => {
     expect(run([...click(0), ...click(300, 110, 15)])).toEqual(["click×1", 300, "click×1"]);
   });
 });
+
+describe("a phone", () => {
+  const tap = (t: number, x: number, y: number, held: number, screen: { width: number; height: number }, dx = 0): RecordedEvent[] => [
+    { t, kind: "mouseDown", x, y, button: "left", screen }, { t: t + held, kind: "mouseUp", x: x + dx, y, button: "left", screen },
+  ];
+  const up = { width: 1080, height: 2340 }, lying = { width: 2340, height: 1080 };
+  const run = (e: RecordedEvent[]) => eventsToSteps(e, { screen: up, dragThreshold: 21, holdThresholdMs: 400, doubleGapMs: 300 });
+  it("touches are kept relative to the screen as it was held", () => {
+    const [a, , b] = run([...tap(0, 1800, 540, 50, lying), ...tap(2000, 540, 1170, 50, up)]);
+    expect(a).toMatchObject({ target: { x: 0.7692, y: 0.5, space: "normalized" } });
+    expect(b).toMatchObject({ target: { x: 0.5, y: 0.5 } });
+  });
+  it("Android's own limits: a slipping tap is a tap, 420 ms a long press, 340 ms apart two taps", () => {
+    expect(run(tap(0, 500, 500, 60, up, 12))[0]).toMatchObject({ type: "click", holdMs: 0 });
+    expect(run(tap(0, 500, 500, 420, up))[0]).toMatchObject({ type: "click", holdMs: 420 });
+    expect(run([...tap(0, 500, 500, 50, up), ...tap(390, 500, 500, 50, up)]).filter((s) => s.type === "click")).toHaveLength(2);
+    expect(run([...tap(0, 500, 500, 50, up), ...tap(200, 500, 500, 50, up)])).toMatchObject([{ clicks: 2 }]);
+  });
+});

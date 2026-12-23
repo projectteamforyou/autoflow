@@ -27,7 +27,7 @@ import { confirmDialog } from "./dialog";
 import { vault } from "./crypto";
 import { t } from "../i18n";
 import { hasNativeBridge, invoke, onBridgeEvent, platform } from "../platform";
-import { drivesInput } from "./triggers";
+import { drivesInput, hasStep } from "./triggers";
 import { errorText } from "./errorText";
 import { tryInvoke } from "./native";
 import { requestAccessibility } from "../components/AccessibilityNeeded";
@@ -314,6 +314,11 @@ export async function runNative(flow: Flow, inputs?: Record<string, unknown>, op
     const turnOn = await confirmDialog({ title: t("run.a11y.title"), body: t("run.a11y.body"), tone: "warning", confirmLabel: t("triggers.a11y.turnOn") });
     if (turnOn) void requestAccessibility();
     return null;
+  }
+  // Android 13+: a notification step fails until this was allowed. Asked right here, once per run that needs it.
+  if (platform === "android" && hasStep([flow, ...called], new Set(["notify"]))) {
+    const r = await tryInvoke("permissions_status", {});
+    if (r.ok && Array.isArray(r.value) && r.value.some((p) => p?.permission === "notifications" && !p.granted)) await tryInvoke("permission_request", { permission: "notifications", quiet: true });
   }
   let approvedRisk = !risk.needsConfirm;
   if (risk.needsConfirm) approvedRisk = await askRisk(risk);

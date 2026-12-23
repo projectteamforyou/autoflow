@@ -17,6 +17,7 @@
     <string name="run_state_running">実行中 — 終了するには停止をタップ</string>
     <string name="run_failed_title" formatted="true">フローが失敗しました: %1$s</string>
     <string name="run_failed_no_reason">完了する前に停止しました。</string>
+    <string name="run_blocked_by_paused">このフローの前回の実行が一時停止中のため、開始しませんでした。AutoFlowで再開または停止してください。</string>
     <string name="action_stop">停止</string>
     <string name="action_pause">一時停止</string>
     <string name="action_resume">再開</string>

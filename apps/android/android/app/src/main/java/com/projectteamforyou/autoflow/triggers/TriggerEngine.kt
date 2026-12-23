@@ -209,11 +209,18 @@ object TriggerEngine {
         val registered = ArrayList<String>()
         val failed = ArrayList<Pair<String, String>>()
         val next = LinkedHashMap<String, Flow>()
+        val known = ArrayList<Flow>()
         for (e in flowsJson) {
             val flow = try {
                 FlowParser.parse(e)
             } catch (ex: Exception) {
                 failed.add(((e as? JsonObject)?.get("id") as? kotlinx.serialization.json.JsonPrimitive)?.content.orEmpty() to "invalid flow: ${ex.message}")
+                continue
+            }
+            known.add(flow)
+            // A flow made for a PC would only fail here, every hour. It can still be called by another one.
+            if (flow.trigger !is Trigger.Manual && !isRunnableOn(flow.steps, Platform.ANDROID)) {
+                failed.add(flow.id to CANNOT_RUN)
                 continue
             }
             next[flow.id] = flow
@@ -223,7 +230,7 @@ object TriggerEngine {
         val previous = flows
         flows = next
         emergencyHotkey = emergency
-        RunManager.rememberFlows(next.values)
+        RunManager.rememberFlows(known)
         HotkeyRouter.setEmergencyStop(emergency)
         // Each part on its own: a system service refusing one (WorkManager, a receiver) must neither abort the others
         // nor keep sync from saving the set.
@@ -245,8 +252,10 @@ object TriggerEngine {
         return SyncResult(registered.filter { flows[it]?.trigger !is Trigger.Manual }, failed)
     }
 
+    private const val CANNOT_RUN = "contains steps that cannot run on Android"
+
     private fun unsupportedReason(context: Context, flow: Flow): String? {
-        if (!isRunnableOn(flow.steps, Platform.ANDROID)) return "contains steps that cannot run on Android"
+        if (!isRunnableOn(flow.steps, Platform.ANDROID)) return CANNOT_RUN
         return when (val t = flow.trigger) {
             is Trigger.Location -> "location triggers are not available on Android yet"
             is Trigger.Notification -> if (!DeviceState.notificationListenerEnabled(context)) "needs notification access (Settings › Notifications › Device & app notifications)" else null
@@ -296,7 +305,7 @@ object TriggerEngine {
         for (f in flows.values) {
             val t = f.trigger as? Trigger.HotkeyTrigger ?: continue
             if (Keyforge.comboKey(t.hotkey.key, t.hotkey.modifiers) != combo || f.id in stoppingIds) continue
-            if (t.scope == "app" && t.app != null && !t.app.equals(AutoFlowAccessibilityService.instance?.foregroundPackage, ignoreCase = true)) continue
+            if (t.scope == "app" && !t.app.equals(AutoFlowAccessibilityService.instance?.foregroundPackage, ignoreCase = true)) continue
             hit = true
             started.add(f.id)
             BridgeEvents.hotkey("start", f.id)

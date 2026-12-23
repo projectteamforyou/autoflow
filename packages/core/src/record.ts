@@ -16,7 +16,7 @@ import { HangulComposer } from "./hangul.js";
 import { onDisplay, sortDisplays, type DisplayInfo } from "./displays.js";
 
 export type RecordedEvent =
-  | { t: number; kind: "mouseDown" | "mouseUp"; x: number; y: number; button: "left" | "right" | "middle" | "x1" | "x2"; displayId?: string; /** mouseDown only, when the recording keeps pictures. */ look?: ClickLook; /** mouseDown only: the button, menu entry or tab that was clicked. */ name?: string }
+  | { t: number; kind: "mouseDown" | "mouseUp"; x: number; y: number; button: "left" | "right" | "middle" | "x1" | "x2"; displayId?: string; /** The screen as it was held at that moment (Android). */ screen?: { width: number; height: number }; /** mouseDown only, when the recording keeps pictures. */ look?: ClickLook; /** mouseDown only: the button, menu entry or tab that was clicked. */ name?: string }
   | { t: number; kind: "wheel"; dx: number; dy: number; x: number; y: number; displayId?: string }
   | { t: number; kind: "keyDown" | "keyUp"; key: string; modifiers: Modifier[]; sensitive?: boolean; ime?: "hangul" | "other"; dead?: boolean };
 
@@ -47,6 +47,8 @@ export interface RecordOptions {
    * and a lone character is a press of its key. Without it (Android, whose keyboard reports text) all of it is typing.
    */
   keyboard?: boolean;
+  /** The longest pause between two taps of a double tap, without `doubleClickMs`. */
+  doubleGapMs?: number;
   /** Two clicks whose presses are at most this far apart are a double click to the system. Without it: the pause between them. */
   doubleClickMs?: number;
 }
@@ -118,7 +120,8 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
   const dragT = opts.dragThreshold ?? 8;
   const holdT = opts.holdThresholdMs ?? 450;
   const displays = opts.displays?.length ? sortDisplays(opts.displays) : undefined;
-  const point = (x: number, y: number, displayId?: string): Target => {
+  const point = (x: number, y: number, displayId?: string, held?: { width: number; height: number }): Target => {
+    if (held?.width && held.height) return { kind: "point", x: +(x / held.width).toFixed(4), y: +(y / held.height).toFixed(4), space: "normalized" };
     if (displays) {
       const d = displays.find((m) => m.id === displayId) ?? displays.find((m) => onDisplay(m.bounds, x, y)) ?? displays[0]!;
       const b = d.bounds;
@@ -350,11 +353,11 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
       const prevStep = steps[steps.length - 1];
       const mods = heldAt[i]!.filter((m) => !isDown(m));
       const near = opts.doubleClickMs === undefined
-        ? lastT !== undefined && e.t - lastT < 350
+        ? lastT !== undefined && e.t - lastT < (opts.doubleGapMs ?? 350)
         : !!lastClick && e.t - lastClick.t <= opts.doubleClickMs && Math.abs(e.x - lastClick.x) <= DOUBLE_CLICK_PX && Math.abs(e.y - lastClick.y) <= DOUBLE_CLICK_PX;
-      const isSecondClick = !moved && prevStep?.type === "click" && sameKeys(prevStep.modifiers, mods) && prevStep?.type === "click" && prevStep.clicks === 1 && prevStep.button === e.button && prevStep.holdMs === 0 && held < holdT && prevStep.target.kind === "point" && sameSpot(prevStep.target, point(e.x, e.y, e.displayId)) && near;
+      const isSecondClick = !moved && prevStep?.type === "click" && sameKeys(prevStep.modifiers, mods) && prevStep?.type === "click" && prevStep.clicks === 1 && prevStep.button === e.button && prevStep.holdMs === 0 && held < holdT && prevStep.target.kind === "point" && sameSpot(prevStep.target, point(e.x, e.y, e.displayId, e.screen)) && near;
       if (!isSecondClick) pushWait(e.t);
-      if (moved) withKeysDown(mods, { id: newId(), type: "drag", from: point(e.x, e.y, e.displayId), to: point(up.x, up.y, up.displayId), durationMs: Math.max(50, Math.round(held / round) * round), button: e.button });
+      if (moved) withKeysDown(mods, { id: newId(), type: "drag", from: point(e.x, e.y, e.displayId, e.screen), to: point(up.x, up.y, up.displayId, up.screen), durationMs: Math.max(50, Math.round(held / round) * round), button: e.button });
       else {
         // merge a quick second click of the same button at the same spot into a double click (a right click
         // right after a left click, or a long press, stays its own step)
@@ -363,7 +366,7 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
         } else {
           const look = e.look && lookChars + e.look.png.length <= MAX_LOOKS_TOTAL ? e.look : undefined;
           lookChars += look?.png.length ?? 0;
-          steps.push({ id: newId(), type: "click", ...(e.name ? { label: e.name.slice(0, 120) } : {}), target: point(e.x, e.y, e.displayId), button: e.button, clicks: 1, holdMs: held >= holdT ? Math.round(held / round) * round : 0, modifiers: mods, ...(look ? { look } : {}) });
+          steps.push({ id: newId(), type: "click", ...(e.name ? { label: e.name.slice(0, 120) } : {}), target: point(e.x, e.y, e.displayId, e.screen), button: e.button, clicks: 1, holdMs: held >= holdT ? Math.round(held / round) * round : 0, modifiers: mods, ...(look ? { look } : {}) });
         }
       }
       lastClick = moved ? undefined : { x: e.x, y: e.y, t: e.t };

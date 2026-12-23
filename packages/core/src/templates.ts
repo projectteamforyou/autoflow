@@ -28,6 +28,13 @@ function t(id: string, category: TemplateCategory, difficulty: "easy" | "pro", n
   return { id, category, platforms: flow.targets, name, description, verifiedAt: VERIFIED, author: "AutoFlow", difficulty, flow };
 }
 
+/** `body` again and again for `ms`, then the flow is finished. With the run limit alone it ended as "failed". */
+const repeatFor = (ms: number, body: unknown[]) =>
+  [
+    { id: "began", type: "setVar", name: "startedAt", value: "now()" },
+    { id: "loop", type: "loop", mode: "while", condition: { expr: `now() - startedAt < ${ms}` }, body },
+  ] as NonNullable<FlowInput["steps"]>;
+
 const center = { kind: "point", x: 0.5, y: 0.5, space: "normalized" } as const;
 
 /** Centre of a practice-game button (normalized on the stage display). */
@@ -75,6 +82,7 @@ export const TEMPLATES: Template[] = [
   t("signature", "office", "easy", "Email signature", "Types your signature with today's date. Bind it to a hotkey for one-press replies.", {
     icon: "pen",
     color: "#3B82F6",
+    targets: ["windows", "web"],
     mode: "pro",
     trigger: { type: "hotkey", hotkey: { key: "S", modifiers: ["ctrl", "alt"] }, scope: "global" },
     variables: [{ name: "name", type: "string", initial: "Your Name" }],
@@ -117,19 +125,12 @@ export const TEMPLATES: Template[] = [
     color: "#6366F1",
     targets: ["windows", "web"],
     mode: "pro",
-    steps: [
-      {
-        id: "loop",
-        type: "loop",
-        mode: "forever",
-        body: [
+    steps: repeatFor(7_200_000, [
           { id: "m1", type: "move", target: { kind: "point", x: 0.5, y: 0.5, space: "normalized" }, durationMs: 200 },
           { id: "m2", type: "move", target: { kind: "point", x: 0.51, y: 0.5, space: "normalized" }, durationMs: 200 },
           { id: "w", type: "wait", ms: 60_000, jitterMs: 0 },
-        ],
-      },
-    ],
-    limits: { maxDurationMs: 7_200_000 },
+    ]),
+    limits: { maxDurationMs: 7_500_000 },
   }),
   t("ui-smoke", "testing", "pro", "UI smoke test with retries", "Clicks through a sequence, retries failed steps three times and logs each stage — a starting point for repeatable manual-test passes.", {
     icon: "flask",
@@ -155,8 +156,8 @@ export const TEMPLATES: Template[] = [
     icon: "book",
     color: "#8B5CF6",
     mode: "pro",
-    steps: [{ id: "loop", type: "loop", mode: "forever", body: [{ id: "s", type: "scroll", dx: 0, dy: 120 }, { id: "w", type: "wait", ms: 4000, jitterMs: 0 }] }],
-    limits: { maxDurationMs: 3_600_000 },
+    steps: repeatFor(3_600_000, [{ id: "s", type: "scroll", dx: 0, dy: 120 }, { id: "w", type: "wait", ms: 4000, jitterMs: 0 }]),
+    limits: { maxDurationMs: 3_900_000 },
   }),
   t("dwell-click", "accessibility", "pro", "Long-press helper", "Turns one hotkey press into a 1-second press-and-hold at the pointer — useful when holding a button is tiring.", {
     icon: "hand",
@@ -172,18 +173,11 @@ export const TEMPLATES: Template[] = [
     color: "#22C55E",
     targets: ["android", "web"],
     mode: "pro",
-    steps: [
-      {
-        id: "loop",
-        type: "loop",
-        mode: "forever",
-        body: [
+    steps: repeatFor(1_800_000, [
           { id: "d", type: "drag", from: { kind: "point", x: 0.5, y: 0.75, space: "normalized" }, to: { kind: "point", x: 0.5, y: 0.3, space: "normalized" }, durationMs: 350, button: "left" },
           { id: "w", type: "wait", ms: 6000, jitterMs: 0 },
-        ],
-      },
-    ],
-    limits: { maxDurationMs: 1_800_000 },
+    ]),
+    limits: { maxDurationMs: 2_100_000 },
   }),
   t("android-night-routine", "mobile", "pro", "Charging night routine (Android)", "When charging starts after 22:00, shows a wind-down notification and opens your sleep app.", {
     icon: "moon",
@@ -191,7 +185,6 @@ export const TEMPLATES: Template[] = [
     targets: ["android"],
     mode: "pro",
     trigger: { type: "deviceEvent", event: "charging" },
-    variables: [{ name: "sleepApp", type: "string", initial: "com.google.android.deskclock" }],
     steps: [
       {
         id: "if",
@@ -226,7 +219,6 @@ export const TEMPLATES: Template[] = [
     color: "#EF4444",
     mode: "pro",
     trigger: { type: "schedule", everyMs: 600_000 },
-    variables: [{ name: "url", type: "string", initial: "https://example.com" }],
     steps: [
       {
         id: "try",
@@ -241,11 +233,12 @@ export const TEMPLATES: Template[] = [
   t("copy-cleaner", "office", "pro", "Clean clipboard text", "Reads the clipboard, removes line breaks and double spaces, and puts the clean text back.", {
     icon: "clipboard",
     color: "#A855F7",
+    targets: ["windows", "web"],
     mode: "pro",
     trigger: { type: "hotkey", hotkey: { key: "V", modifiers: ["ctrl", "alt"] }, scope: "global" },
     steps: [
       { id: "g", type: "clipboard", op: "get", var: "clip" },
-      { id: "s", type: "setVar", name: "clip", value: "replace(replace(clip, \"\\n\", \" \"), \"  \", \" \")" },
+      { id: "s", type: "setVar", name: "clip", value: "trim(replace(replace(replace(replace(replace(replace(replace(clip, \"\\n\", \" \"), \"  \", \" \"), \"  \", \" \"), \"  \", \" \"), \"  \", \" \"), \"  \", \" \"), \"  \", \" \"))" },
       { id: "p", type: "clipboard", op: "set", value: "{{clip}}" },
       { id: "n", type: "notify", title: "Clipboard cleaned", body: "{{len(clip)}} characters" },
     ],
