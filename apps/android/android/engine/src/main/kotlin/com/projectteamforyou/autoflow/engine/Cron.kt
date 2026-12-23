@@ -1,6 +1,7 @@
 package com.projectteamforyou.autoflow.engine
 
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 
@@ -78,7 +79,10 @@ class Cron private constructor(
         }
     }
 
-    private fun dayMatches(t: ZonedDateTime): Boolean {
+    /** Runs in every hour: such a schedule goes on through the hour that comes twice in autumn. */
+    private val everyHour = (0..23).all { hours[it] }
+
+    private fun dayMatches(t: LocalDate): Boolean {
         val dom = days[t.dayOfMonth]
         val dow = weekdays[t.dayOfWeek.value % 7]
         return when {
@@ -95,8 +99,34 @@ class Cron private constructor(
      */
     private fun startOf(t: ZonedDateTime, day: LocalDate): ZonedDateTime = day.atStartOfDay(t.zone)
 
-    /** The first matching minute strictly after [after], or null if none within ~5 years (e.g. "0 0 31 2 *"). */
+    /**
+     * The first matching minute strictly after [after], or null if none within ~5 years (e.g. "0 0 31 2 *"). A time in
+     * the hour skipped in spring (02:30) counts as the moment the clocks change, like in the Windows engine.
+     */
     fun next(after: ZonedDateTime): ZonedDateTime? {
+        val found = nextMatch(after)
+        val until = (found ?: after.plusYears(5)).toInstant()
+        val rules = after.zone.rules
+        var change = rules.nextTransition(after.toInstant())
+        while (change != null && change.instant.isBefore(until)) {
+            if (change.isGap && change.duration.toMinutes() in 10..120 && matchesBetween(change.dateTimeBefore, change.dateTimeAfter)) {
+                return change.instant.atZone(after.zone)
+            }
+            change = rules.nextTransition(change.instant)
+        }
+        return found
+    }
+
+    private fun matchesBetween(from: LocalDateTime, to: LocalDateTime): Boolean {
+        var t = from
+        while (t.isBefore(to)) {
+            if (minutes[t.minute] && hours[t.hour] && months[t.monthValue] && dayMatches(t.toLocalDate())) return true
+            t = t.plusMinutes(1)
+        }
+        return false
+    }
+
+    private fun nextMatch(after: ZonedDateTime): ZonedDateTime? {
         var t = after.truncatedTo(ChronoUnit.MINUTES).plusMinutes(1)
         val limit = after.plusYears(5)
         while (t.isBefore(limit)) {
@@ -104,7 +134,7 @@ class Cron private constructor(
                 t = startOf(t, t.toLocalDate().withDayOfMonth(1).plusMonths(1))
                 continue
             }
-            if (!dayMatches(t)) {
+            if (!dayMatches(t.toLocalDate())) {
                 t = startOf(t, t.toLocalDate().plusDays(1))
                 continue
             }
@@ -120,7 +150,7 @@ class Cron private constructor(
             }
             // When the clocks go back, the same wall-clock minute comes round again (01:30 twice): a fixed-time
             // schedule fires once, like the Windows engine (schedule.rs).
-            if (t.toLocalDateTime() == after.truncatedTo(ChronoUnit.MINUTES).toLocalDateTime()) {
+            if (!everyHour && t.zone.rules.getValidOffsets(t.toLocalDateTime()).let { it.size == 2 && t.offset == it[1] }) {
                 t = t.plusMinutes(1)
                 continue
             }

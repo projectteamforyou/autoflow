@@ -1,7 +1,7 @@
-AutoFlow 1.3.9
-• Les claviers prédictifs enregistrent exactement votre texte
-• Les balayages Accueil et Retour n’ajoutent plus d’appui
-• Rechercher et Envoyer sont enregistrés
-• Les longues questions affichent toujours Oui et Non
-• Une seule touche peut lancer et arrêter un flux
-• Plus lisible en paysage et après un changement de thème
+AutoFlow 1.4.0
+• Collez un tableau Excel ou CSV : AutoFlow le saisit ligne par ligne
+• Appuyer deux fois sur Lancer ne démarre qu’un seul flux
+• Le temps de pause ne compte plus dans la limite
+• Au changement d’heure, les planifications s’exécutent une seule fois
+• Les sauvegardes n’écrasent plus les profils plus récents
+• Demande avant de partager un tableau

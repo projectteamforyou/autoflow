@@ -9,6 +9,7 @@ import { api, ApiError } from "./api";
 import { open, seal } from "./crypto";
 import { db, kv } from "./db";
 import { useStore } from "./store";
+import { hasTrigger } from "./triggers";
 import { t } from "../i18n";
 
 type Kind = "flow" | "profile";
@@ -60,6 +61,8 @@ export interface SyncReport {
   deleted: number;
   /** Items saved by a newer app version that this one cannot read: neither downloaded nor overwritten. */
   newer: number;
+  /** Copies of other flows that arrived for the first time (see Flow.copyOf). */
+  copies?: string[];
 }
 
 async function localHash(kind: Kind, value: Flow | InputProfile): Promise<string> {
@@ -67,7 +70,7 @@ async function localHash(kind: Kind, value: Flow | InputProfile): Promise<string
 }
 
 /** The same profile apart from its save time (a backup restored on two devices). */
-function sameProfile(a: InputProfile, b: InputProfile): boolean {
+export function sameProfile(a: InputProfile, b: InputProfile): boolean {
   return stableStringify({ ...a, updatedAt: "" }) === stableStringify({ ...b, updatedAt: "" });
 }
 
@@ -129,11 +132,13 @@ async function applyRemote(item: RemoteItem, state: SyncState, report: SyncRepor
     // it will be uploaded on top of the server revision.
     const name = t("sync.conflictName", { name: remote.name });
     if (kind === "flow") {
-      const copy = await st.saveFlow({ ...(remote as Flow), id: newId("f"), name: name.slice(0, 120) }, { snapshot: false });
-      // The copy of a flow whose trigger is switched off here must not start firing on its own.
-      const s = useStore.getState().settings;
-      if (s.pausedTriggers.includes(item.id)) await useStore.getState().updateSettings({ pausedTriggers: [...s.pausedTriggers, copy.id] });
-    } else await st.saveProfile({ ...(remote as InputProfile), id: newId("p"), name: name.slice(0, 80) });
+      const copy = await st.saveFlow({ ...(remote as Flow), id: newId("f"), name: name.slice(0, 120), copyOf: item.id }, { snapshot: false });
+      // The copy must not start firing on its own: with the original's schedule, everything ran twice.
+      if (hasTrigger(copy)) {
+        await useStore.getState().setTriggerPaused([copy.id], true);
+        st.toast("info", t("import.copiesPaused"));
+      }
+    } else await st.saveProfile({ ...(remote as InputProfile), id: newId("p"), name: name.slice(0, 80), enabled: false });
     report.conflicts++;
     state[key] = { rev: item.revision, hash: known?.hash ?? null };
     return;
@@ -144,6 +149,7 @@ async function applyRemote(item: RemoteItem, state: SyncState, report: SyncRepor
     const mine = local as Flow | undefined;
     const merged: Flow = mine ? { ...(remote as Flow), folder: mine.folder, favorite: mine.favorite } : (remote as Flow);
     const saved = await st.saveFlow(merged, { snapshot: true, note: "sync" });
+    if (!mine && saved.copyOf && hasTrigger(saved)) (report.copies ??= []).push(saved.id);
     // The hash of what is stored here, not the server's: a profile gets a new save time, and fields only a
     // newer app knows are dropped. With the server's hash the item would look edited and go straight back up
     // (without those fields), and the two devices would hand it to each other on every sync.
@@ -191,6 +197,13 @@ async function syncOnce(): Promise<SyncReport> {
       for (const item of page.items) if (item.kind === "flow" || item.kind === "profile") await applyRemote(item, state, report);
       cursor = page.cursor;
       if (!page.hasMore) break;
+    }
+    // Another device kept a flow twice: its copy is no second schedule here either (unless the original is gone).
+    const have = new Map(useStore.getState().flows.map((f) => [f.id, f]));
+    const copies = (report.copies ?? []).filter((x) => have.has(have.get(x)?.copyOf ?? ""));
+    if (copies.length) {
+      await useStore.getState().setTriggerPaused(copies, true);
+      useStore.getState().toast("info", t("import.copiesPaused"));
     }
     await pushLocal(state, report);
   } finally {

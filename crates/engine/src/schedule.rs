@@ -98,6 +98,21 @@ impl Cron {
         Ok(Self { minutes, hours, days, months, weekdays, dom_restricted, dow_restricted })
     }
 
+    fn every_hour(&self) -> bool {
+        self.hours.iter().all(|h| *h)
+    }
+
+    /// The clocks went forward between two looks and this schedule had a time in the hour that does not exist that
+    /// day (02:30 in spring): it is due now instead of not at all. `elapsed_ms` is the real time between the looks.
+    fn matches_in_gap(&self, elapsed_ms: i64, before: &NaiveDateTime, now: &NaiveDateTime) -> bool {
+        if !(0..=GAP_WATCH_MS).contains(&elapsed_ms) {
+            return false;
+        }
+        let expected = *before + chrono::Duration::milliseconds(elapsed_ms);
+        let jump = (*now - expected).num_minutes();
+        (10..=MAX_GAP_MIN).contains(&jump) && (1..=jump).any(|m| self.matches(&(*now - chrono::Duration::minutes(m))))
+    }
+
     /// True when the local wall-clock minute matches (Vixie semantics: when both day fields are
     /// restricted, either may match).
     pub fn matches(&self, t: &NaiveDateTime) -> bool {
@@ -133,7 +148,14 @@ pub struct Schedule {
     /// Wall-clock minute of the last cron fire: when the clocks go back (end of daylight saving
     /// time) the same local minute comes round again an hour later and must not fire twice.
     last_local: Option<NaiveDateTime>,
+    /// Epoch ms and wall clock of the last look (cron), to notice the clocks going forward.
+    seen: Option<(i64, NaiveDateTime)>,
 }
+
+/// A look this long after the last one says nothing about where the wall clock jumped (the PC slept).
+const GAP_WATCH_MS: i64 = 5 * 60_000;
+/// Longest jump that is a clock change rather than a trip to another time zone.
+const MAX_GAP_MIN: i64 = 120;
 
 fn iso_ms(s: &str) -> Result<i64, String> {
     DateTime::parse_from_rfc3339(s).map(|d| d.with_timezone(&Utc).timestamp_millis()).map_err(|e| format!("invalid date \"{s}\": {e}"))
@@ -151,12 +173,41 @@ impl Schedule {
             (Some(c), _) if !c.trim().is_empty() => Kind::Cron(Box::new(Cron::parse(c)?)),
             (_, Some(0)) => return Err("everyMs must be greater than 0".into()),
             (_, Some(e)) => {
-                let anchor = start_ms.and_then(|s| u64::try_from(s).ok()).filter(|s| *s > now_ms).unwrap_or(now_ms.saturating_add(*e));
+                // From the start date on, in steps of the interval: "every 24 hours from 09:00" stays at 09:00 after the
+                // app was closed. Counted from the app's start, an interval longer than the PC is on never came round.
+                let anchor = match start_ms.and_then(|s| u64::try_from(s).ok()) {
+                    Some(s) if s > now_ms => s,
+                    Some(s) => s.saturating_add(((now_ms - s) / *e + 1).saturating_mul(*e)),
+                    None => now_ms.saturating_add(*e),
+                };
                 Kind::Every { every_ms: *e, next_ms: anchor }
             }
             _ => return Err("schedule needs cron or everyMs".into()),
         };
-        Ok(Self { kind, start_ms, end_ms, last_minute: None, last_local: None })
+        Ok(Self { kind, start_ms, end_ms, last_minute: None, last_local: None, seen: None })
+    }
+
+    /// When an interval runs next, for the app to remember while it is closed.
+    pub fn next_ms(&self) -> Option<u64> {
+        match self.kind {
+            Kind::Every { next_ms, .. } => Some(next_ms),
+            Kind::Cron(_) => None,
+        }
+    }
+
+    /// Length of an interval schedule.
+    pub fn every_ms(&self) -> Option<u64> {
+        match self.kind {
+            Kind::Every { every_ms, .. } => Some(every_ms),
+            Kind::Cron(_) => None,
+        }
+    }
+
+    /// Continues an interval from before the app was closed. One that came due meanwhile runs `delay_ms` from now.
+    pub fn resume_at(&mut self, saved_ms: u64, now_ms: u64, delay_ms: u64) {
+        if let Kind::Every { next_ms, .. } = &mut self.kind {
+            *next_ms = saved_ms.max(now_ms.saturating_add(delay_ms)).min(*next_ms);
+        }
     }
 
     /// True once per due occurrence. `now_ms` is epoch ms, `local` the device wall clock.
@@ -169,7 +220,13 @@ impl Schedule {
             Kind::Cron(c) => {
                 let minute = now_i.div_euclid(60_000);
                 let local_minute = local.with_second(0).and_then(|t| t.with_nanosecond(0));
-                if self.last_minute == Some(minute) || (local_minute.is_some() && self.last_local == local_minute) || !c.matches(local) {
+                let before = self.seen.replace((now_i, *local));
+                let skipped = before.is_some_and(|(at, wall)| c.matches_in_gap(now_i - at, &wall, local));
+                // A schedule for every hour goes on through the repeated hour; one for a time of day runs once.
+                let again = !c.every_hour()
+                    && local_minute.is_some_and(|l| self.last_local.is_some_and(|last| l <= last))
+                    && self.last_minute.is_some_and(|last| (0..=MAX_GAP_MIN).contains(&(minute - last)));
+                if self.last_minute == Some(minute) || !(skipped || (c.matches(local) && !again)) {
                     return false;
                 }
                 self.last_minute = Some(minute);
@@ -188,6 +245,10 @@ impl Schedule {
                 // Skip missed occurrences (sleep / hibernate) instead of firing a burst.
                 let missed = (now_ms - *next_ms) / *every_ms;
                 *next_ms = next_ms.saturating_add(missed.saturating_add(1).saturating_mul(*every_ms));
+                // A run made up for after the app was closed does not move the times that follow.
+                if let Some(s) = self.start_ms.and_then(|s| u64::try_from(s).ok()).filter(|s| *s <= now_ms) {
+                    *next_ms = s.saturating_add(((now_ms - s) / *every_ms + 1).saturating_mul(*every_ms));
+                }
                 true
             }
         }
@@ -236,6 +297,72 @@ mod tests {
         let mut s = Schedule::from_trigger(&t, 0).expect("valid");
         assert!(s.due(0, &at(19, 7, 0)));
         assert!(!s.due(60_000, &at(19, 7, 1)));
+    }
+
+    #[test]
+    fn intervals_survive_the_app_being_closed() {
+        const H: u64 = 3_600_000;
+        let day =
+            |start: Option<&str>| Trigger::Schedule { cron: None, every_ms: Some(24 * H), start_at: start.map(Into::into), end_at: None };
+        let wall = at(19, 0, 0); // not looked at by intervals
+                                 // Every day from 09:00, the PC is on from 08:00 to 20:00: once a day.
+        let t0 = u64::try_from(iso_ms("2026-03-01T00:00:00Z").expect("date")).expect("positive");
+        let mut runs = Vec::new();
+        for d in 0..5 {
+            let mut s = Schedule::from_trigger(&day(Some("2026-02-20T09:00:00Z")), t0 + d * 24 * H + 8 * H).expect("valid");
+            for m in (8 * 60)..(20 * 60) {
+                if s.due(t0 + d * 24 * H + m * 60_000, &wall) {
+                    runs.push(m);
+                }
+            }
+        }
+        assert_eq!(runs, [540; 5]);
+        // Without a start date the next time is remembered.
+        let mut s = Schedule::from_trigger(&day(None), t0).expect("valid");
+        assert_eq!(s.next_ms(), Some(t0 + 24 * H));
+        s = Schedule::from_trigger(&day(None), t0 + 10 * H).expect("valid");
+        s.resume_at(t0 + 24 * H, t0 + 10 * H, 60_000);
+        assert_eq!(s.next_ms(), Some(t0 + 24 * H));
+        // It came due while the app was closed: shortly after the start, then at the usual distance.
+        s = Schedule::from_trigger(&day(None), t0 + 30 * H).expect("valid");
+        s.resume_at(t0 + 24 * H, t0 + 30 * H, 60_000);
+        assert!(!s.due(t0 + 30 * H, &wall));
+        assert!(s.due(t0 + 30 * H + 60_000, &wall));
+        assert_eq!(s.next_ms(), Some(t0 + 54 * H + 60_000));
+        // With a start date in the small hours it is made up for as well, and the times after it stay.
+        s = Schedule::from_trigger(&day(Some("2026-02-20T03:00:00Z")), t0 + 8 * H).expect("valid");
+        s.resume_at(t0 + 3 * H, t0 + 8 * H, 60_000);
+        assert!(s.due(t0 + 8 * H + 60_000, &wall));
+        assert_eq!(s.next_ms(), Some(t0 + 27 * H));
+        // Nonsense in the file never postpones it.
+        s = Schedule::from_trigger(&day(None), t0).expect("valid");
+        s.resume_at(u64::MAX, t0, 60_000);
+        assert_eq!(s.next_ms(), Some(t0 + 24 * H));
+    }
+
+    #[test]
+    fn clock_changes_neither_drop_nor_double_a_run() {
+        let runs = |expr: &str, minutes: &mut dyn Iterator<Item = (i64, NaiveDateTime)>| {
+            let t = Trigger::Schedule { cron: Some(expr.into()), every_ms: None, start_at: None, end_at: None };
+            let mut s = Schedule::from_trigger(&t, 0).expect("valid");
+            minutes.filter(|(m, w)| s.due(u64::try_from(m * 60_000).expect("positive"), w)).map(|(m, _)| m).collect::<Vec<_>>()
+        };
+        let min = chrono::Duration::minutes;
+        // Forward: 01:59 is followed by 03:00 (two hours before and after are looked at).
+        let forward = || (0..240).map(|m: i64| (m, at(19, 0, 0) + min(if m < 120 { m } else { m + 60 })));
+        assert_eq!(runs("30 2 * * *", &mut forward()), [120]);
+        assert_eq!(runs("0 * * * *", &mut forward()), [0, 60, 120, 180]);
+        assert_eq!(runs("30 3 * * *", &mut forward()), [150]);
+        // Back: 01:59 is followed by 01:00.
+        let back = || (0..240).map(|m: i64| (m, at(19, 0, 0) + min(if m < 120 { m } else { m - 60 })));
+        assert_eq!(runs("30 1 * * *", &mut back()), [90]);
+        assert_eq!(runs("0 * * * *", &mut back()), [0, 60, 120, 180]);
+        assert_eq!(runs("0,30 1 * * *", &mut back()), [60, 90]);
+        assert_eq!(runs("*/15 1 * * *", &mut back()), [60, 75, 90, 105]);
+        assert_eq!(runs("0,30 1,2 * * *", &mut back()), [60, 90, 180, 210]);
+        // The PC slept through it, or flew to another time zone: nothing is made up.
+        let trip = (0..240).map(|m: i64| (m, at(19, 0, 0) + min(if m < 120 { m } else { m + 300 })));
+        assert!(runs("30 4 * * *", &mut trip.into_iter()).is_empty());
     }
 
     #[test]

@@ -21,6 +21,7 @@ const QUICK = [
   { kind: "multiClick", icon: "Target", color: "#22C3A6" },
   { kind: "keys", icon: "Keyboard", color: "#3B82F6" },
   { kind: "record", icon: "Radio", color: "#EF4444" },
+  { kind: "table", icon: "Table", color: "#0EA5E9" },
   { kind: "pro", icon: "Workflow", color: "#F59E0B" },
   { kind: "keyforge", icon: "KeyRound", color: "#EC4899" },
 ];
@@ -31,7 +32,7 @@ export function Home() {
   const flows = useStore((s) => s.flows);
   const runs = useStore((s) => s.runs);
   const mode = useStore((s) => s.settings.defaultMode);
-  const quick = mode === "pro" ? [QUICK[4]!, QUICK[3]!, QUICK[0]!, QUICK[1]!, QUICK[2]!, QUICK[5]!] : QUICK;
+  const quick = mode === "pro" ? ["pro", "record", "table", "click", "multiClick", "keys", "keyforge"].map((k) => QUICK.find((q) => q.kind === k)!) : QUICK;
   const favorites = flows.filter((f) => f.favorite).slice(0, 6);
   const recent = flows.slice(0, 6);
   const picks = TEMPLATES.slice(0, 4);

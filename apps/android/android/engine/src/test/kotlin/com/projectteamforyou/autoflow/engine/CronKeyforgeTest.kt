@@ -61,6 +61,10 @@ class CronKeyforgeTest {
         val second = cron.next(first)!!
         // Not 02:30 again an hour later: the next run is the next day.
         org.junit.Assert.assertEquals(java.time.LocalDateTime.of(2026, 10, 26, 2, 30), second.toLocalDateTime())
+        // Several times in that hour: each of them once.
+        var t = java.time.ZonedDateTime.of(2026, 10, 25, 1, 0, 0, 0, zone)
+        val twice = (1..3).map { Cron.parse("0,30 2 * * *").next(t)!!.also { n -> t = n }.toLocalDateTime().toString() }
+        org.junit.Assert.assertEquals(listOf("2026-10-25T02:00", "2026-10-25T02:30", "2026-10-26T02:00"), twice)
         // An every-minute schedule keeps running through the repeated hour.
         val every = Cron.parse("* * * * *")
         val lastFirstPass = java.time.ZonedDateTime.ofLocal(java.time.LocalDateTime.of(2026, 10, 25, 2, 59), zone, java.time.ZoneOffset.ofHours(2))
@@ -75,6 +79,24 @@ class CronKeyforgeTest {
         assertEquals(java.time.LocalDateTime.of(2026, 10, 4, 12, 0), next.toLocalDateTime())
         val back = Cron.parse("0 12 * * *").next(inZone("Australia/Lord_Howe", 2026, 4, 5, 1, 45))!!
         assertEquals(java.time.LocalDateTime.of(2026, 4, 5, 12, 0), back.toLocalDateTime())
+    }
+
+    @Test fun aTimeInTheSkippedHourRunsWhenTheClocksChange() {
+        // New York, 2026-03-08: 01:59 is followed by 03:00.
+        val from = inZone("America/New_York", 2026, 3, 7, 12, 0)
+        val daily = Cron.parse("30 2 * * *")
+        val first = daily.next(from)!!
+        assertEquals(java.time.LocalDateTime.of(2026, 3, 8, 3, 0), first.toLocalDateTime())
+        assertEquals(java.time.LocalDateTime.of(2026, 3, 9, 2, 30), daily.next(first)!!.toLocalDateTime())
+        // Not for schedules that have no time in that hour.
+        assertEquals(java.time.LocalDateTime.of(2026, 3, 8, 3, 30), Cron.parse("30 3 * * *").next(from.plusHours(14))!!.toLocalDateTime())
+        assertEquals(java.time.LocalDateTime.of(2026, 3, 9, 2, 30), Cron.parse("30 2 * * MON").next(from)!!.toLocalDateTime())
+        // Every hour: no hour is lost when the clocks go back, none is made up when they go forward.
+        val hourly = Cron.parse("0 * * * *")
+        var t = inZone("America/New_York", 2026, 11, 1, 0, 0)
+        val hours = (1..4).map { hourly.next(t)!!.also { n -> t = n }.toInstant().toString() }
+        assertEquals(listOf("2026-11-01T05:00:00Z", "2026-11-01T06:00:00Z", "2026-11-01T07:00:00Z", "2026-11-01T08:00:00Z"), hours)
+        assertEquals("2026-03-08T07:00:00Z", hourly.next(inZone("America/New_York", 2026, 3, 8, 1, 30))!!.toInstant().toString())
     }
 
     @Test fun aDayWithoutMidnightKeepsItsEarlyRuns() {

@@ -203,6 +203,32 @@ fn default_confidence() -> f64 {
     0.9
 }
 
+/// What a recorded click looked like (`ClickLook` in schema.ts, see [`crate::look`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClickLook {
+    /// Grayscale PNG, base64 without a data-URL prefix.
+    pub png: String,
+    /// Where in the picture the click was, px from its left edge.
+    pub dx: i32,
+    /// Px from its top edge.
+    pub dy: i32,
+    /// What to do when the picture is not on the screen.
+    #[serde(default)]
+    pub on_miss: LookMiss,
+}
+
+/// See [`ClickLook::on_miss`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum LookMiss {
+    /// Click the recorded place.
+    #[default]
+    Point,
+    /// The step fails.
+    Fail,
+}
+
 /// Where an input action lands.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
@@ -692,6 +718,8 @@ pub enum StepKind {
         hold_ms: u64,
         #[serde(default)]
         modifiers: Vec<Modifier>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        look: Option<ClickLook>,
     },
     Move {
         target: Target,
@@ -1799,8 +1827,13 @@ impl Validator {
         }
         let f = |k: &str| format!("{p}.{k}");
         match &s.kind {
-            StepKind::Click { target, clicks, hold_ms, modifiers, .. } => {
+            StepKind::Click { target, clicks, hold_ms, modifiers, look, .. } => {
                 self.target(&f("target"), target);
+                if let Some(l) = look {
+                    self.len(&f("look.png"), &l.png, 1, crate::look::MAX_LOOK_CHARS);
+                    self.range_i(&f("look.dx"), i64::from(l.dx), 0, 255);
+                    self.range_i(&f("look.dy"), i64::from(l.dy), 0, 255);
+                }
                 self.range_u(&f("clicks"), u64::from(*clicks), 1, 3);
                 self.ms(&f("holdMs"), *hold_ms);
                 self.arr_max(&f("modifiers"), modifiers.len(), 4);

@@ -163,6 +163,7 @@ fn types_and_clicks_through_sendinput() {
     let recorder = Recorder::start(
         true,
         false, // the test types into its own window
+        true,
         Arc::new(move |_| {
             r2.fetch_add(1, Ordering::SeqCst);
         }),

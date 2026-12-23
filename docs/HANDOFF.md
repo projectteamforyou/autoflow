@@ -1,8 +1,8 @@
 # AutoFlow — 인수인계 (새 채팅에서 이어서 작업용)
 
-갱신: 2026-12-23 KST · 저장소 `projectteamforyou/autoflow`(구 `work517/autoflow`) · 기본 브랜치 `main` · 작업 브랜치 `claude/intelligent-maxwell-4kcv1b` · 최신 릴리스 1.3.9 (7-25)
+갱신: 2026-12-23 KST · 저장소 `projectteamforyou/autoflow`(구 `work517/autoflow`) · 기본 브랜치 `main` · 작업 브랜치 `claude/intelligent-maxwell-4kcv1b` · 최신 릴리스 1.4.0 (7-26)
 
-## 1. 현재 배포 상태 (Windows·Android·웹 1.3.9, 7-25 참고) — 아래 표의 1.2.1 세부는 당시 기록
+## 1. 현재 배포 상태 (Windows·Android·웹 1.4.0, 7-26 참고) — 아래 표의 1.2.1 세부는 당시 기록
 | 항목 | 값 |
 |---|---|
 | 사이트 (12개 언어, 710페이지 — 가이드 24·대체 프로그램 21 × 12개 언어 포함) | https://autoflowmacro.com |
@@ -336,6 +336,14 @@ scripts/        release/publish-r2.mjs, play/publish.mjs, play/demo-video.mjs, w
 - 결제: `paymentFailure`가 KCP [3017](팝업 차단)·[3001](취소)을 구분. [3001] 문구는 추정이므로 포트원 콘솔에서 실제 문구 확인 필요. PayPal 정산 대기(`capture_pending`)는 30일까지 확인, 계정 삭제 뒤 결제가 완료되면 자동 환불(`account_deleted_refunded`).
 - 실기기 확인 필요: Windows 한글 입력 녹화(IME 상태 감지는 Wine에서 확인 불가), Android 실제 키보드 녹화와 검색 키, Android 14 이상 화면 공유 동의창, 7-23의 항목.
 - 남은 후보: Keyforge "장치" 규칙은 Windows에서 동작하지 않음, 포트원 콘솔에서 직접 환불하면 이용권은 관리자 화면에서 따로 회수해야 함, zod 3의 권고(요청 크기 제한으로 완화)는 zod 4 이전 때 해소.
+- 릴리스(2026-12-23 13:01 KST 완료): main 3e6a16f(PR 76), Windows 실행 51241031734(서명 4개), Android 실행 51241034545(versionCode 49, 에뮬레이터 6단계 통과), R2 `latest.json` 1.3.9와 파일 5개 SHA-256 일치, Play 업로드 51242024134, 프로덕션 제출 51242399997(Google 심사 대기).
+
+## 7-26. 세계 동종 프로그램과 비교 → 1.4.0 (2026-12-23)
+- 비교 대상: Macro Recorder(macrorecorder.com), Jitbit, Pulover's Macro Creator, Power Automate Desktop, Ui.Vision, Keyboard Maestro, MacroDroid. 부족했던 점 중 효과가 큰 두 가지(표 데이터 반복, 모양으로 찾는 클릭)를 넣고, 독립 검사 두 번에서 나온 오류를 고쳤다.
+- 표 반복: `apps/web/src/lib/table.ts`, `components/TableDialog.tsx`. 행은 셀을 탭으로 이은 목록 변수로 저장하고 `forEach` 안의 `setVar`가 `split(row, "\t")[n]`으로 셀에 이름을 붙인다. 엔진은 바뀌지 않아 이전 버전 앱에서도 실행된다. 한도: 10,000행·40열·800KB. 실행 제한(시간·동작 수)은 표 크기에 맞춰 올린다. 공유·내보내기·Atlas 게시 전에 표 내용을 넣을지 묻는다.
+- 모양으로 찾는 클릭(Windows, 녹화 화면의 스위치, 기본 꺼짐): 클릭 단계의 `look`(72×40 흑백 PNG base64). `crates/engine/src/look.rs`가 제자리 → 주변 → 모니터 전체 순으로 찾고, 칸별 비교(`same_thing`)로 글자가 다른 버튼을 걸러낸다. 최대 2초 뒤에도 없으면 `onMiss`(녹화 위치 클릭 또는 실패). Wine에서 옮겨진 창으로 확인했고 실제 Windows PC에서는 아직 확인하지 않았다. 공유 시 `sanitizeForSharing`이 그림을 뺀다(백업 파일에는 들어 있음).
+- 고친 오류: 실행 두 번 누르면 같은 매크로 두 개 실행(앱·Rust·Android 모두 막음), 예약 실행이 끝나면 긴 실행의 정지 버튼이 사라짐, 일시정지 시간이 제한 시간에 포함됨(세 엔진 `activeNow`), "플로우 실행"으로 부른 플로우가 자기 스테이지·장면을 잃음(공통 시험 `called-flow-own-stage-and-scenes`), Windows 간격 예약이 앱을 켤 때마다 처음부터 셈(`intervals.json`), 시계 변경일 예약 누락·중복, 백업 복원이 Keyforge 프로필을 덮어씀, 복사본 예약 중복 실행(`copyOf`), 버전 복원 때 폴더·별표 사라짐, 동작하지 않던 Keyforge 기기 규칙.
+- 일부러 남긴 것: 플로우 실행으로 부른 플로우의 지원 안 되는 단계·녹화 화면 크기 차이는 실행 전에 묻지 않는다(이미 쓰는 예약 실행이 멈출 수 있음). 쉬운 모드의 "N분 동안"은 일시정지 중에도 시계대로 끝난다. cron 시각에 PC가 꺼져 있으면 건너뛴다.
 
 ## 8. 러너 메모
 - 회사 PC 러너(FELIXLEE*)는 2026-11-25 현재 **`ghrunner` 계정**으로 동작(예전엔 LocalSystem). WiX ICE 검사는 LocalSystem에서만 되므로 `windows.yml`이 그 외 계정에서는 `-sval`로 MSI를 만듦(7-10). 전체 ICE 검사를 되살리려면 러너 서비스를 LocalSystem으로 바꾸면 됨. Rust는 `CARGO_HOME=C:\Rust\cargo`

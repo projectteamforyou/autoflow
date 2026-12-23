@@ -97,7 +97,7 @@ fn risk_question(name: &str, report: &RiskReport) -> String {
     )
 }
 
-/// Starts a run. Trigger-initiated runs honour `preventOverlap` and `cooldownMs`.
+/// Starts a run. Every run honours `preventOverlap`; trigger-initiated ones also `cooldownMs`.
 pub fn start(app: &AppHandle, flow: Flow, inputs: IndexMap<String, Value>, origin: Origin, dry_run: bool) -> Result<String, String> {
     try_start(app, flow, inputs, origin, dry_run).map_err(|e| match e {
         StartError::Skipped(reason) | StartError::Failed(reason) => reason,
@@ -107,10 +107,11 @@ pub fn start(app: &AppHandle, flow: Flow, inputs: IndexMap<String, Value>, origi
 #[allow(clippy::too_many_lines)]
 fn try_start(app: &AppHandle, flow: Flow, inputs: IndexMap<String, Value>, origin: Origin, dry_run: bool) -> Result<String, StartError> {
     let state = app.state::<AppState>();
+    // Also for a run started in the app: a double click on Run made two of them, clicking at once.
+    if flow.limits.prevent_overlap && !dry_run && lock(&state.runs).values().any(|r| r.flow_id == flow.id) {
+        return Err(StartError::Skipped(format!("\u{201c}{}\u{201d} is already running", flow.name)));
+    }
     if !matches!(origin, Origin::Ui { .. }) {
-        if flow.limits.prevent_overlap && lock(&state.runs).values().any(|r| r.flow_id == flow.id) {
-            return Err(StartError::Skipped(format!("\u{201c}{}\u{201d} is already running", flow.name)));
-        }
         let mut last = lock(&state.last_trigger);
         if let Some(t) = last.get(&flow.id) {
             if t.elapsed().as_millis() < u128::from(flow.limits.cooldown_ms) {
@@ -220,7 +221,7 @@ fn try_start(app: &AppHandle, flow: Flow, inputs: IndexMap<String, Value>, origi
         // Checked again under the same lock as the insert: two triggers firing at once both passed
         // the early check above, and only one of them may start.
         let mut runs = lock(&state.runs);
-        if !matches!(origin, Origin::Ui { .. }) && prevent_overlap && runs.values().any(|r| r.flow_id == flow_id) {
+        if prevent_overlap && !dry_run && runs.values().any(|r| r.flow_id == flow_id) {
             return Err(StartError::Skipped(format!("\u{201c}{flow_name}\u{201d} is already running")));
         }
         runs.insert(id.clone(), RunEntry { handle: run.handle(), flow_id: flow_id.clone() });

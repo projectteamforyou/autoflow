@@ -87,6 +87,7 @@ class ConformanceTest {
             }
             val random = c["random"]!!.jsonPrimitive.doubleOrNull!!
             val secrets = (c["secrets"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.content } ?: emptyMap()
+            val library = (c["library"] as? JsonArray).orEmpty().map { FlowParser.parse(it) }
             val events = ArrayList<RunEvent>()
             val r = runBlocking {
                 FlowRun(
@@ -98,6 +99,7 @@ class ConformanceTest {
                         random = { random },
                         inputs = (c["inputs"] as? JsonObject)?.mapValues { Value.fromJson(it.value) } ?: emptyMap(),
                         confirmRisk = { true },
+                        resolveFlow = { id -> library.firstOrNull { it.id == id } },
                         secret = { secrets[it] },
                         onEvent = { events.add(it) },
                     ),

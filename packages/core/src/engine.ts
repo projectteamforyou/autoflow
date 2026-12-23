@@ -313,6 +313,11 @@ export class FlowRun {
   private readonly humanize: Humanize | undefined;
   private readonly humanRandom: () => number;
   private startedAt = 0;
+  /** Paused time does not count: not against the run limit, not against a step's time limit. */
+  private pausedAt: number | undefined;
+  private pausedMs = 0;
+  /** Monitor setup of the flow whose steps run now: a called flow's own, where it has one. */
+  private scope: Pick<Flow, "stage" | "scenes" | "onMissingDisplay">;
   private callDepth = 0;
   /** Where AutoFlow last put the pointer (Stage takeover detection). */
   private lastPointer: { x: number; y: number } | undefined;
@@ -327,12 +332,18 @@ export class FlowRun {
     this.env = { vars: this.vars, now: () => this.clock.now(), random: opts.random };
     const h = flow.humanize;
     this.humanize = h && (h.offsetPx > 0 || h.delayMs > 0) ? h : undefined;
+    this.scope = flow;
     this.humanRandom = h?.seed !== undefined ? mulberry32(h.seed) : (opts.random ?? Math.random);
   }
 
   /** Signal of the innermost active scope: aborted by stop or by an enclosing step timeout. */
   private get signal(): AbortSignal {
     return this.deadlines.length ? this.deadlines[this.deadlines.length - 1]!.ctrl.signal : this.ctrl.signal;
+  }
+
+  /** The clock without the time spent paused. */
+  private activeNow(): number {
+    return (this.pausedAt ?? this.clock.now()) - this.pausedMs;
   }
 
   get currentState(): RunState {
@@ -354,11 +365,14 @@ export class FlowRun {
   pause(): void {
     if (this.state !== "running") return;
     this.pauseGate = new Promise((r) => (this.releasePause = r));
+    this.pausedAt = this.clock.now();
     this.setState("paused");
   }
 
   resume(): void {
     if (this.state !== "paused") return;
+    if (this.pausedAt !== undefined) this.pausedMs += this.clock.now() - this.pausedAt;
+    this.pausedAt = undefined;
     this.setState("running");
     const r = this.releasePause;
     this.pauseGate = null;
@@ -453,7 +467,7 @@ export class FlowRun {
     if (found) return found;
     const key = displayRefKey(ref);
     const label = displayRefLabel(ref);
-    const policy = this.flow.onMissingDisplay ?? "fail";
+    const policy = this.scope.onMissingDisplay ?? "fail";
     const primary = list[0];
     let use = false;
     if (primary && policy === "primary") use = true;
@@ -487,7 +501,7 @@ export class FlowRun {
       return { ...rest, region: t.region ? placeRect(d.bounds, t.region, "display") : { ...d.bounds } };
     }
     if ((t.kind !== "point" && t.kind !== "region") || t.space === "window") return t;
-    const stage = this.flow.stage?.display;
+    const stage = this.scope.stage?.display;
     const ref = t.display ?? (t.space === "display" || (t.space === "normalized" && stage !== undefined) ? (stage ?? "primary") : undefined);
     if (ref === undefined) return t;
     const d = await this.display(ref);
@@ -511,7 +525,7 @@ export class FlowRun {
    * `takeoverPx` or left the stage display means the user took over — the run pauses.
    */
   private async checkTakeover(): Promise<void> {
-    const st = this.flow.stage;
+    const st = this.scope.stage;
     const last = this.lastPointer;
     if (!st || st.pauseOnTakeover === false || !this.backend.pointerPosition || !last) return;
     const p = await this.backend.pointerPosition();
@@ -531,7 +545,7 @@ export class FlowRun {
   /** Absolute pixel of a probe position (pixel conditions / steps). */
   private async probePoint(at: Extract<Target, { kind: "point" }>): Promise<{ x: number; y: number }> {
     if (at.space === "window") throw new RunFailure({ message: "pixel positions cannot be window-relative", category: "validation" });
-    const ref = at.display ?? (at.space === "screen" ? undefined : (this.flow.stage?.display ?? "primary"));
+    const ref = at.display ?? (at.space === "screen" ? undefined : (this.scope.stage?.display ?? "primary"));
     if (ref === undefined) return placePoint({ x: 0, y: 0, w: 0, h: 0 }, at.x, at.y, "screen");
     const d = await this.display(ref);
     const p = placePoint(d.bounds, at.x, at.y, at.space);
@@ -547,14 +561,14 @@ export class FlowRun {
   }
 
   private scene(name: string): Scene {
-    const s = this.flow.scenes?.find((x) => x.name === name);
+    const s = this.scope.scenes?.find((x) => x.name === name);
     if (!s) throw new RunFailure({ message: `scene "${name}" is not defined in this flow`, category: "validation" });
     return s;
   }
 
   /** Similarity (0..1) between the live display region of a scene and its remembered hash. */
   private async sceneSimilarity(s: Scene): Promise<number> {
-    const d = await this.display(s.display ?? this.flow.stage?.display ?? "primary");
+    const d = await this.display(s.display ?? this.scope.stage?.display ?? "primary");
     const b = d.bounds;
     const r = placeRect(b, s.region, "normalized");
     r.w = Math.max(1, Math.min(r.w, b.x + b.w - r.x));
@@ -638,7 +652,7 @@ export class FlowRun {
       this.lastYield = realNow();
       if (this.ctrl.signal.aborted) throw this.ctrl.signal.reason;
     }
-    if (this.clock.now() - this.startedAt > this.flow.limits.maxDurationMs) {
+    if (this.activeNow() - this.startedAt > this.flow.limits.maxDurationMs) {
       throw new RunFailure({ message: `maximum run time reached (${Math.round(this.flow.limits.maxDurationMs / 1000)}s)`, category: "limit" });
     }
     this.checkDeadlines();
@@ -648,14 +662,14 @@ export class FlowRun {
 
   /** Outermost expired deadline wins, so an enclosing container's timeout is not swallowed inside. */
   private checkDeadlines(): void {
-    const now = this.clock.now();
+    const now = this.activeNow();
     for (const d of this.deadlines) if (now > d.at) throw new StepTimeout(d);
   }
 
   /** Time until the nearest deadline expires (exclusive), so sleeps end exactly when it does. */
   private untilDeadline(): number {
     let min = Infinity;
-    const now = this.clock.now();
+    const now = this.activeNow();
     for (const d of this.deadlines) min = Math.min(min, d.at + 1 - now);
     return Math.max(1, min);
   }
@@ -673,12 +687,20 @@ export class FlowRun {
   private pushDeadline(step: Step, path: string, timeoutMs: number): Deadline {
     const parent = this.signal;
     const ctrl = new AbortController();
-    const d: Deadline = { stepId: step.id, path, timeoutMs, at: this.clock.now() + timeoutMs, ctrl, unlink: () => {} };
+    const d: Deadline = { stepId: step.id, path, timeoutMs, at: this.activeNow() + timeoutMs, ctrl, unlink: () => {} };
     const onParent = () => ctrl.abort(parent.reason);
     if (parent.aborted) onParent();
     else parent.addEventListener("abort", onParent, { once: true });
     // Preempts a backend action that hangs past the deadline (real clock; virtual clocks fire on advance).
-    const cancelTimer = this.clock.setTimer?.(timeoutMs + 1, () => ctrl.abort(new StepTimeout(d)));
+    let cancelTimer: (() => void) | undefined;
+    const arm = (ms: number) => {
+      cancelTimer = this.clock.setTimer?.(ms, () => {
+        const left = d.at + 1 - this.activeNow();
+        if (left > 0) arm(left); // paused meanwhile
+        else ctrl.abort(new StepTimeout(d));
+      });
+    };
+    arm(timeoutMs + 1);
     d.unlink = () => {
       parent.removeEventListener("abort", onParent);
       cancelTimer?.();
@@ -722,7 +744,7 @@ export class FlowRun {
         try {
           await this.exec(step, path);
           // Work that finished after the deadline (an action the backend could not interrupt) still timed out.
-          if (deadline && this.clock.now() > deadline.at) throw new StepTimeout(deadline);
+          if (deadline && this.activeNow() > deadline.at) throw new StepTimeout(deadline);
         } catch (e) {
           // A preempted backend action rejects with the abort reason of the timed-out scope.
           if (deadline && !this.ctrl.signal.aborted && deadline.ctrl.signal.aborted && !(e instanceof StepTimeout) && !(e instanceof Interrupt)) {
@@ -860,10 +882,10 @@ export class FlowRun {
         return;
       }
       case "waitFor": {
-        const deadline = this.clock.now() + s.timeoutMs;
+        const deadline = this.activeNow() + s.timeoutMs;
         for (;;) {
           if (await this.holds(s.condition)) return;
-          const left = deadline - this.clock.now();
+          const left = deadline - this.activeNow();
           if (left <= 0) throw new RunFailure({ stepId: s.id, path, message: `condition not met within ${s.timeoutMs} ms`, category: "target" });
           // Never sleep past the deadline: timeout 1 s with pollMs 60 s fails after 1 s, not 60 s.
           await this.sleep(Math.min(s.pollMs, left));
@@ -936,18 +958,18 @@ export class FlowRun {
         return;
       }
       case "waitForPixel": {
-        const deadline = s.timeoutMs === undefined ? undefined : this.clock.now() + s.timeoutMs;
+        const deadline = s.timeoutMs === undefined ? undefined : this.activeNow() + s.timeoutMs;
         const want = parseColor(s.color)!;
         for (;;) {
           const match = colorDistance(await this.readPixel(s.at), want) <= s.tolerance;
           if (match !== (s.not === true)) return;
-          const left = deadline === undefined ? s.pollMs : deadline - this.clock.now();
+          const left = deadline === undefined ? s.pollMs : deadline - this.activeNow();
           if (left <= 0) throw new RunFailure({ stepId: s.id, path, message: `pixel condition not met within ${s.timeoutMs} ms`, category: "target" });
           await this.sleep(Math.min(s.pollMs, left));
         }
       }
       case "matchScene": {
-        const names = s.scenes ?? (this.flow.scenes ?? []).map((x) => x.name);
+        const names = s.scenes ?? (this.scope.scenes ?? []).map((x) => x.name);
         let bestName = "";
         let bestSim = -1;
         for (const name of names) {
@@ -970,11 +992,20 @@ export class FlowRun {
         if (!target) throw new RunFailure({ stepId: s.id, path, message: `flow "${s.flowId}" not found`, category: "validation" });
         if (this.callDepth >= max) throw new RunFailure({ stepId: s.id, path, message: "runFlow nesting too deep", category: "limit" });
         this.callDepth++;
+        const caller = this.scope;
+        // What the called flow was made with; without its own, it works on the caller's stage and scenes.
+        const own = { stage: target.stage ?? caller.stage, scenes: target.scenes?.length ? target.scenes : caller.scenes, onMissingDisplay: target.onMissingDisplay ?? caller.onMissingDisplay };
+        // Another stage: where the pointer was put on the old one says nothing about a takeover.
+        const moved = displayRefKey(own.stage?.display ?? "primary") !== displayRefKey(caller.stage?.display ?? "primary");
         try {
           this.initVars(target, { stepId: s.id, path });
+          this.scope = own;
+          if (moved) this.lastPointer = undefined;
           await this.runList(target.steps, `${path}>${s.flowId}`);
         } finally {
           this.callDepth--;
+          this.scope = caller;
+          if (moved) this.lastPointer = undefined;
         }
         return;
       }

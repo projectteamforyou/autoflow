@@ -4,7 +4,7 @@
 //! into editable steps with `eventsToSteps`. Keys typed into sensitive fields carry
 //! `sensitive: true` and a placeholder key, so the real characters never leave the device.
 
-use crate::schema::{Modifier, MouseButton};
+use crate::schema::{ClickLook, Modifier, MouseButton};
 use serde::{Deserialize, Serialize};
 
 /// Placeholder printable key used for masked sensitive keystrokes.
@@ -23,6 +23,9 @@ pub enum RecordedEvent {
         /// Monitor the event happened on (recorders fill it in so steps become display-relative).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         display_id: Option<String>,
+        /// What was under the pointer, when the recording keeps pictures.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        look: Option<ClickLook>,
     },
     MouseUp {
         t: u64,

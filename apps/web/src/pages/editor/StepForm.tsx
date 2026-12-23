@@ -1,12 +1,14 @@
 import { DurationInput, OptionalDurationInput } from "../../components/DurationInput";
 import { useState, type ReactNode } from "react";
-import { FUNCTION_NAMES, STEP_CAPABILITIES, checkExpr, type Flow, type LintIssue, type OnError, type Step, type Target } from "@autoflow/core";
+import { FUNCTION_NAMES, STEP_CAPABILITIES, checkExpr, type ClickLook, type Flow, type LintIssue, type OnError, type Step, type Target } from "@autoflow/core";
 import { Icon } from "../../components/Icon";
 import { Field, Group, HotkeyInput, Seg, Switch } from "../../components/ui";
 import { DraftInput, parseNumberDraft, NumberInput } from "../../components/DraftInput";
 import { parseArgs, showArgs } from "../../lib/launchArgs";
 import { pickOnScreen } from "../../lib/pickPoint";
-import { STEP_BY_TYPE, type WrapKind } from "../../lib/steps";
+import { STEP_BY_TYPE, updateStep, type WrapKind } from "../../lib/steps";
+import { columnsOf, tableLimits, tableOf, withTable } from "../../lib/table";
+import { TableDialog } from "../../components/TableDialog";
 import type { PartialMode } from "../../lib/partialRun";
 import { useStore } from "../../lib/store";
 import { useT } from "../../i18n";
@@ -29,10 +31,12 @@ type Props = {
   onWrap: (kind: WrapKind) => void;
   /** Starts a temporary, unsaved partial run (see lib/partialRun.ts). */
   onRun: (mode: PartialMode) => void;
+  /** For a change that is more than this step (a table brings its rows as a variable). */
+  onFlow: (f: Flow) => void;
   onShortcuts: () => void;
 };
 
-export function StepForm({ step, flow, issues, onChange, onDelete, onDuplicate, onClose, onMove, position, onWrap, onRun, onShortcuts }: Props) {
+export function StepForm({ step, flow, issues, onChange, onDelete, onDuplicate, onClose, onMove, position, onWrap, onRun, onFlow, onShortcuts }: Props) {
   const t = useT();
   const meta = STEP_BY_TYPE[step.type];
   const cap = STEP_CAPABILITIES[step.type][platform];
@@ -62,7 +66,7 @@ export function StepForm({ step, flow, issues, onChange, onDelete, onDuplicate, 
         </div>
       ))}
 
-      <TypeFields step={step} set={set} flow={flow} />
+      <TypeFields step={step} set={set} flow={flow} onFlow={onFlow} />
 
       <div className="divider" />
       <Field label={t("editor.label")} hint={t("editor.labelHint")}>
@@ -212,7 +216,7 @@ function windowRect(op: string, rect: { x: number; y: number; w: number; h: numb
 
 const KEYS = ["Enter", "Tab", "Escape", "Space", "Backspace", "Delete", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "MediaPlayPause", "MediaTrackNext", "AudioVolumeUp", "AudioVolumeDown"];
 
-function TypeFields({ step, set, flow }: { step: Step; set: (p: Record<string, unknown>) => void; flow: Flow }) {
+function TypeFields({ step, set, flow, onFlow }: { step: Step; set: (p: Record<string, unknown>) => void; flow: Flow; onFlow: (f: Flow) => void }) {
   const t = useT();
   const flows = useStore((s) => s.flows);
   const profiles = useStore((s) => s.profiles);
@@ -220,7 +224,9 @@ function TypeFields({ step, set, flow }: { step: Step; set: (p: Record<string, u
     case "click":
       return (
         <>
-          <TargetEditor target={step.target} onChange={(target) => set({ target })} />
+          {/* Another place is another thing: the picture of the old one would pull the click back. */}
+          <TargetEditor target={step.target} onChange={(target) => set({ target, look: undefined })} />
+          {step.look && <LookFields look={step.look} onChange={(look) => set({ look })} />}
           <Group label={t("editor.button")}>
             <Seg value={step.button} onChange={(button) => set({ button })} options={(["left", "right", "middle", "x1", "x2"] as const).map((b) => ({ value: b, label: t(`button.${b}`) }))} />
           </Group>
@@ -472,6 +478,7 @@ function TypeFields({ step, set, flow }: { step: Step; set: (p: Record<string, u
     case "forEach":
       return (
         <>
+          <TableButton step={step} flow={flow} onFlow={onFlow} />
           <ExprInput label={t("editor.list")} value={step.list} onChange={(list) => set({ list })} hint={t("editor.listHint")} />
           <VarField required label={t("editor.itemVar")} value={step.itemVar} onChange={(itemVar) => set({ itemVar })} />
         </>
@@ -509,6 +516,56 @@ function ModifierPicker({ value, onChange }: { value: string[]; onChange: (v: ("
         ))}
       </div>
     </Group>
+  );
+}
+
+/** The picture a recorded click finds its button by. */
+function LookFields({ look, onChange }: { look: ClickLook; onChange: (look: ClickLook | undefined) => void }) {
+  const t = useT();
+  return (
+    <div className="card stack-sm" style={{ padding: 12, background: "var(--af-bg-2)" }}>
+      <div className="row between">
+        <span className="label">{t("editor.look")}</span>
+        <button type="button" className="btn ghost icon sm" onClick={() => onChange(undefined)} title={t("editor.look.remove")} aria-label={t("editor.look.remove")}><Icon name="Trash2" size={14} /></button>
+      </div>
+      <img className="look" src={`data:image/png;base64,${look.png}`} alt={t("editor.look.alt")} />
+      <p className="hint">{t(platform === "windows" ? "editor.look.body" : "editor.look.windowsOnly")}</p>
+      <Field label={t("editor.look.miss")}>
+        <select className="select" value={look.onMiss} onChange={(e) => onChange({ ...look, onMiss: e.target.value as ClickLook["onMiss"] })}>
+          {(["point", "fail"] as const).map((m) => <option key={m} value={m}>{t(`editor.look.miss.${m}`)}</option>)}
+        </select>
+      </Field>
+    </div>
+  );
+}
+
+/** Pastes a table for this "for each" step, or changes the one it has. */
+function TableButton({ step, flow, onFlow }: { step: Extract<Step, { type: "forEach" }>; flow: Flow; onFlow: (f: Flow) => void }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const table = tableOf(flow.variables, step);
+  const columns = table ? columnsOf(step) : [];
+  const taken = new Set(flow.variables.map((v) => v.name));
+  for (const c of columns) taken.delete(c.name);
+  taken.add(step.itemVar);
+  return (
+    <>
+      <button type="button" className="btn sm" style={{ justifySelf: "start" }} onClick={() => setOpen(true)}><Icon name="Table" size={14} /> {table ? t("editor.table.edit", { n: table.rows.length }) : t("editor.table.paste")}</button>
+      {open && (
+        <TableDialog
+          initial={table ? { rows: table.rows, columns } : undefined}
+          taken={taken}
+          note={(example) => t("table.use", { example })}
+          confirmLabel={t("table.insert")}
+          onClose={() => setOpen(false)}
+          onDone={(rows, cols) => {
+            const next = withTable(flow.variables, step, rows, cols);
+            onFlow({ ...flow, variables: next.variables, limits: tableLimits(flow.limits, rows.length, cols.length), steps: updateStep(flow.steps, step.id, () => next.step) });
+            setOpen(false);
+          }}
+        />
+      )}
+    </>
   );
 }
 

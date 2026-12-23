@@ -131,7 +131,7 @@ export const en = {
     },
     eyebrow: "New in 1.3 · Mouse gestures on Windows",
     newTag: "NEW",
-    news: "1.3.9: recording gets it right — shortcuts with the mouse, Korean and predictive keyboards, pauses and swipes are kept as you made them; remapped symbol keys never stay down; two open tabs no longer overwrite each other",
+    news: "1.4.0: paste a table from Excel and let AutoFlow type it row by row; on Windows, recorded clicks find a button by its look even after it moved; and a macro never starts twice by accident",
     h1a: "Automate anything you repeat.",
     h1b: "Safely.",
     slogan: "A new world where what you imagine is what you build — and it runs.",

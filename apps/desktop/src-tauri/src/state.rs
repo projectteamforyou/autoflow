@@ -1,6 +1,7 @@
 //! Shared application state managed by Tauri.
 
 use crate::approvals::{self, Approved};
+use crate::intervals::Intervals;
 use crate::platform::{self, AppHooks};
 use crate::triggers::TriggerTable;
 use crate::window_prefs::{self, WindowPrefs};
@@ -60,6 +61,8 @@ pub struct AppState {
     pub approved: Mutex<Approved>,
     /// `<app data>/approved.json`.
     pub approved_path: PathBuf,
+    /// When interval schedules run next, kept while the app is closed.
+    pub intervals: Mutex<Intervals>,
     /// The tray's Halt item, whose label shows the effective emergency stop.
     pub halt_item: Mutex<Option<tauri::menu::MenuItem<tauri::Wry>>>,
     /// Last failure notice per flow (message, when), so a schedule that fails on every firing
@@ -80,7 +83,7 @@ pub struct AppState {
 impl AppState {
     /// Empty state, plus the approvals remembered in `approved_path` (a missing or corrupt file
     /// means none).
-    pub fn new(images_dir: PathBuf, approved_path: PathBuf, window_prefs_path: PathBuf) -> Self {
+    pub fn new(images_dir: PathBuf, approved_path: PathBuf, intervals_path: PathBuf, window_prefs_path: PathBuf) -> Self {
         Self {
             runs: Mutex::new(HashMap::new()),
             library: Mutex::new(HashMap::new()),
@@ -96,6 +99,7 @@ impl AppState {
             images_dir,
             approved: Mutex::new(approvals::load(&approved_path)),
             approved_path,
+            intervals: Mutex::new(Intervals::load(intervals_path)),
             halt_item: Mutex::new(None),
             failure_notices: Mutex::new(HashMap::new()),
             window_prefs: Mutex::new(window_prefs::load(&window_prefs_path)),

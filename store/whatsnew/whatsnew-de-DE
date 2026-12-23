@@ -1,7 +1,7 @@
-AutoFlow 1.3.9
-• Tastaturen mit Vorschlägen: aufgezeichnet wird genau dein Text
-• Home- und Zurück-Wischen fügt kein falsches Tippen mehr ein
-• Suchen und Senden werden aufgezeichnet
-• Lange Fragen zeigen immer Ja und Nein
-• Eine Taste kann einen Flow starten und stoppen
-• Besser lesbar im Querformat und nach Designwechsel
+AutoFlow 1.4.0
+• Tabelle aus Excel oder CSV einfügen: AutoFlow tippt sie Zeile für Zeile
+• Zweimal auf Start tippen startet einen Flow nur einmal
+• Pausen zählen nicht mehr zum Zeitlimit
+• Zeitpläne laufen bei der Zeitumstellung genau einmal
+• Backups überschreiben keine neueren Tastenprofile
+• Fragt nach, bevor eine Tabelle mit geteilt wird

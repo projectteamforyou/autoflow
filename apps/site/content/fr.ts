@@ -126,7 +126,7 @@ export const fr: Content = {
     },
     eyebrow: "Nouveau dans 1.3 · Gestes de souris sous Windows",
     newTag: "NOUVEAU",
-    news: "1.3.9 : des enregistrements fidèles — Ctrl+clic, claviers prédictifs, pauses et balayages sont conservés, les touches de symboles réaffectées ne restent plus enfoncées, deux onglets ouverts ne s’écrasent plus",
+    news: "1.4.0 : collez un tableau Excel et AutoFlow le saisit ligne par ligne ; sous Windows, les clics enregistrés retrouvent un bouton par son apparence même s’il a bougé ; une macro ne démarre plus deux fois par erreur",
     h1a: "Automatisez tout ce que vous répétez.",
     h1b: "En toute sécurité.",
     slogan: "Un nouveau monde : ce que vous imaginez, vous le construisez, et ça tourne.",

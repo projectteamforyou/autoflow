@@ -1,7 +1,7 @@
-AutoFlow 1.3.9
-• Keyboard prediktif merekam persis teks yang Anda ketik
-• Geseran Beranda dan Kembali tidak lagi menambah ketukan
-• Tombol Cari dan Kirim ikut direkam
-• Pertanyaan panjang selalu menampilkan Ya dan Tidak
-• Satu tombol bisa memulai dan menghentikan alur
-• Lebih mudah dibaca saat lanskap dan setelah ganti tema
+AutoFlow 1.4.0
+• Tempel tabel Excel atau CSV: AutoFlow mengetiknya baris demi baris
+• Mengetuk Jalankan dua kali hanya memulai alur sekali
+• Waktu jeda tidak lagi dihitung ke batas waktu
+• Jadwal berjalan sekali saat jam berubah
+• Cadangan tidak menimpa profil tombol yang lebih baru
+• Bertanya sebelum tabel ikut dibagikan

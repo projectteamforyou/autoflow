@@ -14,6 +14,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.4.0",
+    date: "2026-12-23",
+    platforms: ["windows", "android", "web"],
+    items: [
+      "Repeat for each row of a table: copy cells in Excel or Google Sheets (or open a CSV file), paste them, and a flow types them row by row. New on the home screen and in the \"For each\" step, on every platform.",
+      "Recording on Windows can find buttons by their look: with the new switch, each click keeps a small picture and still hits the button after it moved. If it is not on the screen, the click goes to the recorded place, or the step stops — your choice. Pictures are left out of anything you share.",
+      "Pressing Run twice no longer starts the same macro twice, and when a scheduled flow ends during a longer one, the run bar goes back to the longer one with its Stop button.",
+      "Time spent paused no longer counts towards \"stop after\" or a step's time limit.",
+      "Schedules on Windows: \"every N hours\" goes on where it was when the app was closed, so a daily interval runs even if the PC is off at night. Times in the hour that is skipped or repeated when the clocks change run once.",
+      "A flow called by another one keeps its own Stage monitor and scenes.",
+      "Restoring a backup no longer overwrites newer Keyforge profiles; copies kept next to the original start with their hotkeys and schedules switched off; restoring an old version keeps the folder and the star.",
+      "Sharing a flow asks before the rows of its table go along.",
+      "Keyforge: the \"Device\" rule, which never worked, is gone; profiles that have it say so.",
+    ],
+  },
+  {
     version: "1.3.9",
     date: "2026-12-23",
     platforms: ["windows", "android", "web"],

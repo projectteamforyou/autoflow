@@ -48,3 +48,19 @@ test("stored gesture settings are repaired field by field", () => {
   const s = normalizeGestureSettings({ enabled: false, trail: "yes", excludedApps: ["a.exe", " a.exe ", 7, "", "b.exe"] });
   expect(s).toEqual({ enabled: false, trail: true, skipFullscreen: true, excludedApps: ["a.exe", "b.exe"], sensitivity: "normal" });
 });
+
+test("a scheduled run that ends gives the run bar back to the longer one", async () => {
+  const [long, short] = [createFlow({ name: "Long" }), createFlow({ name: "Short" })];
+  await useStore.getState().saveFlow(long);
+  await useStore.getState().saveFlow(short);
+  listener!({ kind: "triggerRun", runId: "L", flowId: long.id, source: "hotkey" });
+  listener!({ kind: "run", runId: "L", event: { type: "state", state: "running", at: 1 } });
+  listener!({ kind: "triggerRun", runId: "S", flowId: short.id, source: "schedule" });
+  expect(useStore.getState().active?.runId).toBe("S");
+  listener!({ kind: "run", runId: "L", event: { type: "stepStart", stepId: "x", stepType: "click", path: "0", at: 2 } });
+  listener!({ kind: "runEnded", runId: "S", result: { status: "completed", actions: 0, iterations: 0, steps: 0, durationMs: 1 } as never });
+  await vi.waitFor(() => expect(useStore.getState().active?.runId).toBe("L"));
+  expect(useStore.getState().active).toMatchObject({ flowName: "Long", state: "running", stepId: "x", actions: 1 });
+  listener!({ kind: "runEnded", runId: "L", result: { status: "completed", actions: 0, iterations: 0, steps: 0, durationMs: 1 } as never });
+  await vi.waitFor(() => expect(useStore.getState().active).toBeNull());
+});

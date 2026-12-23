@@ -431,6 +431,7 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
       { icon: "Target", label: t("home.quick.multi"), go: "/new/multiClick" },
       { icon: "Keyboard", label: t("home.quick.keys"), go: "/new/keys" },
       { icon: "Radio", label: t("home.quick.record"), go: "/new/record" },
+      { icon: "Table", label: t("home.quick.table"), go: "/new/table" },
       { icon: "Workflow", label: t("home.quick.pro"), go: "/new/pro" },
       ...[...NAV, ...NAV2].map((n) => ({ icon: n.icon, label: t(n.key), go: n.to })),
       { icon: "OctagonX", label: t("palette.halt"), go: () => haltAll() },

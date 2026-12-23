@@ -14,6 +14,7 @@ pub mod commands;
 pub mod crash;
 pub mod files;
 pub mod images;
+mod intervals;
 pub mod platform;
 pub mod run_window;
 pub mod runs;
@@ -43,7 +44,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     crash::set_log_dir(&data_dir);
     let images_dir = data_dir.join("images");
     let _created = std::fs::create_dir_all(&images_dir);
-    app.manage(AppState::new(images_dir, data_dir.join("approved.json"), data_dir.join("window.json")));
+    app.manage(AppState::new(images_dir, data_dir.join("approved.json"), data_dir.join("intervals.json"), data_dir.join("window.json")));
     let handle = app.handle().clone();
 
     let hk_app = handle.clone();

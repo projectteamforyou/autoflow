@@ -218,6 +218,30 @@ class EngineTest {
         assertTrue(o.result.durationMs < 11_200)
     }
 
+    @Test(timeout = 20_000) fun pausedTimeCountsAgainstNoLimit() = runBlocking {
+        val flow = mk(
+            """[{"id":"w","type":"wait","ms":5000,"stepTimeoutMs":8000},{"id":"f","type":"waitFor","condition":{"expr":"false"},"pollMs":100,"timeoutMs":3000,"onError":{"strategy":"continue"}}]""",
+            """"limits":{"maxDurationMs":10000}""",
+        )
+        val clock = VirtualClock(0)
+        lateinit var r: FlowRun
+        // Every step is paused as it begins and goes on eleven minutes later.
+        r = FlowRun(flow, FakeBackend(), RunOptions(clock = clock, skipCountdown = true, onEvent = { if (it is RunEvent.StepStart) r.pause() }))
+        val done = async(kotlinx.coroutines.Dispatchers.Default) { r.start() }
+        var pauses = 0
+        while (!done.isCompleted) {
+            if (r.currentState == RunState.PAUSED) {
+                pauses++
+                clock.advance(11 * 60_000)
+                r.resume()
+            }
+            delay(1)
+        }
+        val result = done.await()
+        assertEquals(2, pauses)
+        assertEquals(result.error?.message, RunStatus.COMPLETED, result.status)
+    }
+
     @Test fun stopsPromptlyOnRequest() = runBlocking {
         val flow = mk("""[{"id":"l","type":"loop","mode":"forever","body":[{"id":"w","type":"wait","ms":50}]}]""")
         val r = FlowRun(flow, FakeBackend(), RunOptions(skipCountdown = true))

@@ -1,7 +1,7 @@
-AutoFlow 1.3.9
-• Predictive keyboards record exactly what you typed
-• Home and Back swipes no longer add a stray tap
-• Search and Send are recorded
-• Long questions always show Yes and No
-• One key can start and stop a flow
-• Easier to read in landscape and after a theme change
+AutoFlow 1.4.0
+• Paste a table from Excel or a CSV file: AutoFlow types it row by row
+• Tapping Run twice no longer starts a flow twice
+• Paused time no longer counts towards the time limit
+• Schedules run once when the clocks change
+• Backups no longer overwrite newer key profiles
+• Asks before a table is shared with a flow

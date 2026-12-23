@@ -126,7 +126,7 @@ export const vi: Content = {
     },
     eyebrow: "Mới trong 1.3 · Cử chỉ chuột trên Windows",
     newTag: "MỚI",
-    news: "1.3.9: ghi chính xác hơn — giữ nguyên Ctrl+nhấp, bàn phím gợi ý, khoảng dừng và thao tác vuốt; phím ký hiệu được gán lại không bị kẹt; hai thẻ đang mở không còn ghi đè lên nhau",
+    news: "1.4.0: dán bảng từ Excel để AutoFlow gõ từng dòng; trên Windows, cú nhấp đã ghi tìm được nút theo hình dáng dù nút đã đổi chỗ; macro không còn vô tình chạy hai lần",
     h1a: "Tự động hóa mọi việc bạn lặp lại.",
     h1b: "Một cách an toàn.",
     slogan: "Một thế giới mới: tưởng tượng gì, tạo nấy — và chạy ngay.",

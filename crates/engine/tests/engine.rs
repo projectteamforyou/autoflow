@@ -7,7 +7,7 @@ use autoflow_engine::{
     BackendError, ErrorCategory, FlowRun, InputAction, InputBackend, MockBackend, Platform, RealClock, RunControl, RunEvent, RunOptions,
     RunState, RunStatus, Value,
 };
-use common::{approve_risk, mk, mk_with, run, run_with};
+use common::{approve_risk, mk, mk_with, run, run_with, Ran};
 use serde_json::json;
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::Arc;
@@ -187,6 +187,118 @@ fn retries_continues_and_catches_errors() {
         _ => None,
     });
     assert_eq!(warn.as_deref(), Some("step failed and was skipped: unknown variable \"unknownVar\""));
+}
+
+#[test]
+fn paused_time_counts_against_no_limit() {
+    let flow = mk_with(
+        json!([
+            { "id": "w", "type": "wait", "ms": 5000, "jitterMs": 0, "stepTimeoutMs": 8000 },
+            { "id": "f", "type": "waitFor", "condition": { "expr": "false" }, "pollMs": 100, "timeoutMs": 3000, "onError": { "strategy": "continue" } }
+        ]),
+        json!({ "limits": { "maxDurationMs": 10_000, "countdownMs": 0 } }),
+    );
+    let clock = Arc::new(autoflow_engine::engine::VirtualClock::new(0));
+    let handle: Arc<std::sync::OnceLock<autoflow_engine::RunHandle>> = Arc::default();
+    // Every step is paused as it begins …
+    let pauser = Arc::clone(&handle);
+    let on_event = Arc::new(move |e: &RunEvent| {
+        if matches!(e, RunEvent::StepStart { .. }) {
+            pauser.get().expect("set before the start").pause();
+        }
+    });
+    let opts = RunOptions { clock: Some(clock.clone()), skip_countdown: true, on_event: Some(on_event), ..RunOptions::default() };
+    let run = FlowRun::new(flow, Box::new(MockBackend::new(Platform::Web)), opts);
+    let _set = handle.set(run.handle());
+    let handle = run.handle();
+    // … and goes on eleven minutes later.
+    let driver = std::thread::spawn(move || {
+        let mut pauses = 0;
+        while !matches!(handle.state(), RunState::Completed | RunState::Failed | RunState::Stopped) {
+            if handle.state() == RunState::Paused {
+                pauses += 1;
+                clock.advance(11 * 60_000);
+                handle.resume();
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        pauses
+    });
+    let r = run.start();
+    assert_eq!(driver.join().expect("driver"), 2);
+    assert_eq!(r.status, RunStatus::Completed, "{:?}", r.error);
+    assert!(r.duration_ms >= 22 * 60_000);
+}
+
+#[test]
+fn a_click_follows_what_it_looked_like() {
+    let steps = |on_miss: &str| {
+        json!([{ "id": "c", "type": "click", "target": { "kind": "point", "x": 10, "y": 20, "space": "screen" },
+                 "look": { "png": "AAAA", "dx": 3, "dy": 4, "onMiss": on_miss } }])
+    };
+    let clicked = |r: &Ran| r.mock.lock().effects.iter().map(|e| e.points[0]).collect::<Vec<_>>();
+    // Moved: the click goes where it is now.
+    let backend = MockBackend::new(Platform::Windows).with_look_at(Some((110.0, 220.0)));
+    let r = run_with(mk(steps("point")), backend, RunOptions::default());
+    assert_eq!(r.result.status, RunStatus::Completed);
+    assert_eq!(clicked(&r), [(110, 220)]);
+    assert_eq!(r.mock.lock().looks, ["AAAA"]);
+    // Not there: the recorded place, and the log says so …
+    let r = run_with(mk(steps("point")), MockBackend::new(Platform::Windows).with_look_at(None), RunOptions::default());
+    assert_eq!(r.result.status, RunStatus::Completed);
+    assert_eq!(clicked(&r), [(10, 20)]);
+    assert!(r.events.iter().any(|e| matches!(e, RunEvent::Log { message, .. } if message.contains("clicking the recorded place"))));
+    // … or no click at all.
+    let r = run_with(mk(steps("fail")), MockBackend::new(Platform::Windows).with_look_at(None), RunOptions::default());
+    assert_eq!(r.result.status, RunStatus::Failed);
+    assert_eq!(r.result.error.as_ref().map(|e| e.category), Some(ErrorCategory::Target));
+    assert!(clicked(&r).is_empty());
+    // A backend that sees no screen clicks the place.
+    let r = run_with(mk(steps("fail")), MockBackend::new(Platform::Web), RunOptions::default());
+    assert_eq!(clicked(&r), [(10, 20)]);
+}
+
+#[test]
+fn a_pause_while_looking_holds_the_click() {
+    /// Takes a second to look; notes whether the run was paused when it was asked to click.
+    struct Slow(Arc<std::sync::Mutex<Vec<String>>>);
+    impl InputBackend for Slow {
+        fn platform(&self) -> Platform {
+            Platform::Windows
+        }
+        fn perform(&mut self, a: &InputAction, control: &RunControl) -> Result<Value, BackendError> {
+            self.0.lock().unwrap().push(format!("{} paused={}", a.type_name(), control.is_paused()));
+            Ok(Value::Null)
+        }
+        fn confirm(&mut self, _: &str, _: &RunControl) -> Result<bool, BackendError> {
+            Ok(true)
+        }
+        fn locate_look(
+            &mut self,
+            target: &autoflow_engine::schema::Target,
+            _: &autoflow_engine::schema::ClickLook,
+            _: &RunControl,
+        ) -> Result<Option<autoflow_engine::schema::Target>, BackendError> {
+            self.0.lock().unwrap().push("look".into());
+            std::thread::sleep(Duration::from_millis(200));
+            Ok(Some(target.clone()))
+        }
+    }
+    let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let flow = mk(
+        json!([{ "id": "c", "type": "click", "target": { "kind": "point", "x": 1, "y": 2, "space": "screen" }, "look": { "png": "AAAA", "dx": 0, "dy": 0 } }]),
+    );
+    let (handle, join) =
+        FlowRun::new(flow, Box::new(Slow(Arc::clone(&seen))), RunOptions { skip_countdown: true, ..RunOptions::default() })
+            .spawn()
+            .expect("thread");
+    wait_until(|| !seen.lock().unwrap().is_empty());
+    handle.pause();
+    std::thread::sleep(Duration::from_millis(400));
+    assert_eq!(*seen.lock().unwrap(), ["look"], "no click while paused");
+    handle.resume();
+    assert_eq!(join.join().expect("run").status, RunStatus::Completed);
+    assert_eq!(*seen.lock().unwrap(), ["look", "look", "click paused=false"]);
 }
 
 #[test]
