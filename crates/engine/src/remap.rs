@@ -41,6 +41,8 @@ pub enum RemapInput {
         key: String,
         /// What the key is with Shift as it is held (`?` for Shift+/), when Shift is held.
         symbol: Option<String>,
+        /// Name of the number pad key it is ("Numpad1"), whose `key` is only "1".
+        numpad: Option<String>,
         /// Character the key produces with the current keyboard state, if any.
         text: Option<String>,
         /// Modifiers currently held (excluding the key itself).
@@ -298,7 +300,9 @@ impl Remapper {
             return Decision::pass();
         }
         match input {
-            RemapInput::KeyDown { key, symbol, text, modifiers } => self.key_down(key, symbol.as_deref(), text.as_deref(), modifiers),
+            RemapInput::KeyDown { key, symbol, numpad, text, modifiers } => {
+                self.key_down(key, symbol.as_deref(), numpad.as_deref(), text.as_deref(), modifiers)
+            }
             RemapInput::KeyUp { key } => self.key_up(key),
             RemapInput::MouseDown { button } => self.mouse_down(*button, now_ms),
             RemapInput::MouseUp { button } => self.mouse_up(*button, now_ms),
@@ -392,7 +396,7 @@ impl Remapper {
         Some(Decision::swallow(actions))
     }
 
-    fn key_down(&mut self, key: &str, symbol: Option<&str>, text: Option<&str>, modifiers: &[Modifier]) -> Decision {
+    fn key_down(&mut self, key: &str, symbol: Option<&str>, numpad: Option<&str>, text: Option<&str>, modifiers: &[Modifier]) -> Decision {
         let Some(key) = canonical_key(key) else { return Decision::pass() };
         let src = format!("key:{key}");
         if let Some(p) = self.pressed.get(&src) {
@@ -403,13 +407,25 @@ impl Remapper {
             // The editor stores a shifted symbol as that symbol, with or without Shift among the modifiers.
             let symbol = symbol.and_then(canonical_key).filter(|s| *s != key);
             let but_shift = |m: &[Modifier]| m.iter().copied().filter(|x| *x != Modifier::Shift).collect::<Vec<_>>();
-            let found = self.find(|s| match s {
-                InputSource::Key { key: k, modifiers: m } => {
-                    let k = canonical_key(k);
-                    (k.as_deref() == Some(key.as_str()) && same_mods(m, modifiers))
-                        || (symbol.is_some() && k == symbol && same_mods(&but_shift(m), &but_shift(modifiers)))
-                }
-                _ => false,
+            // "Numpad1" is that key only and goes first; "1" stands for both (profiles made before 1.5.1).
+            let pad = numpad.and_then(|n| {
+                self.find(|s| matches!(s, InputSource::Key { key: k, modifiers: m } if canonical_key(k).as_deref() == Some(n) && same_mods(m, modifiers)))
+            });
+            // Windows presses Ctrl along with AltGr: it is not one the user holds.
+            let held: Vec<Modifier> = modifiers.iter().copied().filter(|m| key != "AltGraph" || *m != Modifier::Ctrl).collect();
+            // The character AltGr makes ("@" on a German Q) is stored as that character.
+            let altgr = text.filter(|_| modifiers.contains(&Modifier::Ctrl) && modifiers.contains(&Modifier::Alt));
+            let found = pad.or_else(|| {
+                self.find(|s| match s {
+                    InputSource::Key { key: k, modifiers: m } => {
+                        (altgr.is_some() && altgr == Some(k.as_str()) && m.is_empty()) || {
+                            let k = canonical_key(k);
+                            (k.as_deref() == Some(key.as_str()) && same_mods(m, &held))
+                                || (symbol.is_some() && k == symbol && same_mods(&but_shift(m), &but_shift(modifiers)))
+                        }
+                    }
+                    _ => false,
+                })
             });
             if let Some(m) = found {
                 return self.start_mapping(src, &m, modifiers);
@@ -540,7 +556,7 @@ mod tests {
         }
     }
     fn down(k: &str, text: Option<&str>) -> RemapInput {
-        RemapInput::KeyDown { key: k.into(), symbol: None, text: text.map(str::to_owned), modifiers: vec![] }
+        RemapInput::KeyDown { key: k.into(), symbol: None, numpad: None, text: text.map(str::to_owned), modifiers: vec![] }
     }
     fn base(mappings: Vec<Mapping>) -> Remapper {
         let mut r = Remapper::new();
@@ -552,11 +568,42 @@ mod tests {
     }
 
     #[test]
+    fn number_pad_and_altgr_keys() {
+        let src = |k: &str| InputSource::Key { key: k.into(), modifiers: vec![] };
+        let hit = |maps: &[(&str, &str)], e: &RemapInput| {
+            let maps =
+                maps.iter().enumerate().map(|(i, (from, out))| mapping(&format!("m{i}"), src(from), to(out), RepeatMode::None)).collect();
+            let d = base(maps).handle(e, 0);
+            d.actions.iter().find_map(|a| if let RemapAction::Key { key, .. } = a { Some(key.clone()) } else { None })
+        };
+        let key = |k: &str, pad: Option<&str>, text: Option<&str>, m: &[Modifier]| RemapInput::KeyDown {
+            key: k.into(),
+            symbol: None,
+            numpad: pad.map(str::to_owned),
+            text: text.map(str::to_owned),
+            modifiers: m.to_vec(),
+        };
+        let pad1 = key("1", Some("Numpad1"), Some("1"), &[]);
+        let row1 = key("1", None, Some("1"), &[]);
+        let both = [("1", "F1"), ("Numpad1", "F2")];
+        assert_eq!(hit(&both, &pad1).as_deref(), Some("F2"), "its own name goes first");
+        assert_eq!(hit(&both, &row1).as_deref(), Some("F1"));
+        assert_eq!(hit(&[("1", "F1")], &pad1).as_deref(), Some("F1"), "profiles from before 1.5.1");
+        assert_eq!(hit(&[("Numpad1", "F2")], &row1), None);
+        // Windows presses Ctrl along with AltGr.
+        assert_eq!(hit(&[("AltGraph", "F3")], &key("AltGraph", None, None, &[Modifier::Ctrl])).as_deref(), Some("F3"));
+        let at = key("q", None, Some("@"), &[Modifier::Ctrl, Modifier::Alt]);
+        assert_eq!(hit(&[("@", "F4")], &at).as_deref(), Some("F4"));
+        assert_eq!(hit(&[("q", "F5")], &at), None);
+    }
+
+    #[test]
     fn symbols_map_however_the_editor_stored_them() {
         let src = |k: &str, m: &[Modifier]| InputSource::Key { key: k.into(), modifiers: m.to_vec() };
         let shifted = |k: &str, s: &str, m: &[Modifier]| RemapInput::KeyDown {
             key: k.into(),
             symbol: Some(s.into()),
+            numpad: None,
             text: None,
             modifiers: m.to_vec(),
         };
@@ -578,7 +625,7 @@ mod tests {
         };
         assert_eq!(hit(&shifted("/", "?", &[shift]), "/"), "F1");
         assert_eq!(hit(&shifted("2", "@", &[shift]), "2"), "F2");
-        assert_eq!(hit(&RemapInput::KeyDown { key: "/".into(), symbol: None, text: None, modifiers: vec![ctrl] }, "/"), "F3");
+        assert_eq!(hit(&RemapInput::KeyDown { key: "/".into(), symbol: None, numpad: None, text: None, modifiers: vec![ctrl] }, "/"), "F3");
         assert_eq!(hit(&shifted("=", "+", &[ctrl, shift]), "="), "F4");
         assert_eq!(hit(&down("/", Some("/")), "/"), "");
         assert_eq!(hit(&down("2", Some("2")), "2"), "");
@@ -587,7 +634,7 @@ mod tests {
     #[test]
     fn a_key_that_went_through_is_not_mapped_half_way() {
         let mut r = base(vec![mapping("q", key("q"), to("w"), RepeatMode::None)]);
-        let ctrl_q = RemapInput::KeyDown { key: "q".into(), symbol: None, text: None, modifiers: vec![Modifier::Ctrl] };
+        let ctrl_q = RemapInput::KeyDown { key: "q".into(), symbol: None, numpad: None, text: None, modifiers: vec![Modifier::Ctrl] };
         assert!(!r.handle(&ctrl_q, 0).swallow);
         // Ctrl is let go, q keeps repeating.
         assert!(!r.handle(&down("q", Some("q")), 500).swallow);

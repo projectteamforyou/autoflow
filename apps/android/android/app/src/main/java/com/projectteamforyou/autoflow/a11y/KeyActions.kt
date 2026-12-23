@@ -23,7 +23,23 @@ import com.projectteamforyou.autoflow.engine.ErrorCategory
 class KeyActions(private val service: AutoFlowAccessibilityService) {
     private val text get() = service.text
 
-    fun send(key: String, modifiers: List<String>, action: String) {
+    /** Keys that write or move in a text field (not Back, Home, Tab, page and media keys). */
+    fun needsTextField(key: String, modifiers: List<String>, action: String): Boolean =
+        action != "up" && ("ctrl" in modifiers || "meta" in modifiers || plain(key).let { it in FIELD_KEYS || it.codePointCount(0, it.length) == 1 })
+
+    /** The character of a number pad key ("Numpad1"); every other key as it is. */
+    private fun plain(key: String): String = when (key) {
+        "NumpadAdd" -> "+"
+        "NumpadSubtract" -> "-"
+        "NumpadMultiply" -> "*"
+        "NumpadDivide" -> "/"
+        "NumpadDecimal" -> "."
+        "NumpadEnter" -> "Enter"
+        else -> key.removePrefix("Numpad").takeIf { key.length == 7 && it.length == 1 } ?: key
+    }
+
+    fun send(name: String, modifiers: List<String>, action: String) {
+        val key = plain(name)
         if (action == "up") return
         val ctrl = "ctrl" in modifiers || "meta" in modifiers
         val shift = "shift" in modifiers
@@ -58,7 +74,7 @@ class KeyActions(private val service: AutoFlowAccessibilityService) {
             "AudioVolumeDown" -> volume(AudioManager.ADJUST_LOWER)
             "AudioVolumeMute" -> volume(AudioManager.ADJUST_TOGGLE_MUTE)
             "Space", " " -> append(" ")
-            else -> if (key.codePointCount(0, key.length) == 1) append(if (shift) key.uppercase() else key) else unsupported(key, modifiers)
+            else -> if (key.codePointCount(0, key.length) == 1) append(if (shift) key.uppercase() else key.lowercase()) else unsupported(key, modifiers)
         }
     }
 
@@ -131,5 +147,9 @@ class KeyActions(private val service: AutoFlowAccessibilityService) {
 
     private fun volume(direction: Int) {
         service.getSystemService(AudioManager::class.java).adjustSuggestedStreamVolume(direction, AudioManager.USE_DEFAULT_STREAM_TYPE, AudioManager.FLAG_SHOW_UI)
+    }
+
+    private companion object {
+        val FIELD_KEYS = setOf("Enter", "Backspace", "Space", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown")
     }
 }

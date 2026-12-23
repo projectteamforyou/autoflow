@@ -112,6 +112,9 @@ function stepFindings(s: Step): RiskFinding[] {
       break;
     case "launchApp":
       f.push({ stepId: s.id, key: "risk.launchApp", weight: 10, needsConfirm: false });
+      // What a program is told to do is only known when the flow runs; a secret there leaves the vault.
+      if (s.args.some((a) => SECRET.test(a))) f.push({ stepId: s.id, key: "risk.secretExposed", weight: 20, needsConfirm: true });
+      else if (s.args.some((a) => DYNAMIC.test(a))) f.push({ stepId: s.id, key: "risk.launchVars", weight: 10, needsConfirm: true });
       break;
     case "openUrl":
       if (SENSITIVE_URL.test(s.url)) f.push({ stepId: s.id, key: "risk.sensitiveUrl", weight: 15, needsConfirm: true });
@@ -129,6 +132,7 @@ function stepFindings(s: Step): RiskFinding[] {
       break;
     case "window":
       if (s.op === "close") f.push({ stepId: s.id, key: "risk.windowClose", weight: 12, needsConfirm: false });
+      if (SECRET.test(s.match.title ?? "")) f.push({ stepId: s.id, key: "risk.secretExposed", weight: 20, needsConfirm: true });
       break;
     case "androidGlobal":
       if (s.action === "lockScreen" || s.action === "powerDialog") f.push({ stepId: s.id, key: "risk.systemAction", weight: 10, needsConfirm: false });

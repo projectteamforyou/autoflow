@@ -48,11 +48,29 @@ class AndroidBackend(private val context: Context) : Backend {
 
     override suspend fun screen(): ScreenInfo = DeviceState.screen(context)
 
-    private fun a11y(): AutoFlowAccessibilityService = AutoFlowAccessibilityService.instance
+    /** The service; just after the process started (a schedule woke it), Android may still be connecting it. */
+    private suspend fun a11y(): AutoFlowAccessibilityService = connectedService()
         ?: throw BackendException(
             "AutoFlow's accessibility service is off. Turn it on in Settings › Accessibility › AutoFlow to run taps, swipes and typing.",
             ErrorCategory.PERMISSION,
         )
+
+    private suspend fun connectedService(): AutoFlowAccessibilityService? {
+        val until = System.nanoTime() + SERVICE_WAIT_NS
+        while (AutoFlowAccessibilityService.instance == null && DeviceState.accessibilityEnabled(context) && System.nanoTime() < until) delay(50)
+        return AutoFlowAccessibilityService.instance
+    }
+
+    /**
+     * Waits up to 3 s for the text field the tap before this step opened: web pages and apps that are still opening
+     * give it the focus late. Not longer: the step itself then says that there is none.
+     */
+    private suspend fun awaitTextField(svc: AutoFlowAccessibilityService) {
+        val until = System.nanoTime() + 3_000_000_000L
+        while (paused() || (svc.text.focusedEditable() == null && System.nanoTime() < until)) delay(100)
+        // Another screen may have come to the front in the meantime.
+        svc.guardProtectedScreen()
+    }
 
     /** Physical pixel for a target. */
     private suspend fun point(t: Target, svc: AutoFlowAccessibilityService?): Pair<Float, Float> {
@@ -65,7 +83,10 @@ class AndroidBackend(private val context: Context) : Backend {
     private suspend fun pointNow(t: Target, svc: AutoFlowAccessibilityService?): Pair<Float, Float> {
         val s = DeviceState.screen(context)
         return when (t) {
-            is Target.Point -> if (t.space == "normalized") (t.x * s.width).toFloat() to (t.y * s.height).toFloat() else t.x.toFloat() to t.y.toFloat()
+            is Target.Point -> if (t.space == "normalized") {
+                // 100 % is the last pixel, not beyond the edge.
+                minOf(t.x * s.width, s.width - 1.0).toFloat() to minOf(t.y * s.height, s.height - 1.0).toFloat()
+            } else t.x.toFloat() to t.y.toFloat()
             is Target.Region -> {
                 val sw = if (t.space == "normalized") s.width.toDouble() else 1.0
                 val sh = if (t.space == "normalized") s.height.toDouble() else 1.0
@@ -111,14 +132,14 @@ class AndroidBackend(private val context: Context) : Backend {
                 val (x, y) = point(action.target, svc)
                 // Right click → long press (the Android context-menu gesture); other buttons tap.
                 val hold = if (action.holdMs == 0L && action.button == "right") 600L else action.holdMs
-                svc.tap(x, y, hold, action.clicks)
+                svc.tap(x, y, hold, action.clicks, paused)
             }
             is InputAction.Drag -> {
                 val svc = a11y()
                 svc.guardProtectedScreen()
                 val (x1, y1) = point(action.from, svc)
                 val (x2, y2) = point(action.to, svc)
-                svc.swipe(x1, y1, x2, y2, action.durationMs)
+                svc.swipe(x1, y1, x2, y2, action.durationMs, paused)
             }
             is InputAction.Scroll -> {
                 val svc = a11y()
@@ -134,17 +155,19 @@ class AndroidBackend(private val context: Context) : Backend {
                 val y1 = (cy + ddy / 2).coerceIn(1f, s.height - 1f)
                 val x2 = (cx - ddx / 2).coerceIn(1f, s.width - 1f)
                 val y2 = (cy - ddy / 2).coerceIn(1f, s.height - 1f)
-                svc.swipe(x1, y1, x2, y2, 300)
+                svc.swipe(x1, y1, x2, y2, 300, paused)
             }
             is InputAction.Move -> throw BackendException("Android has no mouse pointer to move", ErrorCategory.UNSUPPORTED)
             is InputAction.Key -> {
                 val svc = a11y()
                 svc.guardProtectedScreen()
+                if (svc.keys.needsTextField(action.key, action.modifiers, action.action)) awaitTextField(svc)
                 svc.keys.send(action.key, action.modifiers, action.action)
             }
             is InputAction.TypeText -> {
                 val svc = a11y()
                 svc.guardProtectedScreen()
+                awaitTextField(svc)
                 svc.text.type(action.text, action.perCharDelayMs)
             }
             is InputAction.AndroidGlobal -> {
@@ -244,10 +267,18 @@ class AndroidBackend(private val context: Context) : Backend {
 
     /* --------------------------------------------------------------- intents */
 
-    private fun startActivity(intent: Intent) {
+    private suspend fun startActivity(intent: Intent) {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         // Starting from the accessibility service's context is exempt from background-activity-start limits.
-        val host: Context = AutoFlowAccessibilityService.instance ?: context
+        val service = connectedService()
+        // Without it Android 10+ drops the start of an app in the background, and says nothing.
+        if (service == null && android.os.Build.VERSION.SDK_INT >= 29 && !com.projectteamforyou.autoflow.MainActivity.onScreen) {
+            throw BackendException(
+                "Android lets AutoFlow open apps and links from the background only while its accessibility service is on. Turn it on in Settings › Accessibility › AutoFlow.",
+                ErrorCategory.PERMISSION,
+            )
+        }
+        val host: Context = service ?: context
         try {
             host.startActivity(intent)
         } catch (e: Exception) {
@@ -255,8 +286,8 @@ class AndroidBackend(private val context: Context) : Backend {
         }
     }
 
-    private fun launchApp(pkg: String, args: List<String>) {
-        AutoFlowAccessibilityService.instance?.guardPackage(pkg)
+    private suspend fun launchApp(pkg: String, args: List<String>) {
+        connectedService()?.guardPackage(pkg)
         val intent = context.packageManager.getLaunchIntentForPackage(pkg)
             ?: throw BackendException("app \"$pkg\" is not installed or has no launcher screen", ErrorCategory.TARGET)
         // Android apps take no argv: the first argument may be a URI to open with that app, the rest ride along as extras.
@@ -265,7 +296,7 @@ class AndroidBackend(private val context: Context) : Backend {
         startActivity(intent)
     }
 
-    private fun openUrl(url: String) {
+    private suspend fun openUrl(url: String) {
         val uri = Uri.parse(url)
         if (uri.scheme !in setOf("http", "https", "mailto", "tel", "geo", "market")) {
             throw BackendException("only http(s), mailto, tel, geo and market links can be opened", ErrorCategory.ACTION)
@@ -382,6 +413,9 @@ class AndroidBackend(private val context: Context) : Backend {
 
 /** Largest file a `file read` step loads (MAX_BODY in crates/engine/src/actions.rs). */
 private const val MAX_FILE_READ_BYTES = 10L * 1024 * 1024
+/** How long an enabled accessibility service is given to connect after the process started. */
+private const val SERVICE_WAIT_NS = 5_000_000_000L
+
 private const val MAX_HTTP_BYTES = 10L * 1024 * 1024
 
 /** Text of a response in the charset its Content-Type names (older Korean and Japanese sites), else UTF-8. */

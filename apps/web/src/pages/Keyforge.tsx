@@ -6,7 +6,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { InputProfileSchema, createProfile, findConflicts, hotkeyToString, newId, sourceKey, stableStringify, type InputOutput, type InputProfile, type InputSource, type Mapping, type MappingConflict, type ProfileRule } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
-import { Empty, Field, HotkeyInput, Seg, Switch, keyFromEvent } from "../components/ui";
+import { Empty, Field, HotkeyInput, Range, Seg, Switch, keyFromEvent } from "../components/ui";
 import { useStore } from "../lib/store";
 import { confirmDialog } from "../lib/dialog";
 import { getLocale, useT } from "../i18n";
@@ -99,7 +99,7 @@ const KB_ROWS: { k: string; w?: string; label?: string }[][] = [
   [{ k: "Tab", w: "w15" }, ..."QWERTYUIOP".split("").map((k) => ({ k })), { k: "[" }, { k: "]" }, { k: "\\", w: "w15" }],
   [{ k: "CapsLock", w: "w2", label: "Caps" }, ..."ASDFGHJKL".split("").map((k) => ({ k })), { k: ";" }, { k: "'" }, { k: "Enter", w: "w2" }],
   [{ k: "Shift", w: "w25" }, ..."ZXCVBNM".split("").map((k) => ({ k })), { k: "," }, { k: "." }, { k: "/" }, { k: "Shift", w: "w25" }],
-  [{ k: "Control", w: "w15", label: "Ctrl" }, { k: "Meta", w: "w15", label: "Win" }, { k: "Alt", w: "w15" }, { k: "Space", w: "w6" }, { k: "Alt", w: "w15" }, { k: "ContextMenu", w: "w15", label: "Menu" }, { k: "Control", w: "w15", label: "Ctrl" }],
+  [{ k: "Control", w: "w15", label: "Ctrl" }, { k: "Meta", w: "w15", label: "Win" }, { k: "Alt", w: "w15" }, { k: "Space", w: "w6" }, { k: "AltGraph", w: "w15", label: "Alt" }, { k: "ContextMenu", w: "w15", label: "Menu" }, { k: "Control", w: "w15", label: "Ctrl" }],
 ];
 
 /** A profile without its save time, as it is stored. */
@@ -365,9 +365,9 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
                 <div className="row between"><span className="label">{t("keyforge.swap")}</span><Switch checked={!!p.mouse.swapButtons} onChange={(v) => setP({ ...p, mouse: { ...p.mouse, swapButtons: v } })} label={t("keyforge.swap")} /></div>
                 <div className="row between"><span className="label">{t("keyforge.precision")}</span><Switch checked={!!p.mouse.enhancePrecision} onChange={(v) => setP({ ...p, mouse: { ...p.mouse, enhancePrecision: v } })} label={t("keyforge.precision")} /></div>
                 <div className="row between"><span className="label">{t("keyforge.invertWheel")}</span><Switch checked={!!p.mouse.invertWheel} onChange={(v) => setP({ ...p, mouse: { ...p.mouse, invertWheel: v } })} label={t("keyforge.invertWheel")} /></div>
-                <Field label={`${t("keyforge.pointerSpeed")} · ${p.mouse.pointerSpeed ?? 10}`}><input type="range" min={1} max={20} value={p.mouse.pointerSpeed ?? 10} onChange={(e) => setP({ ...p, mouse: { ...p.mouse, pointerSpeed: Number(e.target.value) } })} /></Field>
-                <Field label={`${t("keyforge.doubleClick")} · ${p.mouse.doubleClickMs ?? 500} ms`}><input type="range" min={100} max={900} step={10} value={p.mouse.doubleClickMs ?? 500} onChange={(e) => setP({ ...p, mouse: { ...p.mouse, doubleClickMs: Number(e.target.value) } })} /></Field>
-                <Field label={`${t("keyforge.wheelLines")} · ${p.mouse.wheelLines ?? 3}`}><input type="range" min={1} max={20} value={p.mouse.wheelLines ?? 3} onChange={(e) => setP({ ...p, mouse: { ...p.mouse, wheelLines: Number(e.target.value) } })} /></Field>
+                <Field label={`${t("keyforge.pointerSpeed")} · ${p.mouse.pointerSpeed ?? 10}`}><Range min={1} max={20} value={p.mouse.pointerSpeed ?? 10} onChange={(v) => setP({ ...p, mouse: { ...p.mouse, pointerSpeed: v } })} /></Field>
+                <Field label={`${t("keyforge.doubleClick")} · ${p.mouse.doubleClickMs ?? 500} ms`}><Range min={100} max={900} step={10} value={p.mouse.doubleClickMs ?? 500} onChange={(v) => setP({ ...p, mouse: { ...p.mouse, doubleClickMs: v } })} /></Field>
+                <Field label={`${t("keyforge.wheelLines")} · ${p.mouse.wheelLines ?? 3}`}><Range min={1} max={20} value={p.mouse.wheelLines ?? 3} onChange={(v) => setP({ ...p, mouse: { ...p.mouse, wheelLines: v } })} /></Field>
                 <div className="callout small"><Icon name="Cpu" size={16} /> {t("keyforge.vendorNote")}</div>
               </div>
             </div>

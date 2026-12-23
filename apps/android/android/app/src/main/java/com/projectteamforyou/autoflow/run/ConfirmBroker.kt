@@ -27,8 +27,14 @@ object ConfirmBroker {
     private val pending = ConcurrentHashMap<Int, CompletableDeferred<Boolean>>()
 
     suspend fun ask(context: Context, message: String): Boolean {
+        // Never over a permission dialog, Settings or the lock screen: then the question is a notification, which also
+        // shows on a locked phone. Asked anew each time: the service may be switched off in those very Settings.
         AutoFlowAccessibilityService.instance?.let { svc ->
-            return svc.overlays.confirm(message)
+            if (svc.protectedReason() == null) return svc.overlays.confirm(message)
+            if (!Notifications.canPost(context)) {
+                while (AutoFlowAccessibilityService.instance === svc && svc.protectedReason() != null) kotlinx.coroutines.delay(300)
+                AutoFlowAccessibilityService.instance?.let { return it.overlays.confirm(message) }
+            }
         }
         if (!Notifications.canPost(context)) {
             throw BackendException("a confirm step needs the accessibility service or notifications to ask you", ErrorCategory.PERMISSION)

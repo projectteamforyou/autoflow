@@ -38,6 +38,11 @@ pub enum NativePermission {
 }
 
 /// Events pushed from native to the UI.
+#[allow(clippy::trivially_copy_pass_by_ref)] // serde's signature
+fn is_zero(n: &u64) -> bool {
+    *n == 0
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 #[allow(missing_docs)]
@@ -45,6 +50,9 @@ pub enum BridgeEvent {
     Run {
         run_id: String,
         event: RunEvent,
+        /// Events of this run before this one that were left out: more came than the window can take.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        dropped: u64,
     },
     RunEnded {
         run_id: String,
@@ -193,6 +201,27 @@ pub struct DeviceInfo {
 pub struct RunStarted {
     /// Run id.
     pub run_id: String,
+}
+
+/// A run that is under way.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActiveRun {
+    /// Run id.
+    pub run_id: String,
+    /// Flow id.
+    pub flow_id: String,
+    /// Unix time in ms.
+    pub started_at: u64,
+    /// Paused by the user or by a takeover.
+    pub paused: bool,
+}
+
+/// `runs_active` result.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActiveRuns {
+    /// In the order they started.
+    pub runs: Vec<ActiveRun>,
 }
 
 /// A trigger that could not be registered.

@@ -1,7 +1,7 @@
 import { SITE_URL } from "../lib/site";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { createFlow, eventsToSteps, hotkeyToString, newId } from "@autoflow/core";
+import { hotkeyToString } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
 import { Switch } from "../components/ui";
@@ -10,7 +10,7 @@ import { TableDialog } from "../components/TableDialog";
 import { useStore } from "../lib/store";
 import { getLocale, useT } from "../i18n";
 import { hasNativeBridge, invoke, onBridgeEvent, platform } from "../platform";
-import { recordingRunLimit, trimStopHotkey } from "../lib/recording";
+import { saveRecording } from "../lib/recording";
 import { errorText } from "../lib/errorText";
 import { requestAccessibility } from "../components/AccessibilityNeeded";
 
@@ -98,7 +98,6 @@ function RecordIntro() {
 function NativeRecorder() {
   const t = useT();
   const navigate = useNavigate();
-  const save = useStore((s) => s.saveFlow);
   const toast = useStore((s) => s.toast);
   const [mask, setMask] = useState(true);
   const [looks, setLooks] = useState(false);
@@ -136,15 +135,8 @@ function NativeRecorder() {
     if (stopping.current) return;
     stopping.current = true;
     try {
-      const r = await invoke("record_stop", {});
-      // Stopped with the emergency-stop hotkey: that key press is not part of the macro.
-      const events = byHotkey ? trimStopHotkey(r.events, haltHotkey) : r.events;
-      // With several monitors, points are stored relative to the monitor they were recorded on.
-      const displays = await invoke("displays_list", {}).catch(() => []);
-      const multi = displays.length > 1;
-      const steps = eventsToSteps(events, { maskedLabel: t("record.maskedStep"), ...(multi ? { displays } : { screen: { width: r.screen.width, height: r.screen.height } }) });
-      if (!steps.length) return leaving ? undefined : toast("info", t("canvas.recordEmpty"));
-      const f = await save(createFlow({ name: t("canvas.recordedName", { date: new Date().toLocaleString() }), id: newId("f"), mode: "pro", icon: "sparkles", color: "#EF4444", limits: { maxDurationMs: recordingRunLimit(events, useStore.getState().settings.maxDurationMs) }, steps, ...(multi ? { onMissingDisplay: "ask" as const } : { screen: r.screen }) }), { snapshot: false, created: true });
+      const f = await saveRecording(await invoke("record_stop", {}), byHotkey);
+      if (!f) return leaving ? undefined : toast("info", t("canvas.recordEmpty"));
       if (leaving) toast("success", t("canvas.recordingSaved", { name: f.name }));
       else navigate(`/flows/${f.id}`, { replace: true });
     } catch (e) {

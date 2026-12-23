@@ -1856,5 +1856,12 @@
   "copilot.reviewReady": "AI 개선 제안이 준비되었습니다.",
   "table.liveTitles": "파일의 첫 행은 제목",
   "table.liveColumns": "사용하는 열: {names}. 바꾸려면 표를 붙여넣거나 파일을 여세요.",
-  "editor.table.live": "CSV 파일에서 읽는 표"
+  "editor.table.live": "CSV 파일에서 읽는 표",
+  "easy.pickKey": "키 선택",
+  "studio.ready": "Studio 결과가 준비되었습니다.",
+  "lint.windowEmpty": "창 제목이나 앱을 입력하세요.",
+  "lint.elementEmpty": "찾을 요소의 이름, 텍스트, 종류 중 하나를 입력하세요.",
+  "lint.unknownKey": "“{key}” 키는 사용할 수 없습니다. 다른 키를 선택하세요.",
+  "editor.profileAuto": "자동(프로필 규칙에 따름)",
+  "risk.launchVars": "실행할 때 정해지는 값을 넣어 앱을 실행함"
 }

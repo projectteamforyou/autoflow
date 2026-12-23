@@ -1,7 +1,7 @@
-AutoFlow 1.5.0
+AutoFlow 1.5.1
 • Open an Excel file (.xlsx) and repeat for each row
 • See variables while a flow runs
 • A tap waits for a button that appears late
 • Text goes in at the cursor instead of replacing the field
-• Key profiles keep every edit
-• Fixes: swipe recording on the practice screen, backup errors, headset trigger
+• Fast loops no longer freeze the app, and flows go on with the screen off
+• Fixed: the Back button in the editor and templates, sliders changing while scrolling, backup errors, headset trigger

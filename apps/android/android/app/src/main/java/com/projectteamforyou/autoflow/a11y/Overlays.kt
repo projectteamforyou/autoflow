@@ -243,7 +243,11 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
 
     suspend fun confirm(message: String): Boolean {
         val answer = CompletableDeferred<Boolean>()
-        val view = withContext(Dispatchers.Main) {
+        // Outside the block that puts it up: when Stop comes in that moment, the block throws after the window is there,
+        // and a full-screen window nobody removes takes every touch on the phone.
+        var view: View? = null
+        try {
+          withContext(Dispatchers.Main) {
             val card = LinearLayout(service).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(20), dp(18), dp(20), dp(12))
@@ -275,6 +279,7 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
                 setPadding(dp(16), dp(32), dp(16), dp(32))
                 addView(card, FrameLayout.LayoutParams(dp(320), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
             }
+            view = frame
             if (add(frame, params(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))) {
                 confirmView = frame
                 pendingConfirm = answer
@@ -283,13 +288,11 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
                 // The window could not be shown: answer "no" instead of waiting for a dialog nobody can see.
                 answer.complete(false)
             }
-            frame
-        }
-        try {
-            return answer.await()
+          }
+          return answer.await()
         } finally {
             withContext(Dispatchers.Main + kotlinx.coroutines.NonCancellable) {
-                remove(view)
+                view?.let { remove(it) }
                 if (confirmView === view) confirmView = null
                 if (pendingConfirm === answer) pendingConfirm = null
             }
@@ -305,7 +308,9 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
     @SuppressLint("ClickableViewAccessibility")
     suspend fun pickPoint(): Pair<Int, Int> {
         val result = CompletableDeferred<Pair<Int, Int>>()
-        val mine: View = withContext(Dispatchers.Main) {
+        var mine: View? = null // see [confirm]
+        try {
+          withContext(Dispatchers.Main) {
             pendingPick?.cancel()
             picker?.let { remove(it) }
             pendingPick = result
@@ -342,19 +347,18 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
                 if (e.actionMasked == MotionEvent.ACTION_UP) result.complete(e.rawX.toInt() to e.rawY.toInt())
                 true
             }
+            mine = v
             val shown = add(v, params(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
                 if (android.os.Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             })
             if (shown) picker = v else result.cancel() // no crosshair on screen: cancelled rather than waiting forever
-            v
-        }
-        try {
-            return result.await()
+          }
+          return result.await()
         } finally {
             // Only this call's crosshair: a newer pick (which cancelled this one) has put up its own, and removing
             // that one would leave the newer call waiting for a touch on a crosshair that is no longer there.
             withContext(Dispatchers.Main + kotlinx.coroutines.NonCancellable) {
-                remove(mine)
+                mine?.let { remove(it) }
                 if (picker === mine) picker = null
                 if (pendingPick === result) pendingPick = null
             }

@@ -6,7 +6,7 @@ import { DurationInput } from "../../components/DurationInput";
 import { type ReactNode } from "react";
 import { FUNCTION_NAMES, checkExpr, type Condition, type DisplayRef, type Flow } from "@autoflow/core";
 import { DraftInput, NumberInput, parseNumberDraft } from "../../components/DraftInput";
-import { Field, Group, Seg, Switch } from "../../components/ui";
+import { Field, Group, Range, Seg, Switch } from "../../components/ui";
 import { COORDS, HexInput, PAIR, VarField } from "./fields";
 import { useDisplays } from "../../lib/displays";
 import { useT } from "../../i18n";
@@ -95,7 +95,7 @@ function Tolerance({ value, onChange }: { value: number; onChange: (v: number) =
   return (
     <Field label={t("pixel.tolerance")} hint={t("pixel.toleranceHint")}>
       <span className="input-group">
-        <input className="input" type="range" min={0} max={255} value={value} onChange={(e) => onChange(Number(e.target.value))} aria-label={t("pixel.tolerance")} />
+        <Range className="input" min={0} max={255} value={value} onChange={onChange} aria-label={t("pixel.tolerance")} />
         <DraftInput className="input" style={{ width: 76 }} type="number" inputMode="numeric" min={0} max={255} value={value} show={String} parse={(text) => parseNumberDraft(text, 0, 255, true)} onChange={onChange} aria-label={`± ${t("pixel.tolerance")}`} />
       </span>
     </Field>
@@ -136,7 +136,7 @@ export function ConditionEditor({ value, onChange, flow }: { value: Condition; o
             </select>
           </Field>
           <Field label={t("scene.minSimilarity")}>
-            <input className="input" type="range" min={50} max={100} value={Math.round(sc.minSimilarity * 100)} onChange={(e) => onChange({ ...value, scene: { ...sc, minSimilarity: Number(e.target.value) / 100 } })} aria-label={t("scene.minSimilarity")} />
+            <Range className="input" min={50} max={100} value={Math.round(sc.minSimilarity * 100)} onChange={(v) => onChange({ ...value, scene: { ...sc, minSimilarity: v / 100 } })} aria-label={t("scene.minSimilarity")} />
             <span className="small muted">{Math.round(sc.minSimilarity * 100)}%</span>
           </Field>
           <Seg value={sc.not ? "not" : "is"} onChange={(v) => onChange({ ...value, scene: { ...sc, not: v === "not" || undefined } })} options={[{ value: "is", label: t("cond.showing") }, { value: "not", label: t("cond.notShowing") }]} />
@@ -224,7 +224,7 @@ export function MatchSceneFields({ step, set, flow }: { step: { scenes?: string[
         </div>
       </Group>
       <Field label={t("scene.minSimilarity")}>
-        <input className="input" type="range" min={50} max={100} value={Math.round(step.minSimilarity * 100)} onChange={(e) => set({ minSimilarity: Number(e.target.value) / 100 })} aria-label={t("scene.minSimilarity")} />
+        <Range className="input" min={50} max={100} value={Math.round(step.minSimilarity * 100)} onChange={(v) => set({ minSimilarity: v / 100 })} aria-label={t("scene.minSimilarity")} />
         <span className="small muted">{Math.round(step.minSimilarity * 100)}%</span>
       </Field>
       <VarField required label={t("editor.resultVar")} hint={t("scene.resultHint")} value={step.resultVar} onChange={(resultVar) => set({ resultVar })} />

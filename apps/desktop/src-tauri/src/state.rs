@@ -26,10 +26,14 @@ pub struct RunEntry {
     pub handle: RunHandle,
     /// Flow id.
     pub flow_id: String,
+    /// When it started, Unix time in ms.
+    pub started_at: u64,
 }
 
 /// Everything the commands share.
 pub struct AppState {
+    /// Run events for the window.
+    pub outbox: crate::outbox::Outbox,
     /// Active runs by run id.
     pub runs: Mutex<HashMap<String, RunEntry>>,
     /// Known flows (from `triggers_sync` and `run_start`) for `runFlow` and triggers.
@@ -85,6 +89,7 @@ impl AppState {
     /// means none).
     pub fn new(images_dir: PathBuf, approved_path: PathBuf, intervals_path: PathBuf, window_prefs_path: PathBuf) -> Self {
         Self {
+            outbox: crate::outbox::Outbox::default(),
             runs: Mutex::new(HashMap::new()),
             library: Mutex::new(HashMap::new()),
             triggers: Mutex::new(TriggerTable::default()),
@@ -162,6 +167,8 @@ impl AppHooks for Hooks {
         let state = self.app.state::<AppState>();
         let kf = lock(&state.keyforge);
         match kf.as_ref() {
+            // "Automatic" in the editor: the rules of the profiles decide again.
+            Some(k) if profile_id == "default" => k.force(Some(profile_id.to_owned())).or_else(|_| k.force(None)),
             Some(k) => k.force(Some(profile_id.to_owned())),
             None => Err("Keyforge is not running".into()),
         }

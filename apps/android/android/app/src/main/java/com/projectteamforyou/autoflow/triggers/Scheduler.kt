@@ -38,6 +38,9 @@ object Scheduler {
     private const val TAG = "AutoFlowScheduler"
     const val MIN_PERIODIC_MS = 15 * 60_000L
     private const val KEY_FLOW = "flowId"
+    /** Prefix of the stored time a flow was last started by its schedule. */
+    private const val FIRED = "fired:"
+    private const val SMALL_CORRECTION_MS = 10 * 60_000L
     /** A delayed one-shot (cron without exact alarms): it only hands over to [handOff] when its time comes. */
     private const val KEY_DELAYED = "delayed"
     /** Per flow, the time (epoch ms) of the occurrence a one-shot alarm or one-shot work is currently set for. */
@@ -67,7 +70,7 @@ object Scheduler {
     fun cancel(context: Context, flowId: String) {
         WorkManager.getInstance(context).cancelUniqueWork(workName(flowId))
         context.getSystemService(AlarmManager::class.java)?.cancel(alarmIntent(context, flowId))
-        prefs(context).edit().remove(flowId).apply()
+        prefs(context).edit().remove(flowId).remove(FIRED + flowId).apply()
     }
 
     private fun alarmIntent(context: Context, flowId: String): PendingIntent = PendingIntent.getBroadcast(
@@ -165,14 +168,20 @@ object Scheduler {
     }
 
     /**
-     * The device moved to another time zone: "every day at 9:00" means 9:00 there, while a pending alarm or one-shot
-     * work still stands for 9:00 at home. Only cron occurrences that are still ahead move; one that is due now runs.
+     * The device moved to another time zone or its clock was set: "every day at 9:00" means 9:00 now, while a pending
+     * alarm or one-shot work still stands for what was 9:00. Only occurrences that are still ahead move; one that is due
+     * now runs. A short interval only when it is further away than it can be (the clock was set back by hours).
      */
-    fun onTimeZoneChanged(context: Context) {
+    fun onClockChanged(context: Context) {
         val now = System.currentTimeMillis()
         for (flow in TriggerEngine.all()) {
-            if ((flow.trigger as? Trigger.Schedule)?.cron == null) continue
-            if (prefs(context).getLong(flow.id, 0L) > now) scheduleNext(context, flow)
+            val t = flow.trigger as? Trigger.Schedule ?: continue
+            val noted = prefs(context).getLong(flow.id, 0L)
+            val every = t.everyMs
+            val start = t.startAt?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() } ?: 0L
+            // The network corrected the clock by a moment, to before the time that has just been run: not once more.
+            if (t.cron != null && prefs(context).getLong(FIRED + flow.id, 0L) - now in 1..SMALL_CORRECTION_MS) continue
+            if (if (t.cron != null) noted > now else every != null && noted > maxOf(start, now + every)) scheduleNext(context, flow)
         }
     }
 
@@ -188,6 +197,7 @@ object Scheduler {
         // Periodic work has no end of its own: past endAt it would wake the device at every interval for good.
         if (!endOk) cancel(context, flowId)
         if (!startOk || !endOk) return
+        prefs(context).edit().putLong(FIRED + flowId, now).apply()
         val runId = RunManager.startFromTrigger(context, flow, "schedule") ?: return
         // Keep the worker (and so the process) alive while the run lasts, within WorkManager's 10-minute budget.
         val deadline = System.currentTimeMillis() + 9 * 60_000L

@@ -7,7 +7,7 @@ import { hasNativeBridge } from "../platform";
 import { isFlowRunning, runInCanvas, runNative } from "./runner";
 import { useStore } from "./store";
 import { download } from "../components/ui";
-import { confirmDialog, promptDialog } from "./dialog";
+import { chooseDialog, confirmDialog, promptDialog } from "./dialog";
 import { MAX_BACKUP_FILE_BYTES, MAX_FLOW_FILE_BYTES, backupFileName, buildBackup, importSizeLimit, looksLikeBackup, mergePausedTriggers, parseBackup } from "./backup";
 import { t } from "../i18n";
 import { errorText } from "./errorText";
@@ -107,15 +107,17 @@ export async function startFlow(flow: Flow, navigate: NavigateFunction, opts: { 
 }
 
 /** Rows of a table are often names, addresses or orders: ask before they go into something for others. */
-async function askTableRows(flow: Flow): Promise<Flow> {
+async function askTableRows(flow: Flow): Promise<Flow | null> {
   const rows = tablesIn(flow).reduce((n, x) => n + x.rows, 0);
-  if (!rows || (await confirmDialog({ title: t("share.tableTitle"), body: t("share.tableBody", { n: rows }), confirmLabel: t("share.tableInclude"), cancelLabel: t("share.tableLeaveOut"), tone: "warning" }))) return flow;
-  return withoutTableRows(flow);
+  if (!rows) return flow;
+  const answer = await chooseDialog({ title: t("share.tableTitle"), body: t("share.tableBody", { n: rows }), confirmLabel: t("share.tableInclude"), otherLabel: t("share.tableLeaveOut"), tone: "warning" });
+  return answer && (answer === "main" ? flow : withoutTableRows(flow));
 }
 
 /** What may go to other people: null when the user does not want to share it after all. */
 export async function forSharing(flow: Flow): Promise<Flow | null> {
-  return (await confirmSharingPlace(flow)) ? sanitizeForSharing(await askTableRows(flow)) : null;
+  const asked = (await confirmSharingPlace(flow)) ? await askTableRows(flow) : null;
+  return asked && sanitizeForSharing(asked);
 }
 
 /** Longest link that messengers and mail programs pass on whole. */
@@ -123,6 +125,7 @@ const MAX_LINK = 30_000;
 
 export async function exportToFile(original: Flow): Promise<void> {
   const flow = await askTableRows(original);
+  if (!flow) return;
   const text = await exportFlow(flow);
   const safe = flow.name.replace(/[^\p{L}\p{N}_-]+/gu, "-").slice(0, 40) || "flow";
   download(`${safe}.autoflow.json`, text);
@@ -329,6 +332,8 @@ export async function createFromKind(requested: string, opts: { fromIntro?: bool
   let flow: Flow;
   if (kind === "click" || kind === "multiClick" || kind === "keys" || kind === "text") {
     const m = defaultEasyModel(kind as EasyKind);
+    // The stop key of a new flow is the Halt hotkey the user chose, not the one it is by default.
+    if (base.hotkeys.stop) m.stopHotkey = base.hotkeys.stop;
     if (kind === "multiClick") m.points = [{ x: 0.35, y: 0.5, button: "left", clicks: 1, holdMs: 0 }, { x: 0.65, y: 0.5, button: "left", clicks: 1, holdMs: 0 }];
     flow = applyEasy(base, m);
     // Pro users get the same flow opened in the full editor (it stays Easy-compatible).

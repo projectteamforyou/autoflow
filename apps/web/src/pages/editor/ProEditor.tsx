@@ -12,6 +12,7 @@ import { FlowSettings } from "./FlowSettings";
 import { isTypingTarget } from "./Shortcuts";
 import { isImeKey } from "../../lib/ime";
 import { openModalCount } from "../../lib/modalStack";
+import { useBackCloses } from "../../lib/back";
 
 const DND_NEW = "application/x-autoflow-new";
 const UNDO_TOAST_MS = 8000;
@@ -33,6 +34,12 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
   useEffect(() => {
     if (gone) setSelected(null);
   }, [gone]);
+  // On a phone the settings of a step are a sheet over the steps: Back closes it.
+  useBackCloses(selected !== null, () => {
+    // Asked now: a tablet may have been turned since the step was chosen.
+    if (typeof matchMedia !== "function" || !matchMedia("(max-width: 900px)").matches) return false;
+    setSelected(null);
+  });
   const flowRef = useRef(flow);
   flowRef.current = flow;
   // The "Step deleted · Undo" toast outlives this editor (other flow, Easy mode, another page).
@@ -538,6 +545,7 @@ function QuickAdd({ onPick, onClose }: { onPick: (t: Step["type"]) => void; onCl
   // A touch keyboard covering half the screen right away gets in the way; with a real keyboard, type to filter.
   const coarse = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
   const box = useRef<HTMLDivElement>(null);
+  useBackCloses(true, () => onClose());
   // At the end of a flow the menu opened below the screen, and "+" looked dead on a phone.
   useEffect(() => void box.current?.scrollIntoView?.({ block: "nearest" }), []);
   return (

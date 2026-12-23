@@ -1921,14 +1921,19 @@ impl FlowRun {
                 }
             }
             StepKind::LaunchApp { app, args } => {
-                self.perform(&InputAction::LaunchApp { app: app.clone(), args: args.clone() })?;
+                let args = args.iter().map(|a| self.text(a)).collect::<Result<Vec<_>, _>>()?;
+                self.perform(&InputAction::LaunchApp { app: app.clone(), args })?;
             }
             StepKind::OpenUrl { url } => {
                 let url = self.text(url)?;
                 self.perform(&InputAction::OpenUrl { url })?;
             }
             StepKind::Window { op, match_, rect } => {
-                self.perform(&InputAction::Window { op: *op, match_: match_.clone(), rect: *rect })?;
+                let mut match_ = match_.clone();
+                if let Some(title) = &match_.title {
+                    match_.title = Some(self.text(title)?);
+                }
+                self.perform(&InputAction::Window { op: *op, match_, rect: *rect })?;
             }
             StepKind::AndroidGlobal { action } => {
                 self.perform(&InputAction::AndroidGlobal { action: *action })?;

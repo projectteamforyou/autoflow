@@ -1,6 +1,7 @@
 package com.projectteamforyou.autoflow.run
 
 import android.content.Context
+import android.os.PowerManager
 import android.util.Log
 import com.projectteamforyou.autoflow.a11y.AutoFlowAccessibilityService
 import com.projectteamforyou.autoflow.bridge.BridgeEvents
@@ -13,6 +14,8 @@ import com.projectteamforyou.autoflow.engine.RunError
 import com.projectteamforyou.autoflow.engine.RunEvent
 import com.projectteamforyou.autoflow.engine.RunOptions
 import com.projectteamforyou.autoflow.engine.RunState
+import com.projectteamforyou.autoflow.engine.Step
+import com.projectteamforyou.autoflow.engine.walkSteps
 import com.projectteamforyou.autoflow.engine.RunStatus
 import com.projectteamforyou.autoflow.engine.Value
 import com.projectteamforyou.autoflow.secrets.SecretStore
@@ -31,13 +34,17 @@ import java.util.concurrent.ConcurrentHashMap
  */
 object RunManager {
     private const val TAG = "AutoFlowRuns"
+    private const val WAKE_LOCK_MAX_MS = 30 * 60_000L
+    /** Steps performed through the accessibility service. */
+    private val INPUT_STEPS = setOf("click", "drag", "scroll", "key", "type", "androidGlobal")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    class Active(val flow: Flow, val run: FlowRun, val origin: String) {
+    class Active(val flow: Flow, val run: FlowRun, val origin: String, val drivesInput: Boolean = true) {
         @Volatile var state: RunState = RunState.IDLE
         @Volatile var countdownMs: Long = 0
         @Volatile var stepLabel: String? = null
         var job: Job? = null
+        val startedAt: Long = System.currentTimeMillis()
     }
 
     private val runs = ConcurrentHashMap<String, Active>()
@@ -106,7 +113,7 @@ object RunManager {
                 onEvent = { e -> active?.let { onEvent(app, it, e) } },
             ),
         )
-        val a = Active(req.flow, run, req.origin)
+        val a = Active(req.flow, run, req.origin, drivesInput(req.flow, resolve))
         active = a
         runs[run.id] = a
         // A trigger-started run: the web app learns its id before any of its events (it buffers early ones anyway).
@@ -115,11 +122,13 @@ object RunManager {
             BridgeEvents.triggerRun(run.id, req.flow.id, triggerSource(req.origin))
         }
         RunService.update(app)
+        updateWakeLock(app)
         a.job = scope.launch {
             val result = try {
                 run.start()
             } finally {
                 runs.remove(run.id)
+                updateWakeLock(app)
             }
             BridgeEvents.runEnded(run.id, result.toJson())
             Log.i(TAG, "run ${run.id} (${req.origin}) ended: ${result.status.json}")
@@ -172,7 +181,10 @@ object RunManager {
                 a.state = e.state
                 RunService.update(context)
                 // Paused / resumed: the screen may time out again, or must stay on again.
-                if (wasPaused != (e.state == RunState.PAUSED)) AutoFlowAccessibilityService.instance?.onRunsChanged()
+                if (wasPaused != (e.state == RunState.PAUSED)) {
+                    AutoFlowAccessibilityService.instance?.onRunsChanged()
+                    updateWakeLock(context)
+                }
             }
             is RunEvent.Countdown -> {
                 a.countdownMs = e.remainingMs
@@ -187,12 +199,17 @@ object RunManager {
         BridgeEvents.run(a.run.id, e.toJson())
     }
 
+    /** Runs that are under way, for a page that was loaded after they started. */
+    fun activeRuns(): List<Pair<String, Active>> = runs.entries.map { it.key to it.value }.sortedBy { it.second.startedAt }
+
     fun pause(runId: String) = runs[runId]?.run?.pause()
     fun resume(runId: String) = runs[runId]?.run?.resume()
-    /** Stop: like Halt, cancels any gesture in flight so a long press / drag never stays held. */
+    /**
+     * Stop. A long press / drag of this run does not stay held: ending its coroutine cancels its own gesture. Not
+     * [AutoFlowAccessibilityService.cancelGestures] as for Halt, which would cut off the gesture of another run.
+     */
     fun stop(runId: String, reason: String = "user") {
         runs[runId]?.run?.stop(reason)
-        AutoFlowAccessibilityService.instance?.cancelGestures()
     }
 
     fun pauseAll() = runs.values.forEach { it.run.pause() }
@@ -204,9 +221,53 @@ object RunManager {
         AutoFlowAccessibilityService.instance?.cancelGestures()
     }
 
-    /** A protected system screen came to the front: every run that drives input fails with category "permission". */
+    /**
+     * A protected system screen came to the front: every run that drives input fails with category "permission". Not one
+     * that only waits, asks a server or notifies, and not a paused one: the phone locks by itself while it is paused,
+     * and each of its taps looks at the screen in front again anyway.
+     */
     fun failAll(message: String) {
-        runs.values.forEach { it.run.fail(RunError(message = message, category = ErrorCategory.PERMISSION)) }
+        val hit = runs.values.filter { it.state != RunState.PAUSED && it.drivesInput }
+        if (hit.isEmpty()) return
+        hit.forEach { it.run.fail(RunError(message = message, category = ErrorCategory.PERMISSION)) }
         AutoFlowAccessibilityService.instance?.cancelGestures()
+    }
+
+    /** Whether running [flow] (with the flows it calls) taps, swipes or types. */
+    private fun drivesInput(flow: Flow, resolve: (String) -> Flow?): Boolean {
+        val seen = hashSetOf(flow.id)
+        val next = ArrayDeque(listOf(flow))
+        while (next.isNotEmpty()) {
+            var found = false
+            walkSteps(next.removeFirst().steps) { s, _, _ ->
+                if (s.type in INPUT_STEPS) found = true
+                if (s is Step.RunFlow && seen.add(s.flowId)) resolve(s.flowId)?.let(next::addLast)
+            }
+            if (found) return true
+        }
+        return false
+    }
+
+    /* The processor sleeps with the screen off, and a run started then (a notification, a schedule) stood still at its
+     * first wait. Held while a run is under way and not paused, for half an hour at most: a flow that is meant to go on for
+     * hours in a pocket must not empty the battery (and Google Play counts apps that do). */
+    private var wakeLock: PowerManager.WakeLock? = null
+
+    @Synchronized
+    private fun updateWakeLock(context: Context) {
+        val active = runs.values.filter { it.state != RunState.PAUSED }
+        try {
+            if (active.isEmpty()) {
+                wakeLock?.takeIf { it.isHeld }?.release()
+                return
+            }
+            val lock = wakeLock ?: context.getSystemService(PowerManager::class.java)?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AutoFlow:run")?.also {
+                it.setReferenceCounted(false)
+                wakeLock = it
+            }
+            lock?.acquire(minOf(active.maxOf { it.flow.limits.maxDurationMs } + 60_000L, WAKE_LOCK_MAX_MS))
+        } catch (e: Exception) {
+            Log.w(TAG, "wake lock: ${e.javaClass.simpleName}")
+        }
     }
 }

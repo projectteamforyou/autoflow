@@ -2,7 +2,7 @@ import { DurationInput, durationText } from "../../components/DurationInput";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { INTERVAL_PRESETS, applyEasy, hotkeyToString, toEasy, type EasyModel, type EasyPoint, type Flow, type LintIssue } from "@autoflow/core";
 import { Icon } from "../../components/Icon";
-import { Field, Group, HotkeyInput, Seg, keyFromEvent } from "../../components/ui";
+import { Field, Group, HotkeyInput, Seg, keyFromEvent, pressableKeys } from "../../components/ui";
 import { formatDuration, useT } from "../../i18n";
 import { hasNativeBridge } from "../../platform";
 import { NumberInput } from "../../components/DraftInput";
@@ -335,6 +335,11 @@ function KeysSection({ model, set }: { model: EasyModel; set: (p: Partial<EasyMo
         <button className={`btn sm capture${listening ? " listening" : ""}`} onClick={() => setListening(true)} onBlur={() => setListening(false)}>
           <Icon name="Plus" size={14} /> {listening ? t("hotkey.listening") : t("easy.addKey")}
         </button>
+        {/* Without a keyboard there is nothing to press: the keys are also in a list. */}
+        <select className="select" style={{ width: "auto", height: 32 }} value="" disabled={model.keys.length >= 20} aria-label={t("easy.pickKey")} onChange={(e) => e.target.value && set({ keys: [...model.keys, { key: e.target.value, modifiers: [] }] })}>
+          <option value="">{t("easy.pickKey")}</option>
+          {pressableKeys().map((k) => <option key={k}>{k}</option>)}
+        </select>
       </div>
     </section>
   );

@@ -67,6 +67,16 @@ object HotkeyRouter {
             ?.let { String(Character.toChars(it)) }
     }
 
+    private fun numpadName(code: Int): String? = when (code) {
+        in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> "Numpad${code - KeyEvent.KEYCODE_NUMPAD_0}"
+        KeyEvent.KEYCODE_NUMPAD_ADD -> "NumpadAdd"
+        KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> "NumpadSubtract"
+        KeyEvent.KEYCODE_NUMPAD_MULTIPLY -> "NumpadMultiply"
+        KeyEvent.KEYCODE_NUMPAD_DIVIDE -> "NumpadDivide"
+        KeyEvent.KEYCODE_NUMPAD_DOT -> "NumpadDecimal"
+        else -> null
+    }
+
     private fun modifiers(e: KeyEvent) = buildList {
         if (e.isCtrlPressed) add("ctrl")
         if (e.isAltPressed) add("alt")
@@ -91,16 +101,19 @@ object HotkeyRouter {
         }
         if (e.action != KeyEvent.ACTION_DOWN) return false
         val name = keyName(e) ?: return false
+        // A key of the number pad is stored as "Numpad1" (before 1.5.1 as "1").
         val combo = Keyforge.comboKey(name, modifiers(e))
+        val pad = numpadName(e.keyCode)?.let { Keyforge.comboKey(it, modifiers(e)) }
         val handled = when {
             // Auto-repeat of a key whose press was ours is ours too (a mapping may act on it while held): a held hotkey
             // must not type its letter into the app below. Repeats of keys we let through stay untouched.
-            e.repeatCount > 0 -> consumedDown.contains(e.keyCode).also { ours -> if (ours) ProfileManager.onRepeat(service, combo) }
-            combo == emergency -> {
+            e.repeatCount > 0 -> consumedDown.contains(e.keyCode).also { ours -> if (ours) ProfileManager.onRepeat(service, pad?.takeIf(ProfileManager::hasMapping) ?: combo) }
+            combo == emergency || (pad != null && pad == emergency) -> {
                 RunManager.haltAll("emergency stop")
                 BridgeEvents.hotkey("halt")
                 true
             }
+            pad != null && (TriggerEngine.onHotkey(service, pad) || ProfileManager.onKey(service, pad)) -> true
             TriggerEngine.onHotkey(service, combo) -> true
             else -> ProfileManager.onKey(service, combo)
         }

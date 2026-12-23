@@ -163,13 +163,20 @@ private fun stepFindings(s: Step): List<RiskFinding> {
             if (s.body != null && SECRET_REF.containsMatchIn(s.body)) add("risk.secretExposed", 20, true)
             if (isLocalNetworkUrl(s.url)) add("risk.localNetwork", 15, true)
         }
-        is Step.LaunchApp -> add("risk.launchApp", 10, false)
+        is Step.LaunchApp -> {
+            add("risk.launchApp", 10, false)
+            if (s.args.any { SECRET_REF.containsMatchIn(it) }) add("risk.secretExposed", 20, true)
+            else if (s.args.any { DYNAMIC.containsMatchIn(it) }) add("risk.launchVars", 10, true)
+        }
         is Step.OpenUrl -> {
             if (SENSITIVE_URL.containsMatchIn(s.url)) add("risk.sensitiveUrl", 15, true)
             if (DYNAMIC.containsMatchIn(s.url)) add("risk.dynamicUrl", 10, true)
         }
         is Step.Type -> if (SECRET_REF.containsMatchIn(s.text)) add("risk.secretInput", 10, false)
-        is Step.Window -> if (s.op == "close") add("risk.windowClose", 12, false)
+        is Step.Window -> {
+            if (s.op == "close") add("risk.windowClose", 12, false)
+            if (s.matchTitle != null && SECRET_REF.containsMatchIn(s.matchTitle)) add("risk.secretExposed", 20, true)
+        }
         is Step.AndroidGlobal -> if (s.action == "lockScreen" || s.action == "powerDialog") add("risk.systemAction", 10, false)
         is Step.Clipboard -> {
             if (s.op == "get") add("risk.clipboardRead", 8, false)

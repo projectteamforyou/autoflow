@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { createFlow, eventsToSteps, newId, previewPoint, walkSteps, type Flow, type RecordedEvent, type RunEvent, type SandboxBackend, type SandboxEffect, type FlowRun } from "@autoflow/core";
+import { createFlow, eventsToSteps, newId, previewPoint, walkSteps, type Flow, type RecordedEvent, type RunEvent, type SandboxBackend, type SandboxEffect, type FlowRun, hotkeyToString, type Hotkey } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { TrialAfterRun } from "../components/TrialBanner";
 import { Icon } from "../components/Icon";
 import { Group, Modal, Seg, Switch } from "../components/ui";
 import { EventRow } from "../components/EventRow";
 import { useStore } from "../lib/store";
-import { liveEvents, runInCanvas, stepRun, stopRun } from "../lib/runner";
+import { justStarted, liveEvents, runInCanvas, stepRun, stopRun } from "../lib/runner";
 import { practiceWorld, renderPractice, usePracticeCount } from "../lib/displays";
 import { collectInputs } from "../lib/actions";
 import { recordingRunLimit } from "../lib/recording";
@@ -112,7 +112,7 @@ export function CanvasPage() {
         setFx((f) => [...f.slice(-30), { id, kind: "trail", x: p1!.x, y: p1!.y, x2: p2!.x, y2: p2!.y }]);
         setTimeout(() => setFx((f) => f.filter((x) => x.id !== id)), 1000);
       } else if (a.type === "type") setTyped((s) => (s + a.text).slice(-600));
-      else if (a.type === "key") setTyped((s) => (s + (a.key.length === 1 ? a.key : ` [${a.key}] `)).slice(-600));
+      else if (a.type === "key") setTyped((s) => (s + (a.key.length === 1 && a.modifiers.every((m) => m === "shift") ? (a.modifiers.length ? a.key.toUpperCase() : a.key.toLowerCase()) : ` [${hotkeyToString({ key: a.key, modifiers: a.modifiers as Hotkey["modifiers"] })}] `)).slice(-600));
       else if (a.type === "scroll") setTyped((s) => (s + ` ⇅${a.dy} `).slice(-600));
     },
     [targets],
@@ -325,7 +325,7 @@ export function CanvasPage() {
             <>
               {myActive.state === "paused" && debug && <button className="btn sm" onClick={() => stepRun(myActive.runId)}><Icon name="StepForward" size={14} /> {t("canvas.step")}</button>}
               {world && flow?.stage && <button className="btn sm ghost" onClick={simulateTakeover}><Icon name="Hand" size={14} /> {t("stage.simulateTakeover")}</button>}
-              <button className="btn sm danger" onClick={() => stopRun(myActive.runId)}><Icon name="Square" size={14} /> {t("pulse.stop")}</button>
+              <button className="btn sm danger" onClick={() => !justStarted(myActive) && stopRun(myActive.runId)}><Icon name="Square" size={14} /> {t("pulse.stop")}</button>
             </>
           ) : (
             <button className="btn sm primary" onClick={() => void start()} disabled={!flow || recording}><Icon name="Play" size={14} /> {t("canvas.run")}</button>

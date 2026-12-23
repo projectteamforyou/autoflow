@@ -94,6 +94,11 @@ const NAMED: &[(&str, u16, bool)] = &[
     ("LaunchApplication2", 0xB7, true),
 ];
 
+/// Name of a number pad key while it types its character ("Numpad0", "NumpadAdd").
+pub fn numpad_name(vk: u32) -> Option<&'static str> {
+    NAMED.iter().find(|(n, v, _)| (0x60..=0x6F).contains(&vk) && u32::from(*v) == vk && n.starts_with("Numpad")).map(|(n, _, _)| *n)
+}
+
 /// Virtual key for a modifier.
 pub fn modifier_vk(m: Modifier) -> KeySpec {
     match m {
@@ -119,15 +124,15 @@ pub fn key_spec(name: &str) -> Option<KeySpec> {
     let mut chars = canon.chars();
     let (Some(c), None) = (chars.next(), chars.next()) else { return None };
     if c.is_ascii_alphabetic() {
-        let mut spec = k(u16::from(c.to_ascii_uppercase() as u8), false);
-        // W3C `key: "A"` is the shifted letter (the web sandbox and Android type it that way);
-        // canonical_key lower-cases letters for hotkey comparison, so look at the original spelling.
-        spec.implied[0] = name.len() == 1 && name.as_bytes()[0].is_ascii_uppercase();
-        return Some(spec);
+        // The key, whatever its case: the editor stores a pressed Ctrl+C as "C" with ctrl. Shift is among the modifiers
+        // when it is meant (reading it from the capital made every such step Ctrl+Shift+C).
+        return Some(k(u16::from(c.to_ascii_uppercase() as u8), false));
     }
     if c.is_ascii_digit() {
         return Some(k(u16::from(c as u8), false));
     }
+    // "Ä" captured from a German keyboard is its key without Shift, too.
+    let c = Some(c.to_lowercase()).filter(|l| l.len() == 1).and_then(|mut l| l.next()).unwrap_or(c);
     let mut units = [0u16; 2];
     let encoded = c.encode_utf16(&mut units);
     if encoded.len() != 1 {
@@ -234,6 +239,20 @@ impl Produced {
         match self {
             Self::Text(t) => t,
             Self::Dead(c) => c.to_string(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::key_spec;
+
+    #[test]
+    fn the_case_of_a_letter_is_no_shift() {
+        // The editor stores a pressed Ctrl+C as "C" with ctrl.
+        for (name, vk) in [("C", 0x43), ("c", 0x43), ("W", 0x57)] {
+            let k = key_spec(name).expect("a letter");
+            assert_eq!((k.vk, k.implied), (vk, [false; 3]), "{name}");
         }
     }
 }

@@ -149,14 +149,20 @@ fn control_type_id(role: &str) -> Option<i32> {
         "tooltip" => 50022,
         "tree" => 50023,
         "treeitem" => 50024,
+        "custom" => 50025,
         "group" => 50026,
+        "thumb" => 50027,
         "datagrid" | "grid" => 50028,
         "dataitem" | "row" => 50029,
         "document" => 50030,
         "splitbutton" => 50031,
         "window" => 50032,
         "pane" => 50033,
+        "header" => 50034,
+        "headeritem" => 50035,
         "table" => 50036,
+        "titlebar" => 50037,
+        "separator" => 50038,
         _ => return None,
     })
 }
@@ -243,7 +249,14 @@ pub fn find_element(sel: &ElementSelector, control: &RunControl) -> Result<RECT,
 
 fn find_element_blocking(sel: &ElementSelector) -> Result<RECT, BackendError> {
     let a = automation()?;
-    let role = sel.role.as_deref().and_then(control_type_id);
+    let named = sel.role.as_deref().map(str::trim).filter(|r| !r.is_empty());
+    let role = named.and_then(control_type_id);
+    // An unknown type beside a name or text is passed over, as ever; on its own the first thing in the window was clicked.
+    if let (Some(r), None) = (named, role) {
+        if sel.name.is_none() && sel.text.is_none() && sel.automation_id.is_none() {
+            return Err(BackendError::new(ErrorCategory::Validation, format!("unknown element type \"{r}\" (button, edit, checkbox…)")));
+        }
+    }
     let has_window = sel.window.is_some() || sel.app.is_some();
     // SAFETY: COM calls on valid interface pointers; handles come from EnumWindows / the shell.
     unsafe {

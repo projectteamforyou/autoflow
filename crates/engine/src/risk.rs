@@ -148,7 +148,14 @@ fn step_findings(s: &Step) -> Vec<RiskFinding> {
                 out.push(f("risk.localNetwork", 15, true));
             }
         }
-        StepKind::LaunchApp { .. } => out.push(f("risk.launchApp", 10, false)),
+        StepKind::LaunchApp { args, .. } => {
+            out.push(f("risk.launchApp", 10, false));
+            if args.iter().any(|a| secret_ref().is_match(a)) {
+                out.push(f("risk.secretExposed", 20, true));
+            } else if args.iter().any(|a| is_dynamic(a)) {
+                out.push(f("risk.launchVars", 10, true));
+            }
+        }
         StepKind::OpenUrl { url } => {
             if sensitive_url().is_match(url) {
                 out.push(f("risk.sensitiveUrl", 15, true));
@@ -170,7 +177,14 @@ fn step_findings(s: &Step) -> Vec<RiskFinding> {
         StepKind::Clipboard { op: crate::schema::ClipboardOp::Set, value: Some(value), .. } if secret_ref().is_match(value) => {
             out.push(f("risk.secretExposed", 20, true));
         }
-        StepKind::Window { op: WindowOp::Close, .. } => out.push(f("risk.windowClose", 12, false)),
+        StepKind::Window { op, match_, .. } => {
+            if *op == WindowOp::Close {
+                out.push(f("risk.windowClose", 12, false));
+            }
+            if match_.title.as_deref().is_some_and(|t| secret_ref().is_match(t)) {
+                out.push(f("risk.secretExposed", 20, true));
+            }
+        }
         StepKind::AndroidGlobal { action } => {
             use crate::schema::AndroidAction;
             if matches!(action, AndroidAction::LockScreen | AndroidAction::PowerDialog) {

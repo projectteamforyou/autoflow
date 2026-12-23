@@ -29,6 +29,7 @@ import { t } from "../i18n";
 import { hasNativeBridge, invoke, onBridgeEvent, platform } from "../platform";
 import { drivesInput } from "./triggers";
 import { errorText } from "./errorText";
+import { tryInvoke } from "./native";
 import { requestAccessibility } from "../components/AccessibilityNeeded";
 
 interface Live {
@@ -240,8 +241,10 @@ function holdEarly(e: Extract<BridgeEvent, { kind: "run" | "runEnded" }>): void 
 }
 
 function dispatchRunEvent(l: Live, e: Extract<BridgeEvent, { kind: "run" | "runEnded" }>): void {
-  if (e.kind === "run") onEvent(l, e.event);
-  else void end(l, e.result);
+  if (e.kind === "run") {
+    if (e.dropped) l.record.dropped = (l.record.dropped ?? 0) + e.dropped;
+    onEvent(l, e.event);
+  } else void end(l, e.result);
 }
 
 function claimEarly(l: Live): void {
@@ -275,6 +278,23 @@ function attachBridge(): void {
       useStore.getState().toast("warning", t("pulse.halted"));
     }
   });
+  void adopt();
+}
+
+/**
+ * Runs that were started before this page was loaded (Android made the screen anew, the page was reloaded): without
+ * this they went on with no run bar, no Stop button and no entry in the Ledger.
+ */
+async function adopt(): Promise<void> {
+  const r = await tryInvoke("runs_active", {}); // apps before 1.5.1 do not know it
+  for (const x of (r.ok && r.value?.runs) || []) {
+    const flow = useStore.getState().flows.find((f) => f.id === x.flowId);
+    if (!flow || live.has(x.runId)) continue;
+    const l = begin(flow, "native", x.runId, platform);
+    l.record.startedAt = x.startedAt;
+    show(l, { startedAt: x.startedAt, state: x.paused ? "paused" : "running" });
+    claimEarly(l);
+  }
 }
 
 /** Runs a flow on this device's native executor (Windows / Android app). */
@@ -369,8 +389,9 @@ function notDone(runId: string, e: unknown): void {
 
 /** Halt: stop everything, everywhere, immediately. */
 export function haltAll(): void {
-  // Nothing running anywhere: no stop calls, no "halted" toast.
-  if (live.size === 0 && !useStore.getState().active) return;
+  // Nothing running anywhere: no stop calls, no "halted" toast. The apps are asked in any case: they may know of a run
+  // this page does not.
+  if (!hasNativeBridge && live.size === 0 && !useStore.getState().active) return;
   for (const l of live.values()) l.engine?.stop("halt");
   const halted = () => useStore.getState().toast("warning", t("pulse.halted"));
   if (!hasNativeBridge) return halted();
@@ -388,6 +409,9 @@ export function haltAll(): void {
 export function liveEngine(runId: string): FlowRun | undefined {
   return live.get(runId)?.engine;
 }
+
+/** Stop stands where Run was: the second click of a double click on Run must not end what the first one started. */
+export const justStarted = (r: { startedAt: number }): boolean => Date.now() - r.startedAt < 400;
 
 /** Live counters of a canvas run (loop rounds for the Stage HUD); native runs report none. */
 export function liveCounters(runId: string): { actions: number; iterations: number; steps: number } | undefined {

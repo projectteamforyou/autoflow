@@ -659,9 +659,9 @@ class FlowRun(
                 val v = perform(InputAction.ClipboardGet)
                 if (s.variable != null) setVar(s.variable, v ?: Value.Str(""))
             }
-            is Step.LaunchApp -> perform(InputAction.LaunchApp(s.app, s.args))
+            is Step.LaunchApp -> perform(InputAction.LaunchApp(s.app, s.args.map { text(it) }))
             is Step.OpenUrl -> perform(InputAction.OpenUrl(text(s.url)))
-            is Step.Window -> perform(InputAction.Window(s.op, s.matchTitle, s.matchApp, s.rect))
+            is Step.Window -> perform(InputAction.Window(s.op, s.matchTitle?.let { text(it) }, s.matchApp, s.rect))
             is Step.AndroidGlobal -> perform(InputAction.AndroidGlobal(s.action))
             is Step.Http -> {
                 val headers = s.headers.mapValues { (_, v) -> text(v) }

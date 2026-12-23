@@ -14,6 +14,31 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.5.1",
+    date: "2026-12-23",
+    platforms: ["windows", "android", "web"],
+    items: [
+      "Windows: key steps made by pressing the keys in the editor, such as Ctrl+C or a single letter, were sent with Shift as well (Ctrl+Shift+C). They now press exactly what you chose; saved flows are right without a change.",
+      "Hotkeys on the number pad work, for the emergency stop too: Ctrl+Numpad0 was registered as Ctrl+0. Set them once more to use them.",
+      "Keyboards of other languages: keys are stored by what is printed on them (French A, German Z), characters made with AltGr can be used, and the Korean Hangul/English key can be remapped in Keyforge. Number pad keys and the right Alt can be mapped on their own.",
+      "Variables such as {{file}} work in the arguments of \"Open app\" and in window titles. A target at 100 % is the edge of the screen instead of an error, and \"Switch profile\" can go back to automatic.",
+      "The editor points out a window step without a window, an element target without a description, and keys that cannot be pressed.",
+      "A loop without a wait no longer freezes the app or fills the memory, on Android and Windows. The log then says how many events it left out.",
+      "Android: a flow keeps running with the screen off, waits for a text field that gets the focus late, taps again when a finger on the screen cut a tap off, and two flows no longer cut off each other's taps and swipes.",
+      "Android: locking the phone or opening Settings only stops flows that tap or type. Opening an app or a link from the background without the accessibility service now says that it did not work.",
+      "Android: Back closes the settings of a step and the add menu instead of leaving the editor, and leaves a template after closing it. It opened the same template again and again before.",
+      "A flow that is running when the screen is loaded again (Android does this by itself) is shown again with its Stop button, and Halt always reaches it. A recording under way at that moment is kept.",
+      "Scrolling over a slider with a finger no longer changes its value.",
+      "Easy \"Keys\" flows can be made on a phone: keys can be chosen from a list.",
+      "New Easy flows use the Halt key you set, not the default one.",
+      "Closing the question about the rows of a table with Esc or Back no longer shares or exports the flow.",
+      "Library: deleting the last flow with a tag no longer hides all the others, and a flow whose name was cleared can be opened.",
+      "Share links that a mail program broke into lines can be imported.",
+      "Studio keeps a generated image or text when you look at another page, and saves images with the right file type.",
+      "Practice screen and Stage: a double click on Run starts one run and does not stop it again; the log belongs to the chosen flow.",
+    ],
+  },
+  {
     version: "1.5.0",
     date: "2026-12-23",
     platforms: ["windows", "android", "web"],

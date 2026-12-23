@@ -37,7 +37,10 @@ pub fn canonical_key(name: &str) -> Option<String> {
         "option" => "Alt",
         "apps" | "menu" => "ContextMenu",
         "prtsc" | "printscreen" | "print" => "PrintScreen",
-        "break" => "Pause",
+        "break" | "cancel" => "Pause",
+        // One key each, named after the language of the keyboard.
+        "hangulmode" => "KanaMode",
+        "kanjimode" => "HanjaMode",
         "volumeup" => "AudioVolumeUp",
         "volumedown" => "AudioVolumeDown",
         "volumemute" | "mute" => "AudioVolumeMute",

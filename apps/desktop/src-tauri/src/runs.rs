@@ -12,8 +12,8 @@
 use crate::approvals;
 use crate::platform;
 use crate::run_window;
-use crate::state::{emit, lock, notify_flow_problem, AppState, Hooks, RunEntry};
-use autoflow_engine::bridge::{BridgeEvent, TriggerSource};
+use crate::state::{lock, notify_flow_problem, AppState, Hooks, RunEntry};
+use autoflow_engine::bridge::{ActiveRun, ActiveRuns, BridgeEvent, TriggerSource};
 use autoflow_engine::risk::RiskReport;
 use autoflow_engine::schema::{Flow, Modifier, Platform, Trigger};
 use autoflow_engine::{
@@ -217,7 +217,7 @@ fn try_start(
                 w.engage();
             }
             if let Some(id) = sink_id.get() {
-                emit(&sink_app, &BridgeEvent::Run { run_id: id.clone(), event: e.clone() });
+                sink_app.state::<AppState>().outbox.send(BridgeEvent::Run { run_id: id.clone(), event: e.clone(), dropped: 0 });
             }
         })),
         inputs,
@@ -248,7 +248,7 @@ fn try_start(
         if prevent_overlap && !dry_run && runs.values().any(|r| r.flow_id == flow_id) {
             return Err(StartError::Skipped(format!("\u{201c}{flow_name}\u{201d} is already running")));
         }
-        runs.insert(id.clone(), RunEntry { handle: run.handle(), flow_id: flow_id.clone() });
+        runs.insert(id.clone(), RunEntry { handle: run.handle(), flow_id: flow_id.clone(), started_at: unix_ms() });
     }
     let (app2, id2) = (app.clone(), id.clone());
     let spawned = std::thread::Builder::new().name(format!("autoflow-{id}")).stack_size(8 * 1024 * 1024).spawn(move || {
@@ -270,7 +270,7 @@ fn try_start(
             let message = result.error.as_ref().map_or_else(|| result.reason.clone().unwrap_or_default(), |e| e.message.clone());
             notify_flow_problem(&app2, &flow_id, &format!("\u{201c}{flow_name}\u{201d} failed"), &message);
         }
-        emit(&app2, &BridgeEvent::RunEnded { run_id: id2, result });
+        app2.state::<AppState>().outbox.send(BridgeEvent::RunEnded { run_id: id2, result });
     });
     if let Err(e) = spawned {
         lock(&state.runs).remove(&id);
@@ -333,7 +333,7 @@ fn start_known(app: &AppHandle, flow_id: &str, origin: Origin, source: TriggerSo
 /// Starts a flow for a trigger and tells the UI, which follows and records the run like its own.
 pub fn start_triggered(app: &AppHandle, flow_id: &str, origin: Origin, source: TriggerSource) -> Option<String> {
     let run_id = start_known(app, flow_id, origin, source)?;
-    emit(app, &BridgeEvent::TriggerRun { run_id: run_id.clone(), flow_id: flow_id.to_owned(), source });
+    app.state::<AppState>().outbox.send(BridgeEvent::TriggerRun { run_id: run_id.clone(), flow_id: flow_id.to_owned(), source });
     Some(run_id)
 }
 
@@ -364,6 +364,25 @@ pub fn wait_idle(app: &AppHandle, limit: std::time::Duration) -> bool {
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
+}
+
+fn unix_ms() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(0))
+}
+
+/// Runs that are under way, for a page that was loaded after they started.
+pub fn active(app: &AppHandle) -> ActiveRuns {
+    let mut runs: Vec<ActiveRun> = lock(&app.state::<AppState>().runs)
+        .iter()
+        .map(|(id, r)| ActiveRun {
+            run_id: id.clone(),
+            flow_id: r.flow_id.clone(),
+            started_at: r.started_at,
+            paused: r.handle.control().is_paused(),
+        })
+        .collect();
+    runs.sort_by_key(|r| r.started_at);
+    ActiveRuns { runs }
 }
 
 /// Stops the runs of one flow.

@@ -122,11 +122,18 @@ class StepsTest {
         assertTrue(nm.allNotifications.any { title(it) == "Done" && it.channelId == Notifications.CHANNEL_FLOW })
 
         shadowOf(app).clearNextStartedActivities()
+        // In the background without the service Android 10+ opens nothing and says nothing.
+        if (Build.VERSION.SDK_INT >= 29) {
+            assertTrue(run("""{"id":"a","type":"openUrl","url":"https://example.com"}""").startsWith("permission"))
+            assertNull(shadowOf(app).nextStartedActivity)
+        }
+        com.projectteamforyou.autoflow.MainActivity.onScreen = true
         assertEquals("", run("""{"id":"a","type":"openUrl","url":"https://example.com/a?b=1"}"""))
         assertEquals(Intent.ACTION_VIEW, shadowOf(app).nextStartedActivity.action)
         assertTrue(run("""{"id":"a","type":"launchApp","app":"com.not.here"}""").startsWith("target"))
         assertEquals("", run("""{"id":"a","type":"launchApp","app":"${app.packageName}"}"""))
         assertEquals(app.packageName, shadowOf(app).nextStartedActivity.component!!.packageName)
+        com.projectteamforyou.autoflow.MainActivity.onScreen = false
     }
 
     @Test

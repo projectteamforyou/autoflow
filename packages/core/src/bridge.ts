@@ -32,7 +32,8 @@ export interface GestureReport {
 export const BRIDGE_EVENT = "autoflow://event" as const;
 
 export type BridgeEvent =
-  | { kind: "run"; runId: string; event: RunEvent }
+  /** `dropped`: events of this run before this one that were left out, because more came than the page can take. */
+  | { kind: "run"; runId: string; event: RunEvent; dropped?: number }
   | { kind: "runEnded"; runId: string; result: RunResult }
   | { kind: "hotkey"; action: "start" | "pause" | "stop" | "halt"; flowId?: string }
   | { kind: "recording"; event: RecordedEvent }
@@ -103,6 +104,8 @@ export interface BridgeCommands {
   run_pause: [{ runId: string }, void];
   run_resume: [{ runId: string }, void];
   run_stop: [{ runId: string; reason?: string }, void];
+  /** Runs under way now: the page may have been loaded again since they started (since 1.5.1). */
+  runs_active: [Record<string, never>, { runs: { runId: string; flowId: string; startedAt: number; paused: boolean }[] }];
   /** Stops every run immediately (Halt). */
   halt_all: [Record<string, never>, void];
   /** Flows with hotkey/schedule/app/device triggers that the native side must watch. */

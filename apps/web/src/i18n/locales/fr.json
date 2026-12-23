@@ -1867,5 +1867,12 @@
   "copilot.reviewReady": "Les suggestions de l’IA sont prêtes.",
   "table.liveTitles": "La première ligne du fichier contient les titres",
   "table.liveColumns": "Colonnes utilisées : {names}. Pour les modifier, collez le tableau ou ouvrez le fichier.",
-  "editor.table.live": "Tableau d’un fichier CSV"
+  "editor.table.live": "Tableau d’un fichier CSV",
+  "easy.pickKey": "Choisir une touche",
+  "studio.ready": "Studio : le résultat est prêt.",
+  "lint.windowEmpty": "Saisissez le titre ou l’application de la fenêtre.",
+  "lint.elementEmpty": "Décrivez l’élément à trouver : saisissez son nom, son texte ou son type.",
+  "lint.unknownKey": "AutoFlow ne connaît pas la touche « {key} ». Choisissez-en une autre.",
+  "editor.profileAuto": "Automatique (selon les règles des profils)",
+  "risk.launchVars": "Lance une application avec des valeurs connues seulement à l’exécution"
 }

@@ -1,7 +1,7 @@
-AutoFlow 1.5.0
+AutoFlow 1.5.1
 • Abra um arquivo do Excel (.xlsx) e repita para cada linha
 • Veja as variáveis durante a execução
 • Um toque espera o botão que demora a aparecer
 • O texto entra no cursor sem substituir o campo
-• Os perfis de teclas mantêm cada alteração
-• Corrigido: deslizar na tela de prática, erros de backup, fone de ouvido
+• Loops rápidos não travam mais o app; os fluxos continuam com a tela apagada
+• Corrigido: botão Voltar no editor e nos modelos, controles que mudavam ao rolar, backup, fone de ouvido

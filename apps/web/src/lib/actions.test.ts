@@ -12,9 +12,9 @@ vi.mock("./runner", () => ({ runInCanvas: (...a: unknown[]) => runInCanvas(...(a
 
 const { db } = await import("./db");
 const { DEFAULT_SETTINGS, useStore } = await import("./store");
-const { useDialogs } = await import("./dialog");
+const { OTHER, useDialogs } = await import("./dialog");
 const { buildBackup } = await import("./backup");
-const { collectInputs, downloadBackup, importFileTooLarge, restoreBackupFile, shareLink, startFlow, toastRestored, warnUnreadableFlows } = await import("./actions");
+const { collectInputs, downloadBackup, exportToFile, importFileTooLarge, restoreBackupFile, shareLink, startFlow, toastRestored, warnUnreadableFlows } = await import("./actions");
 
 const wait = (id: string): Step => ({ id, type: "wait", ms: 100, jitterMs: 0 });
 const flow = (id: string, name = id): Flow => ({ ...createFlow({ name, id }), steps: [wait(`${id}_s`)] });
@@ -238,6 +238,21 @@ describe("sharing a flow that starts at a place", () => {
     useDialogs.getState().close(d.id, { ok: false });
     expect(await shared).toBeNull();
   });
+});
+
+test("exporting a flow with a table: with its rows, without them, or not at all", async () => {
+  const f = { ...flow("f_t"), variables: [{ name: "rows", type: "list", initial: ["Kim\t010-1"] }] } as unknown as Flow;
+  const answer = async (result: { ok: boolean; value?: string }) => {
+    downloads.length = 0;
+    const done = exportToFile(f);
+    useDialogs.getState().close((await waitForDialog()).id, result);
+    await done;
+    return downloads.map((d) => d.data.includes("010-1"));
+  };
+  expect(await answer({ ok: true })).toEqual([true]);
+  expect(await answer({ ok: true, value: OTHER })).toEqual([false]);
+  // Esc, the ✕ and Back.
+  expect(await answer({ ok: false })).toEqual([]);
 });
 
 describe("restore: what is here already", () => {

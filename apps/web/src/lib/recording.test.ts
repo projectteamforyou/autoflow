@@ -7,6 +7,11 @@ const key = (kind: "keyDown" | "keyUp", k: string, modifiers: Hotkey["modifiers"
 const click: RecordedEvent = { t: 1, kind: "mouseDown", x: 1, y: 2, button: "left" };
 
 describe("trimStopHotkey", () => {
+  it("a stop key on the number pad is recorded as what it types", () => {
+    const events = [{ t: 0, kind: "keyDown", key: "a", modifiers: [] }, { t: 1, kind: "keyDown", key: "Control", modifiers: ["ctrl"] }, { t: 2, kind: "keyDown", key: "0", modifiers: ["ctrl"] }] as never[];
+    expect(trimStopHotkey(events, { key: "Numpad0", modifiers: ["ctrl"] })).toHaveLength(1);
+  });
+
   it("drops the trailing stop-hotkey press", () => {
     const body = [click, key("keyDown", "a"), key("keyUp", "a")];
     expect(trimStopHotkey([...body, key("keyDown", "Control", ["ctrl"]), key("keyDown", "Alt", ["ctrl", "alt"]), key("keyDown", "Escape", ["ctrl", "alt"])], halt)).toEqual(body);
