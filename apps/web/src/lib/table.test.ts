@@ -1,4 +1,4 @@
-import { FlowRun, SandboxBackend, createFlow, createVirtualClock, parseFlow, sanitizeForSharing, type Step } from "@autoflow/core";
+import { FlowRun, SandboxBackend, createFlow, createVirtualClock, parseFlow, sanitizeForSharing, type Flow, type Step } from "@autoflow/core";
 import { describe, expect, test } from "vitest";
 import { TABLE_MAX_ROWS, columnNames, columnsOf, liveFileOf, formFillFlow, guessHeader, guessSeparator, parseTable, readTableFile, showTable, tableOf, tableProblem, tablesIn, withCsvFile, withPastedTable, needsLines, parseLines, showLines, withTable, withoutTableRows } from "./table";
 
@@ -148,4 +148,24 @@ describe("a table in a flow", () => {
     const used = withCsvFile({ ...pasted, steps: [...pasted.steps, { id: "n", type: "setVar", name: "n", value: `len(${pasted.variables[0]!.name})` }] }, step.id, { path: "C:\\a.csv", skip: 1 }, rows.length, columns);
     expect(tablesIn(used)).toEqual([{ name: pasted.variables[0]!.name, rows: rows.length }]);
   });
+});
+
+test("two loops over files, or a copy of one, never change each other's file", () => {
+  const cols = [{ name: "who", index: 0 }];
+  const flow: Flow = { ...createFlow({ name: "t" }), steps: [{ ...loop(), id: "a" }, { ...loop(), id: "b" }] };
+  const files = (f: Flow) => f.steps.flatMap((s) => (s.type === "forEach" ? [liveFileOf(f.steps, s)?.path] : []));
+  let f = withCsvFile(flow, "a", { path: "A", skip: 0 }, 1, cols);
+  f = withCsvFile(f, "b", { path: "B", skip: 0 }, 1, cols);
+  expect(files(f)).toEqual(["A", "B"]);
+  f = withCsvFile(f, "a", { path: "A2", skip: 0 }, 1, cols);
+  expect(files(f)).toEqual(["A2", "B"]);
+  expect(f.steps).toHaveLength(4);
+  // A copy of loop b goes over the same text until it gets a file of its own.
+  f = { ...f, steps: [...f.steps, { ...f.steps[3]!, id: "c" } as Step] };
+  expect(files(f)).toEqual(["A2", "B", "B"]);
+  f = withCsvFile(f, "c", { path: "C", skip: 0 }, 1, cols);
+  expect(files(f)).toEqual(["A2", "B", "C"]);
+  f = withPastedTable(f, "b", [["Kim"]], cols);
+  expect(files(f)).toEqual(["A2", undefined, "C"]);
+  expect(f.steps.map((s) => (s.type === "file" ? s.path : s.id))).toEqual(["A2", "a", "b", "C", "c"]);
 });

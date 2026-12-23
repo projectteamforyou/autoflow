@@ -47,21 +47,21 @@ pub enum Origin {
     Unattended,
 }
 
-/// The modifiers a hand is still on when `flow` starts: those of the hotkey or gesture that started it.
-fn start_keys(flow: &Flow, origin: Origin) -> Vec<Modifier> {
-    if origin != Origin::Attended {
-        return Vec::new();
+/// The modifiers a hand is still on when `flow` starts: those of the hotkey or gesture that started it. The keys of a
+/// Keyforge mapping are not known here; Shift is left out for it, games hold it for its own sake.
+fn start_keys(flow: &Flow, source: Option<TriggerSource>) -> Vec<Modifier> {
+    match (source, &flow.trigger) {
+        (Some(TriggerSource::Keyforge), _) => vec![Modifier::Ctrl, Modifier::Alt, Modifier::Meta],
+        (Some(TriggerSource::Gesture), Trigger::Gesture { modifiers, .. }) => modifiers.clone(),
+        (Some(TriggerSource::Hotkey), trigger) => {
+            let own = match trigger {
+                Trigger::Hotkey { hotkey, .. } => Some(hotkey),
+                _ => None,
+            };
+            own.into_iter().chain(&flow.hotkeys.start).flat_map(|h| h.modifiers.iter().copied()).collect()
+        }
+        _ => Vec::new(),
     }
-    let mut keys = Vec::new();
-    match &flow.trigger {
-        Trigger::Hotkey { hotkey, .. } => keys.extend(&hotkey.modifiers),
-        Trigger::Gesture { modifiers, .. } => keys.extend(modifiers),
-        // A Keyforge mapping: its keys are not known here. Shift is left out, it is held for its own sake in games.
-        _ if flow.hotkeys.start.is_none() => keys.extend([Modifier::Ctrl, Modifier::Alt, Modifier::Meta]),
-        _ => {}
-    }
-    keys.extend(flow.hotkeys.start.iter().flat_map(|h| &h.modifiers));
-    keys
 }
 
 /// Why a run did not start.
@@ -116,13 +116,20 @@ fn risk_question(name: &str, report: &RiskReport) -> String {
 
 /// Starts a run. Every run honours `preventOverlap`; trigger-initiated ones also `cooldownMs`.
 pub fn start(app: &AppHandle, flow: Flow, inputs: IndexMap<String, Value>, origin: Origin, dry_run: bool) -> Result<String, String> {
-    try_start(app, flow, inputs, origin, dry_run).map_err(|e| match e {
+    try_start(app, flow, inputs, origin, None, dry_run).map_err(|e| match e {
         StartError::Skipped(reason) | StartError::Failed(reason) => reason,
     })
 }
 
 #[allow(clippy::too_many_lines)]
-fn try_start(app: &AppHandle, flow: Flow, inputs: IndexMap<String, Value>, origin: Origin, dry_run: bool) -> Result<String, StartError> {
+fn try_start(
+    app: &AppHandle,
+    flow: Flow,
+    inputs: IndexMap<String, Value>,
+    origin: Origin,
+    source: Option<TriggerSource>,
+    dry_run: bool,
+) -> Result<String, StartError> {
     let state = app.state::<AppState>();
     // Also for a run started in the app: a double click on Run made two of them, clicking at once.
     if flow.limits.prevent_overlap && !dry_run && lock(&state.runs).values().any(|r| r.flow_id == flow.id) {
@@ -227,7 +234,7 @@ fn try_start(app: &AppHandle, flow: Flow, inputs: IndexMap<String, Value>, origi
         let displays = platform::displays();
         Box::new(if displays.is_empty() { mock } else { mock.with_displays(displays) })
     } else {
-        platform::real_backend(Arc::new(Hooks { app: app.clone() }), start_keys(&flow, origin)).map_err(StartError::Failed)?
+        platform::real_backend(Arc::new(Hooks { app: app.clone() }), start_keys(&flow, source)).map_err(StartError::Failed)?
     };
     let (flow_id, flow_name, prevent_overlap) = (flow.id.clone(), flow.name.clone(), flow.limits.prevent_overlap);
     let run = FlowRun::new(flow, backend, opts);
@@ -300,7 +307,7 @@ fn panicked(payload: &(dyn std::any::Any + Send)) -> RunResult {
 /// Overlap / cooldown skips are expected and stay silent (a schedule firing while its flow still
 /// runs must not raise a notification every time). A run that could not start has no run events
 /// to report it, so it is shown as a notification.
-pub fn start_known(app: &AppHandle, flow_id: &str, origin: Origin) -> Option<String> {
+fn start_known(app: &AppHandle, flow_id: &str, origin: Origin, source: TriggerSource) -> Option<String> {
     let known = lock(&app.state::<AppState>().library).get(flow_id).cloned();
     let Some(flow) = known else {
         // E.g. a Keyforge mapping that starts a manual flow the app never handed over.
@@ -313,7 +320,7 @@ pub fn start_known(app: &AppHandle, flow_id: &str, origin: Origin) -> Option<Str
         return None;
     };
     let name = flow.name.clone();
-    match try_start(app, flow, IndexMap::new(), origin, false) {
+    match try_start(app, flow, IndexMap::new(), origin, Some(source), false) {
         Ok(run_id) => Some(run_id),
         Err(StartError::Skipped(_)) => None,
         Err(StartError::Failed(reason)) => {
@@ -325,7 +332,7 @@ pub fn start_known(app: &AppHandle, flow_id: &str, origin: Origin) -> Option<Str
 
 /// Starts a flow for a trigger and tells the UI, which follows and records the run like its own.
 pub fn start_triggered(app: &AppHandle, flow_id: &str, origin: Origin, source: TriggerSource) -> Option<String> {
-    let run_id = start_known(app, flow_id, origin)?;
+    let run_id = start_known(app, flow_id, origin, source)?;
     emit(app, &BridgeEvent::TriggerRun { run_id: run_id.clone(), flow_id: flow_id.to_owned(), source });
     Some(run_id)
 }

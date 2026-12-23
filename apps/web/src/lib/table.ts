@@ -152,14 +152,23 @@ const csvList = (text: string, f: LiveFile) => (f.sep !== undefined ? `csv(${tex
 type FileStep = Extract<Step, { type: "file" }>;
 const reads = (s: Step, name: string): s is FileStep => s.type === "file" && s.op === "read" && s.resultVar === name;
 
+/** The step that reads the file for `loop`: the last one before it (a copied part of a flow reads into the same name). */
+function readerOf(steps: Step[], loop: ForEach): FileStep | null {
+  const name = liveList(loop)?.text;
+  let found: FileStep | null = null;
+  let past = false;
+  if (name) walkSteps(steps, (s) => {
+    if (s.id === loop.id) past = true;
+    else if (!past && reads(s, name)) found = s;
+  });
+  return found;
+}
+
 /** The CSV file a loop made by {@link withCsvFile} reads. */
 export function liveFileOf(steps: Step[], step: ForEach): LiveFile | null {
   const list = liveList(step);
-  let file: LiveFile | null = null;
-  if (list) walkSteps(steps, (s) => {
-    if (reads(s, list.text)) file = { path: s.path, skip: list.skip, ...(list.sep !== undefined ? { sep: list.sep } : {}) };
-  });
-  return file;
+  const reader = readerOf(steps, step);
+  return list && reader && { path: reader.path, skip: list.skip, ...(list.sep !== undefined ? { sep: list.sep } : {}) };
 }
 
 const mentions = (x: unknown, name: string) => new RegExp(`\\b${name}\\b`).test(JSON.stringify(x));
@@ -180,13 +189,19 @@ export function withCsvFile(flow: Flow, stepId: string, file: LiveFile, rows: nu
   const { loc, step } = at;
   const old = tableOf(flow.variables, step)?.variable;
   const names = new Set([...flow.variables.map((v) => v.name), ...columns.map((c) => c.name)]);
-  const known = liveFileOf(flow.steps, step) ? liveList(step)!.text : null;
+  const reader = readerOf(flow.steps, step);
+  const readInto = liveList(step)?.text;
+  // Another loop goes over the same text (this one is a copy of it): a new file for this one must not become its file too.
+  const shared = !!reader && !!readInto && reader.path !== file.path && mentions(updateStep(removeStep(flow.steps, reader.id).steps, stepId, () => ({ ...step, list: "[]" })), readInto);
+  const known = reader && !shared ? readInto! : null;
   const item = old || step.body.length || !names.has(step.itemVar) ? step.itemVar : freeName("row", names);
-  const text = known ?? freeName("csvText", new Set([...names, item]));
+  let text = known ?? freeName("csvText", new Set([...names, item]));
+  // Also not one that a step fills in: the text another loop's file is read into is no variable of the flow's list.
+  for (let n = 2; !known && (names.has(text) || mentions(flow.steps, text)); n++) text = `csvText${n}`;
   const cells: Step[] = columns.map((c) => ({ id: newId(), type: "setVar", ...titled(c), name: c.name, value: cellExpr(item, c.index) }));
   const next: ForEach = { ...step, list: csvList(text, file), itemVar: item, body: [...cells, ...step.body.filter((s) => namedCell(s, step) === null)] };
   let steps = updateStep(flow.steps, stepId, () => next);
-  if (known) walkSteps(steps, (s) => reads(s, known) && (steps = updateStep(steps, s.id, () => ({ ...s, path: file.path }))));
+  if (known) steps = updateStep(steps, reader!.id, (s) => ({ ...s, path: file.path }) as Step);
   else steps = insertStep(steps, loc, { id: newId(), type: "file", op: "read", path: file.path, resultVar: text });
   const variables = old && !mentions(steps, old.name) ? flow.variables.filter((v) => v !== old) : flow.variables;
   return { ...flow, variables, steps, limits: tableLimits(flow.limits, Math.max(rows, LIVE_ROWS), columns.length) };
@@ -196,13 +211,13 @@ export function withCsvFile(flow: Flow, stepId: string, file: LiveFile, rows: nu
 export function withPastedTable(flow: Flow, stepId: string, rows: string[][], columns: TableColumn[]): Flow {
   const at = forEachAt(flow, stepId);
   if (!at) return flow;
-  const live = liveFileOf(flow.steps, at.step) ? liveList(at.step)!.text : null;
+  const reader = readerOf(flow.steps, at.step);
+  const readInto = liveList(at.step)?.text;
   const next = withTable(flow.variables, at.step, rows, columns);
   let steps = updateStep(flow.steps, stepId, () => next.step);
-  if (live) {
-    let without = steps;
-    walkSteps(steps, (s) => reads(s, live) && (without = removeStep(without, s.id).steps));
-    if (!mentions(without, live)) steps = without;
+  if (reader && readInto) {
+    const without = removeStep(steps, reader.id).steps;
+    if (!mentions(without, readInto)) steps = without;
   }
   return { ...flow, variables: next.variables, steps, limits: tableLimits(flow.limits, rows.length, columns.length) };
 }

@@ -391,10 +391,10 @@ internal fun decodeBody(bytes: ByteArray, contentType: String?): String {
     }
     // What pages named so really use, as in browsers and the Windows app: more letters than the plain standard has.
     val wider = when (name?.lowercase()) {
-        "euc-kr", "ks_c_5601-1987", "ksc5601" -> "x-windows-949"
-        "shift_jis", "shift-jis", "sjis" -> "windows-31j"
-        "iso-8859-1", "latin1", "us-ascii" -> "windows-1252"
-        else -> null
+        "euc-kr", "ks_c_5601-1987", "ksc5601" -> listOf("x-windows-949", "windows-949", "ms949", "cp949")
+        "shift_jis", "shift-jis", "sjis" -> listOf("windows-31j", "ms932")
+        "iso-8859-1", "latin1", "us-ascii" -> listOf("windows-1252")
+        else -> emptyList()
     }
     val mark = when {
         bytes.size < 2 -> null
@@ -402,6 +402,6 @@ internal fun decodeBody(bytes: ByteArray, contentType: String?): String {
         bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte() -> Charsets.UTF_16BE
         else -> null
     }
-    val charset = mark ?: listOfNotNull(wider, name).firstNotNullOfOrNull { runCatching { java.nio.charset.Charset.forName(it) }.getOrNull() } ?: Charsets.UTF_8
+    val charset = mark ?: (wider + listOfNotNull(name)).firstNotNullOfOrNull { runCatching { java.nio.charset.Charset.forName(it) }.getOrNull() } ?: Charsets.UTF_8
     return String(bytes, charset).removePrefix("\uFEFF")
 }

@@ -133,7 +133,7 @@ export function showFormatted(raw: string, code: string): string | null {
   const letters = shown.replace(/"[^"]*"|\\.|[_*]./g, "");
   if (letters.includes("%")) {
     const digits = /\.([0#?]+)/.exec(letters)?.[1] ?? "";
-    let text = (Math.abs(v) * 100).toFixed(Math.min(20, digits.length));
+    let text = Number((Math.abs(v) * 100).toPrecision(15)).toFixed(Math.min(20, digits.length));
     for (let i = digits.length - 1; i >= 0 && digits[i] !== "0" && text.endsWith("0"); i--) text = text.slice(0, -1);
     return `${minus}${text.replace(/\.$/, "")}%`;
   }

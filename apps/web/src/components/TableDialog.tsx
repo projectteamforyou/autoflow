@@ -52,6 +52,7 @@ export function TableDialog({ initial, live: file0, canReadFiles, taken, note, c
   const [live, setLive] = useState(!!file0);
   const [path, setPath] = useState(file0?.path ?? "");
   const [fileTitles, setFileTitles] = useState<boolean | undefined>(file0 && file0.skip > 0);
+  const [replaced, setReplaced] = useState(false);
 
   const shown = useDeferredValue(text);
   const sep = useMemo(() => sepSet ?? guessSeparator(shown), [sepSet, shown]);
@@ -77,7 +78,7 @@ export function TableDialog({ initial, live: file0, canReadFiles, taken, note, c
     ?? (rows.length ? nameError : null);
   const isWorkbookPath = /\.xls[xmb]?\s*"?$/i.test(path.trim());
   // The file's own title row: the rows kept in a flow lost theirs, but the names of the columns came from it.
-  const skipsTitles = fileTitles ?? (header || !!initial?.columns.some((c) => c.title || !/^col\d+(_\d+)?$/.test(c.name)));
+  const skipsTitles = fileTitles ?? (header || (!replaced && !!initial?.columns.some((c) => c.title || !/^col\d+(_\d+)?$/.test(c.name))));
   // Only another path for the same columns: no sample of the table needed.
   const sameColumns = live && !!file0 && !text.trim();
   const ready = (!live || (!!path.trim() && !isWorkbookPath)) && shown === text && (sameColumns || (rows.length > 0 && used.length > 0 && !problem && !nameError));
@@ -86,12 +87,14 @@ export function TableDialog({ initial, live: file0, canReadFiles, taken, note, c
     // Cells copied from a spreadsheet have tabs, its CSV file something else: that is recognised when the file is read.
     const guess = sameColumns || sep === "\t" ? undefined : guessSeparator(shown);
     const own = sameColumns ? file0!.sep : guess !== undefined && sep !== guess ? sep : undefined;
-    onDone(rows, columns, live ? { path: path.trim().replace(/^"(.*)"$/, "$1"), skip: skipsTitles ? 1 : 0, ...(own !== undefined ? { sep: own } : {}) } : undefined);
+    onDone(rows, columns, live ? { path: path.trim().replace(/^"(.*)"$/, "$1"), skip: skipsTitles ? Math.max(1, file0?.skip ?? 1) : 0, ...(own !== undefined ? { sep: own } : {}) } : undefined);
   };
 
   /** Another table: what was set by hand for the old one does not fit it. */
   const replace = (next: string) => {
     setText(next);
+    setReplaced(true);
+    setFileTitles(undefined);
     setFileError(null);
     // One column with commas in it (addresses) stays one column.
     setSep(single && !next.includes("\t") ? "" : undefined);
