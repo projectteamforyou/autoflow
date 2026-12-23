@@ -76,8 +76,12 @@ fn password_answer(answer: Option<bool>, took: Duration) -> Option<bool> {
 /// the titles of the pages.
 const NAMED_CONTROLS: [i32; 6] = [50000, 50002, 50003, 50011, 50013, 50031];
 
-/// Name of the button, box or menu entry at a point (`Err`: the app took too long to answer; do not ask it again).
-pub fn control_name_at(x: i32, y: i32) -> Result<Option<String>, ()> {
+/// The app took too long to answer: do not ask it again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NoAnswer;
+
+/// Name of the button, box or menu entry at a point.
+pub fn control_name_at(x: i32, y: i32) -> Result<Option<String>, NoAnswer> {
     let Ok(a) = automation() else { return Ok(None) };
     limit_waiting(&a);
     let asked = Instant::now();
@@ -99,7 +103,7 @@ pub fn control_name_at(x: i32, y: i32) -> Result<Option<String>, ()> {
         })
     };
     if asked.elapsed() > Duration::from_millis(700) {
-        return Err(());
+        return Err(NoAnswer);
     }
     Ok(name.and_then(|n| short_name(&n)))
 }

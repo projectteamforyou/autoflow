@@ -239,7 +239,7 @@ impl Recorder {
                             let look = (looks && fresh).then(|| picture(x, y)).flatten();
                             let name = (named && fresh)
                                 .then(|| uia::control_name_at(x, y))
-                                .and_then(|r| r.map_err(|()| named = false).ok().flatten())
+                                .and_then(|r| r.map_err(|uia::NoAnswer| named = false).ok().flatten())
                                 .filter(|_| ms_since(start).saturating_sub(t) <= NAME_MAX_AGE_MS);
                             let hide = (look.is_some() || name.is_some()) && mask_sensitive && sens.current();
                             let (look, name) = if hide { (None, None) } else { (look, name) };
