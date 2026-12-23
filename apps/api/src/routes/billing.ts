@@ -126,7 +126,7 @@ export function adminBillingRoutes() {
   });
 
   r.get("/orders", async (c) => {
-    const q = parseQuery(c, z.object({ limit: z.coerce.number().int().min(1).max(200).default(50), status: z.enum(["pending", "paid", "failed", "cancelled"]).optional() }));
+    const q = parseQuery(c, z.object({ limit: z.coerce.number().int().min(1).max(200).default(50), offset: z.coerce.number().int().min(0).max(1_000_000).default(0), status: z.enum(["pending", "paid", "failed", "cancelled"]).optional() }));
     const orders = await listOrders(c.get("deps").sql, q);
     return c.json({ orders: orders.map(billing.adminOrderDto) });
   });
@@ -155,7 +155,7 @@ export function adminBillingRoutes() {
   });
 
   r.get("/license-keys", async (c) => {
-    const q = parseQuery(c, z.object({ limit: z.coerce.number().int().min(1).max(200).default(50), status: z.enum(["issued", "redeemed", "revoked"]).optional() }));
+    const q = parseQuery(c, z.object({ limit: z.coerce.number().int().min(1).max(200).default(50), offset: z.coerce.number().int().min(0).max(1_000_000).default(0), status: z.enum(["issued", "redeemed", "revoked"]).optional() }));
     const keys = await listLicenseKeys(c.get("deps").sql, q);
     return c.json({ keys: keys.map(billing.adminLicenseDto) });
   });
@@ -169,8 +169,8 @@ export function adminBillingRoutes() {
   });
 
   r.get("/audit", async (c) => {
-    const { limit } = parseQuery(c, z.object({ limit: z.coerce.number().int().min(1).max(200).default(50) }));
-    const entries = await listAudit(c.get("deps").sql, limit);
+    const { limit, offset } = parseQuery(c, z.object({ limit: z.coerce.number().int().min(1).max(200).default(50), offset: z.coerce.number().int().min(0).max(1_000_000).default(0) }));
+    const entries = await listAudit(c.get("deps").sql, limit, offset);
     return c.json({ entries: entries.map((e) => ({ ...e, createdAt: e.createdAt.toISOString() })) });
   });
 

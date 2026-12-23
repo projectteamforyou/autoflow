@@ -386,11 +386,20 @@ pub fn click(btn: MouseButton, clicks: u32, hold_ms: u64, modifiers: &[Modifier]
 pub fn wheel(dx: i64, dy: i64) -> Result<(), BackendError> {
     let mut batch = Vec::new();
     let clamp = |v: i64| i32::try_from(v.clamp(-1_000_000, 1_000_000)).unwrap_or(0);
+    let mut turn = |v: i32, flag| {
+        // Notch by notch, as a wheel does: games and zoom count the messages, not the distance in them.
+        let notches = if v.abs() <= 120 * 100 { v / 120 } else { 0 };
+        batch.extend((0..notches.abs()).map(|_| mouse(0, 0, 120 * notches.signum(), flag)));
+        let rest = v - notches * 120;
+        if rest != 0 {
+            batch.push(mouse(0, 0, rest, flag));
+        }
+    };
     if dy != 0 {
-        batch.push(mouse(0, 0, -clamp(dy), MOUSEEVENTF_WHEEL));
+        turn(-clamp(dy), MOUSEEVENTF_WHEEL);
     }
     if dx != 0 {
-        batch.push(mouse(0, 0, clamp(dx), MOUSEEVENTF_HWHEEL));
+        turn(clamp(dx), MOUSEEVENTF_HWHEEL);
     }
     send(&batch)
 }

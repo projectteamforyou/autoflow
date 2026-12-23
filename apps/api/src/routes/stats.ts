@@ -181,7 +181,7 @@ export function statsRoutes() {
 
 /**
  * GET /v1/admin/stats?days=30 — the admin dashboard: daily counters (visits, downloads, funnel events, session
- * length buckets) for the last N UTC days, plus who is online now. Admins only.
+ * length buckets) for the last N days (Asia/Seoul), plus who is online now. Admins only.
  */
 export function adminStatsRoutes() {
   const r = new Hono<AppEnv>();

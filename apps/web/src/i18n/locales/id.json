@@ -1101,8 +1101,6 @@
   "sync.passBody": "Gunakan frasa sandi yang sama di setiap perangkat. Minimal 10 karakter. Tidak pernah keluar dari perangkat ini.",
   "sync.passphrase": "Frasa sandi",
   "sync.passTooShort": "Gunakan minimal 10 karakter.",
-  "sync.mismatchTitle": "Frasa sandi berbeda?",
-  "sync.mismatchBody": "Frasa sandi ini tidak cocok dengan yang digunakan sebelumnya, sehingga alur yang sudah tersinkron tidak bisa didekripsi. Lanjutkan hanya jika ingin memulai ulang.",
   "sync.fingerprint": "Sidik jari kunci",
   "sync.last": "Sinkron terakhir {when}",
   "sync.done": "Tersinkron: {up} naik, {down} turun. Konflik disimpan sebagai salinan: {conflicts}.",
@@ -1863,5 +1861,11 @@
   "lint.elementEmpty": "Jelaskan elemen yang dicari: isi nama, teks, atau jenisnya.",
   "lint.unknownKey": "AutoFlow tidak mengenal tombol “{key}”. Pilih yang lain.",
   "editor.profileAuto": "Otomatis (menurut aturan profil)",
-  "risk.launchVars": "Membuka aplikasi dengan nilai yang baru diketahui saat alur berjalan"
+  "risk.launchVars": "Membuka aplikasi dengan nilai yang baru diketahui saat alur berjalan",
+  "sync.wrongTitle": "Frasa sandi ini tidak dapat membuka data yang disinkronkan",
+  "sync.wrongBody": "Masukkan frasa sandi yang Anda gunakan di perangkat lain. Belum ada yang diunggah.\n\nJika lupa, Anda dapat memulai dari awal: semua yang ada di perangkat ini diunggah lagi dengan frasa sandi baru. Setelah itu, perbarui AutoFlow di perangkat lain dan buka kuncinya dengan frasa sandi yang sama; isinya ikut ditambahkan. Item tersinkron yang tidak ada di perangkat mana pun tidak dapat dibuka lagi.",
+  "sync.startOver": "Mulai dari awal",
+  "sync.otherPass": "Masukkan frasa sandi lain",
+  "billing.otherAccount": "Pembayaran ini tidak tertaut ke {email}. Jika Anda punya akun lain, masuk dengan akun yang dipakai untuk membayar, lalu periksa lagi.",
+  "record.split": "Rekaman ini terlalu panjang untuk satu alur. Rekaman disimpan menjadi {n} alur: jalankan satu per satu secara berurutan."
 }

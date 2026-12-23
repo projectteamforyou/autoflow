@@ -4,8 +4,8 @@
  */
 import { DEFAULT_API_URL, useStore } from "./store";
 import { getLocale } from "../i18n";
+import { enterAccount, leaveAccount } from "./account";
 import { vault } from "./crypto";
-import { kv } from "./db";
 
 export class ApiError extends Error {
   constructor(public readonly status: number, public readonly code: string, message: string, public readonly body?: unknown) {
@@ -31,9 +31,7 @@ export async function setToken(token: string | null): Promise<void> {
   } else {
     await vault.delete(TOKEN);
     await vault.delete(TOKEN_ORIGIN);
-    // The device's sync bookkeeping (server revisions/hashes) belongs to this account; another
-    // account signing in on the same device must not inherit it.
-    await kv.del("sync:state").catch(() => undefined);
+    await leaveAccount().catch(() => undefined);
   }
 }
 
@@ -60,11 +58,12 @@ async function readText(res: Response, onChunk: () => void): Promise<string> {
 
 export async function api<T>(path: string, { timeoutMs = 20_000, ...init }: Omit<RequestInit, "headers"> & { json?: unknown; auth?: boolean; headers?: Record<string, string>; timeoutMs?: number } = {}): Promise<T> {
   const base = apiOrigin();
+  let sent: string | undefined;
   const headers: Record<string, string> = { Accept: "application/json", ...(init.headers ?? {}) };
   if (init.json !== undefined) headers["Content-Type"] = "application/json";
   if (init.auth !== false) {
     const token = await getToken();
-    if (token && (await tokenAttaches())) headers.Authorization = `Bearer ${token}`;
+    if (token && (await tokenAttaches())) headers.Authorization = `Bearer ${(sent = token)}`;
   }
   const ctrl = new AbortController();
   // A limit on silence, not on the whole answer: a full sync page (several MB) on a slow phone connection takes
@@ -93,6 +92,12 @@ export async function api<T>(path: string, { timeoutMs = 20_000, ...init }: Omit
   }
   if (!res.ok) {
     const err = (body as { error?: { code?: string; message?: string } })?.error;
+    // This session is over (password reset, expired, account deleted): the pages must show the sign-in form again.
+    // Only when the server refused the token itself, and no newer sign-in took its place meanwhile.
+    if (res.status === 401 && err?.code === "unauthorized" && sent && (await getToken()) === sent) {
+      await setToken(null);
+      window.dispatchEvent(new Event(ACCOUNT_CHANGED));
+    }
     throw new ApiError(res.status, err?.code ?? `http_${res.status}`, err?.message ?? (res.statusText || `HTTP ${res.status}`), body);
   }
   return body as T;
@@ -108,24 +113,35 @@ export interface User {
   createdAt?: string;
 }
 
-/** Window event: the account changed on the server outside the page that shows it (email verified through a link). */
+/** Window event: the account changed outside the page that shows it (email verified through a link, session ended). */
 export const ACCOUNT_CHANGED = "af:account";
 
 export const auth = {
   async signup(email: string, password: string): Promise<User> {
     const r = await api<{ session: { token: string }; user: User }>("/v1/auth/signup", { method: "POST", json: { email, password, locale: getLocale() }, auth: false });
     await setToken(r.session.token);
+    await enterAccount(r.user);
     return r.user;
   },
   async login(email: string, password: string): Promise<User> {
     const r = await api<{ session: { token: string }; user: User }>("/v1/auth/login", { method: "POST", json: { email, password }, auth: false });
     await setToken(r.session.token);
+    await enterAccount(r.user);
     return r.user;
   },
   async me(): Promise<User | null> {
-    if (!(await getToken())) return null;
+    if (!(await getToken())) {
+      const { sync } = useStore.getState().settings;
+      if (sync.accountId || sync.enabled) await leaveAccount();
+      return null;
+    }
     try {
-      return (await api<{ user: User }>("/v1/me")).user;
+      const { user } = await api<{ user: User }>("/v1/me");
+      // Signed in on another page by a version before 1.5.2: what is stored may be of either account.
+      const known = useStore.getState().settings.sync.accountId;
+      if (known && known !== user.id) await leaveAccount(true);
+      await enterAccount(user);
+      return user;
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         // Only a rejected token means the session is over; a 401 from a server that never saw
@@ -154,6 +170,7 @@ export const auth = {
   },
   async deleteAccount(password: string): Promise<void> {
     await api("/v1/me", { method: "DELETE", json: { password } });
+    await leaveAccount(true);
     await setToken(null);
   },
   async exportData(): Promise<unknown> {

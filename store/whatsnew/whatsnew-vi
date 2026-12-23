@@ -1,7 +1,8 @@
-AutoFlow 1.5.1
+AutoFlow 1.5.2
 • Mở tệp Excel (.xlsx) và lặp lại cho từng dòng
 • Xem biến khi luồng đang chạy
 • Lần chạm chờ nút xuất hiện chậm
 • Văn bản được chèn tại con trỏ, không thay thế cả ô
 • Vòng lặp nhanh không còn làm treo ứng dụng; luồng chạy tiếp khi tắt màn hình
+• Đồng bộ không bị lẫn khi đổi tài khoản
 • Sửa: nút Quay lại trong trình sửa và mẫu, thanh trượt đổi khi cuộn, lỗi sao lưu, tai nghe

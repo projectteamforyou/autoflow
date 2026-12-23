@@ -1101,8 +1101,6 @@
   "sync.passBody": "每台裝置請使用相同密語，至少 10 個字元。密語僅儲存在本機，不會上傳。",
   "sync.passphrase": "密語",
   "sync.passTooShort": "請至少輸入 10 個字元。",
-  "sync.mismatchTitle": "密語不一致？",
-  "sync.mismatchBody": "此密語與之前使用的不符，現有同步流程將無法解密。僅在需要重新開始時繼續。",
   "sync.fingerprint": "金鑰指紋",
   "sync.last": "上次同步 {when}",
   "sync.done": "已同步：上傳 {up}，下載 {down}。保留為副本的衝突：{conflicts}。",
@@ -1863,5 +1861,11 @@
   "lint.elementEmpty": "請描述要尋找的元素：輸入名稱、文字或類型。",
   "lint.unknownKey": "無法使用按鍵「{key}」。請選擇其他按鍵。",
   "editor.profileAuto": "自動（依設定檔規則）",
-  "risk.launchVars": "使用執行時才確定的值啟動應用程式"
+  "risk.launchVars": "使用執行時才確定的值啟動應用程式",
+  "sync.wrongTitle": "此密碼片語無法開啟已同步的資料",
+  "sync.wrongBody": "請輸入您在其他裝置上使用的密碼片語。尚未上傳任何內容。\n\n如果忘記了，可以重新開始：此裝置上的所有內容會以新的密碼片語重新上傳。之後請在其他裝置上更新 AutoFlow 並以同一密碼片語解鎖，那些裝置上的內容也會加入。任何裝置上都沒有的已同步項目將無法再開啟。",
+  "sync.startOver": "重新開始",
+  "sync.otherPass": "輸入其他密碼片語",
+  "billing.otherAccount": "此付款不屬於 {email}。如果您有其他帳戶，請以付款時的帳戶登入後再次確認。",
+  "record.split": "錄製內容過長，一個流程放不下，已分成 {n} 個流程儲存。請依序執行。"
 }

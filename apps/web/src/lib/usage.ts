@@ -26,6 +26,16 @@ export interface SurfaceUsage {
   failRate: number | null;
 }
 
+/** The `n` days up to the last one, those without any visit too: a gap in the chart is a day, not nothing. */
+export function everyDay<T extends { day: string }>(days: readonly T[], n: number, last: string, empty: Omit<T, "day">): T[] {
+  const have = new Map(days.map((d) => [d.day, d]));
+  const end = Date.parse(`${last}T00:00:00Z`);
+  return Array.from({ length: n }, (_, i) => {
+    const day = new Date(end - (n - 1 - i) * 86_400_000).toISOString().slice(0, 10);
+    return have.get(day) ?? ({ ...empty, day } as T);
+  });
+}
+
 export function summarize(rows: readonly DailyRow[]): { surfaces: SurfaceUsage[]; days: { day: string; visits: number; downloads: number }[] } {
   const total = new Map<string, number>();
   const byDay = new Map<string, { visits: number; downloads: number }>();

@@ -193,10 +193,10 @@ export async function listUserOrders(db: Db, userId: string, limit: number): Pro
   return rows.map(mapOrder);
 }
 
-export async function listOrders(db: Db, opts: { limit: number; status?: OrderStatus }): Promise<Order[]> {
+export async function listOrders(db: Db, opts: { limit: number; offset?: number; status?: OrderStatus }): Promise<Order[]> {
   const rows = opts.status
-    ? await db<OrderRow[]>`SELECT ${db(ORDER_COLS)} FROM orders WHERE status = ${opts.status} ORDER BY created_at DESC LIMIT ${opts.limit}`
-    : await db<OrderRow[]>`SELECT ${db(ORDER_COLS)} FROM orders ORDER BY created_at DESC LIMIT ${opts.limit}`;
+    ? await db<OrderRow[]>`SELECT ${db(ORDER_COLS)} FROM orders WHERE status = ${opts.status} ORDER BY created_at DESC, id LIMIT ${opts.limit} OFFSET ${opts.offset ?? 0}`
+    : await db<OrderRow[]>`SELECT ${db(ORDER_COLS)} FROM orders ORDER BY created_at DESC, id LIMIT ${opts.limit} OFFSET ${opts.offset ?? 0}`;
   return rows.map(mapOrder);
 }
 
@@ -263,9 +263,9 @@ export async function insertAudit(db: Db, e: { actorId: string; actorEmail: stri
     VALUES (${e.actorId}, ${e.actorEmail}, ${e.action}, ${e.target}, ${db.json(e.details as never)}, ${e.ip})`;
 }
 
-export async function listAudit(db: Db, limit: number): Promise<AuditEntry[]> {
+export async function listAudit(db: Db, limit: number, offset = 0): Promise<AuditEntry[]> {
   const rows = await db<{ id: string; actor_id: string | null; actor_email: string; action: string; target: string | null; details: Record<string, unknown>; ip: string | null; created_at: Date }[]>`
-    SELECT id::text, actor_id, actor_email, action, target, details, ip, created_at FROM admin_audit_log ORDER BY admin_audit_log.id DESC LIMIT ${limit}`;
+    SELECT id::text, actor_id, actor_email, action, target, details, ip, created_at FROM admin_audit_log ORDER BY admin_audit_log.id DESC LIMIT ${limit} OFFSET ${offset}`;
   return rows.map((r) => ({ id: r.id, actorId: r.actor_id, actorEmail: r.actor_email, action: r.action, target: r.target, details: r.details, ip: r.ip, createdAt: r.created_at }));
 }
 
@@ -360,14 +360,14 @@ export async function findLicenseKeyByHash(db: Db, keyHash: string): Promise<Lic
   return rows[0] ? mapLicenseKey(rows[0]) : null;
 }
 
-export async function listLicenseKeys(db: Db, opts: { limit: number; status?: LicenseKeyStatus }): Promise<LicenseKey[]> {
+export async function listLicenseKeys(db: Db, opts: { limit: number; offset?: number; status?: LicenseKeyStatus }): Promise<LicenseKey[]> {
   const rows = opts.status
     ? await db<LicenseKeyRow[]>`
         SELECT k.id, k.key_hint, k.plan, k.period, k.status, k.order_id, k.issued_by, k.redeemed_by, k.redeemed_at, k.valid_until, k.revoked_at, k.note, k.created_at, u.email AS redeemed_by_email FROM license_keys k LEFT JOIN users u ON u.id = k.redeemed_by
-        WHERE k.status = ${opts.status} ORDER BY k.created_at DESC, k.id LIMIT ${opts.limit}`
+        WHERE k.status = ${opts.status} ORDER BY k.created_at DESC, k.id LIMIT ${opts.limit} OFFSET ${opts.offset ?? 0}`
     : await db<LicenseKeyRow[]>`
         SELECT k.id, k.key_hint, k.plan, k.period, k.status, k.order_id, k.issued_by, k.redeemed_by, k.redeemed_at, k.valid_until, k.revoked_at, k.note, k.created_at, u.email AS redeemed_by_email FROM license_keys k LEFT JOIN users u ON u.id = k.redeemed_by
-        ORDER BY k.created_at DESC, k.id LIMIT ${opts.limit}`;
+        ORDER BY k.created_at DESC, k.id LIMIT ${opts.limit} OFFSET ${opts.offset ?? 0}`;
   return rows.map(mapLicenseKey);
 }
 

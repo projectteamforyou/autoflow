@@ -1109,8 +1109,6 @@
   "sync.passBody": "Usa la misma frase en cada dispositivo. Al menos 10 caracteres. Nunca sale de este dispositivo.",
   "sync.passphrase": "Frase de acceso",
   "sync.passTooShort": "Usa al menos 10 caracteres.",
-  "sync.mismatchTitle": "¿Frase diferente?",
-  "sync.mismatchBody": "Esta frase no coincide con la usada antes, así que los flujos sincronizados no se pueden descifrar. Continúa solo si quieres empezar de nuevo.",
   "sync.fingerprint": "Huella de clave",
   "sync.last": "Última sincronización {when}",
   "sync.done": "Sincronizado: {up} ↑, {down} ↓. Conflictos guardados como copia: {conflicts}.",
@@ -1874,5 +1872,11 @@
   "lint.elementEmpty": "Describe el elemento que se debe buscar: escribe su nombre, texto o tipo.",
   "lint.unknownKey": "AutoFlow no conoce la tecla «{key}». Elige otra.",
   "editor.profileAuto": "Automático (según las reglas de los perfiles)",
-  "risk.launchVars": "Abre una app con valores que solo se conocen al ejecutar el flujo"
+  "risk.launchVars": "Abre una app con valores que solo se conocen al ejecutar el flujo",
+  "sync.wrongTitle": "Esta frase de contraseña no abre tus datos sincronizados",
+  "sync.wrongBody": "Escribe la frase de contraseña que usas en tus otros dispositivos. No se ha subido nada.\n\nSi ya no la recuerdas, puedes empezar de nuevo: todo lo de este dispositivo se vuelve a subir con la nueva frase. Después, actualiza AutoFlow en tus otros dispositivos y desbloquéalos con la misma frase; lo que tienen se añade. Los elementos sincronizados que no estén en ninguno de tus dispositivos ya no se podrán abrir.",
+  "sync.startOver": "Empezar de nuevo",
+  "sync.otherPass": "Escribir otra frase",
+  "billing.otherAccount": "Este pago no está vinculado a {email}. Si tienes otra cuenta, inicia sesión con la que usaste para pagar y vuelve a comprobarlo.",
+  "record.split": "Esta grabación era demasiado larga para un solo flujo. Se guardó en {n} flujos: ejecútalos uno tras otro."
 }

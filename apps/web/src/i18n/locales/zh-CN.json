@@ -1101,8 +1101,6 @@
   "sync.passBody": "每台设备使用相同的密码短语，至少10个字符。密码短语仅保存在本设备。",
   "sync.passphrase": "密码短语",
   "sync.passTooShort": "请至少输入10个字符。",
-  "sync.mismatchTitle": "密码短语不同？",
-  "sync.mismatchBody": "此密码短语与之前使用的不一致，现有同步的流程将无法解密。仅在需要重新开始时继续。",
   "sync.fingerprint": "密钥指纹",
   "sync.last": "上次同步 {when}",
   "sync.done": "已同步：上传 {up}，下载 {down}。保留为副本的冲突：{conflicts}。",
@@ -1863,5 +1861,11 @@
   "lint.elementEmpty": "请描述要查找的元素：输入名称、文字或类型。",
   "lint.unknownKey": "无法使用按键“{key}”。请选择其他按键。",
   "editor.profileAuto": "自动（按配置规则）",
-  "risk.launchVars": "使用运行时才确定的值启动应用"
+  "risk.launchVars": "使用运行时才确定的值启动应用",
+  "sync.wrongTitle": "此密码短语无法打开已同步的数据",
+  "sync.wrongBody": "请输入您在其他设备上使用的密码短语。尚未上传任何内容。\n\n如果忘记了，可以重新开始：此设备上的所有内容会用新的密码短语重新上传。之后请在其他设备上更新 AutoFlow 并用同一密码短语解锁，那些设备上的内容也会加入。任何设备上都没有的已同步项目将无法再打开。",
+  "sync.startOver": "重新开始",
+  "sync.otherPass": "输入其他密码短语",
+  "billing.otherAccount": "此付款不属于 {email}。如果您有其他账户，请用付款时的账户登录后再次确认。",
+  "record.split": "录制内容过长，一个流程放不下，已分成 {n} 个流程保存。请依次运行。"
 }

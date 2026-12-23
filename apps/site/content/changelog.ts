@@ -14,6 +14,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.5.2",
+    date: "2026-12-23",
+    platforms: ["windows", "android", "web"],
+    items: [
+      "Sync: when another account signed in on the same device, it could go on with the sync key and position of the one before. Every account now has its own, wherever you sign in or out.",
+      "Sync: a wrong passphrase is noticed before anything is uploaded. If you no longer know it, \"Start over\" uploads everything on this device again with a new one, and your other devices add what they have once unlocked with it; the account used to end up with items under both.",
+      "Signing out and in again no longer makes copies of the flows you edited meanwhile, and deleted ones do not come back.",
+      "Large libraries sync in one go instead of stopping with \"Too many attempts\", and a flow that is too large is named.",
+      "When a session ends (a new password, for example), Settings shows the sign-in form again.",
+      "After paying, the page shows the Business license at once. A payment made with another account says so, and the Business page always shows the current price.",
+      "Recording on Windows: a key held down, such as W in a game, is held on playback instead of typed many times, together with Shift, other keys and clicks. Space on a checkbox or button works, and Alt stays down over several Tabs.",
+      "Recording: separate clicks no longer turn into a double click, a fast turn of the wheel is played notch by notch, and the stop hotkey is left out in whatever order its keys are let go.",
+      "Recording: a password typed by a password manager right after Tab is hidden too, and older Windows password boxes are recognized without help from the app.",
+      "A recording too long for one flow is saved as several instead of being lost.",
+      "Windows: flows that only press keys or type no longer send them to AutoFlow's own window when started with Run.",
+    ],
+  },
+  {
     version: "1.5.1",
     date: "2026-12-23",
     platforms: ["windows", "android", "web"],

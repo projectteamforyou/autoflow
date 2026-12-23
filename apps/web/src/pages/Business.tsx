@@ -8,7 +8,7 @@ import { BUSINESS_PRICES, PROVIDER_CURRENCY, formatPrice } from "@autoflow/core"
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
 import { auth, type User } from "../lib/api";
-import { providerForLocale } from "../lib/billing";
+import { billingApi, providerForLocale, type BillingConfig } from "../lib/billing";
 import { useLocale, useT } from "../i18n";
 import { BillingSection } from "./Billing";
 import { SignInCard } from "./Admin";
@@ -21,7 +21,12 @@ export function BusinessPage() {
     auth.me().then(setMe).catch(() => setMe(null));
   }, []);
   const currency = PROVIDER_CURRENCY[providerForLocale(loc)];
-  const price = (p: "month" | "year") => formatPrice(BUSINESS_PRICES[p][currency], currency, loc);
+  // What the server charges; the built-in prices only until it answers.
+  const [prices, setPrices] = useState<BillingConfig["plans"]["business"]["prices"]>(BUSINESS_PRICES);
+  useEffect(() => {
+    billingApi.config().then((c) => c.plans?.business?.prices && setPrices(c.plans.business.prices)).catch(() => undefined);
+  }, []);
+  const price = (p: "month" | "year") => formatPrice(prices[p][currency], currency, loc);
   const step = me ? 2 : 1;
 
   return (

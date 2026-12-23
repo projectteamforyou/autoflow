@@ -2,11 +2,12 @@
 //!
 //! A run started with the app's Run button begins with AutoFlow in front — usually right where a
 //! first clicker points (the middle of the screen). Its clicks then landed on AutoFlow itself and
-//! its screen checks (pixel, image, OCR, scene) read AutoFlow's pixels. For such a run the main
+//! its screen checks (pixel, image, OCR, scene) read AutoFlow's pixels; keys and text went into it, too
+//! (a recording does not contain the Alt+Tab away from AutoFlow). For such a run the main
 //! window is minimized when the run really starts (after the countdown, which the window shows) and
 //! restored when the last such run ends — on success, failure, stop or an engine panic.
 //!
-//! Only real runs from the app whose steps use the pointer or read the screen do this: keyboard-only
+//! Only real runs from the app whose steps use the pointer or the keyboard or read the screen do this: other
 //! flows, dry runs and trigger-started runs (where AutoFlow is usually not in front) are unchanged.
 //! A window that was already minimized or hidden is left as it is, and one the person brought back
 //! during the run is not touched again.
@@ -26,7 +27,7 @@ fn condition_reads_screen(c: &Condition) -> bool {
     c.probes_screen()
 }
 
-/// True when an enabled step (or a flow it calls) moves or clicks the pointer or reads the screen.
+/// True when an enabled step (or a flow it calls) moves or clicks the pointer, presses keys or reads the screen.
 pub fn uses_screen(flow: &Flow, library: &HashMap<String, Flow>) -> bool {
     fn steps(list: &[Step], library: &HashMap<String, Flow>, seen: &mut HashSet<String>) -> bool {
         list.iter().filter(|s| !s.is_disabled()).any(|s| step(s, library, seen))
@@ -41,7 +42,10 @@ pub fn uses_screen(flow: &Flow, library: &HashMap<String, Flow>) -> bool {
             | StepKind::FindImage { .. }
             | StepKind::PixelCheck { .. }
             | StepKind::WaitForPixel { .. }
-            | StepKind::MatchScene { .. } => true,
+            | StepKind::MatchScene { .. }
+            // Keys go to the window in front, which is AutoFlow itself right after "Run".
+            | StepKind::Key { .. }
+            | StepKind::Type { .. } => true,
             StepKind::WaitFor { condition, .. } => condition_reads_screen(condition),
             StepKind::If { condition, then, else_ } => {
                 condition_reads_screen(condition) || steps(then, library, seen) || steps(else_, library, seen)
@@ -52,9 +56,7 @@ pub fn uses_screen(flow: &Flow, library: &HashMap<String, Flow>) -> bool {
             StepKind::RunFlow { flow_id } => {
                 seen.insert(flow_id.clone()) && library.get(flow_id).is_some_and(|f| steps(&f.steps, library, seen))
             }
-            StepKind::Key { .. }
-            | StepKind::Type { .. }
-            | StepKind::Wait { .. }
+            StepKind::Wait { .. }
             | StepKind::SetVar { .. }
             | StepKind::Log { .. }
             | StepKind::Notify { .. }
@@ -188,12 +190,10 @@ mod tests {
     }
 
     #[test]
-    fn keyboard_only_flows_keep_the_window() {
-        let f = flow(
-            "k",
-            json!([{ "id": "a", "type": "key", "key": "Enter" }, { "id": "b", "type": "type", "text": "hi" }, { "id": "c", "type": "wait", "ms": 10 }]),
-        );
-        assert!(!uses_screen(&f, &HashMap::new()));
+    fn keys_must_not_go_to_our_own_window() {
+        assert!(uses_screen(&flow("k", json!([{ "id": "a", "type": "key", "key": "Enter" }])), &HashMap::new()));
+        assert!(uses_screen(&flow("t", json!([{ "id": "b", "type": "type", "text": "hi" }])), &HashMap::new()));
+        assert!(!uses_screen(&flow("w", json!([{ "id": "c", "type": "wait", "ms": 10 }])), &HashMap::new()));
     }
 
     #[test]

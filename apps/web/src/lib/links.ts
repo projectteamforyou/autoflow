@@ -34,6 +34,8 @@ export async function handleIncomingLink(link: IncomingLink): Promise<void> {
       try {
         await api("/v1/auth/password/reset", { method: "POST", json: { token: link.token, password }, auth: false });
         useStore.getState().toast("success", t("links.resetDone"));
+        // Every session ended with the old password, this device's too.
+        window.dispatchEvent(new Event(ACCOUNT_CHANGED));
         return;
       } catch (e) {
         if (e instanceof ApiError && e.code === "invalid_token") {

@@ -7,7 +7,7 @@ import { Field, Group, HotkeyInput, Seg, Switch, download, pickFile } from "../c
 import { DEFAULT_API_URL, useStore } from "../lib/store";
 import { ACCOUNT_CHANGED, ApiError, auth, type User } from "../lib/api";
 import { deriveSyncKey, keyCheck } from "../lib/crypto";
-import { SyncKeyError, hasSyncKey, resetSyncState, runningSync, setSyncKey, syncNow } from "../lib/sync";
+import { SyncKeyError, hasSyncKey, runningSync, setSyncKey, syncNow } from "../lib/sync";
 import { confirmDialog, promptDialog } from "../lib/dialog";
 import { downloadBackup, restoreBackupFile, toastRestored } from "../lib/actions";
 import { SecretsCard } from "./SecretsCard";
@@ -320,17 +320,10 @@ function AccountSection() {
   useEffect(() => {
     auth
       .me()
-      .then(async (u) => {
+      .then((u) => {
         setUser(u);
         setOffline(false);
-        // The session ended elsewhere (password reset, expiry): drop this device's sync key and
-        // position too, or the next account to sign in would upload with the previous account's key.
-        const s = useStore.getState().settings.sync;
-        if (!u && (hasSyncKey() || s.enabled || s.accountId)) {
-          await resetSyncState();
-          setUnlocked(false);
-          await update({ sync: { enabled: false } });
-        }
+        setUnlocked(hasSyncKey());
       })
       .catch((e) => {
         // Offline, a 5xx or a rate limit is not "signed out" (that is a plain null): keep showing the account we know about.
@@ -343,7 +336,7 @@ function AccountSection() {
       .finally(() => setChecking(false));
   }, [update, online]);
   useEffect(() => {
-    const refresh = () => void auth.me().then((u) => u && setUser(u)).catch(() => undefined);
+    const refresh = () => void auth.me().then((u) => { setUser(u); setUnlocked(hasSyncKey()); }).catch(() => undefined);
     window.addEventListener(ACCOUNT_CHANGED, refresh);
     return () => window.removeEventListener(ACCOUNT_CHANGED, refresh);
   }, []);
@@ -379,7 +372,7 @@ function AccountSection() {
       const u = mode === "login" ? await auth.login(email, password) : await auth.signup(email, password);
       setUser(u);
       setPassword("");
-      await update({ sync: { ...sync, accountId: u.id, email: u.email } });
+      setUnlocked(hasSyncKey());
       toast("success", t("account.welcome", { email: u.email }));
     } catch (e) {
       toast("error", errorText(e));
@@ -403,10 +396,11 @@ function AccountSection() {
       // No Web Crypto (a page served over plain http on the network): say so instead of doing nothing.
       return toast("error", errorText(e));
     }
-    if (sync.keyCheck && sync.keyCheck !== check && !(await confirmDialog({ title: t("sync.mismatchTitle"), body: t("sync.mismatchBody"), tone: "warning" }))) return;
-    setSyncKey(key);
+    // Whether it is the right one shows at the next sync, before anything is uploaded with it.
+    const now = useStore.getState().settings.sync;
+    await update({ sync: { ...now, enabled: true, accountId: user.id, email: user.email, keyCheck: check } });
+    setSyncKey(key, { accountId: user.id, keyCheck: check });
     setUnlocked(true);
-    await update({ sync: { ...sync, enabled: true, accountId: user.id, email: user.email, keyCheck: check } });
   };
 
   const doSync = async () => {
@@ -415,20 +409,26 @@ function AccountSection() {
       const r = await syncNow();
       toast("success", t("sync.done", { up: r.uploaded, down: r.downloaded, conflicts: r.conflicts }));
       if (r.newer) toast("warning", t("sync.newer", { n: r.newer }));
+      for (const x of r.refused?.slice(0, 3) ?? []) toast("error", `${x.name}: ${errorText(x.error)}`);
     } catch (e) {
       // Signed out while it ran: that it stopped is what was asked for.
-      if (signingOut.current || !hasSyncKey()) return;
+      if (signingOut.current || (!hasSyncKey() && !(e instanceof ApiError && e.status === 401))) return;
       if (e instanceof ApiError && e.code === "business_plan_required") toast("warning", t("billing.requiredBody"));
       else if (e instanceof SyncKeyError) {
+        const again = await confirmDialog({ title: t("sync.wrongTitle"), body: t("sync.wrongBody"), tone: "danger", confirmLabel: t("sync.startOver"), cancelLabel: t("sync.otherPass") });
+        if (again) {
+          await update({ sync: { ...useStore.getState().settings.sync, startOver: useStore.getState().settings.sync.keyCheck } });
+          return await doSync();
+        }
         // Lock again and forget this passphrase's fingerprint, so the next try asks afresh (no "different passphrase?" warning about the wrong one).
         setSyncKey(null);
         setUnlocked(false);
         const s = useStore.getState().settings.sync;
         await update({ sync: { ...s, enabled: false, keyCheck: undefined } });
-        toast("error", e.message);
       } else toast("error", errorText(e));
     } finally {
       setBusy(false);
+      setUnlocked(hasSyncKey());
     }
   };
 
@@ -449,7 +449,7 @@ function AccountSection() {
               // Offline logout still clears the local session and UI.
               signingOut.current = true;
               try { await auth.logout(); } catch { /* token already dropped by auth.logout's finally */ }
-              setUser(null); await resetSyncState(); setUnlocked(false); await update({ sync: { enabled: false } });
+              setUser(null); setUnlocked(false);
               signingOut.current = false;
             }}><Icon name="LogOut" size={14} /> {t("account.logout")}</button>
           </div>
@@ -477,7 +477,7 @@ function AccountSection() {
             <button className="btn sm ghost" style={{ color: "var(--af-danger)" }} onClick={async () => {
               const pw = await promptDialog({ title: t("account.deleteTitle"), body: t("account.deleteBody"), tone: "danger", input: { label: t("account.password"), type: "password" }, confirmLabel: t("account.delete") });
               if (!pw) return;
-              try { await auth.deleteAccount(pw); setUser(null); await resetSyncState(); setUnlocked(false); await update({ sync: { enabled: false } }); toast("success", t("account.deleted")); } catch (e) { toast("error", errorText(e)); }
+              try { await auth.deleteAccount(pw); setUser(null); setUnlocked(false); toast("success", t("account.deleted")); } catch (e) { toast("error", errorText(e)); }
             }}><Icon name="Trash2" size={14} /> {t("account.delete")}</button>
             {user.isAdmin && <Link className="btn sm ghost" to="/admin"><Icon name="Shield" size={14} /> {t("admin.open")}</Link>}
           </div>

@@ -56,7 +56,11 @@ export interface Settings {
   canvasSpeed: number;
   /** Simulated monitors in the browser Practice Canvas (1–4; Stage shows at least 2). */
   practiceDisplays: number;
-  sync: { enabled: boolean; accountId?: string; email?: string; keyCheck?: string; cursor?: string; lastSyncAt?: number };
+  sync: { enabled: boolean; accountId?: string; email?: string; keyCheck?: string; cursor?: string; lastSyncAt?: number;
+    /** Revision of the account's key item (lib/sync.ts) at the last sync; another one means someone started over. */
+    keyRev?: number;
+    /** Fingerprint of the key the account is being sealed with anew ("Start over"), until all of it is. */
+    startOver?: string };
   ai: AiSettings;
   ledgerRetentionDays: number;
   /** Flow ids whose trigger / start hotkey is switched off: the flow is unchanged, it is just not registered natively. */

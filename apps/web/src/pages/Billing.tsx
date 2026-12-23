@@ -458,6 +458,8 @@ export function BillingReturnPage() {
       return setState((prev) => ({ kind: "ok", text: t("billing.paid", { date: formatDate(r.billing.entitlement!.validUntil) }), licenseKey: r.licenseKey ?? prev.licenseKey ?? null }));
     } catch (e) {
       if (e instanceof ApiError && e.code === "payment_not_completed") return setState({ kind: "pending", text: t("billing.pendingCheck") });
+      // The server answers so for a payment of someone else: usually a second account of the same person.
+      if (e instanceof ApiError && e.status === 404) return setState({ kind: "error", text: t("billing.otherAccount", { email: me.email }), retry: true });
       return setState({ kind: "error", text: errorText(e), retry: true });
     }
   }, [params, paymentId, provider, t]);

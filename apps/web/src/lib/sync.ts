@@ -5,10 +5,11 @@
  * data: the remote copy is kept as a "(conflict)" duplicate.
  */
 import { InputProfileSchema, flowContentHash, newId, parseFlow, sha256Hex, stableStringify, type Flow, type InputProfile } from "@autoflow/core";
-import { api, ApiError } from "./api";
+import { SYNC_STATE as STATE, dropForeignKey, keptFor, syncSession, type Kept } from "./account";
+import { ACCOUNT_CHANGED, api, ApiError, getToken } from "./api";
 import { open, seal } from "./crypto";
 import { db, kv } from "./db";
-import { useStore } from "./store";
+import { useStore, type Settings } from "./store";
 import { hasTrigger } from "./triggers";
 import { t } from "../i18n";
 
@@ -37,22 +38,21 @@ interface SyncPage {
  */
 type SyncState = Record<string, { rev: number; hash: string | null; newer?: string }>;
 
-let syncKey: CryptoKey | null = null;
-
 /** The unlocked passphrase cannot decrypt what is already synced to this account. */
 export class SyncKeyError extends Error {
   override name = "SyncKeyError";
 }
 
-export function setSyncKey(k: CryptoKey | null): void {
-  syncKey = k;
+/** `owner`: the account and fingerprint the key is for. */
+export function setSyncKey(k: CryptoKey | null, owner?: { accountId?: string; keyCheck?: string }): void {
+  syncSession.key = k;
+  syncSession.owner = k ? owner : undefined;
 }
 
 export function hasSyncKey(): boolean {
-  return !!syncKey;
+  dropForeignKey(useStore.getState().settings.sync);
+  return !!syncSession.key;
 }
-
-const STATE = "sync:state";
 
 export interface SyncReport {
   uploaded: number;
@@ -63,6 +63,112 @@ export interface SyncReport {
   newer: number;
   /** Copies of other flows that arrived for the first time (see Flow.copyOf). */
   copies?: string[];
+  /** Items the server would not take (too large, storage full). They are tried again next time. */
+  refused?: { name: string; error: ApiError }[];
+}
+
+/** The token this sync runs with. Another tab may sign in someone else meanwhile: nothing of this one goes there. */
+let syncToken: string | undefined;
+
+function accountChanged(): ApiError {
+  // The page shows who is signed in now.
+  window.dispatchEvent(new Event(ACCOUNT_CHANGED));
+  return new ApiError(401, "unauthorized", "the account changed");
+}
+
+/** Asks again after the pause the server names: a large library has more items than requests allowed in a minute. */
+async function call<T>(path: string, init?: Parameters<typeof api>[1]): Promise<T> {
+  const session = syncSession.key;
+  for (let n = 0; ; n++) {
+    if (syncSession.key !== session || (await getToken()) !== syncToken) throw accountChanged();
+    try {
+      return await api<T>(path, init);
+    } catch (e) {
+      const wait = e instanceof ApiError && e.status === 429 ? (e.body as { error?: { details?: { retryAfterSeconds?: number } } })?.error?.details?.retryAfterSeconds : undefined;
+      if (typeof wait !== "number" || wait > 60 || n >= 20) throw e;
+      await new Promise((r) => setTimeout(r, Math.max(1, wait) * 1000 + Math.random() * 300));
+    }
+  }
+}
+
+/** How this sync treats keys. */
+interface Keys {
+  /** The account names its key (see KEY_ITEM) and it is this one: an item it does not open is from before "Start over". */
+  named: boolean;
+  /**
+   * Someone started over since this device's last sync: every item is looked at again. That device may have been behind
+   * this one, so where the two differ both versions are kept.
+   */
+  changed: boolean;
+}
+
+/**
+ * After "Start over" the account holds this item, sealed with the new key. Items sealed before stay as they are, nothing
+ * is deleted: a device that has them uploads them again once it is unlocked with the new passphrase. App versions before
+ * 1.5.2 do not know the item.
+ */
+const KEY_ITEM = "/v1/sync/items/settings/synckey";
+
+const opens = (item: RemoteItem, key: CryptoKey) => open({ iv: item.iv!, data: item.ciphertext! }, key).then(() => true, () => false);
+
+async function getItem(path: string): Promise<RemoteItem | null> {
+  try {
+    const { item } = await call<{ item: RemoteItem }>(path);
+    return item.deleted || !item.ciphertext || !item.iv ? null : item;
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+/**
+ * A wrong passphrase must be noticed before anything is uploaded with it. The pull decrypts only what is new to this
+ * device, often nothing: then the account ended up with items under two keys, which no device could read.
+ */
+let provenKey: CryptoKey | null = null; // the second question is asked once per unlock; another device can start over at any time
+
+/** Returns the revision of the key item, 0 without one. */
+async function proveKey(state: SyncState, key: CryptoKey): Promise<number> {
+  const named = await getItem(KEY_ITEM);
+  if (named) {
+    if (!(await opens(named, key))) throw new SyncKeyError(t("sync.wrongKey"));
+    return named.revision;
+  }
+  if (provenKey === key) return 0;
+  const known = Object.entries(state).filter(([, v]) => v && v.rev > 0 && !v.newer);
+  // Those that were there at the last sync first; the others may be deleted.
+  known.sort(([, a], [, b]) => Number(a!.hash === null) - Number(b!.hash === null));
+  for (const [id] of known.slice(0, 20)) {
+    const item = await getItem(`/v1/sync/items/${id.replace(":", "/")}`);
+    if (!item) continue;
+    if (!(await opens(item, key))) throw new SyncKeyError(t("sync.wrongKey"));
+    break;
+  }
+  provenKey = key;
+  return 0;
+}
+
+/** "Start over": the account's key is this one from now on, and what is on this device is uploaded again with it. */
+async function sealAnew(state: SyncState, report: SyncReport, key: CryptoKey, keyCheck: string): Promise<{ cursor: string; keyRev: number }> {
+  let rev = 0;
+  try {
+    rev = (await call<{ item: RemoteItem }>(KEY_ITEM)).item.revision;
+  } catch (e) {
+    if (!(e instanceof ApiError && e.status === 404)) throw e;
+  }
+  const sealed = await seal("autoflow", key);
+  // First: from here on every device notices the change.
+  const { item } = await call<{ item: RemoteItem }>(KEY_ITEM, { method: "PUT", json: { ciphertext: sealed.data, iv: sealed.iv, contentHash: await sha256Hex(keyCheck) }, headers: { "If-Match": String(rev) } });
+  let cursor = "0";
+  const keys: Keys = { named: true, changed: true };
+  for (;;) {
+    const page = await call<SyncPage>(`/v1/sync?since=${encodeURIComponent(cursor)}`);
+    for (const item of page.items) if (item.kind === "flow" || item.kind === "profile") await applyRemote(item, state, report, keys);
+    cursor = page.cursor;
+    if (!page.hasMore) break;
+  }
+  await pushLocal(state, report, keyCheck, keys);
+  return { cursor, keyRev: item.revision };
 }
 
 async function localHash(kind: Kind, value: Flow | InputProfile): Promise<string> {
@@ -75,13 +181,14 @@ export function sameProfile(a: InputProfile, b: InputProfile): boolean {
 }
 
 /** Applies one remote item locally. Counts a conflict when both sides changed; local data is never lost. */
-async function applyRemote(item: RemoteItem, state: SyncState, report: SyncReport): Promise<void> {
+async function applyRemote(item: RemoteItem, state: SyncState, report: SyncReport, keys: Keys): Promise<void> {
   const key = `${item.kind}:${item.id}`;
   const st = useStore.getState();
   const known = state[key];
   const kind = item.kind as Kind;
   // Already applied by a sync that stopped later on (or asked for again after an update).
-  if (known && !known.newer && known.rev === item.revision) return;
+  const seen = !!known && !known.newer && known.rev === item.revision;
+  if (seen && (!keys.changed || item.deleted)) return;
   const local = kind === "flow" ? st.flows.find((f) => f.id === item.id) : st.profiles.find((p) => p.id === item.id);
   // Local hash vs. what this device last synced: a mismatch (or no record at all) means it was edited here.
   const lh = local ? await localHash(kind, local) : undefined;
@@ -100,19 +207,22 @@ async function applyRemote(item: RemoteItem, state: SyncState, report: SyncRepor
     return;
   }
   if (!item.ciphertext || !item.iv) return;
-  if (known && known.hash === item.contentHash) {
-    state[key] = { rev: item.revision, hash: item.contentHash };
-    return;
-  }
   let plain: string;
   try {
-    plain = await open({ iv: item.iv, data: item.ciphertext }, syncKey!);
+    plain = await open({ iv: item.iv, data: item.ciphertext }, syncSession.key!);
   } catch {
+    if (keys.named) {
+      // From before "Start over": what is here is uploaded in its place; what is not stays for a device that has it.
+      // One that this app version could not read is left to the device with the newer app.
+      state[key] = known?.newer === __APP_VERSION__ ? { ...known, rev: item.revision } : { rev: item.revision, hash: null };
+      return;
+    }
     // AES-GCM refuses data sealed with another key: this passphrase is not the account's. Stop before
     // anything is pushed with it (other devices could not read those items) and say what is wrong,
     // instead of a bare "OperationError" on every sync.
     throw new SyncKeyError(t("sync.wrongKey"));
   }
+  if (seen) return;
   let remote: Flow | InputProfile | undefined;
   if (kind === "flow") {
     const parsed = parseFlow(JSON.parse(plain));
@@ -126,8 +236,14 @@ async function applyRemote(item: RemoteItem, state: SyncState, report: SyncRepor
     state[key] = { rev: known?.rev ?? 0, hash: known?.hash ?? null, newer: __APP_VERSION__ };
     return;
   }
+  // Not the server's hash: another device may have uploaded the same content anew (see pushLocal).
+  const rh = await localHash(kind, remote);
+  if (known && known.hash === rh) {
+    state[key] = { rev: item.revision, hash: rh };
+    return;
+  }
   const same = kind === "profile" && !!local && sameProfile(local as InputProfile, remote as InputProfile);
-  if (local && lh !== known?.hash && lh !== item.contentHash && !same) {
+  if (local && (keys.changed || lh !== known?.hash) && lh !== rh && !same) {
     // Both sides changed: keep the remote copy as a "(conflict)" duplicate and the local version as is;
     // it will be uploaded on top of the server revision.
     const name = t("sync.conflictName", { name: remote.name });
@@ -140,7 +256,7 @@ async function applyRemote(item: RemoteItem, state: SyncState, report: SyncRepor
       }
     } else await st.saveProfile({ ...(remote as InputProfile), id: newId("p"), name: name.slice(0, 80), enabled: false });
     report.conflicts++;
-    state[key] = { rev: item.revision, hash: known?.hash ?? null };
+    state[key] = { rev: item.revision, hash: keys.changed ? null : known?.hash ?? null };
     return;
   }
   if (kind === "flow") {
@@ -167,12 +283,12 @@ let running: { key: CryptoKey; report: Promise<SyncReport> } | null = null;
 
 /** The sync under way, if any (the account card shows it also when the page was left and opened again). */
 export function runningSync(): Promise<SyncReport> | null {
-  return running && running.key === syncKey ? running.report : null;
+  return running && running.key === syncSession.key ? running.report : null;
 }
 
 /** One sync at a time: asked for again, the one under way answers. Two in parallel uploaded everything twice. */
 export function syncNow(): Promise<SyncReport> {
-  const key = syncKey;
+  const key = syncSession.key;
   if (running && running.key === key) return running.report;
   const before = running?.report.catch(() => undefined);
   const report = (before ? before.then(syncOnce) : syncOnce()).finally(() => {
@@ -183,18 +299,31 @@ export function syncNow(): Promise<SyncReport> {
 }
 
 async function syncOnce(): Promise<SyncReport> {
-  if (!syncKey) throw new Error("sync key not unlocked");
-  const session = syncKey;
+  dropForeignKey((await kv.get<Settings>("settings"))?.sync ?? useStore.getState().settings.sync);
+  const session = syncSession.key;
+  if (!session) throw accountChanged();
+  syncToken = await getToken();
   const report: SyncReport = { uploaded: 0, downloaded: 0, conflicts: 0, deleted: 0, newer: 0 };
   const state: SyncState = (await kv.get<SyncState>(STATE)) ?? {};
   let cursor = useStore.getState().settings.sync.cursor ?? "0";
+  const { accountId, keyCheck, startOver } = useStore.getState().settings.sync;
+  let { keyRev = 0 } = useStore.getState().settings.sync;
+  let finished = false;
   // The app was updated since it met items it could not read: ask for everything again (known revisions are skipped).
   if (Object.values(state).some((v) => v?.newer && v.newer !== __APP_VERSION__)) cursor = "0";
   try {
+    if (startOver && startOver === keyCheck) {
+      ({ cursor, keyRev } = await sealAnew(state, report, session, keyCheck));
+      finished = true;
+      return report;
+    }
+    const rev = await proveKey(state, session);
+    const keys: Keys = { named: rev > 0, changed: rev !== keyRev };
+    if (keys.changed) cursor = "0";
     // 1. Pull everything that changed since our cursor.
     for (;;) {
-      const page = await api<SyncPage>(`/v1/sync?since=${encodeURIComponent(cursor)}`);
-      for (const item of page.items) if (item.kind === "flow" || item.kind === "profile") await applyRemote(item, state, report);
+      const page = await call<SyncPage>(`/v1/sync?since=${encodeURIComponent(cursor)}`);
+      for (const item of page.items) if (item.kind === "flow" || item.kind === "profile") await applyRemote(item, state, report, keys);
       cursor = page.cursor;
       if (!page.hasMore) break;
     }
@@ -205,7 +334,10 @@ async function syncOnce(): Promise<SyncReport> {
       await useStore.getState().setTriggerPaused(copies, true);
       useStore.getState().toast("info", t("import.copiesPaused"));
     }
-    await pushLocal(state, report);
+    await pushLocal(state, report, keys.changed ? keyCheck : undefined, keys);
+    keyRev = rev;
+    finished = true;
+    return report;
   } finally {
     // Also when the sync stopped half way (connection lost, server error): what was applied and uploaded so
     // far is recorded, or the next try would keep the same conflict copies again.
@@ -215,18 +347,26 @@ async function syncOnce(): Promise<SyncReport> {
     const stored: SyncState = (await kv.get<SyncState>(STATE)) ?? {};
     for (const [key, v] of Object.entries(stored)) if (v && v.hash === null && state[key] && v.rev > state[key]!.rev) state[key] = v;
     // Signed out meanwhile: this account's position must not reach the next one.
-    if (syncKey === session) {
+    if (syncSession.key === session) {
       await kv.set(STATE, state);
-      await useStore.getState().updateSettings({ sync: { ...useStore.getState().settings.sync, cursor } });
+      const now = useStore.getState().settings.sync;
+      const done = finished ? { lastSyncAt: Date.now(), startOver: undefined } : {};
+      await useStore.getState().updateSettings({ sync: { ...now, cursor, keyRev, ...done } });
+    } else if (accountId) {
+      // Signed out meanwhile: what got through is noted for the account's return.
+      const kept = await kv.get<Kept>(keptFor(accountId));
+      if (kept) await kv.set(keptFor(accountId), { ...kept, state: { ...kept.state, ...state } });
     }
   }
-  if (syncKey === session) await useStore.getState().updateSettings({ sync: { ...useStore.getState().settings.sync, lastSyncAt: Date.now() } });
-  return report;
 }
 
-/** Uploads local changes and deletes. Throws at the end when the plan or the server refused some of them. */
-async function pushLocal(state: SyncState, report: SyncReport): Promise<void> {
-  const sealKey = syncKey!; // signing out must not turn this into the device key
+/**
+ * Uploads local changes and deletes. Throws at the end when the plan does not allow uploads. `anew`: fingerprint of a
+ * new key. The content may be what the server has already; versions before 1.5.2 take an equal hash for "nothing new"
+ * and would go on with the old key, so it is another one.
+ */
+async function pushLocal(state: SyncState, report: SyncReport, anew?: string, keys: Keys = { named: true, changed: false }): Promise<void> {
+  const sealKey = syncSession.key!; // signing out must not turn this into the device key
   // 2. Push local changes with the last known server revision.
   const push = async (kind: Kind, id: string, value: Flow | InputProfile, retries = 2): Promise<void> => {
     const key = `${kind}:${id}`;
@@ -235,9 +375,9 @@ async function pushLocal(state: SyncState, report: SyncReport): Promise<void> {
     if (known && (known.hash === hash || known.newer)) return;
     const sealed = await seal(JSON.stringify(value), sealKey);
     try {
-      const r = await api<{ item: RemoteItem }>(`/v1/sync/items/${kind}/${encodeURIComponent(id)}`, {
+      const r = await call<{ item: RemoteItem }>(`/v1/sync/items/${kind}/${encodeURIComponent(id)}`, {
         method: "PUT",
-        json: { ciphertext: sealed.data, iv: sealed.iv, contentHash: hash },
+        json: { ciphertext: sealed.data, iv: sealed.iv, contentHash: anew ? await sha256Hex(hash + anew) : hash },
         headers: { "If-Match": String(known?.rev ?? 0) },
       });
       state[key] = { rev: r.item.revision, hash };
@@ -246,7 +386,7 @@ async function pushLocal(state: SyncState, report: SyncReport): Promise<void> {
       if (!(e instanceof ApiError) || e.status !== 409 || retries < 1) throw e;
       const current = (e.body as { error?: { details?: { current?: RemoteItem | null } } })?.error?.details?.current;
       if (current) {
-        await applyRemote(current, state, report);
+        await applyRemote(current, state, report, keys);
         const latest = kind === "flow" ? useStore.getState().flows.find((f) => f.id === id) : useStore.getState().profiles.find((p) => p.id === id);
         if (latest) await push(kind, id, latest, retries - 1);
       }
@@ -257,13 +397,12 @@ async function pushLocal(state: SyncState, report: SyncReport): Promise<void> {
   let paused: ApiError | null = null;
   // One item the server will not take (too large, storage full) must not hold back the others, the
   // deletes below (which free space) or the record of what was pulled: it is reported at the end.
-  let refused = null as ApiError | null;
   const pushOne = async (kind: Kind, value: Flow | InputProfile): Promise<void> => {
     try {
       await push(kind, value.id, value);
     } catch (e) {
       if (!(e instanceof ApiError && (e.status === 413 || e.code === "payload_too_large" || e.code === "quota_exceeded"))) throw e;
-      refused ??= e;
+      (report.refused ??= []).push({ name: value.name, error: e });
     }
   };
   try {
@@ -288,7 +427,7 @@ async function pushLocal(state: SyncState, report: SyncReport): Promise<void> {
       // Still stored, only not readable by this version (saved by a tab with a newer one): not a delete.
       if ((await db.get(kind === "flow" ? "flows" : "profiles", key.slice(cut + 1))) !== undefined) continue;
       try {
-        const r = await api<{ item: RemoteItem }>(`/v1/sync/items/${kind}/${encodeURIComponent(key.slice(cut + 1))}`, { method: "DELETE", headers: { "If-Match": String(known.rev) } });
+        const r = await call<{ item: RemoteItem }>(`/v1/sync/items/${kind}/${encodeURIComponent(key.slice(cut + 1))}`, { method: "DELETE", headers: { "If-Match": String(known.rev) } });
         state[key] = { rev: r.item.revision, hash: null };
         report.deleted++;
       } catch (e) {
@@ -300,13 +439,6 @@ async function pushLocal(state: SyncState, report: SyncReport): Promise<void> {
   }
 
   if (paused) throw paused;
-  if (refused) throw refused;
-}
-
-/** Forgets what this device synced (revisions/hashes). Called when the session ends so another account starts clean. */
-export async function resetSyncState(): Promise<void> {
-  syncKey = null;
-  await kv.del(STATE);
 }
 
 /** One delete at a time: each one reads the stored state, calls the server and writes the state back. */
@@ -320,7 +452,8 @@ let deleteQueue: Promise<void> = Promise.resolve();
  */
 export function deleteRemote(kind: Kind, id: string): Promise<void> {
   const job = deleteQueue.then(async () => {
-    if (!syncKey) return;
+    dropForeignKey((await kv.get<Settings>("settings"))?.sync ?? useStore.getState().settings.sync);
+    if (!syncSession.key) return;
     const key = `${kind}:${id}`;
     const known = ((await kv.get<SyncState>(STATE)) ?? {})[key];
     if (!known || known.hash === null) return;

@@ -126,7 +126,7 @@ export const es: Content = {
     },
     eyebrow: "Novedad en 1.3 · Gestos del ratón en Windows",
     newTag: "NUEVO",
-    news: "1.5.1: abre archivos de Excel directamente, mira las variables durante la ejecución, los clics grabados llevan el nombre del botón y un clic espera al botón que tarda en aparecer",
+    news: "1.5.2: abre archivos de Excel directamente, mira las variables durante la ejecución, los clics grabados llevan el nombre del botón y un clic espera al botón que tarda en aparecer",
     h1a: "Automatiza todo lo que repites.",
     h1b: "Con seguridad.",
     slogan: "Un mundo nuevo: lo que imaginas, lo construyes, y funciona.",

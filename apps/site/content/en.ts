@@ -131,7 +131,7 @@ export const en = {
     },
     eyebrow: "New in 1.3 · Mouse gestures on Windows",
     newTag: "NEW",
-    news: "1.5.1: open Excel files directly, see variables while a flow runs, recorded clicks carry the button’s name, and a click waits for a button that appears late",
+    news: "1.5.2: open Excel files directly, see variables while a flow runs, recorded clicks carry the button’s name, and a click waits for a button that appears late",
     h1a: "Automate anything you repeat.",
     h1b: "Safely.",
     slogan: "A new world where what you imagine is what you build — and it runs.",
