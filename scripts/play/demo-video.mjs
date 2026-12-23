@@ -33,7 +33,7 @@ const SERVICE = `${PKG}/${PKG}.a11y.AutoFlowAccessibilityService`;
 const SERVICE_LABEL = /<string name="accessibility_service_label">([^<]+)</.exec(readFileSync(join(ROOT, "apps/android/android/app/src/main/res/values/strings.xml"), "utf8"))?.[1] ?? "AutoFlow automations";
 const DEVTOOLS_PORT = 9222;
 /** The native Accessibility disclosure (a11y/AccessibilityDisclosure.kt) follows the device locale, which stays English. */
-const NATIVE = Object.fromEntries([...readFileSync(join(ROOT, "apps/android/android/app/src/main/res/values/strings.xml"), "utf8").matchAll(/<string name="a11y_disclosure_(\w+)">([^<]*)</g)].map((m) => [m[1], m[2].replace(/\\(['"])/g, "$1")]));
+const NATIVE = Object.fromEntries([...readFileSync(join(ROOT, "apps/android/android/app/src/main/res/values/strings.xml"), "utf8").matchAll(/<string name="a11y_disclosure_(\w+)"[^>]*>([^<]*)</g)].map((m) => [m[1], m[2].replace(/\\(['"])/g, "$1")]));
 
 const args = Object.fromEntries(process.argv.slice(3).map((a, i, all) => (a.startsWith("--") ? [a.slice(2), all[i + 1] && !all[i + 1].startsWith("--") ? all[i + 1] : "true"] : null)).filter(Boolean));
 const cmd = process.argv[2];

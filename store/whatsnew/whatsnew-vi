@@ -1,6 +1,7 @@
-AutoFlow 1.3.8
-• Chạm đúp nhanh được ghi đầy đủ
-• Màn hình luyện tập rộng hơn trên điện thoại
-• Trình chỉnh sửa hoạt động tốt hơn với TalkBack
-• Thông báo khi tệp xuất ra có chứa địa điểm
-• Câu chữ rõ ràng, nhất quán hơn
+AutoFlow 1.3.9
+• Bàn phím gợi ý ghi đúng nội dung bạn gõ
+• Vuốt Home và Quay lại không còn thêm lần chạm thừa
+• Ghi cả phím Tìm kiếm và Gửi
+• Câu hỏi dài luôn hiện nút Có và Không
+• Một phím có thể chạy và dừng luồng
+• Dễ đọc hơn khi xoay ngang và sau khi đổi giao diện

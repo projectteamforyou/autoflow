@@ -126,7 +126,7 @@ export const fr: Content = {
     },
     eyebrow: "Nouveau dans 1.3 · Gestes de souris sous Windows",
     newTag: "NOUVEAU",
-    news: "1.3.8 : finitions — les doubles appuis rapides sont enregistrés en entier sur Android, plus de place pour l’écran d’entraînement sur téléphone, éditeur mieux lu par les lecteurs d’écran, avertissement si un fichier exporté contient un lieu",
+    news: "1.3.9 : des enregistrements fidèles — Ctrl+clic, claviers prédictifs, pauses et balayages sont conservés, les touches de symboles réaffectées ne restent plus enfoncées, deux onglets ouverts ne s’écrasent plus",
     h1a: "Automatisez tout ce que vous répétez.",
     h1b: "En toute sécurité.",
     slogan: "Un nouveau monde : ce que vous imaginez, vous le construisez, et ça tourne.",

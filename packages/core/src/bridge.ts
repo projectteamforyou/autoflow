@@ -108,7 +108,8 @@ export interface BridgeCommands {
   /** Flows with hotkey/schedule/app/device triggers that the native side must watch. */
   /** `library`: flows that those call through "run flow" and that have no trigger of their own. */
   /** `gestures` (Windows): mouse gesture settings; `gesturesActive` says whether the gesture hook is watching. */
-  triggers_sync: [{ flows: Flow[]; emergencyStop: Hotkey; library?: Flow[]; gestures?: GestureSettings }, { registered: string[]; failed: { flowId: string; reason: string }[]; gesturesActive?: boolean }];
+  /** `known`: every flow id of the library, so that the native side forgets deleted flows. */
+  triggers_sync: [{ flows: Flow[]; emergencyStop: Hotkey; library?: Flow[]; gestures?: GestureSettings; known?: string[] }, { registered: string[]; failed: { flowId: string; reason: string }[]; gesturesActive?: boolean }];
   record_start: [{ maskSensitive: boolean }, void];
   record_stop: [Record<string, never>, { events: RecordedEvent[]; screen: ScreenInfo }];
   /** Shows a full-screen crosshair; resolves with the picked point (also emitted as pointPicked). */

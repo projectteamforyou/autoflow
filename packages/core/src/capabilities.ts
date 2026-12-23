@@ -60,7 +60,7 @@ export const TRIGGER_CAPABILITIES: Record<Trigger["type"], Record<Platform, Capa
   schedule: { windows: S, android: L("cap.schedule.android"), web: L("cap.schedule.web") },
   appEvent: { windows: S, android: L("cap.appEvent.android"), web: U("cap.native") },
   deviceEvent: { windows: L("cap.deviceEvent.windows"), android: S, web: U("cap.native") },
-  location: { windows: U("cap.location.windows"), android: L("cap.location.android"), web: U("cap.native") },
+  location: { windows: U("cap.location.windows"), android: U("cap.location.android"), web: U("cap.native") },
   notification: { windows: U("cap.notification.windows"), android: L("cap.notification.android"), web: U("cap.native") },
   gesture: { windows: S, android: U("cap.gesture"), web: U("cap.gesture") },
 };

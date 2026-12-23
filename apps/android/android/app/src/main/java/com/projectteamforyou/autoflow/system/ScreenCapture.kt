@@ -9,7 +9,9 @@ import android.hardware.display.VirtualDisplay
 import android.media.Image
 import android.media.ImageReader
 import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
@@ -76,7 +78,11 @@ object ScreenCapture {
 
     /** The system consent dialog for screen capture. */
     fun consentIntent(context: Context): Intent =
-        context.getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent()
+        context.getSystemService(MediaProjectionManager::class.java).let {
+            // Android 14+ also offers "a single app" unless told otherwise. Flows read the whole screen: with one app
+            // shared, every pixel, image and text position would be off while the permission looks granted.
+            if (Build.VERSION.SDK_INT >= 34) it.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay()) else it.createScreenCaptureIntent()
+        }
 
     /**
      * Takes ownership of a freshly granted projection. Called by [CaptureService] right after `startForeground`

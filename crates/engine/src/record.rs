@@ -47,6 +47,12 @@ pub enum RecordedEvent {
         modifiers: Vec<Modifier>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         sensitive: Option<bool>,
+        /// An input method took the key: "hangul" (Korean, `key` is the letter on the key cap) or "other".
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ime: Option<String>,
+        /// A dead key: an accent that goes on the next letter.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        dead: Option<bool>,
     },
     KeyUp {
         t: u64,
@@ -74,8 +80,8 @@ impl RecordedEvent {
     #[must_use]
     pub fn masked(self) -> Self {
         match self {
-            RecordedEvent::KeyDown { t, key, modifiers, sensitive: Some(true) } => {
-                RecordedEvent::KeyDown { t, key: mask_key(key), modifiers, sensitive: Some(true) }
+            RecordedEvent::KeyDown { t, key, modifiers, sensitive: Some(true), .. } => {
+                RecordedEvent::KeyDown { t, key: mask_key(key), modifiers, sensitive: Some(true), ime: None, dead: None }
             }
             RecordedEvent::KeyUp { t, key, modifiers, sensitive: Some(true) } => {
                 RecordedEvent::KeyUp { t, key: mask_key(key), modifiers, sensitive: Some(true) }
@@ -99,7 +105,15 @@ mod tests {
 
     #[test]
     fn json_shape_matches_typescript() {
-        let e = RecordedEvent::KeyDown { t: 5, key: "a".into(), modifiers: vec![Modifier::Shift], sensitive: Some(true) }.masked();
+        let e = RecordedEvent::KeyDown {
+            t: 5,
+            key: "a".into(),
+            modifiers: vec![Modifier::Shift],
+            sensitive: Some(true),
+            ime: None,
+            dead: None,
+        }
+        .masked();
         assert_eq!(
             serde_json::to_value(&e).expect("serializes"),
             serde_json::json!({"kind":"keyDown","t":5,"key":"*","modifiers":["shift"],"sensitive":true})

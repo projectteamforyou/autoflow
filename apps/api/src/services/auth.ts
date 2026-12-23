@@ -2,6 +2,7 @@
  * Accounts and sessions: signup, login, opaque bearer sessions with sliding expiry, logout,
  * email verification and password reset.
  */
+import type { Db } from "../db/client.js";
 import { ApiError, errors } from "../errors.js";
 import type { AppDeps, AuthContext } from "../deps.js";
 import { dummyPasswordHash, hashPassword, needsRehash, newOpaqueToken, sha256, verifyPassword } from "../lib/crypto.js";
@@ -59,10 +60,10 @@ export interface IssuedSession {
   expiresAt: Date;
 }
 
-async function issueSession(deps: AppDeps, userId: string, userAgent: string | null): Promise<IssuedSession> {
+async function issueSession(deps: AppDeps, userId: string, userAgent: string | null, db: Db = deps.sql): Promise<IssuedSession> {
   const token = newOpaqueToken("afs");
   const expiresAt = new Date(deps.now().getTime() + deps.config.limits.session.ttlMs);
-  const s = await users.insertSession(deps.sql, { userId, tokenHash: sha256(token), userAgent: userAgent?.slice(0, 200) ?? null, expiresAt });
+  const s = await users.insertSession(db, { userId, tokenHash: sha256(token), userAgent: userAgent?.slice(0, 200) ?? null, expiresAt });
   return { token, sessionId: s.id, expiresAt };
 }
 
@@ -111,8 +112,14 @@ export async function login(deps: AppDeps, input: { email: string; password: str
     deps.logger.info("auth.login_failed", { userId: user.id });
     throw new ApiError(401, "invalid_credentials", "Email or password is incorrect");
   }
-  if (needsRehash(user.passwordHash)) await users.updatePasswordHash(deps.sql, user.id, await hashPassword(input.password), false);
-  const session = await issueSession(deps, user.id, userAgent);
+  const rehashed = needsRehash(user.passwordHash) ? await hashPassword(input.password) : null;
+  // Checking a password takes a tenth of a second. If it was reset meanwhile, the old one must not leave a session
+  // behind (or write its own hash back).
+  const session = await deps.sql.begin(async (tx) => {
+    if (!(await users.lockUserWithPassword(tx, user.id, user.passwordHash))) throw new ApiError(401, "invalid_credentials", "Email or password is incorrect");
+    if (rehashed) await users.updatePasswordHash(tx, user.id, rehashed, false);
+    return issueSession(deps, user.id, userAgent, tx);
+  });
   deps.logger.info("auth.login", { userId: user.id });
   return { user, session };
 }
@@ -201,8 +208,10 @@ export async function resetPassword(deps: AppDeps, token: string, newPassword: s
 export async function changePassword(deps: AppDeps, auth: AuthContext, currentPassword: string, newPassword: string): Promise<void> {
   if (!(await verifyPassword(currentPassword, auth.user.passwordHash))) throw new ApiError(401, "invalid_credentials", "Current password is incorrect");
   assertPasswordPolicy(newPassword, auth.user.emailNormalized);
+  const hash = await hashPassword(newPassword);
   await deps.sql.begin(async (tx) => {
-    await users.updatePasswordHash(tx, auth.user.id, await hashPassword(newPassword), true);
+    if (!(await users.lockUserWithPassword(tx, auth.user.id, auth.user.passwordHash))) throw new ApiError(401, "invalid_credentials", "Current password is incorrect");
+    await users.updatePasswordHash(tx, auth.user.id, hash, true);
     // A reset link requested before the change must not be able to undo it.
     await users.invalidateEmailTokens(tx, auth.user.id, "password_reset");
     await users.revokeUserSessions(tx, auth.user.id, auth.session.id);

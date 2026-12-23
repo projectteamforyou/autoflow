@@ -126,7 +126,7 @@ export const de: Content = {
     },
     eyebrow: "Neu in 1.3 · Mausgesten unter Windows",
     newTag: "NEU",
-    news: "1.3.8: Feinschliff — schnelles Doppeltippen wird auf Android vollständig aufgezeichnet, mehr Platz für den Übungsbildschirm auf Handys, Editor besser mit Screenreadern nutzbar, Hinweis, wenn eine exportierte Datei einen Ort enthält",
+    news: "1.3.9: Aufzeichnen, wie es war — Strg+Klick, Tastaturen mit Wortvorschlägen, Pausen und Wischgesten bleiben erhalten, umbelegte Sonderzeichentasten bleiben nie gedrückt, zwei offene Tabs überschreiben sich nicht mehr",
     h1a: "Automatisiere alles, was du wiederholst.",
     h1b: "Sicher.",
     slogan: "Eine neue Welt: Was du dir vorstellst, baust du – und es läuft.",

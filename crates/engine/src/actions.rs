@@ -81,7 +81,58 @@ fn read_text(path: &Path) -> Result<String, BackendError> {
         return Err(BackendError::action(format!("file is larger than {} MB", MAX_BODY / 1024 / 1024)));
     }
     let bytes = std::fs::read(path).map_err(|e| io_error("cannot read file", &e))?;
-    Ok(String::from_utf8_lossy(&bytes).into_owned())
+    Ok(decode_text(&bytes))
+}
+
+/// Text of a file as Windows programs save it: UTF-8 with or without a byte order mark, UTF-16 with one (Notepad's
+/// "Unicode", PowerShell's `>`), else the PC's own code page (older Korean or Japanese files).
+fn decode_text(bytes: &[u8]) -> String {
+    let utf16 =
+        |b: &[u8], unit: fn([u8; 2]) -> u16| String::from_utf16_lossy(&b.chunks_exact(2).map(|c| unit([c[0], c[1]])).collect::<Vec<_>>());
+    match bytes {
+        [0xEF, 0xBB, 0xBF, rest @ ..] => String::from_utf8_lossy(rest).into_owned(),
+        [0xFF, 0xFE, rest @ ..] => utf16(rest, u16::from_le_bytes),
+        [0xFE, 0xFF, rest @ ..] => utf16(rest, u16::from_be_bytes),
+        _ => match std::str::from_utf8(bytes) {
+            Ok(s) => s.to_owned(),
+            Err(_) => local_code_page(bytes).unwrap_or_else(|| String::from_utf8_lossy(bytes).into_owned()),
+        },
+    }
+}
+
+#[cfg(windows)]
+fn local_code_page(bytes: &[u8]) -> Option<String> {
+    use windows::Win32::Globalization::{MultiByteToWideChar, CP_ACP, MULTI_BYTE_TO_WIDE_CHAR_FLAGS};
+    // SAFETY: the first call only measures; the second writes into a buffer of that size.
+    unsafe {
+        let n = usize::try_from(MultiByteToWideChar(CP_ACP, MULTI_BYTE_TO_WIDE_CHAR_FLAGS(0), bytes, None)).ok().filter(|n| *n > 0)?;
+        let mut out = vec![0u16; n];
+        let written = MultiByteToWideChar(CP_ACP, MULTI_BYTE_TO_WIDE_CHAR_FLAGS(0), bytes, Some(&mut out));
+        (written > 0).then(|| String::from_utf16_lossy(&out))
+    }
+}
+
+#[cfg(not(windows))]
+fn local_code_page(_bytes: &[u8]) -> Option<String> {
+    None
+}
+
+#[cfg(test)]
+mod text_tests {
+    #[test]
+    fn files_of_windows_programs_read_as_their_text() {
+        let utf16 =
+            |s: &str, le: bool| s.encode_utf16().flat_map(|u| if le { u.to_le_bytes() } else { u.to_be_bytes() }).collect::<Vec<u8>>();
+        for (bytes, want) in [
+            ("yes 한글".as_bytes().to_vec(), "yes 한글"),
+            ([&[0xEF, 0xBB, 0xBF][..], "yes".as_bytes()].concat(), "yes"),
+            ([&[0xFF, 0xFE][..], &utf16("yes 한글", true)].concat(), "yes 한글"),
+            ([&[0xFE, 0xFF][..], &utf16("yes", false)].concat(), "yes"),
+            (Vec::new(), ""),
+        ] {
+            assert_eq!(super::decode_text(&bytes), want);
+        }
+    }
 }
 
 /// Performs a `file` step.

@@ -274,4 +274,19 @@ describe("Atlas ratings, reports and moderation", () => {
     expect((await t.call("POST", `/v1/admin/atlas/templates/${high}/moderate`, { token: admin.token, body: { action: "remove" } })).status).toBe(200);
     expect((await t.call("GET", `/v1/atlas/templates/${high}`)).status).toBe(404);
   });
+
+  it("a template hidden after reports does not come back by deleting and publishing it again", async () => {
+    const t = makeApp(db);
+    const author = await t.signup({ verified: true });
+    const flow = sampleFlow({ name: "Hidden after reports", description: "h" });
+    const id = (await publish(t, author.token, flow)).json.template.id as string;
+    for (let i = 0; i < t.config.limits.atlas.reportHideThreshold; i++) {
+      const u = await t.signup({ verified: true });
+      expect((await t.call("POST", `/v1/atlas/templates/${id}/reports`, { token: u.token, body: { reason: "malicious" } })).status).toBe(202);
+    }
+    expect((await t.call("DELETE", `/v1/atlas/templates/${id}`, { token: author.token })).status).toBe(204);
+    const again = await publish(t, author.token, flow);
+    expect(again.status, again.text).toBeGreaterThanOrEqual(400);
+    expect((await t.call("GET", `/v1/atlas/templates/${id}`)).status).toBe(404);
+  });
 });

@@ -71,6 +71,8 @@ export async function portoneCancel(deps: AppDeps, apiSecret: string, paymentId:
       headers: { Authorization: `PortOne ${apiSecret}`, "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ reason }),
     });
+    // Refunded by an earlier call whose answer was lost: done, not a failure to retry every hour.
+    if (r.status === 409 && (r.body as { type?: string } | null)?.type === "PAYMENT_ALREADY_CANCELLED") return true;
     if (r.status >= 300) deps.logger.warn("billing.portone_cancel_failed", { status: r.status });
     return r.status < 300;
   } catch {

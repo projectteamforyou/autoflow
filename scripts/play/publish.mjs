@@ -268,13 +268,19 @@ async function finish(editId, verb) {
   }
 }
 
+/** Only "there is none" counts as none: on any other error the PUT would drop a video that is set in the Console. */
+function noListingYet(err) {
+  if (/ -> 404\b/.test(String(err?.message))) return {};
+  throw err;
+}
+
 async function putListings(editId, copy) {
   let videos = 0;
   for (const locale of LOCALES) {
     const c = copy[locale];
     // PUT replaces the whole listing, video included: without a `video` in the JSON keep the one Play already has
     // (e.g. set by hand in the Console); an empty string clears it on purpose.
-    const video = c.video ?? (await call(`/edits/${editId}/listings/${locale}`).catch(() => ({}))).video ?? '';
+    const video = c.video ?? (await call(`/edits/${editId}/listings/${locale}`).catch(noListingYet)).video ?? '';
     if (video) videos++;
     await call(`/edits/${editId}/listings/${locale}`, {
       method: 'PUT',

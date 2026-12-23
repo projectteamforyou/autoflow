@@ -1,5 +1,5 @@
 import { SITE_URL } from "../lib/site";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { LOCALES, importFlow, type LocaleCode } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
@@ -7,7 +7,7 @@ import { Field, Group, HotkeyInput, Seg, Switch, download, pickFile } from "../c
 import { DEFAULT_API_URL, useStore } from "../lib/store";
 import { ACCOUNT_CHANGED, ApiError, auth, type User } from "../lib/api";
 import { deriveSyncKey, keyCheck } from "../lib/crypto";
-import { SyncKeyError, hasSyncKey, resetSyncState, setSyncKey, syncNow } from "../lib/sync";
+import { SyncKeyError, hasSyncKey, resetSyncState, runningSync, setSyncKey, syncNow } from "../lib/sync";
 import { confirmDialog, promptDialog } from "../lib/dialog";
 import { downloadBackup, restoreBackupFile, toastRestored } from "../lib/actions";
 import { SecretsCard } from "./SecretsCard";
@@ -298,18 +298,31 @@ function AccountSection() {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(() => runningSync() !== null);
+  // Came back to this page while a sync runs: the button waits for it.
+  useEffect(() => {
+    const done = () => setBusy(false);
+    void runningSync()?.then(done, done);
+  }, []);
+  const signingOut = useRef(false);
   const [unlocked, setUnlocked] = useState(hasSyncKey());
 
   const [offline, setOffline] = useState(false);
   const [resetBusy, setResetBusy] = useState(false);
   const [resendBusy, setResendBusy] = useState(false);
+  const [online, setOnline] = useState(0);
+  useEffect(() => {
+    const again = () => setOnline((n) => n + 1);
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, []);
 
   useEffect(() => {
     auth
       .me()
       .then(async (u) => {
         setUser(u);
+        setOffline(false);
         // The session ended elsewhere (password reset, expiry): drop this device's sync key and
         // position too, or the next account to sign in would upload with the previous account's key.
         const s = useStore.getState().settings.sync;
@@ -328,7 +341,7 @@ function AccountSection() {
         } else setUser(null);
       })
       .finally(() => setChecking(false));
-  }, [update]);
+  }, [update, online]);
   useEffect(() => {
     const refresh = () => void auth.me().then((u) => u && setUser(u)).catch(() => undefined);
     window.addEventListener(ACCOUNT_CHANGED, refresh);
@@ -403,6 +416,8 @@ function AccountSection() {
       toast("success", t("sync.done", { up: r.uploaded, down: r.downloaded, conflicts: r.conflicts }));
       if (r.newer) toast("warning", t("sync.newer", { n: r.newer }));
     } catch (e) {
+      // Signed out while it ran: that it stopped is what was asked for.
+      if (signingOut.current || !hasSyncKey()) return;
       if (e instanceof ApiError && e.code === "business_plan_required") toast("warning", t("billing.requiredBody"));
       else if (e instanceof SyncKeyError) {
         // Lock again and forget this passphrase's fingerprint, so the next try asks afresh (no "different passphrase?" warning about the wrong one).
@@ -432,8 +447,10 @@ function AccountSection() {
             <div className="grow"><b>{user.email}</b><div className="small muted">{offline ? t("account.offline") : t("account.signedIn")}</div></div>
             <button className="btn sm ghost" onClick={async () => {
               // Offline logout still clears the local session and UI.
+              signingOut.current = true;
               try { await auth.logout(); } catch { /* token already dropped by auth.logout's finally */ }
               setUser(null); await resetSyncState(); setUnlocked(false); await update({ sync: { enabled: false } });
+              signingOut.current = false;
             }}><Icon name="LogOut" size={14} /> {t("account.logout")}</button>
           </div>
           {!offline && user.emailVerified === false && (

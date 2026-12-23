@@ -157,7 +157,26 @@ async function applyRemote(item: RemoteItem, state: SyncState, report: SyncRepor
   report.downloaded++;
 }
 
-export async function syncNow(): Promise<SyncReport> {
+let running: { key: CryptoKey; report: Promise<SyncReport> } | null = null;
+
+/** The sync under way, if any (the account card shows it also when the page was left and opened again). */
+export function runningSync(): Promise<SyncReport> | null {
+  return running && running.key === syncKey ? running.report : null;
+}
+
+/** One sync at a time: asked for again, the one under way answers. Two in parallel uploaded everything twice. */
+export function syncNow(): Promise<SyncReport> {
+  const key = syncKey;
+  if (running && running.key === key) return running.report;
+  const before = running?.report.catch(() => undefined);
+  const report = (before ? before.then(syncOnce) : syncOnce()).finally(() => {
+    if (running?.report === report) running = null;
+  });
+  if (key) running = { key, report };
+  return report;
+}
+
+async function syncOnce(): Promise<SyncReport> {
   if (!syncKey) throw new Error("sync key not unlocked");
   const session = syncKey;
   const report: SyncReport = { uploaded: 0, downloaded: 0, conflicts: 0, deleted: 0, newer: 0 };

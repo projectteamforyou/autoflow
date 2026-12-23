@@ -1,5 +1,5 @@
-import { useDeferredValue, useMemo, useRef, useState, type DragEvent } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useDeferredValue, useMemo, useRef, useState, type DragEvent, useEffect } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { decodeShareCode, importFlow, walkSteps, type Flow } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
@@ -49,6 +49,9 @@ function haystack(f: Flow): string {
   return parts.join("\n").toLowerCase();
 }
 
+/** Search text of each visit to this page (history entry). */
+const searches = new Map<string, string>();
+
 export function Library() {
   const t = useT();
   const locale = useLocale();
@@ -60,7 +63,11 @@ export function Library() {
   const dup = useStore((s) => s.duplicateFlow);
   const saveFlow = useStore((s) => s.saveFlow);
   const toast = useStore((s) => s.toast);
-  const [q, setQ] = useState("");
+  const { key: visit } = useLocation();
+  const [q, setQ] = useState(() => searches.get(visit) ?? "");
+  // Back from a flow shows the search that led to it. Kept per history entry, outside the address: writing it there
+  // re-rendered the whole page with every key.
+  useEffect(() => void searches.set(visit, q), [visit, q]);
   const [filter, setFilter] = useState<"all" | "favorites" | "easy" | "pro">("all");
   const [view, setView] = useState<"grid" | "list">(() => readPref("af.libView", ["grid", "list"], "grid"));
   const [sort, setSort] = useState<Sort>(() => readPref<Sort>("af.libSort", ["updated", "name", "created", "lastRun"], "updated"));

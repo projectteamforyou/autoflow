@@ -112,7 +112,7 @@ impl HookSink for Sink {
             return false;
         }
         let input = match e {
-            RawEvent::Key { key, text, down, modifiers, .. } => {
+            RawEvent::Key { base: key, symbol, text, down, modifiers, .. } => {
                 // Never let a remap capture the emergency stop, even with extra modifiers held
                 // (e.g. a Shift a flow left down).
                 if let Some(h) = &st.emergency {
@@ -122,7 +122,7 @@ impl HookSink for Sink {
                     }
                 }
                 if *down {
-                    RemapInput::KeyDown { key: key.clone(), text: text.clone(), modifiers: modifiers.clone() }
+                    RemapInput::KeyDown { key: key.clone(), symbol: symbol.clone(), text: text.clone(), modifiers: modifiers.clone() }
                 } else {
                     RemapInput::KeyUp { key: key.clone() }
                 }

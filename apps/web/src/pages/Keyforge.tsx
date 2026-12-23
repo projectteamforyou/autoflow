@@ -3,7 +3,7 @@ import { applyProfiles } from "../lib/keyforgeApply";
 import { clearPendingProfile, parkPendingProfile } from "../lib/pendingEdit";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { InputProfileSchema, createProfile, findConflicts, hotkeyToString, newId, sourceKey, type InputOutput, type InputProfile, type InputSource, type Mapping, type MappingConflict, type ProfileRule } from "@autoflow/core";
+import { InputProfileSchema, createProfile, findConflicts, hotkeyToString, newId, sourceKey, stableStringify, type InputOutput, type InputProfile, type InputSource, type Mapping, type MappingConflict, type ProfileRule } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
 import { Empty, Field, HotkeyInput, Seg, Switch, keyFromEvent } from "../components/ui";
@@ -101,6 +101,33 @@ const KB_ROWS: { k: string; w?: string; label?: string }[][] = [
   [{ k: "Control", w: "w15", label: "Ctrl" }, { k: "Meta", w: "w15", label: "Win" }, { k: "Alt", w: "w15" }, { k: "Space", w: "w6" }, { k: "Alt", w: "w15" }, { k: "ContextMenu", w: "w15", label: "Menu" }, { k: "Control", w: "w15", label: "Ctrl" }],
 ];
 
+/** A profile without its save time, as it is stored. */
+function contentOf(p: InputProfile): string {
+  const r = InputProfileSchema.safeParse(p);
+  return stableStringify({ ...(r.success ? r.data : p), updatedAt: "" });
+}
+
+/** The profile without the entries the schema refuses; itself when all are fine, null when it is not about entries. */
+export function withoutInvalid(p: InputProfile): InputProfile | null {
+  let cur = p;
+  for (let tries = 0; tries < 50; tries++) {
+    const r = InputProfileSchema.safeParse(cur);
+    if (r.success) return cur;
+    const path = r.error.issues[0]!.path;
+    // The innermost list entry the issue is in: textExpansions.3, rules.0, layers.0.mappings.2
+    let at = -1;
+    for (let i = 0; i < path.length; i++) if (typeof path[i] === "number" && path[i - 1] !== "layers") at = i;
+    if (at < 0) return null;
+    const next = structuredClone(cur);
+    let list: unknown = next;
+    for (const k of path.slice(0, at)) list = (list as Record<string | number, unknown>)[k];
+    if (!Array.isArray(list)) return null;
+    list.splice(path[at] as number, 1);
+    cur = next;
+  }
+  return null;
+}
+
 function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: () => void }) {
   const t = useT();
   const navigate = useNavigate();
@@ -128,12 +155,25 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
     const i = r.error.issues[0]!;
     return `${i.path.join(".")}: ${i.message}`;
   }, [p]);
-  const saveQuietly = (next: InputProfile) =>
-    save(next).then(
+  // What this editor saved last, to tell its own saves from those of another tab or a sync.
+  const own = useRef(contentOf(profile));
+  useEffect(() => {
+    const now = contentOf(profile);
+    if (now === own.current) return;
+    own.current = now;
+    if (dirtyRef.current) useStore.getState().toast("warning", t("keyforge.changedElsewhere"));
+    else setP(profile);
+  }, [profile, t]);
+  const invalidRef = useRef(invalid);
+  invalidRef.current = invalid;
+  const saveQuietly = (next: InputProfile) => {
+    own.current = contentOf(next);
+    return save(next).then(
       // A newer edit made while this save ran keeps its parked copy until its own save.
       () => { if (!dirtyRef.current) clearPendingProfile(next.id); },
       (e) => useStore.getState().toast("error", t("editor.notSaved", { issue: errorText(e) })),
     );
+  };
   useEffect(() => {
     pRef.current = p;
     // Opening a profile is not an edit: saving it unchanged would only bump updatedAt (and re-upload it on sync).
@@ -168,7 +208,11 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
   }, [save]);
   useEffect(
     () => () => {
-      if (dirtyRef.current && !deletedRef.current && InputProfileSchema.safeParse(pRef.current).success) void saveQuietly(pRef.current);
+      if (!dirtyRef.current || deletedRef.current) return;
+      // One unfinished entry (a 1-letter abbreviation) must not cost everything edited after it.
+      const good = withoutInvalid(pRef.current);
+      if (good) void saveQuietly(good);
+      if (good !== pRef.current) useStore.getState().toast("warning", t(good ? "keyforge.leftInvalid" : "editor.leftUnsaved", { name: pRef.current.name.trim() || "?", issue: invalidRef.current ?? "" }));
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [save],

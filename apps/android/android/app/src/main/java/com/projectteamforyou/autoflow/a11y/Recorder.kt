@@ -1,17 +1,24 @@
 package com.projectteamforyou.autoflow.a11y
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
 import android.annotation.SuppressLint
 import android.graphics.Color
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
+import android.hardware.display.DisplayManager
+import android.os.Build
 import android.os.SystemClock
+import android.util.DisplayMetrics
 import android.util.TypedValue
+import android.view.Display
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.FrameLayout
 import android.widget.TextView
 import com.projectteamforyou.autoflow.R
@@ -71,32 +78,20 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
             }
         }
         root.addView(banner, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = overlays.dpx(40) })
-        val path = Path()
-        var downAt = 0L
-        var sx = 0f
-        var sy = 0f
-        var lx = 0f
-        var ly = 0f
+        val fingers = LinkedHashMap<Int, Finger>()
         root.setOnTouchListener { _, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    service.main.removeCallbacks(flush)
-                    downAt = SystemClock.uptimeMillis()
-                    sx = e.rawX; sy = e.rawY; lx = sx; ly = sy
-                    path.reset()
-                    path.moveTo(sx, sy)
-                    record(buildJsonObject { put("t", now()); put("kind", "mouseDown"); put("x", sx.toInt()); put("y", sy.toInt()); put("button", "left") })
+                    fingers.clear()
+                    fingerDown(fingers, e, 0)
                 }
-                MotionEvent.ACTION_MOVE -> {
-                    lx = e.rawX; ly = e.rawY
-                    path.lineTo(lx, ly)
-                }
-                MotionEvent.ACTION_UP -> {
-                    lx = e.rawX; ly = e.rawY
-                    path.lineTo(lx, ly)
-                    record(buildJsonObject { put("t", now()); put("kind", "mouseUp"); put("x", lx.toInt()); put("y", ly.toInt()); put("button", "left") })
-                    burst.add(Path(path), downAt, SystemClock.uptimeMillis())
-                    service.main.postDelayed(flush, if (burst.full) 0 else TouchBurst.GAP_MS)
+                MotionEvent.ACTION_POINTER_DOWN -> fingerDown(fingers, e, e.actionIndex)
+                MotionEvent.ACTION_MOVE -> for (i in 0 until e.pointerCount) fingers[e.getPointerId(i)]?.moveTo(screenX(e, i), screenY(e, i))
+                MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP -> fingerUp(fingers, e, e.actionIndex)
+                // The system took the touch over (Back or Home swipe): it was not meant for the app and is not recorded.
+                MotionEvent.ACTION_CANCEL -> {
+                    fingers.clear()
+                    if (!burst.isEmpty) service.main.postDelayed(flush, TouchBurst.GAP_MS)
                 }
             }
             true
@@ -109,6 +104,98 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
         }
         overlay = root
         params = p
+        watchKeyboard(true)
+    }
+
+    /** One finger on the screen, from its down to its up. */
+    private class Finger(val downAt: Long, val x: Float, val y: Float, val onKeyboard: Rect?) {
+        val path = Path().apply { moveTo(x, y) }
+        fun moveTo(x: Float, y: Float) = path.lineTo(x, y)
+    }
+
+    // Raw coordinates exist per finger only from API 29 on. A path may not leave the screen on the left or top.
+    private fun screenX(e: MotionEvent, i: Int) = (e.getX(i) + e.rawX - e.x).coerceAtLeast(0f)
+    private fun screenY(e: MotionEvent, i: Int) = (e.getY(i) + e.rawY - e.y).coerceAtLeast(0f)
+
+    private fun fingerDown(fingers: MutableMap<Int, Finger>, e: MotionEvent, i: Int) {
+        service.main.removeCallbacks(flush)
+        val x = screenX(e, i)
+        val y = screenY(e, i)
+        fingers[e.getPointerId(i)] = Finger(SystemClock.uptimeMillis(), x, y, keyboardAt(x, y))
+    }
+
+    /** A touch is recorded when it ends: press and release together, so a cancelled one leaves nothing behind. */
+    private fun fingerUp(fingers: MutableMap<Int, Finger>, e: MotionEvent, i: Int) {
+        val f = fingers.remove(e.getPointerId(i))
+        if (f != null) {
+            val x = screenX(e, i)
+            val y = screenY(e, i)
+            f.moveTo(x, y)
+            val upAt = SystemClock.uptimeMillis()
+            // Typing is recorded as text: the touches on the keys as well would enter every letter twice.
+            if (f.onKeyboard == null) {
+                // Two thumbs overlap; one after the other they are two taps, interleaved they would read as swipes.
+                val down = maxOf(f.downAt - t0, lastUp + 1)
+                val up = maxOf(upAt - t0, down)
+                lastUp = up
+                record(buildJsonObject { put("t", down); put("kind", "mouseDown"); put("x", f.x.toInt()); put("y", f.y.toInt()); put("button", "left") })
+                record(buildJsonObject { put("t", up); put("kind", "mouseUp"); put("x", x.toInt()); put("y", y.toInt()); put("button", "left") })
+            }
+            enterTap = if (f.onKeyboard != null && isEnterKey(f.onKeyboard, x, y)) upAt - t0 else -1
+            typing = f.onKeyboard != null && enterTap < 0
+            burst.add(f.path, f.downAt, upAt)
+        }
+        if (fingers.isEmpty() && !burst.isEmpty) service.main.postDelayed(flush, if (burst.full) 0 else TouchBurst.GAP_MS)
+    }
+
+    /* ---------------------------------------------------------------- keyboard */
+
+    private var lastUp = -1L
+    /** When the keyboard's Enter key was tapped last (recording time), until it is known whether the app got a new line. */
+    private var enterTap = -1L
+    private var lastText = -1L
+    /** The last touch was on a key of the keyboard other than Enter: what changes in the text now was typed. */
+    private var typing = false
+    private val enter = Runnable {
+        // "Search", "Go" and "Send" change no text, so no text event tells of them.
+        // After the text it submits: letters tapped just before it reach the app, and are recorded, only with it.
+        if (active && enterTap >= 0) key("Enter", sensitive = false, t = maxOf(enterTap, lastText + 2))
+        enterTap = -1
+    }
+
+    /** The on-screen keyboard's bounds when it is under this point. Only its place on the screen is read. */
+    private fun keyboardAt(x: Float, y: Float): Rect? = try {
+        service.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+            ?.let { w -> Rect().also { w.getBoundsInScreen(it) } }
+            ?.takeIf { it.contains(x.toInt(), y.toInt()) }
+    } catch (_: Exception) {
+        null
+    }
+
+    /**
+     * Every common layout has Enter / Search / Send at the right end of the lowest row. From Android 10 on the keyboard's
+     * window can reach down to the screen edge, with the system's own keyboard button in the strip below that row.
+     */
+    private fun isEnterKey(k: Rect, x: Float, y: Float): Boolean {
+        val screen = DisplayMetrics().also { service.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)?.getRealMetrics(it) }
+        val strip = if (Build.VERSION.SDK_INT >= 29 && k.bottom >= screen.heightPixels) overlays.dpx(48) else 0
+        val bottom = k.bottom - strip
+        return x > k.right - k.width() * 0.2f && y <= bottom && y > bottom - (k.height() - strip) * 0.22f
+    }
+
+    /**
+     * While recording: where the keyboard is (window list), and every text change. The service otherwise takes events
+     * at most every 100 ms, and what is typed faster than that would be missing from the recording.
+     */
+    private fun watchKeyboard(on: Boolean) {
+        try {
+            val info = service.serviceInfo ?: return
+            info.notificationTimeout = if (on) 0 else IDLE_NOTIFICATION_MS
+            info.flags = if (on) info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS else info.flags and AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS.inv()
+            service.serviceInfo = info
+        } catch (_: Exception) {
+            // Recording still works, with the keyboard's touches in it.
+        }
     }
 
     /**
@@ -122,7 +209,6 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
         if (strokes.isEmpty()) return
         p.flags = p.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         overlays.update(v, p)
-        val g = GestureDescription.Builder().apply { strokes.forEach { addStroke(GestureDescription.StrokeDescription(it.path, it.startMs, it.durationMs)) } }.build()
         val restore = Runnable {
             if (overlay === v) {
                 p.flags = p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
@@ -131,53 +217,82 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
         }
         service.main.postDelayed({
             if (overlay !== v) return@postDelayed
-            val ok = service.dispatchGesture(
-                g,
-                object : android.accessibilityservice.AccessibilityService.GestureResultCallback() {
-                    override fun onCompleted(d: GestureDescription?) = restore.run()
-                    override fun onCancelled(d: GestureDescription?) = restore.run()
-                },
-                service.main,
-            )
+            // Whatever happens, the overlay takes touches again: a gesture Android refuses is one tap the app misses.
+            val ok = try {
+                val g = GestureDescription.Builder().apply { strokes.forEach { addStroke(GestureDescription.StrokeDescription(it.path, it.startMs, it.durationMs)) } }.build()
+                service.dispatchGesture(
+                    g,
+                    object : android.accessibilityservice.AccessibilityService.GestureResultCallback() {
+                        override fun onCompleted(d: GestureDescription?) {
+                            restore.run()
+                            service.main.removeCallbacks(enter)
+                            if (enterTap >= 0) service.main.postDelayed(enter, ENTER_WAIT_MS)
+                        }
+                        override fun onCancelled(d: GestureDescription?) = restore.run()
+                    },
+                    service.main,
+                )
+            } catch (_: RuntimeException) {
+                false
+            }
             if (!ok) restore.run()
         }, Overlays.WINDOW_SETTLE_MS)
     }
 
+    /**
+     * A keyboard with suggestions, and every Korean or Japanese one, replaces what it has just written ("hel" by "hell",
+     * ㅎ by 하): only the difference is what was typed.
+     */
     fun onTextChanged(e: AccessibilityEvent) {
         if (!active) return
-        val added = e.addedCount
-        if (added <= 0 && e.removedCount > 0) {
-            repeat(e.removedCount.coerceAtMost(50)) { key("Backspace", sensitive = e.isPassword) }
-            return
-        }
-        if (added <= 0) return
+        val added = e.addedCount.coerceAtLeast(0)
+        val removed = e.removedCount.coerceAtLeast(0)
+        if (added == 0 && removed == 0) return
         if (e.isPassword) {
             // Never record password characters, not even towards the app's own WebView: placeholders only.
-            repeat(added.coerceAtMost(200)) { key("x", sensitive = true) }
+            if (added == 0) repeat(removed.coerceAtMost(MAX_KEYS)) { key("Backspace", sensitive = true) }
+            else repeat(added.coerceAtMost(MAX_KEYS)) { key("x", sensitive = true) }
             return
         }
-        val text = e.text.joinToString("")
         val from = e.fromIndex.coerceAtLeast(0)
-        val chunk = if (from + added <= text.length) text.substring(from, from + added) else text.takeLast(added)
-        var i = 0
-        while (i < chunk.length) {
-            val n = chunk.offsetByCodePoints(i, 1)
-            val c = chunk.substring(i, n)
-            key(if (c == "\n") "Enter" else c, sensitive = e.isPassword)
+        val new = part(e.text.joinToString(""), from, added)
+        val old = part(e.beforeText?.toString() ?: "", from, removed)
+        var same = 0
+        while (same < new.length && same < old.length && new[same] == old[same]) same++
+        // Not between the halves of an emoji.
+        if (same > 0 && new[same - 1].isHighSurrogate()) same--
+        // A message app empties its box once the text is sent (Send on the keyboard or in the app): nobody deleted it.
+        if (added == 0 && removed > 1 && !typing && e.text.all { it.isNullOrEmpty() }) return
+        val gone = if (old.length == removed) old.codePointCount(same, old.length) else removed
+        lastText = now()
+        if (enterTap >= 0 && (new.indexOf('\n', same) >= 0 || (new.length == same && gone > 0))) enterTap = -1
+        repeat(gone.coerceAtMost(MAX_KEYS)) { key("Backspace", sensitive = false) }
+        var i = same
+        while (i < new.length) {
+            val n = new.offsetByCodePoints(i, 1)
+            val c = new.substring(i, n)
+            key(if (c == "\n") "Enter" else c, sensitive = false)
             i = n
         }
     }
 
-    private fun key(k: String, sensitive: Boolean) {
-        val t = now()
+    private fun part(text: String, from: Int, count: Int) = if (from + count <= text.length) text.substring(from, from + count) else text.takeLast(count)
+
+    private fun key(k: String, sensitive: Boolean, t: Long = now()) {
         val mods = buildJsonArray { }
         record(buildJsonObject { put("t", t); put("kind", "keyDown"); put("key", k); put("modifiers", mods); if (sensitive) put("sensitive", true) })
         record(buildJsonObject { put("t", t + 1); put("kind", "keyUp"); put("key", k); put("modifiers", mods); if (sensitive) put("sensitive", true) })
     }
 
     fun stopOverlay() {
+        if (active) watchKeyboard(false)
         active = false
         service.main.removeCallbacks(flush)
+        service.main.removeCallbacks(enter)
+        enterTap = -1
+        lastText = -1
+        typing = false
+        lastUp = -1
         burst.take()
         overlay?.let { overlays.remove(it) }
         overlay = null
@@ -188,6 +303,14 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
     fun stop(): List<JsonObject> {
         stopOverlay()
         return synchronized(events) { ArrayList(events).also { events.clear() } }
+    }
+
+    private companion object {
+        /** android:notificationTimeout in accessibility_service_config.xml. */
+        const val IDLE_NOTIFICATION_MS = 100L
+        /** How long after its key was tapped an app may take to show a new line. */
+        const val ENTER_WAIT_MS = 400L
+        const val MAX_KEYS = 500
     }
 }
 
@@ -203,13 +326,16 @@ internal class TouchBurst<P> {
     private var first = 0L
 
     /** No more room: replay now instead of waiting for another touch. */
+    val isEmpty: Boolean get() = strokes.isEmpty()
+
     val full: Boolean get() = strokes.size >= MAX_STROKES || strokes.lastOrNull()?.let { it.startMs + it.durationMs >= MAX_SPAN_MS } == true
 
     fun add(path: P, downAt: Long, upAt: Long) {
         if (strokes.isEmpty()) first = downAt
         // Strokes of one gesture must not overlap: that would be a second finger.
         val free = strokes.lastOrNull()?.let { it.startMs + it.durationMs + 1 } ?: 0
-        strokes.add(Stroke(path, (downAt - first).coerceAtLeast(free), (upAt - downAt).coerceIn(1, MAX_TOUCH_MS)))
+        // The upper bound keeps the gesture within Android's 60 s whatever the pause was.
+        strokes.add(Stroke(path, (downAt - first).coerceIn(free, free + MAX_SPAN_MS), (upAt - downAt).coerceIn(1, MAX_TOUCH_MS)))
     }
 
     fun take(): List<Stroke<P>> = ArrayList(strokes).also { strokes.clear() }

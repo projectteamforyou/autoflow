@@ -8,6 +8,7 @@ import { AI_PROVIDERS, chatPath, findProvider, imagesPath, type AiProviderPreset
 import { vault } from "./crypto";
 import { api } from "./api";
 import { useStore, type AiSettings } from "./store";
+import { t } from "../i18n";
 
 export const AI_KEY = (provider: string) => `ai:${provider}`;
 
@@ -42,11 +43,11 @@ export function assertSafeBaseUrl(url: string): void {
   try {
     u = new URL(url);
   } catch {
-    throw new AiError("The provider base URL is not a valid URL");
+    throw new AiError(t("ai.err.badUrl"));
   }
-  if (u.username || u.password) throw new AiError("The provider base URL must not contain a user name or password");
+  if (u.username || u.password) throw new AiError(t("ai.err.urlCredentials"));
   if (u.protocol !== "https:" && !(u.protocol === "http:" && isLocalUrl(url))) {
-    throw new AiError("The provider base URL must use https:// (plain http:// is only allowed for localhost)");
+    throw new AiError(t("ai.err.https"));
   }
 }
 
@@ -55,6 +56,13 @@ export class AiError extends Error {
     super(message);
     this.name = "AiError";
   }
+}
+
+/** A 200 answer without what was asked for: some providers put their error there. */
+function unusable(data: unknown): AiError {
+  const said = (data as { error?: { message?: unknown } | string } | null)?.error;
+  const text = typeof said === "string" ? said : said?.message;
+  return new AiError(typeof text === "string" && text ? text.slice(0, 300) : t("ai.err.badAnswer"));
 }
 
 export interface OutgoingPreview {
@@ -78,11 +86,11 @@ export function previewRequest(ai: AiSettings, prompt: string, includes: string[
 
 async function chat(system: string, user: string, json: boolean): Promise<string> {
   const ai = useStore.getState().settings.ai;
-  if (ai.provider === "none") throw new AiError("AI is turned off in Copilot settings");
-  if (ai.localOnly && !isLocalUrl(ai.baseUrl)) throw new AiError("Local-only mode is on: only localhost providers are allowed");
+  if (ai.provider === "none") throw new AiError(t("ai.err.off"));
+  if (ai.localOnly && !isLocalUrl(ai.baseUrl)) throw new AiError(t("ai.err.localOnly"));
   assertSafeBaseUrl(ai.baseUrl);
   const key = (await vault.get(keyName(ai))) ?? "";
-  if (!key && !isLocalUrl(ai.baseUrl)) throw new AiError("Add your API key in Copilot settings first");
+  if (!key && !isLocalUrl(ai.baseUrl)) throw new AiError(t("ai.err.noKey"));
   const preset = currentPreset(ai);
   const relay = ai.useRelay && !isLocalUrl(ai.baseUrl) && preset && !preset.local ? preset : undefined;
 
@@ -91,6 +99,7 @@ async function chat(system: string, user: string, json: boolean): Promise<string
     const data = relay
       ? await viaRelay<{ content: { type: string; text?: string }[] }>(relay.id, chatPath(relay), body, key)
       : await providerFetch<{ content: { type: string; text?: string }[] }>(`${ai.baseUrl.replace(/\/+$/, "")}/messages`, body, { "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" });
+    if (!Array.isArray(data?.content)) throw unusable(data);
     return data.content.filter((c) => c.type === "text").map((c) => c.text ?? "").join("");
   }
 
@@ -100,7 +109,9 @@ async function chat(system: string, user: string, json: boolean): Promise<string
     relay
       ? await viaRelay<{ choices: { message: { content: string } }[] }>(relay.id, chatPath(relay), body, key)
       : await providerFetch<{ choices: { message: { content: string } }[] }>(`${ai.baseUrl.replace(/\/+$/, "")}/chat/completions`, body, key ? { Authorization: `Bearer ${key}` } : {});
-  return data.choices[0]?.message.content ?? "";
+  const answer = data?.choices?.[0]?.message?.content;
+  if (typeof answer !== "string") throw unusable(data);
+  return answer;
 }
 
 /** A long flow takes a model a minute or more; the relay itself gives up at 120 s. */
@@ -131,10 +142,14 @@ async function providerFetch<T>(url: string, body: unknown, headers: Record<stri
       }
       throw new AiError(`${res.status}: ${msg}`);
     }
-    return JSON.parse(text) as T;
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      throw unusable(null); // a login page or a proxy's error page instead of the API
+    }
   } catch (e) {
-    if ((e as Error).name === "AbortError") throw new AiError("The AI provider did not answer in time");
-    if (e instanceof TypeError) throw new AiError(isLocalUrl(url) ? "Could not reach the local AI server. Is it running, and does it allow this origin (CORS)?" : "The browser could not reach this provider directly (network or CORS). Turn on “Send through the AutoFlow relay” and try again.");
+    if ((e as Error).name === "AbortError") throw new AiError(t("ai.err.timeout"));
+    if (e instanceof TypeError) throw new AiError(isLocalUrl(url) ? t("ai.err.localUnreachable") : t("ai.err.unreachable", { relay: t("copilot.relay") }));
     throw e instanceof AiError ? e : new AiError((e as Error).message);
   } finally {
     clearTimeout(timer);
@@ -196,7 +211,7 @@ export async function draftFlow(description: string, language: string): Promise<
   try {
     data = answerJson(raw);
   } catch {
-    return { issues: [{ path: "", message: "The AI answer was not valid JSON" }], lint: [], raw };
+    return { issues: [{ path: "", message: t("ai.err.badAnswer") }], lint: [], raw };
   }
   if (typeof data.refused === "string") return { refused: data.refused, issues: [], lint: [], raw };
   const now = new Date().toISOString();
@@ -224,8 +239,8 @@ export interface ImageRequest {
 export async function generateImage(req: ImageRequest): Promise<Blob> {
   const ai = useStore.getState().settings.ai;
   const preset = currentPreset(ai);
-  if (ai.provider !== "openai" || (preset && !preset.images && !preset.local)) throw new AiError("Image generation needs a provider with image support (e.g. OpenAI)");
-  if (ai.localOnly && !isLocalUrl(ai.baseUrl)) throw new AiError("Local-only mode is on");
+  if (ai.provider !== "openai" || (preset && !preset.images && !preset.local)) throw new AiError(t("ai.err.noImages"));
+  if (ai.localOnly && !isLocalUrl(ai.baseUrl)) throw new AiError(t("ai.err.localOnly"));
   assertSafeBaseUrl(ai.baseUrl);
   const key = (await vault.get(keyName(ai))) ?? "";
   const body = { model: ai.imageModel, prompt: req.prompt, size: req.size, background: req.background, output_format: req.format, quality: req.quality, n: 1 };
@@ -233,8 +248,8 @@ export async function generateImage(req: ImageRequest): Promise<Blob> {
     ai.useRelay && !isLocalUrl(ai.baseUrl) && preset
       ? await viaRelay<{ data: { b64_json: string }[] }>(preset!.id, imagesPath(preset!), body, key)
       : await providerFetch<{ data: { b64_json: string }[] }>(`${ai.baseUrl.replace(/\/+$/, "")}/images/generations`, body, { Authorization: `Bearer ${key}` });
-  const b64 = data.data[0]?.b64_json;
-  if (!b64) throw new AiError("No image returned");
+  const b64 = data?.data?.[0]?.b64_json;
+  if (!b64) throw unusable(data);
   const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
   return new Blob([bytes], { type: `image/${req.format}` });
 }

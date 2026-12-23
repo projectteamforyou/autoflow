@@ -86,7 +86,7 @@ function NativeRecorder() {
       else toast("error", errorText(e));
     }
   };
-  const stop = async (byHotkey = false) => {
+  const stop = async (byHotkey = false, leaving = false) => {
     if (stopping.current) return;
     stopping.current = true;
     try {
@@ -97,9 +97,10 @@ function NativeRecorder() {
       const displays = await invoke("displays_list", {}).catch(() => []);
       const multi = displays.length > 1;
       const steps = eventsToSteps(events, multi ? { displays } : { screen: { width: r.screen.width, height: r.screen.height } });
-      if (!steps.length) return toast("info", t("canvas.recordEmpty"));
+      if (!steps.length) return leaving ? undefined : toast("info", t("canvas.recordEmpty"));
       const f = await save(createFlow({ name: t("canvas.recordedName", { date: new Date().toLocaleString() }), id: newId("f"), mode: "pro", icon: "sparkles", color: "#EF4444", limits: { maxDurationMs: recordingRunLimit(events, useStore.getState().settings.maxDurationMs) }, steps, ...(multi ? { onMissingDisplay: "ask" as const } : { screen: r.screen }) }), { snapshot: false, created: true });
-      navigate(`/flows/${f.id}`, { replace: true });
+      if (leaving) toast("success", t("canvas.recordingSaved", { name: f.name }));
+      else navigate(`/flows/${f.id}`, { replace: true });
     } catch (e) {
       toast("error", errorText(e));
     } finally {
@@ -112,11 +113,11 @@ function NativeRecorder() {
   const recordingRef = useRef(recording);
   recordingRef.current = recording;
 
-  // Leaving the page mid-recording: stop the native recorder (what it caught is dropped), or every
-  // later recording would fail with "a recording is already in progress".
+  // Leaving the page mid-recording: stop the native recorder, or every later recording would fail with "a recording
+  // is already in progress" — and save what it caught, as the Stop button does.
   useEffect(
     () => () => {
-      if (recordingRef.current && !stopping.current) void invoke("record_stop", {}).catch(() => undefined);
+      if (recordingRef.current && !stopping.current) void stopRef.current(false, true);
     },
     [],
   );

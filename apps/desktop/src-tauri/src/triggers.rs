@@ -36,6 +36,15 @@ pub enum Binding {
     Pause(String),
     /// Stop a flow's runs.
     Stop(String),
+    /// One key for start and stop (F6 / F6): stops the flow when it runs, else starts it.
+    Toggle(String, Option<String>),
+}
+
+/// Who holds a key combination, and in which app only.
+struct Owner {
+    flow: String,
+    id: i32,
+    app: Option<String>,
 }
 
 /// Registered triggers and watcher memory.
@@ -212,8 +221,10 @@ pub fn sync(app: &AppHandle, flows: &[serde_json::Value], emergency: Hotkey, ges
 
     let mut table = TriggerTable::default();
     let mut hotkeys: Vec<(i32, Hotkey)> = Vec::new();
-    let mut owner: HashMap<String, (String, i32)> = HashMap::new();
-    owner.insert(combo(&emergency), ("emergency stop".into(), HALT_ID));
+    let mut owner: HashMap<String, Vec<Owner>> = HashMap::new();
+    owner.insert(combo(&emergency), vec![Owner { flow: "emergency stop".into(), id: HALT_ID, app: None }]);
+    // App-scoped hotkeys whose combination another app's flow registers first: (id, the id that stands for it).
+    let mut shared: Vec<(i32, i32)> = Vec::new();
     table.bindings.insert(HALT_ID, Binding::Halt);
     let mut next_id = 100;
     let mut flow_hotkeys = Vec::new();
@@ -226,15 +237,29 @@ pub fn sync(app: &AppHandle, flows: &[serde_json::Value], emergency: Hotkey, ges
                 fail(failed, &f.id, format!("{}: {reason}", h.to_display_string()));
                 return;
             }
-            let c = combo(h);
-            if let Some((other, _)) = owner.get(&c) {
-                if other != &f.id {
-                    fail(failed, &f.id, format!("{} is already used by {other}", h.to_display_string()));
+            let holders = owner.entry(combo(h)).or_default();
+            if let Some(mine) = holders.iter().find(|o| o.flow == f.id) {
+                // The same key to stop as to start: it was registered for the start only, and the stop never came.
+                if let (Binding::Stop(_), Some(b)) = (&b, table.bindings.get_mut(&mine.id)) {
+                    if let Binding::Start(flow, app) = b {
+                        *b = Binding::Toggle(std::mem::take(flow), app.take());
+                    }
                 }
                 return;
             }
-            owner.insert(c, (f.id.clone(), next_id));
-            hotkeys.push((next_id, h.clone()));
+            // The same key in two different apps never meets: only one of them is in front.
+            let app = if let Binding::Start(_, app) = &b { app.clone() } else { None };
+            let clash = holders.iter().find(|o| !matches!((&o.app, &app), (Some(a), Some(b)) if !platform::same_app(a, b)));
+            if let Some(o) = clash {
+                fail(failed, &f.id, format!("{} is already used by {}", h.to_display_string(), o.flow));
+                return;
+            }
+            if let Some(first) = holders.first() {
+                shared.push((next_id, first.id));
+            } else {
+                hotkeys.push((next_id, h.clone()));
+            }
+            holders.push(Owner { flow: f.id.clone(), id: next_id, app });
             if let Binding::Start(_, Some(app)) = &b {
                 app_hotkeys.push((next_id, h.clone(), app.clone()));
             }
@@ -301,7 +326,7 @@ pub fn sync(app: &AppHandle, flows: &[serde_json::Value], emergency: Hotkey, ges
             // elsewhere, binding it per flow would hand it to the first flow and report every other flow as
             // failed; keep it as one extra Halt instead (what it did before the emergency stop changed).
             if let std::collections::hash_map::Entry::Vacant(e) = owner.entry(combo(&f.hotkeys.stop)) {
-                e.insert(("emergency stop (default)".into(), next_id));
+                e.insert(vec![Owner { flow: "emergency stop (default)".into(), id: next_id, app: None }]);
                 hotkeys.push((next_id, f.hotkeys.stop.clone()));
                 table.bindings.insert(next_id, Binding::Halt);
                 next_id += 1;
@@ -319,12 +344,13 @@ pub fn sync(app: &AppHandle, flows: &[serde_json::Value], emergency: Hotkey, ges
     // (`refresh_app_hotkeys`), never against a table that is being replaced.
     let hk_guard = lock(&state.hotkeys);
     let mut results = Vec::new();
+    let mut not_live: HashSet<i32> = HashSet::new();
     let mut effective = emergency.clone();
     let mut halt_error: Option<String> = None;
     for (n, candidate) in candidates.iter().enumerate() {
         let halts: Vec<(i32, Hotkey)> = halt_hotkeys(candidate)
             .into_iter()
-            .filter(|(id, h)| *id == HALT_ID || !owner.get(&combo(h)).is_some_and(|(_, other)| *other != HALT_ID))
+            .filter(|(id, h)| *id == HALT_ID || !owner.get(&combo(h)).is_some_and(|o| o.iter().any(|o| o.id != HALT_ID)))
             .collect();
         for (id, _) in &halts {
             table.bindings.insert(*id, Binding::Halt);
@@ -349,6 +375,12 @@ pub fn sync(app: &AppHandle, flows: &[serde_json::Value], emergency: Hotkey, ges
         fail(&mut failed, "emergency", format!("{reason}{note}"));
     }
     *lock(&state.emergency) = effective.clone();
+    for (id, first) in shared {
+        if let Some((_, r)) = results.iter().find(|(i, _)| *i == first).cloned() {
+            results.push((id, r));
+        }
+        not_live.insert(id);
+    }
     for (id, r) in results {
         if is_halt_variant(id) {
             // Extra-modifier variants are best effort.
@@ -359,7 +391,7 @@ pub fn sync(app: &AppHandle, flows: &[serde_json::Value], emergency: Hotkey, ges
         }
         if let Err(reason) = r {
             let flow = match table.bindings.get(&id) {
-                Some(Binding::Start(f, _) | Binding::Pause(f) | Binding::Stop(f)) => f.clone(),
+                Some(Binding::Start(f, _) | Binding::Toggle(f, _) | Binding::Pause(f) | Binding::Stop(f)) => f.clone(),
                 _ => "emergency".into(),
             };
             table.bindings.remove(&id);
@@ -373,7 +405,7 @@ pub fn sync(app: &AppHandle, flows: &[serde_json::Value], emergency: Hotkey, ges
     // App-scoped hotkeys were registered with the rest (so a taken combination is reported now);
     // `refresh_app_hotkeys` below keeps only those whose app is in the foreground.
     table.app_hotkeys = app_hotkeys.into_iter().filter(|(id, _, _)| table.bindings.contains_key(id)).collect();
-    table.app_hotkeys_live = table.app_hotkeys.iter().map(|(id, _, _)| *id).collect();
+    table.app_hotkeys_live = table.app_hotkeys.iter().map(|(id, _, _)| *id).filter(|id| !not_live.contains(id)).collect();
     {
         let mut t = lock(&state.triggers);
         // Snapshots of triggers that no longer exist would make the first observation after one is
@@ -454,7 +486,11 @@ pub fn on_hotkey(app: &AppHandle, id: i32) {
             runs::halt_all(app, "halt");
             emit(app, &BridgeEvent::Hotkey { action: HotkeyAction::Halt, flow_id: None });
         }
-        Some(Binding::Start(flow_id, only_app)) => {
+        Some(Binding::Toggle(flow_id, _)) if runs::is_running(app, &flow_id) => {
+            runs::stop_flow(app, &flow_id);
+            emit(app, &BridgeEvent::Hotkey { action: HotkeyAction::Stop, flow_id: Some(flow_id) });
+        }
+        Some(Binding::Start(flow_id, only_app) | Binding::Toggle(flow_id, only_app)) => {
             if let Some(a) = only_app {
                 if !platform::foreground().is_some_and(|(fg, _)| platform::same_app(&fg, &a)) {
                     return;

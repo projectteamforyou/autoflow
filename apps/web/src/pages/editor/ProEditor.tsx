@@ -25,7 +25,7 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
   // Groups persist theirs in the schema's `collapsed` field instead.
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
   const activeStep = useStore((s) => (s.active && s.active.flowId === flow.id ? s.active.stepId : undefined));
-  const setSteps = (steps: Step[]) => onChange({ ...flow, steps });
+  const setSteps = (steps: Step[]) => void (steps !== flow.steps && onChange({ ...flow, steps }));
   const sel = selected ? findStep(flow.steps, selected) : undefined;
   // The selected step is gone (undo of an add, a restored version, applied JSON): drop the selection. On a phone the
   // settings sheet otherwise stayed open over the steps, now showing the flow's settings.
@@ -85,6 +85,17 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
     if (activeStep) nodeOf(activeStep)?.scrollIntoView?.({ block: "nearest" });
   }, [activeStep]);
 
+  // After adding or deleting a step the focused element is gone and keyboard users were back at the top of the page:
+  // go on at the new step, or at the one before the deleted one.
+  const focusNext = useRef<string | null>(null);
+  useEffect(() => {
+    const id = focusNext.current;
+    focusNext.current = null;
+    if (!id || (document.activeElement && document.activeElement !== document.body)) return;
+    const node = nodeOf(id);
+    (node?.querySelector<HTMLElement>(".node-main") ?? node)?.focus?.({ preventScroll: true });
+  });
+
   /** Removes a step and offers Undo (re-inserts it at its old location in whatever the flow is by then). */
   const remove = (id: string) => {
     const loc = locate(flow.steps, id);
@@ -92,6 +103,8 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
     if (selected === id) setSelected(null);
     // A stale id (the step is already gone): nothing to remove, so no edit and no undo entry either.
     if (!removed || !loc) return;
+    const order = visibleStepIds(flow.steps, isCollapsed);
+    focusNext.current = order[order.indexOf(id) - 1] ?? "__flow";
     setSteps(steps);
     const flowId = flow.id;
     undoToast.current?.();
@@ -134,6 +147,7 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
     const where = loc ?? (sel ? afterLoc(flow.steps, sel.id) : { parentId: null, slot: "steps" as Slot, index: flow.steps.length });
     setSteps(insertStep(flow.steps, where, step));
     setSelected(step.id);
+    focusNext.current = step.id;
   };
 
   const toggleFlag = (id: string, flag: "disabled" | "breakpoint") => setSteps(updateStep(flow.steps, id, (s) => ({ ...s, [flag]: !s[flag] || undefined }) as Step));
@@ -422,6 +436,7 @@ function DropZone({ flow, parentId, slot, index, setSteps, onAdd, empty, label }
     onDrop,
   };
   const [menu, setMenu] = useState(false);
+  const plus = useRef<HTMLButtonElement>(null);
   if (empty) {
     return (
       <div
@@ -445,10 +460,10 @@ function DropZone({ flow, parentId, slot, index, setSteps, onAdd, empty, label }
   }
   return (
     <div className={`connector${over ? " drop" : ""}`} {...handlers} style={{ position: "relative" }}>
-      <button className="add" onClick={() => setMenu((v) => !v)} aria-label={t("editor.addStep")} aria-expanded={menu}>
+      <button ref={plus} className="add" onClick={() => setMenu((v) => !v)} aria-label={t("editor.addStep")} aria-expanded={menu}>
         <Icon name="Plus" size={14} />
       </button>
-      {menu && <QuickAdd onPick={(ty) => { onAdd(ty, loc); setMenu(false); }} onClose={() => setMenu(false)} />}
+      {menu && <QuickAdd onPick={(ty) => { onAdd(ty, loc); setMenu(false); }} onClose={(byKey) => { setMenu(false); if (byKey) plus.current?.focus(); }} />}
     </div>
   );
 }
@@ -459,11 +474,11 @@ const QUICK_TYPES: Step["type"][] = ["click", "key", "type", "wait", "if", "loop
  * Add-step menu of a connector. On phones the palette is hidden, so this is the only way to add a
  * step there: a search box and the whole catalogue (the 12 everyday types first, then by category).
  */
-function QuickAdd({ onPick, onClose }: { onPick: (t: Step["type"]) => void; onClose: () => void }) {
+function QuickAdd({ onPick, onClose }: { onPick: (t: Step["type"]) => void; onClose: (byKey?: boolean) => void }) {
   const t = useT();
   const [q, setQ] = useState("");
   useEffect(() => {
-    const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const h = (e: KeyboardEvent) => e.key === "Escape" && onClose(true);
     const c = () => onClose();
     window.addEventListener("keydown", h);
     const timer = setTimeout(() => window.addEventListener("click", c), 0);

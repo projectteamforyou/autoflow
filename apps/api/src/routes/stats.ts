@@ -12,6 +12,7 @@ import { z } from "zod";
 import type { AppEnv } from "../deps.js";
 import { enforce, parseJson, parseParams, parseQuery, requireAdmin } from "../lib/http.js";
 import { retryOnDrop } from "../db/client.js";
+import { within } from "../lib/within.js";
 import * as stats from "../db/stats.js";
 
 export const DOWNLOAD_TARGETS: Record<stats.DownloadPlatform, string> = {
@@ -81,6 +82,38 @@ const CACHE_MS = 10_000;
 /** The query under way, shared: without it every request arriving while the cache was cold ran its own three statements. */
 let loading: Promise<{ at: number; value: stats.Snapshot }> | null = null;
 
+/**
+ * Counters are worth a short wait at most, and never the whole connection pool (10): when the database stalls, two
+ * pings a second would otherwise keep sign-in and sync waiting behind them. Beyond WAITING_MAX the count is dropped.
+ */
+const COUNTING_MAX = 6;
+const WAITING_MAX = 200;
+const COUNT_WAIT_MS = 4_000;
+/** A download must start at once, counted or not. */
+const DOWNLOAD_WAIT_MS = 300;
+/** A slow database: show the last known numbers instead of waiting for new ones. */
+const SNAPSHOT_WAIT_MS = 1_000;
+let counting = 0;
+const waiting: (() => void)[] = [];
+
+async function takeTurn(run: () => Promise<unknown>): Promise<void> {
+  if (counting >= COUNTING_MAX) await new Promise<void>((go) => waiting.push(go));
+  else counting++;
+  try {
+    await run();
+  } finally {
+    // Hand the turn to the next in line, or give it back.
+    const next = waiting.shift();
+    if (next) next();
+    else counting--;
+  }
+}
+
+async function count(run: () => Promise<unknown>, waitMs = COUNT_WAIT_MS): Promise<void> {
+  if (waiting.length >= WAITING_MAX) return;
+  await within(takeTurn(run), waitMs);
+}
+
 export function statsRoutes() {
   const r = new Hono<AppEnv>();
 
@@ -94,7 +127,7 @@ export function statsRoutes() {
         .finally(() => {
           loading = null;
         });
-      snap = await loading;
+      snap = cached ? ((await within(loading.catch(() => undefined), SNAPSHOT_WAIT_MS)) ?? cached) : await loading;
     }
     c.header("Cache-Control", "public, max-age=10");
     // The site shows the current Windows version next to its download button; same cached latest.json as the redirect.
@@ -105,9 +138,11 @@ export function statsRoutes() {
     const deps = c.get("deps");
     await enforce(deps.limiters.stats, `stats:${c.get("ipKey")}`);
     const body = await parseJson(c, z.object({ sid: Sid, surface: z.enum(["site", "app", "windows", "android"]), newVisit: z.boolean().default(false) }));
-    if (body.newVisit) await stats.increment(deps.sql, "visits_total", `visits_${body.surface}`);
-    // Repeating a ping is harmless: the second run finds no quiet stretch left to close.
-    await retryOnDrop(() => stats.touchPresence(deps.sql, body.sid, body.surface));
+    await count(async () => {
+      if (body.newVisit) await stats.increment(deps.sql, "visits_total", `visits_${body.surface}`);
+      // Repeating a ping is harmless: the second run finds no quiet stretch left to close.
+      await retryOnDrop(() => stats.touchPresence(deps.sql, body.sid, body.surface));
+    });
     return c.body(null, 204);
   });
 
@@ -117,7 +152,7 @@ export function statsRoutes() {
     const raw = await c.req.text();
     const parsed = z.object({ sid: Sid }).safeParse(safeJson(raw));
     // Both production db.unavailable errors (ECONNRESET) were this beacon. A repeat deletes nothing and counts nothing.
-    if (parsed.success) await retryOnDrop(() => stats.leave(deps.sql, parsed.data.sid));
+    if (parsed.success) await count(() => retryOnDrop(() => stats.leave(deps.sql, parsed.data.sid)));
     return c.body(null, 204);
   });
 
@@ -126,7 +161,7 @@ export function statsRoutes() {
     const deps = c.get("deps");
     await enforce(deps.limiters.stats, `stats:${c.get("ipKey")}`);
     const body = await parseJson(c, z.object({ surface: z.enum(["site", "app", "windows", "android"]), event: z.enum(stats.FUNNEL_EVENTS) }));
-    await stats.recordEvent(deps.sql, body.surface, body.event);
+    await count(() => stats.recordEvent(deps.sql, body.surface, body.event));
     return c.body(null, 204);
   });
 
@@ -136,7 +171,7 @@ export function statsRoutes() {
     // Counting is best-effort and rate-limited; the redirect always happens. Hono answers HEAD
     // with the GET handler, and a HEAD (link checkers, download managers probing) is not a download.
     const ok = c.req.method !== "HEAD" && (await Promise.resolve(deps.limiters.stats.consume(`dl:${c.get("ipKey")}`)).then((x) => x.allowed).catch(() => false));
-    if (ok) await stats.increment(deps.sql, `downloads_${platform}`).catch(() => undefined);
+    if (ok) await count(() => stats.increment(deps.sql, `downloads_${platform}`), DOWNLOAD_WAIT_MS).catch(() => undefined);
     c.header("Cache-Control", "no-store");
     return c.redirect(await downloadTarget(platform, deps.now().getTime()), 302);
   });

@@ -1,8 +1,8 @@
 # AutoFlow — 인수인계 (새 채팅에서 이어서 작업용)
 
-갱신: 2026-12-22 KST · 저장소 `projectteamforyou/autoflow`(구 `work517/autoflow`) · 기본 브랜치 `main` · 작업 브랜치 `claude/intelligent-maxwell-4kcv1b` · 최신 릴리스 1.3.8 (7-24)
+갱신: 2026-12-23 KST · 저장소 `projectteamforyou/autoflow`(구 `work517/autoflow`) · 기본 브랜치 `main` · 작업 브랜치 `claude/intelligent-maxwell-4kcv1b` · 최신 릴리스 1.3.9 (7-25)
 
-## 1. 현재 배포 상태 (Windows·Android·웹 1.3.8, 7-24 참고) — 아래 표의 1.2.1 세부는 당시 기록
+## 1. 현재 배포 상태 (Windows·Android·웹 1.3.9, 7-25 참고) — 아래 표의 1.2.1 세부는 당시 기록
 | 항목 | 값 |
 |---|---|
 | 사이트 (12개 언어, 710페이지 — 가이드 24·대체 프로그램 21 × 12개 언어 포함) | https://autoflowmacro.com |
@@ -323,6 +323,19 @@ scripts/        release/publish-r2.mjs, play/publish.mjs, play/demo-video.mjs, w
 - 릴리스(2026-12-22 23:08 KST 완료): main 3956bf4(PR 74), Windows 실행 51073942836(서명 4개), Android 실행 51073947918(versionCode 47), R2 `latest.json` 1.3.8과 파일 5개 SHA-256 일치, Play 업로드 51076971394, 프로덕션 제출 51077669417(Google 심사 대기).
 - 첫 에뮬레이터 확인은 설정 화면 제목이 h1로 바뀐 것을 `scripts/android/journey.mjs`가 몰라 실패. 스크립트만 고쳐(PR 75) 같은 앱 코드로 다시 돌린 실행 51075354104에서 6단계 통과. 화면 제목 태그를 바꾸면 이 스크립트와 `scripts/play/demo-video.mjs`의 선택자도 확인할 것.
 - 실기기 확인 필요와 오너 할 일은 7-23과 같음.
+
+## 7-25. 전역 전수 검사 → 1.3.9 (2026-12-23)
+
+- 방식: 4개 영역(웹 실행, 엔진·Windows(Wine), Android(Robolectric), API·사이트)을 따로 점검하고 재현된 문제만 고친 뒤, 재현 스크립트와 회귀 테스트로 다시 확인.
+- 운영 기록: 2026-12-22 18:26~19:29 KST에 Postgres 저장이 최대 193초 멈추고 API가 SIGTERM으로 두 번 재시작, `/v1/stats/*` 502 약 270건. 원인은 플랫폼 쪽으로 보이나 확정하지 못함. 대응: 집계는 DB 연결 6개까지만 쓰고 4초(다운로드 0.3초) 뒤에는 기다리지 않음(`routes/stats.ts`), `statement_timeout` 30초.
+- 녹화 변환(`packages/core/src/record.ts`, `hangul.ts`): 마우스 조작 중 누른 Ctrl·Shift 유지, Win·Alt 단독 누름, 1초 이상 멈춤 유지, Backspace 반영, AltGr·악센트, 한글 두벌식 조합. Windows 녹화기는 한국어 입력 상태면 `ime: "hangul"`과 자판 글자를 보내고, 일본어·중국어 입력기는 `ime: "other"`로 키를 그대로 다시 누름.
+- Windows 키 이름: `RawEvent::Key.base`(Shift·Ctrl 없는 이름)를 누를 때와 뗄 때 똑같이 사용. `key`는 뗄 때 달라질 수 있어 짝 맞추기에 쓰지 말 것. 녹화기는 자기 프로세스 창에 대한 입력을 뺌(`skip_own`).
+- 단축키: 시작과 정지가 같은 키면 `Binding::Toggle`, 앱별 단축키는 앱이 다르면 같은 키 허용. 삭제한 플로우는 `triggers_sync`의 `known`으로 네이티브에서도 지움.
+- Android 녹화: 손가락별로 추적하고 뗄 때 기록, CANCEL은 버림, 키보드 위 터치는 전달만 하고 글자는 텍스트 이벤트로 기록, 키보드 오른쪽 아래(검색·전송)는 줄바꿈이 없으면 Enter로 기록. 녹화 중에만 `notificationTimeout` 0과 `FLAG_RETRIEVE_INTERACTIVE_WINDOWS` 사용.
+- 두 탭: 편집 중이 아니면 다른 탭·동기화의 변경을 바로 받고, 편집 중이면 내 것을 남기고 다른 쪽은 버전 기록에 보관.
+- 결제: `paymentFailure`가 KCP [3017](팝업 차단)·[3001](취소)을 구분. [3001] 문구는 추정이므로 포트원 콘솔에서 실제 문구 확인 필요. PayPal 정산 대기(`capture_pending`)는 30일까지 확인, 계정 삭제 뒤 결제가 완료되면 자동 환불(`account_deleted_refunded`).
+- 실기기 확인 필요: Windows 한글 입력 녹화(IME 상태 감지는 Wine에서 확인 불가), Android 실제 키보드 녹화와 검색 키, Android 14 이상 화면 공유 동의창, 7-23의 항목.
+- 남은 후보: Keyforge "장치" 규칙은 Windows에서 동작하지 않음, 포트원 콘솔에서 직접 환불하면 이용권은 관리자 화면에서 따로 회수해야 함, zod 3의 권고(요청 크기 제한으로 완화)는 zod 4 이전 때 해소.
 
 ## 8. 러너 메모
 - 회사 PC 러너(FELIXLEE*)는 2026-11-25 현재 **`ghrunner` 계정**으로 동작(예전엔 LocalSystem). WiX ICE 검사는 LocalSystem에서만 되므로 `windows.yml`이 그 외 계정에서는 `-sval`로 MSI를 만듦(7-10). 전체 ICE 검사를 되살리려면 러너 서비스를 LocalSystem으로 바꾸면 됨. Rust는 `CARGO_HOME=C:\Rust\cargo`

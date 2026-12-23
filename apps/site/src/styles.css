@@ -90,7 +90,7 @@ ul { margin: 0; padding: 0; }
 /* ------------------------------------------------------------------ header */
 .site-header { position: sticky; top: 0; z-index: 50; background: var(--header-bg); backdrop-filter: saturate(1.5) blur(14px); -webkit-backdrop-filter: saturate(1.5) blur(14px); border-bottom: 1px solid var(--af-border); }
 .nav { display: flex; align-items: center; gap: 12px; height: 64px; }
-.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--af-text); text-decoration: none; font-weight: 700; font-size: 18px; letter-spacing: -0.02em; margin-right: 12px; }
+.brand { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 10px; color: var(--af-text); text-decoration: none; font-weight: 700; font-size: 18px; letter-spacing: -0.02em; margin-right: 12px; }
 .brand svg { border-radius: 8px; flex: none; }
 .nav-links { display: flex; gap: 2px; list-style: none; margin: 0; padding: 0; }
 .nav-links a { display: block; padding: 8px 11px; border-radius: 8px; color: var(--af-muted); text-decoration: none; font-size: 14.5px; font-weight: 500; transition: color 0.15s, background-color 0.15s; }
@@ -140,6 +140,13 @@ ul { margin: 0; padding: 0; }
   .nav-tools .nav-cta span { display: none; }
   .lang-code, .lang-name { display: none; }
 }
+/* The narrowest phones: name, four tools and nothing cut off or wrapped. */
+@media (max-width: 374px) {
+  .nav { gap: 6px; }
+  .nav .brand { margin-right: 0; gap: 7px; font-size: 17px; }
+  .nav-tools { gap: 4px; }
+}
+@media (max-width: 345px) { .nav .brand span { display: none; } }
 
 /* ------------------------------------------------------------------ buttons */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 50px; padding: 0 22px; border-radius: 12px; font: inherit; font-size: 15.5px; font-weight: 600; letter-spacing: -0.01em; text-decoration: none; cursor: pointer; border: 1px solid transparent; transition: transform 0.15s ease, box-shadow 0.2s ease, background-color 0.15s, border-color 0.15s; }

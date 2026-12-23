@@ -111,7 +111,7 @@ export async function markOrderFailed(db: Db, orderId: string, status: "failed" 
 }
 
 /** Failure reasons that mean "money moved and our refund call did not go through" — retried by housekeeping. */
-export const REFUND_PENDING_REASONS = ["amount_mismatch", "capture_amount_mismatch"] as const;
+export const REFUND_PENDING_REASONS = ["amount_mismatch", "capture_amount_mismatch", "account_deleted"] as const;
 
 /** Orders whose refund still has to be retried (see REFUND_PENDING_REASONS). Oldest first. */
 export async function listOrdersAwaitingRefund(db: Db, createdAfter: Date, limit: number): Promise<Order[]> {
@@ -137,11 +137,20 @@ export async function getOrderRaw(db: Db, orderId: string): Promise<unknown> {
   return rows[0]?.raw ?? null;
 }
 
+/**
+ * PayPal took the payment but is still clearing it (review, eCheck: up to some days). Such an order is waited for
+ * much longer than one nobody paid, and the buyer cannot cancel it: the money is already on its way.
+ */
+export const CAPTURE_PENDING = "capture_pending";
+export async function markCapturePending(db: Db, orderId: string): Promise<void> {
+  await db`UPDATE orders SET status = 'pending', failure_reason = ${CAPTURE_PENDING} WHERE id = ${orderId} AND ${reopenable(db)}`;
+}
+
 /** The buyer gives up on a pending order: pending → cancelled, only for the owner. */
 export async function cancelPendingOrder(db: Db, orderId: string, userId: string): Promise<Order | null> {
   const rows = await db<OrderRow[]>`
     UPDATE orders SET status = 'cancelled', failure_reason = 'cancelled_by_user'
-    WHERE id = ${orderId} AND user_id = ${userId} AND status = 'pending'
+    WHERE id = ${orderId} AND user_id = ${userId} AND status = 'pending' AND failure_reason IS DISTINCT FROM ${CAPTURE_PENDING}
     RETURNING ${db(ORDER_COLS)}`;
   return rows[0] ? mapOrder(rows[0]) : null;
 }
@@ -155,20 +164,21 @@ export async function countPendingOrders(db: Db, userId: string): Promise<number
  * Pending orders the provider may have settled without the browser ever calling /confirm
  * (closed tab, lost connection). Oldest first so a stuck order is retried before fresh ones.
  */
-export async function listPendingOrdersToReconcile(db: Db, createdAfter: Date, limit: number): Promise<Order[]> {
+export async function listPendingOrdersToReconcile(db: Db, createdAfter: Date, clearingAfter: Date, limit: number): Promise<Order[]> {
   // Orders the buyer cancelled in the app are included: the PG window may have completed after the click.
   const rows = await db<OrderRow[]>`
     SELECT ${db(ORDER_COLS)} FROM orders
-    WHERE ${reopenable(db)} AND provider_payment_id IS NOT NULL AND created_at > ${createdAfter}
+    WHERE ${reopenable(db)} AND provider_payment_id IS NOT NULL
+      AND created_at > (CASE WHEN failure_reason = ${CAPTURE_PENDING} THEN ${clearingAfter}::timestamptz ELSE ${createdAfter}::timestamptz END)
     ORDER BY created_at ASC LIMIT ${limit}`;
   return rows.map(mapOrder);
 }
 
 /** Housekeeping: pending orders nobody paid for within the window → cancelled. Returns the count. */
-export async function expirePendingOrders(db: Db, createdBefore: Date): Promise<number> {
+export async function expirePendingOrders(db: Db, createdBefore: Date, clearingBefore: Date): Promise<number> {
   const rows = await db`
     UPDATE orders SET status = 'cancelled', failure_reason = 'expired'
-    WHERE status = 'pending' AND created_at < ${createdBefore}
+    WHERE status = 'pending' AND created_at < (CASE WHEN failure_reason = ${CAPTURE_PENDING} THEN ${clearingBefore}::timestamptz ELSE ${createdBefore}::timestamptz END)
     RETURNING id`;
   return rows.length;
 }

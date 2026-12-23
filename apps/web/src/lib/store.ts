@@ -493,7 +493,8 @@ export const useStore = create<State>((set, get) => ({
     const failed: { name: string; issue: string }[] = [];
     // Pass 1: decide the ids, so that "runFlow" references between the copies can follow them.
     const local = new Set(get().flows.map((x) => x.id));
-    const plan = flows.map((f) => {
+    // Each saved flow is stamped later than the one before, and the list shows the newest first: last one first keeps the file's order.
+    const plan = [...flows].reverse().map((f) => {
       const exists = local.has(f.id);
       if (exists && onConflict === "copy") idMap.set(f.id, newId("f"));
       return { f, exists };
@@ -513,7 +514,7 @@ export const useStore = create<State>((set, get) => ({
         count++;
       } catch (e) {
         idMap.delete(f.id);
-        failed.push({ name: f.name, issue: e instanceof Error ? e.message : String(e) });
+        failed.unshift({ name: f.name, issue: e instanceof Error ? e.message : String(e) });
       }
     }
     batch.publish();

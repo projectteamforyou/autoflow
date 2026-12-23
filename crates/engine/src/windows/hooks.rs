@@ -7,7 +7,7 @@
 //! can be too busy for a moment, the thread also checks that input still reaches it and reinstalls the
 //! hooks when it does not (see [`missed_input`]).
 
-use super::keymap::{key_name, produced_text};
+use super::keymap::{key_name, produced_text, Produced};
 use super::INJECTED_MARKER;
 use crate::schema::{Modifier, MouseButton};
 use ::windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
@@ -36,6 +36,13 @@ pub enum RawEvent {
         vk: u32,
         /// W3C key name (layout aware).
         key: String,
+        /// Name of the key itself: what it is without Shift, Ctrl or AltGr. The same on press and release, which
+        /// `key` is not (Shift let go in between, no character on release).
+        base: String,
+        /// The key's name with only Shift as it is held (`?` for Shift+/), also inside a Ctrl chord (key down only).
+        symbol: Option<String>,
+        /// The accent of a dead key (key down only).
+        dead: Option<char>,
         /// Character produced (key down only).
         text: Option<String>,
         /// Key pressed (false = released).
@@ -243,23 +250,36 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
                     CAPS_DOWN.store(false, Ordering::SeqCst);
                 }
             }
-            let text = if is_down {
+            // SAFETY: plain Win32 queries.
+            let thread = unsafe { GetWindowThreadProcessId(GetForegroundWindow(), None) };
+            let plain = |shift: bool| {
+                let on_key = produced_text(k.vkCode, k.scanCode, shift, false, false, thread).map(Produced::symbol);
+                key_name(k.vkCode, on_key.as_deref())
+            };
+            // Letters and digits by their key code: Ctrl+C is C on a Russian keyboard too, and the digit row is 1-0 on a
+            // French one, as the editor stores them. The layout decides only what the other keys are.
+            let base = if matches!(k.vkCode, 0x30..=0x39 | 0x41..=0x5A) { key_name(k.vkCode, None) } else { plain(false) };
+            let (mut text, mut dead, mut symbol) = (None, None, None);
+            if is_down {
                 let shift = down(0x10);
                 let altgr = down(0xA5) && down(0x11);
-                // SAFETY: plain Win32 queries.
-                let thread = unsafe { GetWindowThreadProcessId(GetForegroundWindow(), None) };
-                let ctrl_chord = down(0x11) && !altgr;
-                if ctrl_chord {
-                    None
-                } else {
-                    produced_text(k.vkCode, k.scanCode, shift, CAPS_ON.load(Ordering::SeqCst), altgr, thread)
+                if shift {
+                    symbol = Some(plain(true));
                 }
-            } else {
-                None
-            };
+                let ctrl_chord = down(0x11) && !altgr;
+                if !ctrl_chord {
+                    match produced_text(k.vkCode, k.scanCode, shift, CAPS_ON.load(Ordering::SeqCst), altgr, thread) {
+                        Some(Produced::Dead(c)) => dead = Some(c),
+                        other => text = other.and_then(Produced::text),
+                    }
+                }
+            }
             let e = RawEvent::Key {
                 vk: k.vkCode,
-                key: key_name(k.vkCode, text.as_deref()),
+                key: if text.is_some() { key_name(k.vkCode, text.as_deref()) } else { base.clone() },
+                base,
+                symbol,
+                dead,
                 text,
                 down: is_down,
                 modifiers: held_modifiers(k.vkCode),

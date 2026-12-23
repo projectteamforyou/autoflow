@@ -76,6 +76,12 @@ export async function lockUser(db: Db, id: string): Promise<boolean> {
   return rows.length === 1;
 }
 
+/** Locks the account and says whether this is still its password (hash); false as well when the account is gone. */
+export async function lockUserWithPassword(db: Db, id: string, passwordHash: string): Promise<boolean> {
+  const rows = await db<{ password_hash: string }[]>`SELECT password_hash FROM users WHERE id = ${id} FOR UPDATE`;
+  return rows[0]?.password_hash === passwordHash;
+}
+
 export async function updatePasswordHash(db: Db, id: string, passwordHash: string, changed: boolean): Promise<void> {
   if (changed) await db`UPDATE users SET password_hash = ${passwordHash}, password_changed_at = now(), updated_at = now() WHERE id = ${id}`;
   else await db`UPDATE users SET password_hash = ${passwordHash} WHERE id = ${id}`;

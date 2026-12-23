@@ -207,7 +207,7 @@ export function BillingSection({ user, onUser, purchase = false }: { user: User;
       else if (r.kind === "failed") {
         // The PG's own message is attacker-influenced and often English: show our copy, and cancel the order.
         void abandonOrder(r.orderId).then(() => refresh());
-        toast("warning", /CANCEL/i.test(r.message) ? t("billing.cancelled") : t("billing.failedPg"));
+        toast("warning", t(paymentFailure(r.message)));
       } else if (r.kind === "confirm") {
         const done = await confirmWithRetry(r.provider, r.paymentId);
         settle(done.billing);
@@ -408,6 +408,17 @@ function Orders({ orders, busy, onRecheck, onCancel }: { orders: OrderDto[]; bus
 }
 
 /**
+ * Which of our own sentences fits what the payment provider answered. Its text is matched, never shown. KCP reports a
+ * blocked payment window as [3017] and a closed one as [3001], both under the same code as a declined card: told
+ * "declined", buyers went looking for another card.
+ */
+export function paymentFailure(answer: string, other: "billing.failedPg" | "billing.failedGeneric" = "billing.failedPg"): string {
+  if (/\b3017\b|팝업|pop-?up/i.test(answer)) return "billing.popupBlocked";
+  if (/CANCEL|\b3001\b|취소/i.test(answer)) return "billing.cancelled";
+  return /FAILURE_TYPE_PG/.test(answer) ? "billing.failedPg" : other;
+}
+
+/**
  * /billing/return — PortOne mobile redirects arrive with ?paymentId=…(&code=…&message=…);
  * PayPal with ?provider=paypal&token=<order id>(&cancelled=1). The server does the verification
  * and, in the one response that settles the order, returns its license key to show once.
@@ -429,7 +440,7 @@ export function BillingReturnPage() {
     // The return URL is attacker-controllable, so its `message` is never shown: known PG codes map to
     // our own copy and everything else gets the generic text.
     const code = params.get("code");
-    if (code) return setState({ kind: "error", text: code === "FAILURE_TYPE_PG" ? t("billing.failedPg") : /CANCEL/i.test(code) ? t("billing.cancelled") : t("billing.failedGeneric") });
+    if (code) return setState({ kind: "error", text: t(paymentFailure(`${code} ${params.get("message") ?? ""}`, "billing.failedGeneric")) });
     if (!paymentId) return setState({ kind: "error", text: t("billing.missingPaymentId") });
     // Only a real "not signed in" asks to sign in; being offline is a network error with Retry.
     let me: Awaited<ReturnType<typeof auth.me>> | null;

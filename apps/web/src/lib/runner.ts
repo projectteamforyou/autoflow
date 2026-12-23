@@ -79,8 +79,20 @@ function begin(flow: Flow, where: "canvas" | "native", runId: string, plat: Plat
   return l;
 }
 
+/** Characters of a value or log line kept in the run history. A clipboard of a megabyte, read twice a second, filled the memory. */
+const LOG_TEXT_MAX = 2_000;
+const cut = (s: string) => (s.length > LOG_TEXT_MAX ? `${s.slice(0, LOG_TEXT_MAX)}… (${s.length})` : s);
+
+export function shortEvent(e: RunEvent): RunEvent {
+  if (e.type === "log" && e.message.length > LOG_TEXT_MAX) return { ...e, message: cut(e.message) };
+  if (e.type !== "var" || typeof e.value === "number" || typeof e.value === "boolean" || e.value === null) return e;
+  if (typeof e.value === "string") return e.value.length > LOG_TEXT_MAX ? { ...e, value: cut(e.value) } : e;
+  const text = JSON.stringify(e.value) ?? "";
+  return text.length > LOG_TEXT_MAX ? { ...e, value: cut(text) } : e;
+}
+
 function onEvent(l: Live, e: RunEvent): void {
-  l.record.events.push(e);
+  l.record.events.push(shortEvent(e));
   if (l.record.events.length > 2500) {
     l.record.events.splice(0, 500);
     l.record.dropped = (l.record.dropped ?? 0) + 500; // the Ledger says how much of the log is missing

@@ -348,6 +348,11 @@ pub fn stop_flow(app: &AppHandle, flow_id: &str) {
     }
 }
 
+/// A run of this flow is active (also paused or counting down).
+pub fn is_running(app: &AppHandle, flow_id: &str) -> bool {
+    lock(&app.state::<AppState>().runs).values().any(|r| r.flow_id == flow_id)
+}
+
 /// Pauses running / resumes paused runs of one flow.
 pub fn toggle_pause_flow(app: &AppHandle, flow_id: &str) {
     for r in lock(&app.state::<AppState>().runs).values().filter(|r| r.flow_id == flow_id) {

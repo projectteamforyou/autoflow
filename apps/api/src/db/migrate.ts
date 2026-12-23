@@ -33,6 +33,7 @@ export async function loadMigrations(dir = MIGRATIONS_DIR): Promise<Migration[]>
 export async function migrate(sql: Sql, logger?: Logger, dir = MIGRATIONS_DIR): Promise<string[]> {
   const migrations = await loadMigrations(dir);
   return sql.begin(async (tx) => {
+    await tx`SET LOCAL statement_timeout = 0`;
     await tx`SELECT pg_advisory_xact_lock(${LOCK_KEY.toString()}::bigint)`;
     await tx`
       CREATE TABLE IF NOT EXISTS schema_migrations (

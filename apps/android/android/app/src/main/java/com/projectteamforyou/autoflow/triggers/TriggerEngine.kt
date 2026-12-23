@@ -288,9 +288,14 @@ object TriggerEngine {
     fun onHotkey(context: Context, combo: String): Boolean {
         var hit = false
         val started = HashSet<String>()
+        // Decided before anything starts: with one key for start and stop it stops a running flow, and does not stop
+        // the one it has just started.
+        val active = RunManager.active()
+        val stopping = active.filter { Keyforge.comboKey(it.flow.hotkeys.stop.key, it.flow.hotkeys.stop.modifiers) == combo }
+        val stoppingIds = stopping.mapTo(HashSet()) { it.flow.id }
         for (f in flows.values) {
             val t = f.trigger as? Trigger.HotkeyTrigger ?: continue
-            if (Keyforge.comboKey(t.hotkey.key, t.hotkey.modifiers) != combo) continue
+            if (Keyforge.comboKey(t.hotkey.key, t.hotkey.modifiers) != combo || f.id in stoppingIds) continue
             if (t.scope == "app" && t.app != null && !t.app.equals(AutoFlowAccessibilityService.instance?.foregroundPackage, ignoreCase = true)) continue
             hit = true
             started.add(f.id)
@@ -300,14 +305,14 @@ object TriggerEngine {
         // Flows' own start hotkeys (hotkeys.start), whatever their trigger; once per flow even if both match.
         for (f in flows.values) {
             val h = f.hotkeys.start ?: continue
-            if (Keyforge.comboKey(h.key, h.modifiers) != combo || f.id in started) continue
+            if (Keyforge.comboKey(h.key, h.modifiers) != combo || f.id in started || f.id in stoppingIds) continue
             hit = true
             started.add(f.id)
             BridgeEvents.hotkey("start", f.id)
             fire(context, f, "hotkey")
         }
         // Running flows' own pause hotkeys: pause, or resume when already paused.
-        for (a in RunManager.active()) {
+        for (a in active) {
             val h = a.flow.hotkeys.pause ?: continue
             if (Keyforge.comboKey(h.key, h.modifiers) != combo) continue
             if (a.state == RunState.PAUSED) RunManager.resume(a.run.id) else RunManager.pause(a.run.id)
@@ -315,7 +320,7 @@ object TriggerEngine {
             hit = true
         }
         // Running flows' own stop hotkeys.
-        for (a in RunManager.active()) {
+        for (a in stopping) {
             val h = a.flow.hotkeys.stop
             if (Keyforge.comboKey(h.key, h.modifiers) == combo) {
                 RunManager.stop(a.run.id, "hotkey")

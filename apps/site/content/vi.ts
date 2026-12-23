@@ -126,7 +126,7 @@ export const vi: Content = {
     },
     eyebrow: "Mới trong 1.3 · Cử chỉ chuột trên Windows",
     newTag: "MỚI",
-    news: "1.3.8: hoàn thiện — chạm đúp nhanh được ghi đầy đủ trên Android, màn hình luyện tập rộng hơn trên điện thoại, trình chỉnh sửa hoạt động tốt hơn với trình đọc màn hình, thông báo khi tệp xuất ra có chứa địa điểm",
+    news: "1.3.9: ghi chính xác hơn — giữ nguyên Ctrl+nhấp, bàn phím gợi ý, khoảng dừng và thao tác vuốt; phím ký hiệu được gán lại không bị kẹt; hai thẻ đang mở không còn ghi đè lên nhau",
     h1a: "Tự động hóa mọi việc bạn lặp lại.",
     h1b: "Một cách an toàn.",
     slogan: "Một thế giới mới: tưởng tượng gì, tạo nấy — và chạy ngay.",
