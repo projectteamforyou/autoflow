@@ -3,12 +3,12 @@
  * file download and the sandbox runner are stubbed.
  */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { createFlow, type Flow, type Step } from "@autoflow/core";
+import { createFlow, createProfile, type Flow, type Step } from "@autoflow/core";
 
 const downloads: { name: string; data: string }[] = [];
 vi.mock("../components/ui", () => ({ download: (name: string, data: string) => void downloads.push({ name, data }) }));
 const runInCanvas = vi.fn(async () => ({}));
-vi.mock("./runner", () => ({ runInCanvas: (...a: unknown[]) => runInCanvas(...(a as [])), runNative: vi.fn() }));
+vi.mock("./runner", () => ({ runInCanvas: (...a: unknown[]) => runInCanvas(...(a as [])), runNative: vi.fn(), isFlowRunning: () => false }));
 
 const { db } = await import("./db");
 const { DEFAULT_SETTINGS, useStore } = await import("./store");
@@ -237,5 +237,37 @@ describe("sharing a flow that starts at a place", () => {
     expect(d.title).toBeTruthy();
     useDialogs.getState().close(d.id, { ok: false });
     expect(await shared).toBeNull();
+  });
+});
+
+describe("restore: what is here already", () => {
+  const scheduled = (id: string): Flow => ({ ...flow(id, "Daily"), trigger: { type: "schedule", cron: "0 9 * * *" } });
+
+  test("keeping both never overwrites an edited Keyforge profile, and the copy stays off", async () => {
+    const st = useStore.getState();
+    const old = createProfile("Work", "p_1");
+    const same = createProfile("Same", "p_2");
+    await st.saveProfile({ ...old, name: "Work, edited for weeks" });
+    await st.saveProfile(same);
+    const backup = buildBackup({ flows: [], profiles: [old, same] });
+    const done = restoreBackupFile(file(JSON.stringify(backup)));
+    const dialog = await waitForDialog();
+    dialog.resolve(false as never);
+    await done;
+    const now = useStore.getState().profiles;
+    expect(now.find((p) => p.id === "p_1")?.name).toBe("Work, edited for weeks");
+    expect(now.filter((p) => p.name === "Work")).toMatchObject([{ enabled: false }]);
+    expect(now).toHaveLength(3);
+  });
+
+  test("a scheduled flow kept twice does not run twice", async () => {
+    await useStore.getState().saveFlow(scheduled("f_d"));
+    const done = restoreBackupFile(file(JSON.stringify(buildBackup({ flows: [scheduled("f_d"), flow("f_plain")] }))));
+    (await waitForDialog()).resolve(false as never);
+    const r = await done;
+    const { flows, settings } = useStore.getState();
+    const copy = flows.find((f) => f.name === "Daily" && f.id !== "f_d")!;
+    expect(settings.pausedTriggers).toEqual([copy.id]);
+    expect(r?.paused).toBe(1);
   });
 });

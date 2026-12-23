@@ -1,7 +1,7 @@
-AutoFlow 1.3.9
-• Bàn phím gợi ý ghi đúng nội dung bạn gõ
-• Vuốt Home và Quay lại không còn thêm lần chạm thừa
-• Ghi cả phím Tìm kiếm và Gửi
-• Câu hỏi dài luôn hiện nút Có và Không
-• Một phím có thể chạy và dừng luồng
-• Dễ đọc hơn khi xoay ngang và sau khi đổi giao diện
+AutoFlow 1.4.0
+• Dán bảng Excel hoặc CSV: AutoFlow gõ từng dòng
+• Chạm Chạy hai lần chỉ khởi động luồng một lần
+• Thời gian tạm dừng không còn tính vào giới hạn
+• Lịch chỉ chạy một lần khi đổi giờ
+• Bản sao lưu không ghi đè hồ sơ phím mới hơn
+• Hỏi trước khi chia sẻ kèm bảng

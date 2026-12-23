@@ -126,7 +126,7 @@ export const es: Content = {
     },
     eyebrow: "Novedad en 1.3 · Gestos del ratón en Windows",
     newTag: "NUEVO",
-    news: "1.3.9: grabaciones fieles — se conservan Ctrl+clic, los teclados predictivos, las pausas y los deslizamientos; las teclas de símbolos reasignadas nunca quedan pulsadas y dos pestañas abiertas ya no se sobrescriben",
+    news: "1.4.0: pega una tabla de Excel y AutoFlow la escribe fila por fila; en Windows, los clics grabados encuentran el botón por su aspecto aunque se haya movido; una macro ya no se inicia dos veces por error",
     h1a: "Automatiza todo lo que repites.",
     h1b: "Con seguridad.",
     slogan: "Un mundo nuevo: lo que imaginas, lo construyes, y funciona.",

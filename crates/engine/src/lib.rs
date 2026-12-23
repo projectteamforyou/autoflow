@@ -31,6 +31,7 @@ pub mod gesture;
 pub mod imagematch;
 pub mod input_profile;
 pub mod keys;
+pub mod look;
 pub mod mock;
 pub mod record;
 pub mod remap;

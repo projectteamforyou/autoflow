@@ -126,7 +126,7 @@ export const id: Content = {
     },
     eyebrow: "Baru di 1.3 · Gestur mouse di Windows",
     newTag: "BARU",
-    news: "1.3.9: rekaman lebih tepat — Ctrl+klik, keyboard prediktif, jeda, dan geseran tersimpan apa adanya; tombol simbol yang dipetakan ulang tidak tersangkut; dua tab terbuka tidak lagi saling menimpa",
+    news: "1.4.0: tempel tabel dari Excel dan AutoFlow mengetiknya baris demi baris; di Windows, klik rekaman menemukan tombol dari tampilannya meski sudah berpindah; makro tidak lagi mulai dua kali tanpa sengaja",
     h1a: "Otomatiskan semua yang Anda ulang.",
     h1b: "Dengan aman.",
     slogan: "Dunia baru: apa yang Anda bayangkan, Anda bangun — dan langsung berjalan.",

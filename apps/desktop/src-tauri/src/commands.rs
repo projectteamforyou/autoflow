@@ -167,7 +167,7 @@ async fn off_ui_thread<T: Send + 'static>(what: &str, work: impl FnOnce() -> T +
 ///
 /// `async`: stopping a stale recording joins its worker (see `record_stop`).
 #[tauri::command]
-pub async fn record_start(app: AppHandle, mask_sensitive: bool) -> Result<(), String> {
+pub async fn record_start(app: AppHandle, mask_sensitive: bool, looks: Option<bool>) -> Result<(), String> {
     off_ui_thread("recording", move || {
         let state = app.state::<AppState>();
         let _op = lock(&state.recording_op);
@@ -177,7 +177,7 @@ pub async fn record_start(app: AppHandle, mask_sensitive: bool) -> Result<(), St
         }
         let emitter = app.clone();
         let cb = Arc::new(move |e: &RecordedEvent| emit(&emitter, &BridgeEvent::Recording { event: e.clone() }));
-        let recorder = platform::Recorder::start(mask_sensitive, cb)?;
+        let recorder = platform::Recorder::start(mask_sensitive, looks.unwrap_or(false), cb)?;
         *lock(&state.recorder) = Some(recorder);
         Ok(())
     })

@@ -330,6 +330,8 @@ class AutoFlowNativePlugin : Plugin() {
     fun run_start(call: PluginCall) = async(call) {
         val a = args(call)
         val flow = FlowParser.parse(a["flow"] ?: throw IllegalArgumentException("flow is required"))
+        // A second tap on Run started the same macro twice, both tapping at once.
+        check(!flow.limits.preventOverlap || a.bool("dryRun") || !RunManager.isRunning(flow.id)) { "“${flow.name}” is already running" }
         (a["library"] as? JsonArray)?.let { lib -> RunManager.rememberFlows(lib.mapNotNull { runCatching { FlowParser.parse(it) }.getOrNull() }) }
         val inputs = (a["inputs"] as? JsonObject)?.mapValues { (_, v) -> Value.fromJson(v) } ?: emptyMap()
         val runId = RunManager.start(

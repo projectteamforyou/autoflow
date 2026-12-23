@@ -376,7 +376,8 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
               <div key={i} className="row wrap">
                 <span className="badge">{t(`keyforge.rule.${r.kind}`)}</span>
                 {r.kind === "app" && <input className="input mono" value={r.app} onChange={(e) => setP({ ...p, rules: p.rules.map((x, j) => (j === i ? { ...r, app: e.target.value } : x)) })} aria-label={t("keyforge.rule.app")} />}
-                {r.kind === "device" && <input className="input" value={r.name} onChange={(e) => setP({ ...p, rules: p.rules.map((x, j) => (j === i ? { ...r, name: e.target.value } : x)) })} aria-label={t("keyforge.rule.device")} />}
+                {/* Offered until 1.3.9, but no version can tell devices apart: such a profile never became active. */}
+                {r.kind === "device" && <span className="small grow" style={{ color: "var(--af-danger)" }}>{t("keyforge.rule.deviceOff", { name: r.name })}</span>}
                 {r.kind === "time" && (
                   <>
                     <input className="input" type="time" value={r.from} onChange={(e) => setP({ ...p, rules: p.rules.map((x, j) => (j === i ? { ...r, from: e.target.value } : x)) })} style={{ width: 130 }} aria-label={`${t("keyforge.rule.time")} 1`} />
@@ -390,7 +391,6 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
             <div className="row wrap">
               <button className="btn sm" onClick={() => setP({ ...p, rules: [...p.rules, { kind: "app", app: "game.exe" }] })}><Icon name="AppWindow" size={14} /> {t("keyforge.rule.app")}</button>
               <button className="btn sm" onClick={() => setP({ ...p, rules: [...p.rules, { kind: "time", from: "09:00", to: "18:00", days: [1, 2, 3, 4, 5] }] })}><Icon name="Timer" size={14} /> {t("keyforge.rule.time")}</button>
-              <button className="btn sm" onClick={() => setP({ ...p, rules: [...p.rules, { kind: "device", name: "Keyboard" }] })}><Icon name="Keyboard" size={14} /> {t("keyforge.rule.device")}</button>
             </div>
           </div>
         )}

@@ -2,9 +2,9 @@
  * Cross-page actions: start a flow on the best target, export/share, create from a kind.
  */
 import type { NavigateFunction } from "react-router-dom";
-import { applyEasy, createFlow, defaultEasyModel, encodeShareCode, exportFlow, newId, type EasyKind, type Flow, type Value, type VariableDef } from "@autoflow/core";
+import { applyEasy, createFlow, defaultEasyModel, encodeShareCode, exportFlow, sanitizeForSharing, newId, type EasyKind, type Flow, type Value, type VariableDef } from "@autoflow/core";
 import { hasNativeBridge } from "../platform";
-import { runInCanvas, runNative } from "./runner";
+import { isFlowRunning, runInCanvas, runNative } from "./runner";
 import { useStore } from "./store";
 import { download } from "../components/ui";
 import { confirmDialog, promptDialog } from "./dialog";
@@ -12,6 +12,9 @@ import { MAX_BACKUP_FILE_BYTES, MAX_FLOW_FILE_BYTES, backupFileName, buildBackup
 import { t } from "../i18n";
 import { errorText } from "./errorText";
 import { SITE_URL } from "./site";
+import { formFillFlow, tablesIn, withoutTableRows, type TableColumn } from "./table";
+import { sameProfile } from "./sync";
+import { hasTrigger } from "./triggers";
 import { parseListInitial, showListInitial } from "./variables";
 
 /** What was typed as the variable's own type, or undefined when it cannot be read as one. */
@@ -38,7 +41,8 @@ function showInput(v: VariableDef): string {
  */
 export async function collectInputs(flow: Flow): Promise<Record<string, Value> | null> {
   const out: Record<string, Value> = {};
-  for (const v of flow.variables.filter((x) => x.prompt)) {
+  const tables = new Set(tablesIn(flow).map((x) => x.name));
+  for (const v of flow.variables.filter((x) => x.prompt && !tables.has(x.name))) {
     let text = showInput(v);
     let body: string | undefined = v.type === "list" ? t("run.inputList") : undefined;
     for (;;) {
@@ -57,6 +61,9 @@ export async function collectInputs(flow: Flow): Promise<Record<string, Value> |
   return out;
 }
 
+/** Flows whose start is under way (questions open, the executor not answered yet). */
+const starting = new Set<string>();
+
 /**
  * Native app → native executor; browser → Practice Canvas.
  * `transient`: the flow object is a temporary, unsaved variant (editor "run from here"). The native
@@ -65,12 +72,21 @@ export async function collectInputs(flow: Flow): Promise<Record<string, Value> |
  */
 export async function startFlow(flow: Flow, navigate: NavigateFunction, opts: { transient?: boolean } = {}): Promise<void> {
   if (hasNativeBridge) {
-    const inputs = await collectInputs(flow);
-    if (inputs === null) return;
+    // A second press of Run (a double click, or during the countdown) started the same macro twice, both clicking at once.
+    const refused = () => flow.limits.preventOverlap && isFlowRunning(flow.id);
+    if (starting.has(flow.id)) return;
+    if (refused()) return useStore.getState().toast("warning", t("run.thisRunning", { name: flow.name }));
+    starting.add(flow.id);
     try {
+      const inputs = await collectInputs(flow);
+      if (inputs === null) return;
+      // A trigger can have started it while the questions were open.
+      if (refused()) return useStore.getState().toast("warning", t("run.thisRunning", { name: flow.name }));
       await runNative(flow, inputs, { transient: opts.transient });
     } catch (e) {
       useStore.getState().toast("error", errorText(e));
+    } finally {
+      starting.delete(flow.id);
     }
     return;
   }
@@ -90,7 +106,23 @@ export async function startFlow(flow: Flow, navigate: NavigateFunction, opts: { 
   navigate(`/canvas?flow=${encodeURIComponent(flow.id)}&autorun=1`);
 }
 
-export async function exportToFile(flow: Flow): Promise<void> {
+/** Rows of a table are often names, addresses or orders: ask before they go into something for others. */
+async function askTableRows(flow: Flow): Promise<Flow> {
+  const rows = tablesIn(flow).reduce((n, x) => n + x.rows, 0);
+  if (!rows || (await confirmDialog({ title: t("share.tableTitle"), body: t("share.tableBody", { n: rows }), confirmLabel: t("share.tableInclude"), cancelLabel: t("share.tableLeaveOut"), tone: "warning" }))) return flow;
+  return withoutTableRows(flow);
+}
+
+/** What may go to other people: null when the user does not want to share it after all. */
+export async function forSharing(flow: Flow): Promise<Flow | null> {
+  return (await confirmSharingPlace(flow)) ? sanitizeForSharing(await askTableRows(flow)) : null;
+}
+
+/** Longest link that messengers and mail programs pass on whole. */
+const MAX_LINK = 30_000;
+
+export async function exportToFile(original: Flow): Promise<void> {
+  const flow = await askTableRows(original);
   const text = await exportFlow(flow);
   const safe = flow.name.replace(/[^\p{L}\p{N}_-]+/gu, "-").slice(0, 40) || "flow";
   download(`${safe}.autoflow.json`, text);
@@ -103,8 +135,9 @@ export async function confirmSharingPlace(flow: Flow): Promise<boolean> {
   return flow.trigger.type !== "location" || confirmDialog({ title: t("share.placeTitle"), body: t("share.placeBody"), confirmLabel: t("share.placeOk"), tone: "warning" });
 }
 
-export async function shareLink(flow: Flow): Promise<string | null> {
-  if (!(await confirmSharingPlace(flow))) return null;
+export async function shareLink(original: Flow): Promise<string | null> {
+  const flow = await forSharing(original);
+  if (!flow) return null;
   const code = await encodeShareCode(flow);
   // In the Windows / Android apps the page lives at tauri.localhost / localhost, which means nothing to the
   // person the link is sent to: point it at the web app on the website instead (it opens the same #/import).
@@ -113,7 +146,8 @@ export async function shareLink(flow: Flow): Promise<string | null> {
   try {
     if (navigator.share && /Mobi|Android/i.test(navigator.userAgent)) await navigator.share({ title: flow.name, text: t("share.text"), url });
     else await navigator.clipboard.writeText(url);
-    useStore.getState().toast("success", t("share.copied"));
+    if (url.length > MAX_LINK) useStore.getState().toast("warning", t("share.tooLong"));
+    else useStore.getState().toast("success", t("share.copied"));
   } catch (e) {
     // Cancelling the share sheet is not an error; anything else (clipboard blocked…) gets a manual-copy fallback.
     if ((e as Error).name !== "AbortError") await promptDialog({ title: t("flows.share"), body: t("share.copyManually"), input: { label: "URL", value: url }, confirmLabel: t("common.close") });
@@ -180,11 +214,13 @@ export interface RestoreResult {
   /** Flows in the file that could not be saved (first reason in `failedIssue`). */
   failed?: number;
   failedIssue?: string;
+  /** Copies whose triggers were switched off, because the original has them too. */
+  paused?: number;
 }
 
 /** "Replace / Keep both" for imported flows whose id is already in the library. Closing the dialog keeps both (nothing is overwritten). */
-async function askConflict(names: string[]): Promise<"replace" | "copy"> {
-  const body = names.length === 1 ? t("import.conflict.one", { name: names[0]! }) : t("import.conflict.many", { n: names.length });
+async function askConflict(names: string[], withProfiles = false): Promise<"replace" | "copy"> {
+  const body = names.length === 1 ? t("import.conflict.one", { name: names[0]! }) : t(withProfiles ? "import.conflict.mixed" : "import.conflict.many", { n: names.length });
   return (await confirmDialog({ title: t("import.conflict.title"), body, tone: "warning", confirmLabel: t("import.conflict.replace"), cancelLabel: t("import.conflict.keepBoth") })) ? "replace" : "copy";
 }
 
@@ -206,7 +242,12 @@ export async function restoreBackupFile(file: File): Promise<RestoreResult | nul
   const st = useStore.getState();
   const have = new Map(st.flows.map((f) => [f.id, f.name]));
   const clashes = backup.flows.filter((f) => have.has(f.id)).map((f) => have.get(f.id)!);
-  const { count, idMap, failed } = await st.importFlows(backup.flows, clashes.length ? await askConflict(clashes) : "copy");
+  // A profile edited since the backup was overwritten without a word, and profiles have no version history.
+  const mine = new Map(st.profiles.map((p) => [p.id, p]));
+  const profileClashes = backup.profiles.filter((p) => mine.has(p.id) && !sameProfile(mine.get(p.id)!, p));
+  const names = [...clashes, ...profileClashes.map((p) => mine.get(p.id)!.name)];
+  const choice = names.length ? await askConflict(names, profileClashes.length > 0) : "copy";
+  const { count, idMap, failed, paused } = await st.importFlows(backup.flows, choice);
   // Paused triggers follow their flows right away — not with the optional settings below: a restored
   // flow must not be armed while that dialog is open, or when the user skips the settings.
   const { pausedTriggers: pausedInBackup, ...otherSettings } = backup.settings;
@@ -215,17 +256,21 @@ export async function restoreBackupFile(file: File): Promise<RestoreResult | nul
     const merged = mergePausedTriggers(now.settings.pausedTriggers, pausedInBackup, idMap, new Set(now.flows.map((f) => f.id)));
     if (merged.length !== now.settings.pausedTriggers.length) await now.updateSettings({ pausedTriggers: merged });
   }
-  for (const p of backup.profiles) await st.saveProfile(p);
+  for (const p of backup.profiles) {
+    if (mine.has(p.id) && sameProfile(mine.get(p.id)!, p)) continue;
+    // Kept both: the older one does not start remapping keys next to the current one.
+    await st.saveProfile(mine.has(p.id) && choice === "copy" ? { ...p, id: newId("p"), enabled: false } : p);
+  }
   let settings = false;
   if (Object.keys(otherSettings).length && (await confirmDialog({ title: t("import.settings.title"), body: t("import.settings.body"), confirmLabel: t("import.settings.apply"), cancelLabel: t("import.settings.skip") }))) {
     await useStore.getState().updateSettings(otherSettings);
     settings = true;
   }
-  return { flows: count, profiles: backup.profiles.length, settings, skipped: backup.skipped, ...(failed.length ? { failed: failed.length, failedIssue: `${failed[0]!.name}: ${failed[0]!.issue}` } : {}) };
+  return { flows: count, profiles: backup.profiles.length, settings, skipped: backup.skipped, ...(paused ? { paused } : {}), ...(failed.length ? { failed: failed.length, failedIssue: `${failed[0]!.name}: ${failed[0]!.issue}` } : {}) };
 }
 
 /** Toast for a finished restore (counts profiles only when the backup had any). */
-export function toastRestored(r: { flows: number; profiles: number; settings?: boolean; failed?: number; failedIssue?: string; skipped?: number }): void {
+export function toastRestored(r: { flows: number; profiles: number; settings?: boolean; failed?: number; failedIssue?: string; skipped?: number; paused?: number }): void {
   // Entries this version could not read (a newer app's step type, a hand-edited file) are never dropped silently.
   if (r.skipped) useStore.getState().toast("warning", t("import.skipped", { n: r.skipped }));
   if (!r.flows && !r.profiles && !r.settings && (r.skipped || r.failed)) {
@@ -235,6 +280,7 @@ export function toastRestored(r: { flows: number; profiles: number; settings?: b
   const text = r.profiles ? t("import.restoredProfiles", { n: r.flows, p: r.profiles }) : t("import.restored", { n: r.flows });
   useStore.getState().toast("success", r.settings ? `${text} ${t("import.settings.applied")}` : text);
   if (r.failed) useStore.getState().toast("error", t("import.someFailed", { n: r.failed, issue: r.failedIssue ?? "" }));
+  if (r.paused) useStore.getState().toast("info", t("import.copiesPaused"));
 }
 
 /**
@@ -249,10 +295,26 @@ export async function saveImportedFlow(flow: Flow): Promise<Flow> {
     // Local-only fields follow the library copy: a shared file carries neither folder nor favorite.
     return st.saveFlow({ ...flow, favorite: existing.favorite, folder: existing.folder, createdAt: existing.createdAt, updatedAt: now }, { note: "import" });
   }
-  return st.saveFlow({ ...flow, id: existing ? newId("f") : flow.id, createdAt: now, updatedAt: now, revision: 0 }, { snapshot: false, created: true });
+  const saved = await st.saveFlow({ ...flow, id: existing ? newId("f") : flow.id, createdAt: now, updatedAt: now, revision: 0, ...(existing ? { copyOf: existing.id } : {}) }, { snapshot: false, created: true });
+  if (existing && hasTrigger(saved)) {
+    await st.setTriggerPaused([saved.id], true);
+    st.toast("info", t("import.copiesPaused"));
+  }
+  return saved;
 }
 
 const FLOW_KINDS = new Set(["click", "multiClick", "keys", "text", "record", "pro"]);
+
+/** What the user's settings say about every new flow. */
+function newFlow(name: string): Flow {
+  const s = useStore.getState().settings;
+  return createFlow({ name, id: newId("f"), limits: { countdownMs: s.countdownMs, maxDurationMs: s.maxDurationMs }, hotkeys: { stop: s.haltHotkey } });
+}
+
+export function createFromTable(rows: string[][], columns: TableColumn[]): Promise<Flow> {
+  const flow = { ...formFillFlow(newFlow(t("home.quick.table")), rows, columns), icon: "table", color: "#0EA5E9" };
+  return useStore.getState().saveFlow(flow, { snapshot: false, created: true });
+}
 
 /** `fromIntro`: the flow the welcome tour opens automatically — not counted as the user's first flow. */
 export async function createFromKind(requested: string, opts: { fromIntro?: boolean } = {}): Promise<Flow> {
@@ -260,7 +322,7 @@ export async function createFromKind(requested: string, opts: { fromIntro?: bool
   const kind = FLOW_KINDS.has(requested) ? requested : requested === "easy" ? "click" : "pro";
   const st = useStore.getState();
   const s = st.settings;
-  const base = createFlow({ name: t(`new.name.${kind}`), id: newId("f"), limits: { countdownMs: s.countdownMs, maxDurationMs: s.maxDurationMs }, hotkeys: { stop: s.haltHotkey } });
+  const base = newFlow(t(`new.name.${kind}`));
   let flow: Flow;
   if (kind === "click" || kind === "multiClick" || kind === "keys" || kind === "text") {
     const m = defaultEasyModel(kind as EasyKind);

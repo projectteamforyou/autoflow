@@ -256,6 +256,34 @@ cases.push(
     flow: flow([{ id: "m", type: "matchScene", scenes: ["ghost"], resultVar: "r" }], { scenes: SCENES }),
   },
   {
+    // A flow called through "run flow" keeps its own stage, scenes and missing-display rule; the caller gets its own back.
+    name: "called-flow-own-stage-and-scenes",
+    displays: DESK,
+    sceneHashes: { "0,0,1920,1080": [LIVE], "-810,960,540,480": [LIVE], "2048,-98,384,307": [LIVE] },
+    library: [
+      flow(
+        [
+          { id: "in", type: "click", target: pt(0.5, 0.5, "normalized") },
+          { id: "px", type: "click", target: pt(10, 10, "display") },
+          { id: "m", type: "matchScene", resultVar: "best" },
+          { id: "gone", type: "click", target: pt(5, 5, "display", { display: { index: 7 } }) },
+        ],
+        { id: "f_called", stage: { display: "secondary", pauseOnTakeover: false }, scenes: SCENES, onMissingDisplay: "primary" },
+      ),
+      flow([{ id: "bare", type: "click", target: pt(0.25, 0.25, "normalized") }], { id: "f_bare" }),
+    ],
+    flow: flow(
+      [
+        { id: "a", type: "click", target: pt(0.5, 0.5, "normalized") },
+        { id: "r", type: "runFlow", flowId: "f_called" },
+        { id: "b", type: "click", target: pt(0.5, 0.5, "normalized") },
+        { id: "r2", type: "runFlow", flowId: "f_bare" },
+        { id: "gone2", type: "click", target: pt(5, 5, "display", { display: { index: 7 } }) },
+      ],
+      { stage: { display: "primary", pauseOnTakeover: false } },
+    ),
+  },
+  {
     name: "loop-cooldown",
     flow: flow([
       { id: "a", type: "loop", mode: "count", count: 3, cooldownMs: 1000, indexVar: "i", body: [wait("w", 300), { id: "l", type: "log", message: "round {{i}}" }] },
@@ -298,6 +326,7 @@ for (const c of cases) {
   const parsed = parseFlow(c.flow);
   if (!parsed.ok) throw new Error(`${c.name}: ${JSON.stringify(parsed.issues)}`);
   const backend = new Backend(c);
+  const library = (c.library ?? []).map((f) => parseFlow(f).flow);
   const events = [];
   const random = c.random ?? 0;
   const run = new FlowRun(parsed.flow, backend, {
@@ -306,6 +335,7 @@ for (const c of cases) {
     inputs: c.inputs,
     random: () => random,
     confirmRisk: async () => true,
+    resolveFlow: (id) => library.find((f) => f.id === id),
     secret: (n) => c.secrets?.[n],
     onEvent: (e) => events.push(e),
   });
@@ -336,6 +366,7 @@ for (const c of cases) {
     secrets: c.secrets ?? {},
     ...(multi ? { displays: c.displays, pixels: c.pixels ?? {}, sceneHashes: c.sceneHashes ?? {} } : {}),
     ...(c.inputs ? { inputs: c.inputs } : {}),
+    ...(c.library ? { library: c.library } : {}),
     flow: c.flow,
     expect,
   });

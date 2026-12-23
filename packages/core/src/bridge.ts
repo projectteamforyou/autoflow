@@ -110,7 +110,8 @@ export interface BridgeCommands {
   /** `gestures` (Windows): mouse gesture settings; `gesturesActive` says whether the gesture hook is watching. */
   /** `known`: every flow id of the library, so that the native side forgets deleted flows. */
   triggers_sync: [{ flows: Flow[]; emergencyStop: Hotkey; library?: Flow[]; gestures?: GestureSettings; known?: string[] }, { registered: string[]; failed: { flowId: string; reason: string }[]; gesturesActive?: boolean }];
-  record_start: [{ maskSensitive: boolean }, void];
+  /** `looks` (Windows): keep a small picture of what each click hit, so the step can find it again. */
+  record_start: [{ maskSensitive: boolean; looks?: boolean }, void];
   record_stop: [Record<string, never>, { events: RecordedEvent[]; screen: ScreenInfo }];
   /** Shows a full-screen crosshair; resolves with the picked point (also emitted as pointPicked). */
   pick_point: [Record<string, never>, { x: number; y: number; screen: ScreenInfo; displayId?: string }];

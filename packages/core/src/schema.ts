@@ -154,6 +154,21 @@ const base = {
 export const MouseButton = z.enum(["left", "right", "middle", "x1", "x2"]);
 export const Modifier = z.enum(["ctrl", "alt", "shift", "meta"]);
 
+/**
+ * What a recorded click hit, as a small grayscale picture (Windows). Before clicking, the run looks for it — near the
+ * recorded place first, then on the whole display — so the click follows a button that moved. Never shared (share.ts).
+ */
+export const ClickLook = z.object({
+  /** PNG, base64 without a data-URL prefix. */
+  png: z.string().min(1).max(8000).regex(/^[A-Za-z0-9+/]+={0,2}$/),
+  /** Where in the picture the click was, px from its left and top edge. */
+  dx: z.number().int().min(0).max(255),
+  dy: z.number().int().min(0).max(255),
+  /** Not on the screen: click the recorded place anyway, or fail the step. */
+  onMiss: z.enum(["point", "fail"]).default("point"),
+});
+export type ClickLook = z.infer<typeof ClickLook>;
+
 export const ClickStep = z.object({
   ...base,
   type: z.literal("click"),
@@ -163,6 +178,7 @@ export const ClickStep = z.object({
   /** > 0 means press-and-hold (long press on Android). */
   holdMs: ms.default(0),
   modifiers: z.array(Modifier).max(4).default([]),
+  look: ClickLook.optional(),
 });
 
 export const MoveStep = z.object({ ...base, type: z.literal("move"), target: Target, durationMs: ms.default(0) });
@@ -748,6 +764,8 @@ export const FlowSchema = z.object({
   screen: z.object({ width: z.number().int().positive(), height: z.number().int().positive(), scale: z.number().positive().default(1) }).optional(),
   favorite: z.boolean().default(false),
   folder: z.string().max(120).optional(),
+  /** Kept next to the flow with this id (sync conflict, restore): its trigger starts switched off on every device. */
+  copyOf: id.optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
   /** Monotonic edit counter; used for sync conflict detection. */

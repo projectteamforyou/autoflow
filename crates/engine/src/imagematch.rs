@@ -107,6 +107,11 @@ pub fn check_png(bytes: &[u8], max_side: u32) -> Result<(u32, u32), BackendError
     Ok((u32::try_from(g.w).unwrap_or(u32::MAX), u32::try_from(g.h).unwrap_or(u32::MAX)))
 }
 
+/// Decodes a small PNG held in memory (at most `max_side` px wide and high) as grayscale.
+pub(crate) fn png_gray(bytes: &[u8], max_side: u32) -> Result<Gray, BackendError> {
+    decode_png(bytes, Some(max_side))
+}
+
 fn downscale(g: &Gray, s: usize) -> Gray {
     if s <= 1 {
         return g.clone();

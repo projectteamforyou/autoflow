@@ -5,7 +5,8 @@ import { createFlow, eventsToSteps, hotkeyToString, newId } from "@autoflow/core
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
 import { Switch } from "../components/ui";
-import { createFromKind } from "../lib/actions";
+import { createFromKind, createFromTable } from "../lib/actions";
+import { TableDialog } from "../components/TableDialog";
 import { useStore } from "../lib/store";
 import { getLocale, useT } from "../i18n";
 import { hasNativeBridge, invoke, onBridgeEvent, platform } from "../platform";
@@ -23,7 +24,7 @@ export function NewFlowPage() {
   // Keyed by kind: the same page instance is reused when only :kind changes (command palette).
   const once = useRef<string | null>(null);
   useEffect(() => {
-    if (once.current === kind || kind === "record") return;
+    if (once.current === kind || kind === "record" || kind === "table") return;
     once.current = kind;
     createFromKind(kind, { fromIntro })
       .then((f) => navigate(`/flows/${f.id}`, { replace: true }))
@@ -33,10 +34,42 @@ export function NewFlowPage() {
         navigate("/flows", { replace: true });
       });
   }, [kind, navigate, fromIntro]);
+  if (kind === "table") return <TableStart />;
   if (kind === "record") return hasNativeBridge ? <NativeRecorder /> : <RecordIntro />;
   return (
     <Shell title={<h1>{t("flows.new")}</h1>}>
       <div className="page"><p className="muted">{t("common.loading")}</p></div>
+    </Shell>
+  );
+}
+
+/** Name the new flow's loop gives each row (formFillFlow). */
+const TABLE_ITEM = new Set(["row"]);
+
+/** Paste a table, get a flow that fills in a form from it row by row. */
+function TableStart() {
+  const t = useT();
+  const navigate = useNavigate();
+  const saving = useRef(false);
+  return (
+    <Shell title={<h1>{t("home.quick.table")}</h1>}>
+      <div className="page" />
+      <TableDialog
+        taken={TABLE_ITEM}
+        note={() => t("table.fill")}
+        confirmLabel={t("table.create")}
+        onClose={() => navigate("/", { replace: true })}
+        onDone={(rows, columns) => {
+          if (saving.current) return;
+          saving.current = true;
+          createFromTable(rows, columns)
+            .then((f) => navigate(`/flows/${f.id}`, { replace: true }))
+            .catch((e: unknown) => {
+              saving.current = false;
+              useStore.getState().toast("error", errorText(e));
+            });
+        }}
+      />
     </Shell>
   );
 }
@@ -67,6 +100,7 @@ function NativeRecorder() {
   const save = useStore((s) => s.saveFlow);
   const toast = useStore((s) => s.toast);
   const [mask, setMask] = useState(true);
+  const [looks, setLooks] = useState(false);
   const [recording, setRecording] = useState(false);
   const [count, setCount] = useState(0);
 
@@ -76,7 +110,7 @@ function NativeRecorder() {
 
   const start = async () => {
     try {
-      await invoke("record_start", { maskSensitive: mask });
+      await invoke("record_start", { maskSensitive: mask, ...(platform === "windows" ? { looks } : {}) });
       setCount(0);
       setRecording(true);
     } catch (e) {
@@ -143,6 +177,12 @@ function NativeRecorder() {
           <div className="callout warn small"><Icon name="Lock" size={16} /> {t("record.privacy")}</div>
           {/* Android masks password fields always (the only sensitive fields there): the switch would do nothing. */}
           {platform !== "android" && <div className="row between"><span className="label">{t("record.mask")}</span><Switch checked={mask} onChange={setMask} label={t("record.mask")} /></div>}
+          {platform === "windows" && (
+            <div className="stack-xs">
+              <div className="row between"><span className="label">{t("record.looks")}</span><Switch checked={looks} onChange={setLooks} label={t("record.looks")} /></div>
+              <p className="hint">{t("record.looksHint")}</p>
+            </div>
+          )}
           {recording ? (
             <button className="btn danger lg" onClick={() => void stop()}><Icon name="Square" size={16} /> {t("canvas.stopRecording")}</button>
           ) : (

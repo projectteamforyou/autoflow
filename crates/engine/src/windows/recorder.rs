@@ -6,10 +6,12 @@
 //! the process. AutoFlow's own injected input is never recorded.
 
 use super::hooks::{self, ms_since, HookSink, RawEvent};
-use super::{process, screen, uia};
+use super::{capture, process, screen, uia};
 use crate::engine::ScreenInfo;
+use crate::imagematch::Gray;
+use crate::look::{encode_look, look_area};
 use crate::record::RecordedEvent;
-use crate::schema::{Modifier, MouseButton};
+use crate::schema::{ClickLook, LookMiss, Modifier, MouseButton};
 use ::windows::Win32::Foundation::{HWND, LPARAM, POINT, WPARAM};
 use ::windows::Win32::System::Threading::GetCurrentProcessId;
 use ::windows::Win32::UI::Input::Ime::ImmGetDefaultIMEWnd;
@@ -159,6 +161,17 @@ impl Sensitivity {
     }
 }
 
+/// A press older than this has already changed what is under the pointer (the menu closed, the page moved on).
+const LOOK_MAX_AGE_MS: u64 = 80;
+
+/// Picture of what was clicked, for a click step that finds it again.
+fn picture(x: i32, y: i32) -> Option<ClickLook> {
+    let (l, t, w, h) = look_area(x, y, screen::display_area(x, y)?)?;
+    let shot = capture::capture(l, t, w, h).ok()?;
+    let png = encode_look(&Gray::from_bgra(shot.w, shot.h, &shot.bgra))?;
+    Some(ClickLook { png, dx: x - l, dy: y - t, on_miss: LookMiss::Point })
+}
+
 /// A running recording.
 pub struct Recorder {
     worker: Option<JoinHandle<Vec<RecordedEvent>>>,
@@ -167,11 +180,13 @@ pub struct Recorder {
 
 impl Recorder {
     /// Installs the hooks and starts recording. `skip_own`: leave out input into this process's own windows.
+    /// `looks`: keep a small picture of what each click hit.
     ///
     /// # Errors
     /// Fails when the hooks cannot be installed.
-    pub fn start(mask_sensitive: bool, skip_own: bool, on_event: RecordCallback) -> Result<Self, String> {
+    pub fn start(mask_sensitive: bool, skip_own: bool, looks: bool, on_event: RecordCallback) -> Result<Self, String> {
         let (tx, rx) = mpsc::channel::<(u64, RawEvent)>();
+        let start = Instant::now();
         let worker = std::thread::Builder::new()
             .name("autoflow-recorder".into())
             .spawn(move || {
@@ -215,10 +230,15 @@ impl Recorder {
                             e.masked()
                         }
                         RawEvent::Button { button, down, x, y, .. } => {
+                            // Before anything slower: the app reacts to the press while this thread works.
+                            let look = (looks && down && ms_since(start).saturating_sub(t) <= LOOK_MAX_AGE_MS)
+                                .then(|| picture(x, y))
+                                .flatten()
+                                .filter(|_| !(mask_sensitive && sens.current()));
                             sens.checked_at = None; // a click can move focus
                             let display_id = screen::display_id_at(&displays, x, y);
                             if down {
-                                RecordedEvent::MouseDown { t, x, y, button, display_id }
+                                RecordedEvent::MouseDown { t, x, y, button, display_id, look }
                             } else {
                                 RecordedEvent::MouseUp { t, x, y, button, display_id }
                             }
@@ -243,7 +263,7 @@ impl Recorder {
                 out
             })
             .map_err(|e| format!("cannot start the recorder: {e}"))?;
-        hooks::add_sink(SINK, Arc::new(Sink { start: Instant::now(), tx, skip_own, skipped: Mutex::default() }))?;
+        hooks::add_sink(SINK, Arc::new(Sink { start, tx, skip_own, skipped: Mutex::default() }))?;
         Ok(Self { worker: Some(worker), screen: screen::primary_screen_info() })
     }
 

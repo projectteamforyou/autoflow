@@ -55,6 +55,14 @@ class FlowRun(
     private val humanize: Humanize? = flow.humanize?.takeIf { it.offsetPx > 0 || it.delayMs > 0 }
     private val humanRng: Mulberry32? = flow.humanize?.seed?.let { Mulberry32(it) }
     private var startedAt = 0L
+    /** Paused time does not count: not against the run limit, not against a step's time limit (guarded by [lock]). */
+    private var pausedAt: Long? = null
+    private var pausedMs = 0L
+
+    /** Monitor setup of the flow whose steps run now: a called flow's own, where it has one. */
+    private class Scope(val stage: Stage?, val scenes: List<Scene>?, val onMissingDisplay: String?)
+
+    private var scope = Scope(flow.stage, flow.scenes, flow.onMissingDisplay)
     private var callDepth = 0
     /** Where AutoFlow last put the pointer (Stage takeover detection). */
     private var lastPointer: Pair<Double, Double>? = null
@@ -92,6 +100,7 @@ class FlowRun(
         synchronized(lock) {
             if (currentState != RunState.RUNNING) return
             pauseGate = CompletableDeferred()
+            pausedAt = clock.now()
             setState(RunState.PAUSED)
         }
     }
@@ -99,6 +108,8 @@ class FlowRun(
     fun resume() {
         synchronized(lock) {
             if (currentState != RunState.PAUSED) return
+            pausedAt?.let { pausedMs += clock.now() - it }
+            pausedAt = null
             setState(RunState.RUNNING)
             val g = pauseGate
             pauseGate = null
@@ -174,6 +185,9 @@ class FlowRun(
 
     /* ------------------------------------------------------------ internals */
 
+    /** The clock without the time spent paused. */
+    private fun activeNow(): Long = synchronized(lock) { (pausedAt ?: clock.now()) - pausedMs }
+
     private suspend fun preflightChecks() {
         val (_, blocked, risk) = preflight(flow, backend.platform, opts.resolveFlow)
         if (blocked.isNotEmpty()) {
@@ -227,8 +241,8 @@ class FlowRun(
         val primary = list.firstOrNull()
         val use = when {
             primary == null -> false
-            flow.onMissingDisplay == "primary" -> true
-            flow.onMissingDisplay == "ask" -> displayAnswers[ref.key] ?: run {
+            this.scope.onMissingDisplay == "primary" -> true
+            this.scope.onMissingDisplay == "ask" -> displayAnswers[ref.key] ?: run {
                 val ok = opts.confirmMissingDisplay?.invoke(ref.label)
                     ?: abortable { backend.confirm("Display ${ref.label} is not connected. Use the primary display instead?") }
                 displayAnswers[ref.key] = ok
@@ -259,7 +273,7 @@ class FlowRun(
             else -> return t
         }
         if (space == "window") return t
-        val stage = flow.stage?.display
+        val stage = this.scope.stage?.display
         val ref = own ?: (if (space == "display" || (space == "normalized" && stage != null)) stage ?: DisplayRef.PRIMARY else return t)
         val b = display(ref).bounds
         return when (t) {
@@ -297,7 +311,7 @@ class FlowRun(
 
     /** Stage guard: a pointer that moved more than `takeoverPx` or left the stage display pauses the run. */
     private suspend fun checkTakeover() {
-        val st = flow.stage ?: return
+        val st = this.scope.stage ?: return
         val last = lastPointer ?: return
         if (st.pauseOnTakeover == false) return
         val p = abortable { backend.pointerPosition() } ?: return
@@ -314,7 +328,7 @@ class FlowRun(
 
     private suspend fun probePoint(at: Target.Point): Pair<Double, Double> {
         if (at.space == "window") throw RunFailure(RunError(message = "pixel positions cannot be window-relative", category = ErrorCategory.VALIDATION))
-        val ref = at.display ?: (if (at.space == "screen") return placePoint(Target.Rect(0.0, 0.0, 0.0, 0.0), at.x, at.y, "screen") else flow.stage?.display ?: DisplayRef.PRIMARY)
+        val ref = at.display ?: (if (at.space == "screen") return placePoint(Target.Rect(0.0, 0.0, 0.0, 0.0), at.x, at.y, "screen") else this.scope.stage?.display ?: DisplayRef.PRIMARY)
         val b = display(ref).bounds
         val (px, py) = placePoint(b, at.x, at.y, at.space)
         if (!onDisplay(b, px, py)) throw outside("point (${jsNumberToString(px)}, ${jsNumberToString(py)})", ref)
@@ -327,11 +341,11 @@ class FlowRun(
             ?: throw RunFailure(RunError(message = "this device cannot read screen pixels", category = ErrorCategory.UNSUPPORTED))
     }
 
-    private fun scene(name: String): Scene = flow.scenes.orEmpty().firstOrNull { it.name == name }
+    private fun scene(name: String): Scene = this.scope.scenes.orEmpty().firstOrNull { it.name == name }
         ?: throw RunFailure(RunError(message = "scene \"$name\" is not defined in this flow", category = ErrorCategory.VALIDATION))
 
     private suspend fun sceneSimilarity(s: Scene): Double {
-        val b = display(s.display ?: flow.stage?.display ?: DisplayRef.PRIMARY).bounds
+        val b = display(s.display ?: this.scope.stage?.display ?: DisplayRef.PRIMARY).bounds
         val r0 = placeRect(b, s.region, "normalized")
         val r = r0.copy(w = maxOf(1.0, minOf(r0.w, b.x + b.w - r0.x)), h = maxOf(1.0, minOf(r0.h, b.y + b.h - r0.y)))
         val v = (perform(InputAction.SceneHash(r)) as? Value.Str)?.v
@@ -404,7 +418,7 @@ class FlowRun(
 
     private suspend fun gate() {
         if (signal.aborted) throw StopSignal
-        if (clock.now() - startedAt > flow.limits.maxDurationMs) {
+        if (activeNow() - startedAt > flow.limits.maxDurationMs) {
             throw RunFailure(RunError(message = "maximum run time reached (${Math.round(flow.limits.maxDurationMs / 1000.0)}s)", category = ErrorCategory.LIMIT))
         }
         checkDeadlines()
@@ -430,13 +444,13 @@ class FlowRun(
 
     /** The outermost expired deadline wins, so an enclosing step's timeout is never swallowed inside it. */
     private fun checkDeadlines() {
-        val now = clock.now()
+        val now = activeNow()
         deadlines.firstOrNull { now > it.at }?.let { throw StepTimeoutSignal(it.id) }
     }
 
     /** Time until the nearest deadline expires (exclusive), so sleeps end exactly when it does. */
     private fun untilDeadline(): Long {
-        val now = clock.now()
+        val now = activeNow()
         return maxOf(1L, deadlines.minOfOrNull { it.at + 1 - now } ?: Long.MAX_VALUE)
     }
 
@@ -452,7 +466,7 @@ class FlowRun(
     private suspend fun attempt(step: Step, path: String, own: Array<Deadline?>) {
         countStep()
         val timeoutMs = step.meta.stepTimeoutMs ?: return exec(step, path)
-        val d = Deadline(++nextDeadline, timeoutMs, clock.now() + timeoutMs)
+        val d = Deadline(++nextDeadline, timeoutMs, activeNow() + timeoutMs)
         own[0] = d
         deadlines.add(d)
         try {
@@ -461,7 +475,7 @@ class FlowRun(
             deadlines.remove(d)
         }
         // Work that ended after the deadline (an action that could not be interrupted) still timed out.
-        if (clock.now() > d.at) throw StepTimeoutSignal(d.id)
+        if (activeNow() > d.at) throw StepTimeoutSignal(d.id)
     }
 
     private fun humanRandom(): Double = humanRng?.next() ?: (opts.random ?: Math::random)()
@@ -557,7 +571,15 @@ class FlowRun(
         val work = scope.async { block() }
         // With the wall clock, a hanging action is preempted when the innermost step deadline passes.
         val nearest = if (clock === RealClock) deadlines.minByOrNull { it.at } else null
-        val timer = nearest?.let { d -> scope.async { delay(maxOf(0L, d.at + 1 - clock.now())); d.id } }
+        val timer = nearest?.let { d -> scope.async {
+                // Again after a pause: the time spent paused is still left.
+                while (true) {
+                    val left = d.at + 1 - activeNow()
+                    if (left <= 0) break
+                    delay(left)
+                }
+                d.id
+            } }
         try {
             return select {
                 work.onAwait { it }
@@ -613,10 +635,10 @@ class FlowRun(
                 sleep(s.ms + jitter)
             }
             is Step.WaitFor -> {
-                val deadline = clock.now() + s.timeoutMs
+                val deadline = activeNow() + s.timeoutMs
                 while (true) {
                     if (holds(s.condition)) return
-                    val left = deadline - clock.now()
+                    val left = deadline - activeNow()
                     if (left <= 0) throw RunFailure(RunError(s.id, path, "condition not met within ${s.timeoutMs} ms", ErrorCategory.TARGET))
                     // Never sleep past the deadline: timeout 1 s with pollMs 60 s fails after 1 s.
                     sleep(minOf(s.pollMs, left))
@@ -666,12 +688,12 @@ class FlowRun(
                 setVar(s.resultVar, s.color?.let { Value.of(colorDistance(c, parseColor(it) ?: intArrayOf(0, 0, 0)) <= s.tolerance) } ?: Value.Str(toHexColor(c)))
             }
             is Step.WaitForPixel -> {
-                val deadline = s.timeoutMs?.let { clock.now() + it }
+                val deadline = s.timeoutMs?.let { activeNow() + it }
                 val want = parseColor(s.color) ?: intArrayOf(0, 0, 0)
                 while (true) {
                     val matched = colorDistance(readPixel(s.at), want) <= s.tolerance
                     if (matched != s.not) return
-                    val left = if (deadline == null) s.pollMs else deadline - clock.now()
+                    val left = if (deadline == null) s.pollMs else deadline - activeNow()
                     if (left <= 0) {
                         throw RunFailure(RunError(s.id, path, "pixel condition not met within ${s.timeoutMs} ms", ErrorCategory.TARGET))
                     }
@@ -679,7 +701,7 @@ class FlowRun(
                 }
             }
             is Step.MatchScene -> {
-                val names = s.scenes ?: flow.scenes.orEmpty().map { it.name }
+                val names = s.scenes ?: this.scope.scenes.orEmpty().map { it.name }
                 var bestName = ""
                 var bestSim = -1.0
                 for (name in names) {
@@ -698,11 +720,20 @@ class FlowRun(
                     ?: throw RunFailure(RunError(s.id, path, "flow \"${s.flowId}\" not found", ErrorCategory.VALIDATION))
                 if (callDepth >= opts.maxCallDepth) throw RunFailure(RunError(s.id, path, "runFlow nesting too deep", ErrorCategory.LIMIT))
                 callDepth++
+                val caller = this.scope
+                // What the called flow was made with; without its own, it works on the caller's stage and scenes.
+                val own = Scope(target.stage ?: caller.stage, target.scenes?.takeIf { it.isNotEmpty() } ?: caller.scenes, target.onMissingDisplay ?: caller.onMissingDisplay)
+                // Another stage: where the pointer was put on the old one says nothing about a takeover.
+                val moved = (own.stage?.display ?: DisplayRef.PRIMARY).key != (caller.stage?.display ?: DisplayRef.PRIMARY).key
                 try {
                     initVars(target.variables, callee = true)
+                    this.scope = own
+                    if (moved) lastPointer = null
                     runList(target.steps, "$path>${s.flowId}")
                 } finally {
                     callDepth--
+                    this.scope = caller
+                    if (moved) lastPointer = null
                 }
             }
             is Step.Stop -> throw Interrupt(Interrupt.Kind.STOP, s.reason ?: "stop step")

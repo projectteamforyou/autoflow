@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { PLATFORMS, TRIGGER_CAPABILITIES, analyzeRiskWithCalls, describeDisplay, type Flow, type OnMissingDisplay, type Trigger, type VariableDef } from "@autoflow/core";
 import { Icon } from "../../components/Icon";
 import { Field, Group, HotkeyInput, Switch } from "../../components/ui";
-import { DraftInput, parseNumberDraft, NumberInput } from "../../components/DraftInput";
+import { DraftInput, DraftTextarea, parseNumberDraft, NumberInput } from "../../components/DraftInput";
 import { formatDuration, tp, useT } from "../../i18n";
 import { platform } from "../../platform";
 import { isoToLocalInput, localInputToIso } from "../../lib/datetime";
@@ -13,6 +13,7 @@ import { AppInput } from "./NativePickers";
 import { GestureEditor } from "./GestureEditor";
 import { AccessibilityCallout } from "../../components/AccessibilityNeeded";
 import { useStore } from "../../lib/store";
+import { needsLines, parseLines, showLines, tablesIn } from "../../lib/table";
 import { nextVariableName, parseListInitial, retypeVariable, showListInitial } from "../../lib/variables";
 import { cronProblem } from "../../lib/triggers";
 
@@ -45,6 +46,7 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
   // An end at or before the start: the schedule can never fire, and nothing else says so.
   const windowEmpty = tr.type === "schedule" && !!tr.startAt && !!tr.endAt && Date.parse(tr.endAt) <= Date.parse(tr.startAt);
   const setLimits = (patch: Partial<Flow["limits"]>) => onChange({ ...flow, limits: { ...flow.limits, ...patch } });
+  const tables = new Map(tablesIn(flow).map((x) => [x.name, x.rows]));
   const setVars = (variables: VariableDef[]) => onChange({ ...flow, variables });
 
   return (
@@ -229,7 +231,7 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
         <div key={i} className="card stack-sm" style={{ padding: 10, background: "var(--af-bg-2)" }}>
           <div className="row">
             <VarNameInput required value={v.name} onChange={(name) => setVars(flow.variables.map((x, j) => (j === i ? { ...x, name: name! } : x)))} label={t("editor.varName")} onValid={(ok) => setBadNames((cur) => (cur.has(i) !== ok ? cur : new Set(ok ? [...cur].filter((x) => x !== i) : [...cur, i])))} />
-            <select className="select" style={{ width: 110 }} value={v.type} onChange={(e) => setVars(flow.variables.map((x, j) => (j === i ? retypeVariable(x, e.target.value as VariableDef["type"]) : x)))} aria-label={t("editor.varType")}>
+            <select className="select" style={{ width: 110 }} value={v.type} disabled={tables.has(v.name)} onChange={(e) => setVars(flow.variables.map((x, j) => (j === i ? retypeVariable(x, e.target.value as VariableDef["type"]) : x)))} aria-label={t("editor.varType")}>
               {(["string", "number", "boolean", "list"] as const).map((ty) => <option key={ty} value={ty}>{t(`editor.varType.${ty}`)}</option>)}
             </select>
             <button className="btn ghost icon sm" onClick={() => { setBadNames(new Set()); setVars(flow.variables.filter((_, j) => j !== i)); }} aria-label={t("common.remove")}><Icon name="Trash2" size={14} /></button>
@@ -243,13 +245,19 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
               <option value="false">{t("common.no")}</option>
               <option value="true">{t("common.yes")}</option>
             </select>
+          ) : tables.has(v.name) ? (
+            <p className="small muted"><Icon name="Table" size={14} /> {t("editor.tableVar", { n: tables.get(v.name)!, step: t("step.forEach") })}</p>
+          ) : needsLines(v) ? (
+            // Items with commas of their own: the field below would cut them up.
+            <Field label={t("editor.listLines")}><DraftTextarea className="input mono table-paste" value={v.initial} show={showLines} parse={parseLines} onChange={(list) => setVars(flow.variables.map((x, j) => (j === i ? { ...x, initial: list } : x)))} /></Field>
           ) : v.type === "list" ? (
             // Stored as an array: the executors use a list variable's initial value as it is.
             <DraftInput className="input" placeholder={`${t("editor.initial")} — ${t("editor.tagsHint")}`} aria-label={t("editor.initial")} value={v.initial} show={showListInitial} parse={parseListInitial} onChange={(list) => setVars(flow.variables.map((x, j) => (j === i ? { ...x, initial: list } : x)))} />
           ) : (
             <input className="input" placeholder={t("editor.initial")} value={v.initial === undefined ? "" : String(v.initial)} maxLength={10_000} aria-label={t("editor.initial")} onChange={(e) => setVars(flow.variables.map((x, j) => (j === i ? { ...x, initial: e.target.value } : x)))} />
           )}
-          <input className="input" placeholder={t("editor.promptPlaceholder")} value={v.prompt ?? ""} maxLength={200} aria-label={t("editor.promptPlaceholder")} onChange={(e) => setVars(flow.variables.map((x, j) => (j === i ? { ...x, prompt: e.target.value || undefined } : x)))} />
+          {/* Asked for before a run, a table came back cut at its commas. */}
+          {!tables.has(v.name) && <input className="input" placeholder={t("editor.promptPlaceholder")} value={v.prompt ?? ""} maxLength={200} aria-label={t("editor.promptPlaceholder")} onChange={(e) => setVars(flow.variables.map((x, j) => (j === i ? { ...x, prompt: e.target.value || undefined } : x)))} />}
         </div>
       ))}
       <button className="btn sm" onClick={() => setVars([...flow.variables, { name: nextVariableName(flow.variables), type: "string" }])}><Icon name="Plus" size={14} /> {t("editor.addVariable")}</button>

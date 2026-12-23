@@ -297,7 +297,7 @@ function EditorInner() {
         void persist(flow, true).then((saved) => saved && useStore.getState().toast("success", t("editor.saved")));
       } else if (e.key === "Enter") {
         e.preventDefault();
-        void run();
+        if (!e.repeat) void run();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -395,7 +395,7 @@ function EditorInner() {
     >
       {flow.mode === "easy" && easyOk ? <EasyEditor flow={flow} onChange={update} errors={lint.filter((l) => l.severity === "error")} /> : <ProEditor flow={flow} onChange={update} lint={lint} revealStep={stepParam} onRunPartial={(id, mode) => void runPartial(id, mode)} onShortcuts={() => setPanel("shortcuts")} />}
       {panel === "explain" && <ExplainPanel flow={flow} onClose={() => setPanel(null)} />}
-      {panel === "versions" && <VersionsPanel flow={flow} onRestore={(v) => { sessionSnap.current = false; update({ ...v.flow, id: flow.id, revision: flow.revision }, { own: true }); setPanel(null); }} onClose={() => setPanel(null)} />}
+      {panel === "versions" && <VersionsPanel flow={flow} onRestore={(v) => { sessionSnap.current = false; update({ ...v.flow, id: flow.id, revision: flow.revision, folder: flow.folder, favorite: flow.favorite }, { own: true }); setPanel(null); }} onClose={() => setPanel(null)} />}
       {panel === "json" && <JsonPanel flow={flow} onApply={(f) => { update(f); setPanel(null); }} onClose={() => setPanel(null)} />}
       {panel === "icon" && <IconPanel flow={flow} onChange={update} onClose={() => setPanel(null)} />}
       {panel === "shortcuts" && <ShortcutsSheet pro={!(flow.mode === "easy" && easyOk)} onClose={() => setPanel(null)} />}

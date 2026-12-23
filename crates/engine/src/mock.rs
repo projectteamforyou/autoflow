@@ -7,7 +7,7 @@
 use crate::display::DisplayInfo;
 use crate::engine::{BackendError, Clock, InputAction, InputBackend, RunControl, ScreenInfo};
 use crate::expr::default_random;
-use crate::schema::{FileOp, Pick, Platform, Space, Target};
+use crate::schema::{ClickLook, FileOp, Pick, Platform, Space, Target};
 use crate::value::{js_round, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -40,6 +40,8 @@ pub struct MockState {
     pub notifications: Vec<(String, String)>,
     /// Questions asked by confirm steps.
     pub confirms: Vec<String>,
+    /// Clicks that looked for a picture, by its PNG text.
+    pub looks: Vec<String>,
     /// Probes in call order: `[x, y]` pixels and `[x, y, w, h]` scene regions.
     pub probes: Vec<Vec<f64>>,
 }
@@ -73,6 +75,7 @@ pub struct MockBackend {
     report_screen: bool,
     displays: Option<Vec<DisplayInfo>>,
     pixels: HashMap<String, Vec<String>>,
+    look_at: Option<Option<(f64, f64)>>,
     scene_hashes: HashMap<String, Vec<String>>,
 }
 
@@ -105,8 +108,16 @@ impl MockBackend {
             report_screen: true,
             displays: None,
             pixels: HashMap::new(),
+            look_at: None,
             scene_hashes: HashMap::new(),
         }
+    }
+
+    /// Where a picture is found on this screen (`None`: nowhere). Without it, places are taken as they are.
+    #[must_use]
+    pub fn with_look_at(mut self, at: Option<(f64, f64)>) -> Self {
+        self.look_at = Some(at);
+        self
     }
 
     /// Emulates these monitors (reported in this order).
@@ -220,6 +231,14 @@ impl InputBackend for MockBackend {
     }
 
     #[allow(clippy::cast_precision_loss)]
+    fn locate_look(&mut self, target: &Target, look: &ClickLook, _control: &RunControl) -> Result<Option<Target>, BackendError> {
+        self.state.lock().looks.push(look.png.clone());
+        Ok(match self.look_at {
+            None => Some(target.clone()),
+            Some(at) => at.map(|(x, y)| Target::Point { x, y, space: Space::Screen, monitor: None, display: None }),
+        })
+    }
+
     fn pointer_position(&mut self) -> Option<(f64, f64)> {
         let (x, y) = self.state.lock().pointer;
         Some((x as f64, y as f64))

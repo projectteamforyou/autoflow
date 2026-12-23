@@ -24,6 +24,7 @@ import { db, kv } from "./db";
 import { listenToTabs, type TabChange } from "./tabs";
 import { takePendingEdit, takePendingProfile } from "./pendingEdit";
 import { deleteAllSecrets } from "./secrets";
+import { hasTrigger } from "./triggers";
 import { clearCopiedStep } from "./stepClipboard";
 import { t } from "../i18n";
 
@@ -224,7 +225,7 @@ interface State {
    * the default) or replaces the local one ("replace", the old steps stay in the version history).
    * `idMap` holds old → new id for the copies.
    */
-  importFlows(flows: Flow[], onConflict?: "copy" | "replace"): Promise<{ count: number; idMap: Map<string, string>; failed: { name: string; issue: string }[] }>;
+  importFlows(flows: Flow[], onConflict?: "copy" | "replace"): Promise<{ count: number; idMap: Map<string, string>; failed: { name: string; issue: string }[]; /** Copies whose triggers were switched off: the original has them too. */ paused: number }>;
   wipeLocalData(): Promise<void>;
 }
 
@@ -485,6 +486,8 @@ export const useStore = create<State>((set, get) => ({
       else cur.delete(id);
     }
     await get().updateSettings({ pausedTriggers: [...cur] });
+    // Switched on by the user: from now on a flow of its own, on the other devices as well.
+    if (!paused) for (const f of get().flows.filter((x) => x.copyOf && flowIds.includes(x.id))) await get().saveFlow({ ...f, copyOf: undefined }, { snapshot: false });
   },
 
   async importFlows(flows, onConflict = "copy") {
@@ -499,6 +502,10 @@ export const useStore = create<State>((set, get) => ({
       if (exists && onConflict === "copy") idMap.set(f.id, newId("f"));
       return { f, exists };
     });
+    // Copies next to their originals: with both armed, a schedule ran everything twice. Before the first of them
+    // appears in the list, which is when triggers are handed to the executor.
+    const armed = plan.flatMap(({ f }) => (hasTrigger(f) && idMap.has(f.id) ? [idMap.get(f.id)!] : []));
+    if (armed.length) await get().setTriggerPaused(armed, true);
     // The library is updated in batches, not after every flow: each update re-renders every open list,
     // and a 500-flow backup took over half a minute on the Library page.
     const batch = batchedFlows(get, set);
@@ -508,7 +515,7 @@ export const useStore = create<State>((set, get) => ({
         const id = idMap.get(f.id);
         // Keep both: a restored copy calls the restored copies of its sub-flows, not the local originals.
         const mapped = idMap.size ? { ...f, steps: remapRunFlow(f.steps, idMap) } : f;
-        const target = id ? { ...mapped, id } : mapped;
+        const target = id ? { ...mapped, id, copyOf: f.id } : mapped;
         const next = await writeFlow(target, batch.current(target.id), id || !exists ? { snapshot: false } : { note: "import" });
         batch.add(next);
         count++;
@@ -518,7 +525,10 @@ export const useStore = create<State>((set, get) => ({
       }
     }
     batch.publish();
-    return { count, idMap, failed };
+    const made = new Set(idMap.values());
+    const lost = armed.filter((x) => !made.has(x));
+    if (lost.length) await get().setTriggerPaused(lost, false);
+    return { count, idMap, failed, paused: armed.length - lost.length };
   },
 
   async wipeLocalData() {

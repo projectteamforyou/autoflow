@@ -179,6 +179,49 @@ describe("engine", () => {
     expect((await done).status).toBe("completed");
   });
 
+  it("does not count paused time against the run limit or a step's time limit", async () => {
+    let now = 0;
+    const timers: { at: number; run: () => void }[] = [];
+    const clock = {
+      now: () => now,
+      sleep: async (ms: number) => void (now += ms),
+      setTimer: (ms: number, run: () => void) => {
+        const x = { at: now + ms, run };
+        timers.push(x);
+        return () => void timers.splice(timers.indexOf(x), 1);
+      },
+    };
+    /** Lets time pass while the run is paused; timers that come due fire. */
+    const pass = (ms: number) => {
+      now += ms;
+      for (const x of timers.filter((y) => y.at <= now)) {
+        timers.splice(timers.indexOf(x), 1);
+        x.run();
+      }
+    };
+    const flow = mk([{ id: "w", type: "wait", ms: 5000, jitterMs: 0, stepTimeoutMs: 8000 }, { id: "f", type: "waitFor", condition: { expr: "false" }, pollMs: 100, timeoutMs: 3000, onError: { strategy: "continue", retries: 0, backoffMs: 0 } }], { limits: { maxDurationMs: 10_000, countdownMs: 0 } } as never);
+    const r = new FlowRun(flow, new SandboxBackend(), {
+      clock,
+      skipCountdown: true,
+      onEvent: (e) => {
+        if (e.type !== "stepStart") return;
+        // Pause while the step is under way, come back eleven minutes later.
+        queueMicrotask(() => {
+          r.pause();
+          setTimeout(() => {
+            pass(11 * 60_000);
+            r.resume();
+          }, 5);
+        });
+      },
+    });
+    const result = await r.start();
+    expect(result.error).toBeUndefined();
+    expect(result.status).toBe("completed");
+    // Still over the limit with real work: 5 s + 3 s of 10 s used here, 22 minutes passed on the clock.
+    expect(result.durationMs).toBeGreaterThan(22 * 60_000);
+  });
+
   it("retries, continues, and catches errors", async () => {
     let failures = 2;
     const backend = new SandboxBackend();

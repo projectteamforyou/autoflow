@@ -26,8 +26,9 @@ use crate::display::{
 use crate::expr::{default_random, interpolate_with, ExprEnv, ExprError, Vars};
 use crate::risk::{analyze_risk, analyze_risk_with_calls, RiskReport};
 use crate::schema::{
-    retry_delay_ms, Condition, DisplayRef, ErrorStrategy, FileOp, Flow, HttpMethod, Humanize, KeyAction, LogLevel, LoopMode, Modifier,
-    MouseButton, Mulberry32, OnMissingDisplay, Platform, Rect, Scene, Space, Step, StepKind, Target, VarType, WindowMatch, WindowOp,
+    retry_delay_ms, ClickLook, Condition, DisplayRef, ErrorStrategy, FileOp, Flow, HttpMethod, Humanize, KeyAction, LogLevel, LookMiss,
+    LoopMode, Modifier, MouseButton, Mulberry32, OnMissingDisplay, Platform, Rect, Scene, Space, Step, StepKind, Target, VarType,
+    WindowMatch, WindowOp,
 };
 use crate::value::{js_number_to_string, Value};
 use indexmap::IndexMap;
@@ -274,6 +275,11 @@ pub trait InputBackend: Send {
                 vec![DisplayInfo::new("primary", true, Rect { x: 0.0, y: 0.0, w: f64::from(s.width), h: f64::from(s.height) }, s.scale)]
             })
             .unwrap_or_default()
+    }
+    /// Where the thing in this picture is now, given where it was clicked (`None`: not on the screen).
+    /// Backends that cannot see the screen leave the target as it is.
+    fn locate_look(&mut self, target: &Target, _look: &ClickLook, _control: &RunControl) -> Result<Option<Target>, BackendError> {
+        Ok(Some(target.clone()))
     }
     /// Current pointer position (Stage takeover detection); `None` when there is no pointer.
     fn pointer_position(&mut self) -> Option<(f64, f64)> {
@@ -573,6 +579,10 @@ struct ControlState {
     paused: bool,
     stop_reason: Option<String>,
     step_once: bool,
+    /// Start of the pause under way (run clock, monotonic).
+    paused_at: Option<(u64, Instant)>,
+    /// Length of the pauses before it, in ms of the run clock.
+    paused_ms: u64,
 }
 
 /// Process-wide origin of the armed-deadline timestamps, so a deadline fits in one atomic.
@@ -592,6 +602,8 @@ pub struct RunControl {
     /// Deadline of the step timeout armed around the current backend call, in nanoseconds since
     /// [`deadline_epoch`]; 0 = none.
     deadline: AtomicU64,
+    /// Set while paused: the armed deadline waits, and moves on by the length of the pause.
+    deadline_held: AtomicBool,
     inner: Mutex<ControlState>,
     cv: Condvar,
 }
@@ -608,7 +620,15 @@ impl RunControl {
         Self {
             stopped: AtomicBool::new(false),
             deadline: AtomicU64::new(0),
-            inner: Mutex::new(ControlState { state: RunState::Idle, paused: false, stop_reason: None, step_once: false }),
+            deadline_held: AtomicBool::new(false),
+            inner: Mutex::new(ControlState {
+                state: RunState::Idle,
+                paused: false,
+                stop_reason: None,
+                step_once: false,
+                paused_at: None,
+                paused_ms: 0,
+            }),
             cv: Condvar::new(),
         }
     }
@@ -640,6 +660,9 @@ impl RunControl {
 
     /// Time left until the armed deadline (`None` when nothing is armed, zero once it passed).
     fn deadline_left(&self) -> Option<Duration> {
+        if self.deadline_held.load(Ordering::SeqCst) {
+            return None;
+        }
         match self.deadline.load(Ordering::SeqCst) {
             0 => None,
             at => Some(Duration::from_nanos(at.saturating_sub(nanos_since_epoch(Instant::now())))),
@@ -724,6 +747,8 @@ impl RunShared {
             }
             g.paused = true;
             g.state = RunState::Paused;
+            g.paused_at = Some((self.clock.now(), Instant::now()));
+            self.control.deadline_held.store(true, Ordering::SeqCst);
         }
         self.emit(RunEvent::State { state: RunState::Paused, at: self.clock.now() });
     }
@@ -735,6 +760,14 @@ impl RunShared {
             }
             g.state = RunState::Running;
             g.paused = false;
+            if let Some((at, instant)) = g.paused_at.take() {
+                g.paused_ms = g.paused_ms.saturating_add(self.clock.now().saturating_sub(at));
+                if self.control.deadline.load(Ordering::SeqCst) != 0 {
+                    let pause = u64::try_from(instant.elapsed().as_nanos()).unwrap_or(u64::MAX / 2);
+                    self.control.deadline.fetch_add(pause, Ordering::SeqCst);
+                }
+            }
+            self.control.deadline_held.store(false, Ordering::SeqCst);
         }
         self.emit(RunEvent::State { state: RunState::Running, at: self.clock.now() });
         self.control.cv.notify_all();
@@ -760,6 +793,11 @@ impl RunShared {
             self.control.stopped.store(true, Ordering::SeqCst);
         }
         self.control.cv.notify_all();
+    }
+    /// The clock without the time spent paused (which counts against no limit).
+    fn active_now(&self) -> u64 {
+        let g = self.control.lock();
+        g.paused_at.map_or_else(|| self.clock.now(), |(at, _)| at).saturating_sub(g.paused_ms)
     }
     fn take_step_once(&self) -> bool {
         std::mem::take(&mut self.control.lock().step_once)
@@ -906,6 +944,14 @@ pub fn humanize_target(t: &Target, offset_px: u32, rnd: &mut dyn FnMut() -> f64)
 /// Default takeover distance in px (`TAKEOVER_PX`).
 const TAKEOVER_PX: u32 = 24;
 
+/// Monitor setup of the flow whose steps run now: a called flow's own, where it has one.
+#[derive(Clone)]
+struct ScreenScope {
+    stage: Option<crate::schema::Stage>,
+    scenes: Option<Vec<Scene>>,
+    on_missing: Option<OnMissingDisplay>,
+}
+
 /// One execution of a flow (`FlowRun` in engine.ts). Can be started once.
 pub struct FlowRun {
     flow: Arc<Flow>,
@@ -917,6 +963,7 @@ pub struct FlowRun {
     iterations: u64,
     started_at: u64,
     call_depth: u32,
+    scope: ScreenScope,
     steps: u64,
     deadlines: Vec<Deadline>,
     next_deadline: u64,
@@ -936,7 +983,9 @@ impl FlowRun {
         let shared = Arc::new(RunShared { id: new_run_id(), control: RunControl::new(), clock, sink });
         let humanize = flow.humanize.filter(|h| h.offset_px > 0 || h.delay_ms > 0);
         let human_rng = flow.humanize.and_then(|h| h.seed).map(Mulberry32::new);
+        let scope = ScreenScope { stage: flow.stage.clone(), scenes: flow.scenes.clone(), on_missing: flow.on_missing_display };
         Self {
+            scope,
             flow: Arc::new(flow),
             backend,
             opts,
@@ -1016,6 +1065,10 @@ impl FlowRun {
 
     fn now(&self) -> u64 {
         self.shared.clock.now()
+    }
+
+    fn active_now(&self) -> u64 {
+        self.shared.active_now()
     }
 
     fn emit(&self, e: RunEvent) {
@@ -1108,7 +1161,7 @@ impl FlowRun {
         let Some(primary) = list.first().cloned() else {
             return Err(Signal::Fail(RunError::new(ErrorCategory::Display, format!("display {label} is not connected"))));
         };
-        let use_primary = match self.flow.on_missing_display.unwrap_or_default() {
+        let use_primary = match self.scope.on_missing.unwrap_or_default() {
             OnMissingDisplay::Fail => false,
             OnMissingDisplay::Primary => true,
             OnMissingDisplay::Ask => {
@@ -1154,7 +1207,7 @@ impl FlowRun {
                 Ok(Target::Image(out))
             }
             Target::Point { space, display, .. } | Target::Region { space, display, .. } if *space != Space::Window => {
-                let stage = self.flow.stage.as_ref().map(|s| s.display.clone());
+                let stage = self.scope.stage.as_ref().map(|s| s.display.clone());
                 let r = match display {
                     Some(r) => r.clone(),
                     None if *space == Space::Display || (*space == Space::Normalized && stage.is_some()) => {
@@ -1207,6 +1260,45 @@ impl FlowRun {
     /// Placement on displays, then humanization (in that order in every engine).
     fn target(&mut self, t: &Target) -> Flowing<Target> {
         let placed = self.place(t)?;
+        self.humanized(placed)
+    }
+
+    /// The target of a click that knows what it looked like: found by the picture, else as recorded.
+    fn seen_target(&mut self, t: &Target, look: &ClickLook, step_id: &str) -> Flowing<Target> {
+        let placed = self.place(t)?;
+        if !matches!(placed, Target::Point { .. }) {
+            return self.humanized(placed);
+        }
+        let found = loop {
+            let found = self.backend_call(|backend, control| backend.locate_look(&placed, look, control))?;
+            // Looking can take seconds. Whoever paused or took the mouse meanwhile must not have it pulled away for
+            // the click; and when the run goes on, the screen may be another one.
+            if self.shared.control.is_paused() {
+                self.gate()?;
+                continue;
+            }
+            let placed_before = self.last_pointer.is_some();
+            self.check_takeover()?;
+            if !placed_before || self.last_pointer.is_some() {
+                break found;
+            }
+        };
+        if let Some(found) = found {
+            return self.humanized(found);
+        }
+        if look.on_miss == LookMiss::Fail {
+            return Err(Signal::Fail(RunError::new(ErrorCategory::Target, "what this click is looking for is not on the screen")));
+        }
+        self.emit(RunEvent::Log {
+            level: LogLevel::Warn,
+            message: "what this click is looking for is not on the screen; clicking the recorded place".into(),
+            step_id: Some(step_id.to_owned()),
+            at: self.now(),
+        });
+        self.humanized(placed)
+    }
+
+    fn humanized(&mut self, placed: Target) -> Flowing<Target> {
         let human = self.human_target(&placed);
         // The jitter never carries a point onto another monitor (or off every monitor).
         if let (Target::Point { x: fx, y: fy, space: Space::Screen, .. }, Target::Point { x, y, space, monitor, display }) =
@@ -1231,7 +1323,7 @@ impl FlowRun {
     /// Stage guard: once AutoFlow placed the pointer, a pointer that moved more than
     /// `takeoverPx` or left the stage display means the user took over — the run pauses.
     fn check_takeover(&mut self) -> Flowing {
-        let Some(st) = self.flow.stage.clone() else { return Ok(()) };
+        let Some(st) = self.scope.stage.clone() else { return Ok(()) };
         let Some((lx, ly)) = self.last_pointer else { return Ok(()) };
         if st.pause_on_takeover == Some(false) {
             return Ok(());
@@ -1262,7 +1354,7 @@ impl FlowRun {
         let r = match display {
             Some(r) => r.clone(),
             None if *space == Space::Screen => return Ok(place_point(&Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }, *x, *y, "screen")),
-            None => self.flow.stage.as_ref().map_or_else(|| DisplayRef::Name("primary".into()), |s| s.display.clone()),
+            None => self.scope.stage.as_ref().map_or_else(|| DisplayRef::Name("primary".into()), |s| s.display.clone()),
         };
         let d = self.display(&r)?;
         let (px, py) = place_point(&d.bounds, *x, *y, space.as_str());
@@ -1286,7 +1378,7 @@ impl FlowRun {
     }
 
     fn scene(&self, name: &str) -> Flowing<Scene> {
-        self.flow
+        self.scope
             .scenes
             .iter()
             .flatten()
@@ -1300,7 +1392,7 @@ impl FlowRun {
         let r = s
             .display
             .clone()
-            .or_else(|| self.flow.stage.as_ref().map(|st| st.display.clone()))
+            .or_else(|| self.scope.stage.as_ref().map(|st| st.display.clone()))
             .unwrap_or(DisplayRef::Name("primary".into()));
         let b = self.display(&r)?.bounds;
         let mut rr = place_rect(&b, &s.region, "normalized");
@@ -1401,7 +1493,7 @@ impl FlowRun {
             return Err(Signal::Abort);
         }
         let max = self.flow.limits.max_duration_ms;
-        if self.now().saturating_sub(self.started_at) > max {
+        if self.active_now().saturating_sub(self.started_at) > max {
             #[allow(clippy::cast_precision_loss)]
             let secs = crate::value::js_round(max as f64 / 1000.0);
             return Err(Signal::Fail(RunError::new(
@@ -1427,7 +1519,7 @@ impl FlowRun {
 
     /// The outermost expired deadline wins, so an enclosing step's timeout is never swallowed.
     fn check_deadlines(&self) -> Flowing {
-        let now = self.now();
+        let now = self.active_now();
         match self.deadlines.iter().find(|d| now > d.at) {
             Some(d) => Err(Signal::Timeout(d.id)),
             None => Ok(()),
@@ -1436,7 +1528,7 @@ impl FlowRun {
 
     /// Time until the nearest deadline expires (exclusive), so sleeps end exactly when it does.
     fn until_deadline(&self) -> u64 {
-        let now = self.now();
+        let now = self.active_now();
         self.deadlines.iter().map(|d| (d.at + 1).saturating_sub(now)).min().unwrap_or(u64::MAX).max(1)
     }
 
@@ -1468,13 +1560,13 @@ impl FlowRun {
             return self.exec(step, path).map_err(|e| (e, None));
         };
         self.next_deadline += 1;
-        let d = Deadline { id: self.next_deadline, timeout_ms, at: self.now().saturating_add(timeout_ms) };
+        let d = Deadline { id: self.next_deadline, timeout_ms, at: self.active_now().saturating_add(timeout_ms) };
         self.deadlines.push(d.clone());
         let r = self.exec(step, path);
         self.deadlines.retain(|x| x.id != d.id);
         match r {
             // Work that ended after the deadline (an action that could not be interrupted) still timed out.
-            Ok(()) if self.now() > d.at => Err((Signal::Timeout(d.id), Some(d))),
+            Ok(()) if self.active_now() > d.at => Err((Signal::Timeout(d.id), Some(d))),
             Ok(()) => Ok(()),
             Err(e) => Err((e, Some(d))),
         }
@@ -1680,7 +1772,8 @@ impl FlowRun {
         let nearest = self.deadlines.iter().min_by_key(|d| d.at).map(|d| (d.id, d.at));
         let control = &self.shared.control;
         // Virtual clocks give no instant: nothing is armed and only the checks in `gate` apply.
-        let armed = nearest.and_then(|(id, at)| self.shared.clock.instant_after(at).map(|instant| (id, instant)));
+        let paused_ms = self.now().saturating_sub(self.active_now());
+        let armed = nearest.and_then(|(id, at)| self.shared.clock.instant_after(at.saturating_add(paused_ms)).map(|instant| (id, instant)));
         control.arm_deadline(armed.map(|(_, instant)| instant));
         let result = call(self.backend.as_mut(), control);
         // Read before disarming: afterwards the control block no longer knows about the deadline.
@@ -1716,8 +1809,11 @@ impl FlowRun {
             }
         }
         match &s.kind {
-            StepKind::Click { target, button, clicks, hold_ms, modifiers } => {
-                let target = self.target(target)?;
+            StepKind::Click { target, button, clicks, hold_ms, modifiers, look } => {
+                let target = match look {
+                    Some(look) => self.seen_target(target, look, &s.id)?,
+                    None => self.target(target)?,
+                };
                 self.perform(&InputAction::Click {
                     target: target.clone(),
                     button: *button,
@@ -1773,12 +1869,12 @@ impl FlowRun {
                 self.sleep(ms + jitter)?;
             }
             StepKind::WaitFor { condition, poll_ms, timeout_ms } => {
-                let deadline = self.now() + timeout_ms;
+                let deadline = self.active_now() + timeout_ms;
                 loop {
                     if self.holds(condition)? {
                         return Ok(());
                     }
-                    let left = deadline.saturating_sub(self.now());
+                    let left = deadline.saturating_sub(self.active_now());
                     if left == 0 {
                         return Err(Signal::Fail(RunError {
                             step_id: Some(s.id.clone()),
@@ -1902,14 +1998,14 @@ impl FlowRun {
                 self.set_var(result_var, v);
             }
             StepKind::WaitForPixel { at, color, tolerance, not, poll_ms, timeout_ms } => {
-                let deadline = timeout_ms.map(|t| self.now() + t);
+                let deadline = timeout_ms.map(|t| self.active_now() + t);
                 let want = parse_color(color).unwrap_or([0, 0, 0]);
                 loop {
                     let matched = color_distance(self.read_pixel(at)?, want) <= *tolerance;
                     if matched != (*not == Some(true)) {
                         return Ok(());
                     }
-                    let left = deadline.map_or(*poll_ms, |d| d.saturating_sub(self.now()));
+                    let left = deadline.map_or(*poll_ms, |d| d.saturating_sub(self.active_now()));
                     if left == 0 {
                         return Err(Signal::Fail(RunError {
                             step_id: Some(s.id.clone()),
@@ -1924,7 +2020,7 @@ impl FlowRun {
             StepKind::MatchScene { scenes, min_similarity, result_var, similarity_var } => {
                 let names: Vec<String> = match scenes {
                     Some(list) => list.clone(),
-                    None => self.flow.scenes.iter().flatten().map(|sc| sc.name.clone()).collect(),
+                    None => self.scope.scenes.iter().flatten().map(|sc| sc.name.clone()).collect(),
                 };
                 let (mut best_name, mut best_sim) = (String::new(), -1.0_f64);
                 for name in names {
@@ -1970,8 +2066,25 @@ impl FlowRun {
                     return Err(Signal::Fail(e));
                 }
                 self.call_depth += 1;
+                // What the called flow was made with; without its own, it works on the caller's stage and scenes.
+                let own = ScreenScope {
+                    stage: target.stage.clone().or_else(|| self.scope.stage.clone()),
+                    scenes: target.scenes.clone().filter(|s| !s.is_empty()).or_else(|| self.scope.scenes.clone()),
+                    on_missing: target.on_missing_display.or(self.scope.on_missing),
+                };
+                let key = |s: &ScreenScope| s.stage.as_ref().map_or_else(|| "primary".to_owned(), |st| display_ref_key(&st.display));
+                // Another stage: where the pointer was put on the old one says nothing about a takeover.
+                let moved = key(&own) != key(&self.scope);
+                let caller = std::mem::replace(&mut self.scope, own);
+                if moved {
+                    self.last_pointer = None;
+                }
                 let r = self.run_list(&target.steps, &format!("{path}>{flow_id}"));
                 self.call_depth -= 1;
+                self.scope = caller;
+                if moved {
+                    self.last_pointer = None;
+                }
                 r?;
             }
             StepKind::Stop { reason } => return Err(Signal::Stop(reason.clone().unwrap_or_else(|| "stop step".into()))),

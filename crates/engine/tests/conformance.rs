@@ -65,10 +65,12 @@ fn engine_v2_matches_the_typescript_engine() {
         let random = c["random"].as_f64().unwrap();
         let secrets = c["secrets"].as_object().cloned().unwrap_or_default();
         let inputs = c["inputs"].as_object().map(|o| o.iter().map(|(k, v)| (k.clone(), Value::from_json(v))).collect()).unwrap_or_default();
+        let library: Vec<_> = c["library"].as_array().into_iter().flatten().map(|f| parse_flow(f).expect("library")).collect();
         let opts = RunOptions {
             inputs,
             random: Some(Arc::new(move || random)),
             confirm_risk: Some(Box::new(|_| true)),
+            resolve_flow: Some(Arc::new(move |id: &str| library.iter().find(|f| f.id == id).cloned())),
             secret: Some(Arc::new(move |n: &str| secrets.get(n).and_then(Json::as_str).map(str::to_owned))),
             ..RunOptions::default()
         };

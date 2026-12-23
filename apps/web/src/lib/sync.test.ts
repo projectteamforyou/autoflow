@@ -117,3 +117,21 @@ describe("sync conflicts", () => {
     expect(useStore.getState().settings.sync.cursor).toBe("0");
   });
 });
+
+test("a scheduled flow edited on two devices keeps both versions, and only one of them runs", async () => {
+  const st = useStore.getState();
+  const base: Flow = { ...createFlow({ name: "Order stock", id: "f_s" }), trigger: { type: "schedule", cron: "0 9 * * *" } };
+  await st.saveFlow({ ...base, description: "edited here" });
+  await kv.set("sync:state", { "flow:f_s": { rev: 1, hash: await flowContentHash(base) } });
+  pullItems = [await remote("flow", { ...base, description: "edited there" }, 2)];
+  expect((await syncNow()).conflicts).toBe(1);
+  const copy = useStore.getState().flows.find((f) => f.id !== "f_s")!;
+  expect(copy.name).toBe("Order stock (conflict)");
+  expect(useStore.getState().settings.pausedTriggers).toContain(copy.id);
+  // The third device gets the copy as a new flow: off there as well.
+  await st.deleteFlow(copy.id, { remote: false });
+  await st.updateSettings({ pausedTriggers: [] });
+  pullItems = [await remote("flow", { ...copy, id: "f_copy" }, 3), await remote("flow", { ...base, id: "f_new", name: "New" }, 4)];
+  await syncNow();
+  expect(useStore.getState().settings.pausedTriggers).toEqual(["f_copy"]);
+});

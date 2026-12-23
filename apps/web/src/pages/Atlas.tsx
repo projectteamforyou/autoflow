@@ -4,7 +4,7 @@ import { TEMPLATES, TEMPLATE_CATEGORIES, analyzeRisk, explainFlow, parseFlow, ty
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
 import { Empty, FlowIcon, Modal, SafetyBadge, Seg } from "../components/ui";
-import { confirmSharingPlace } from "../lib/actions";
+import { forSharing } from "../lib/actions";
 import { useStore } from "../lib/store";
 import { api, ApiError, getToken } from "../lib/api";
 import { promptDialog } from "../lib/dialog";
@@ -304,9 +304,10 @@ function PublishButton() {
     const flow = flows.find((f) => f.id === flowId);
     if (!flow) return;
     if (!(await getToken())) return toast("warning", t("atlas.signInFirst"));
-    if (!(await confirmSharingPlace(flow))) return;
+    const shared = await forSharing(flow);
+    if (!shared) return;
     try {
-      await api("/v1/atlas/templates", { method: "POST", json: { flow, category, locale: getLocale() } });
+      await api("/v1/atlas/templates", { method: "POST", json: { flow: shared, category, locale: getLocale() } });
       toast("success", t("atlas.published"));
       setOpen(false);
     } catch (e) {

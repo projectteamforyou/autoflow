@@ -1,7 +1,7 @@
-AutoFlow 1.3.9
-• Teclados preditivos gravam exatamente o seu texto
-• Os gestos de Início e Voltar não adicionam mais um toque
-• Pesquisar e Enviar são gravados
-• Perguntas longas sempre mostram Sim e Não
-• Uma só tecla pode iniciar e parar um fluxo
-• Mais legível na horizontal e após trocar o tema
+AutoFlow 1.4.0
+• Cole uma tabela do Excel ou CSV: o AutoFlow digita linha por linha
+• Tocar duas vezes em Executar inicia o fluxo só uma vez
+• O tempo em pausa não conta mais no limite
+• Na mudança de horário, agendamentos rodam uma só vez
+• Backups não substituem mais perfis mais novos
+• Pergunta antes de compartilhar uma tabela

@@ -420,9 +420,13 @@ pub fn sync(app: &AppHandle, flows: &[serde_json::Value], emergency: Hotkey, ges
             let same = table.schedule_keys.get(flow).is_some_and(|k| t.schedule_keys.get(flow) == Some(k));
             if let Some((_, prev)) = t.schedules.iter().find(|(id, _)| same && id == flow) {
                 *s = prev.clone();
+            } else if let Some(key) = table.schedule_keys.get(flow) {
+                lock(&state.intervals).restore(flow, key, s, now_ms());
             }
         }
+        let gone: Vec<String> = t.schedules.iter().map(|(id, _)| id).filter(|id| !table.schedule_keys.contains_key(*id)).cloned().collect();
         *t = table;
+        remember_intervals(&state, &t, &gone);
     }
     if let Some(hk) = hk_guard.as_ref() {
         refresh_app_hotkeys(&state, hk, platform::foreground().map(|(fg, _)| fg).as_deref());
@@ -554,6 +558,12 @@ fn refresh_app_hotkeys(state: &AppState, hk: &platform::Hotkeys, foreground: Opt
     }
 }
 
+/// Notes when interval schedules run next, for the next start of the app.
+fn remember_intervals(state: &AppState, t: &TriggerTable, gone: &[String]) {
+    let schedules = t.schedules.iter().map(|(id, s)| (id, s, t.schedule_keys.get(id)));
+    lock(&state.intervals).update(schedules, gone, now_ms());
+}
+
 /// What the watcher looked up outside the table lock (`None`: not needed this tick).
 struct Observed {
     processes: Option<HashSet<String>>,
@@ -639,7 +649,14 @@ pub fn spawn_watcher(app: AppHandle) {
             foreground: foreground.filter(|_| apps),
             power: devices.then(platform::power_status),
         };
-        let due = due_flows(&mut lock(&state.triggers), observed);
+        let due = {
+            let mut t = lock(&state.triggers);
+            let due = due_flows(&mut t, observed);
+            if due.iter().any(|(_, source)| *source == TriggerSource::Schedule) {
+                remember_intervals(&state, &t, &[]);
+            }
+            due
+        };
         for (flow, source) in due {
             runs::start_triggered(&app, &flow, Origin::Unattended, source);
         }

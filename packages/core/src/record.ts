@@ -9,14 +9,14 @@
  * - with the device's displays, points are stored relative to the monitor they happened on
  *   (normalized + `display` id), so a recording replays on the same monitor wherever it moved.
  */
-import type { Step, Target } from "./schema.js";
+import type { ClickLook, Step, Target } from "./schema.js";
 import { newId } from "./schema.js";
 import { scanPlaceholders } from "./expr.js";
 import { HangulComposer } from "./hangul.js";
 import { onDisplay, sortDisplays, type DisplayInfo } from "./displays.js";
 
 export type RecordedEvent =
-  | { t: number; kind: "mouseDown" | "mouseUp"; x: number; y: number; button: "left" | "right" | "middle" | "x1" | "x2"; displayId?: string }
+  | { t: number; kind: "mouseDown" | "mouseUp"; x: number; y: number; button: "left" | "right" | "middle" | "x1" | "x2"; displayId?: string; /** mouseDown only, when the recording keeps pictures. */ look?: ClickLook }
   | { t: number; kind: "wheel"; dx: number; dy: number; x: number; y: number; displayId?: string }
   | { t: number; kind: "keyDown" | "keyUp"; key: string; modifiers: Modifier[]; sensitive?: boolean; ime?: "hangul" | "other"; dead?: boolean };
 
@@ -49,6 +49,8 @@ const MAX_LIST_STEPS = 2000;
 /** Steps per group of a recording that does not fit in one list. */
 const GROUP_STEPS = 1000;
 const MAX_SCROLL = 10_000;
+/** Characters of click pictures in one recording: a flow has to stay below what sync accepts (2 MB). Later clicks go by place alone. */
+const MAX_LOOKS_TOTAL = 800_000;
 /** A pause this long between two typed characters is meant (a game macro: 1, two seconds, 2), not typing speed. */
 const TYPING_PAUSE_MS = 1000;
 /** Dead keys and the combining mark they put on the next letter. */
@@ -117,6 +119,7 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
   let textSensitive = false;
   let secretCount = 0;
   let accent = "";
+  let lookChars = 0;
   let wheelMods: Modifier[] | undefined;
   const hangul = new HangulComposer();
 
@@ -262,7 +265,9 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
         if (isSecondClick && prevStep?.type === "click") {
           prevStep.clicks = 2;
         } else {
-          steps.push({ id: newId(), type: "click", target: point(e.x, e.y, e.displayId), button: e.button, clicks: 1, holdMs: held >= holdT ? Math.round(held / round) * round : 0, modifiers: mods });
+          const look = e.look && lookChars + e.look.png.length <= MAX_LOOKS_TOTAL ? e.look : undefined;
+          lookChars += look?.png.length ?? 0;
+          steps.push({ id: newId(), type: "click", target: point(e.x, e.y, e.displayId), button: e.button, clicks: 1, holdMs: held >= holdT ? Math.round(held / round) * round : 0, modifiers: mods, ...(look ? { look } : {}) });
         }
       }
       lastT = up.t;

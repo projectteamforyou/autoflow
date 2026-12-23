@@ -126,7 +126,7 @@ export const ptBR: Content = {
     },
     eyebrow: "Novo na 1.3 · Gestos do mouse no Windows",
     newTag: "NOVO",
-    news: "1.3.9: gravações fiéis — Ctrl+clique, teclados preditivos, pausas e deslizes são mantidos; teclas de símbolos remapeadas nunca ficam pressionadas e duas abas abertas não se sobrescrevem mais",
+    news: "1.4.0: cole uma tabela do Excel e o AutoFlow digita linha por linha; no Windows, os cliques gravados encontram o botão pela aparência mesmo que ele mude de lugar; uma macro não começa mais duas vezes por engano",
     h1a: "Automatize tudo o que você repete.",
     h1b: "Com segurança.",
     slogan: "Um novo mundo: o que você imagina, você constrói — e funciona.",

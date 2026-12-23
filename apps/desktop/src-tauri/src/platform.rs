@@ -232,8 +232,8 @@ mod imp {
 
     impl Recorder {
         /// Starts recording.
-        pub fn start(mask: bool, cb: Arc<dyn Fn(&RecordedEvent) + Send + Sync>) -> Result<Self, String> {
-            recorder::Recorder::start(mask, true, cb).map(Recorder)
+        pub fn start(mask: bool, looks: bool, cb: Arc<dyn Fn(&RecordedEvent) + Send + Sync>) -> Result<Self, String> {
+            recorder::Recorder::start(mask, true, looks, cb).map(Recorder)
         }
         /// Stops and returns the events.
         pub fn stop(self) -> (Vec<RecordedEvent>, ScreenInfo) {
@@ -423,7 +423,7 @@ mod imp {
     pub struct Recorder;
     impl Recorder {
         /// Unsupported.
-        pub fn start(_mask: bool, _cb: Arc<dyn Fn(&RecordedEvent) + Send + Sync>) -> Result<Self, String> {
+        pub fn start(_mask: bool, _looks: bool, _cb: Arc<dyn Fn(&RecordedEvent) + Send + Sync>) -> Result<Self, String> {
             Err(ONLY_WINDOWS.into())
         }
         /// Nothing recorded.

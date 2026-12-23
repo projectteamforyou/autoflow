@@ -22,7 +22,7 @@ import {
   type BridgeEvent,
   type Value,
 } from "@autoflow/core";
-import { useStore, type RunRecord } from "./store";
+import { useStore, type ActiveRun, type RunRecord } from "./store";
 import { confirmDialog } from "./dialog";
 import { vault } from "./crypto";
 import { t } from "../i18n";
@@ -34,6 +34,8 @@ interface Live {
   runId: string;
   record: RunRecord;
   engine?: FlowRun;
+  /** What the run bar shows of this run, also while another one is in it. */
+  shown: ActiveRun;
 }
 
 const live = new Map<string, Live>();
@@ -73,10 +75,20 @@ export async function askScreenChange(rec: ScreenInfo, now: ScreenInfo): Promise
 
 function begin(flow: Flow, where: "canvas" | "native", runId: string, plat: Platform, partial = false): Live {
   const record: RunRecord = { id: runId, flowId: flow.id, flowName: flow.name, platform: plat, where, status: "running", actions: 0, iterations: 0, durationMs: 0, startedAt: Date.now(), events: [], ...(partial ? { partial: true } : {}) };
-  const l: Live = { runId, record };
+  const l: Live = { runId, record, shown: { runId, flowId: flow.id, flowName: flow.name, where, state: "preflight", startedAt: Date.now(), actions: 0 } };
   live.set(runId, l);
-  useStore.getState().setActive({ runId, flowId: flow.id, flowName: flow.name, where, state: "preflight", startedAt: Date.now(), actions: 0 });
+  useStore.getState().setActive(l.shown);
   return l;
+}
+
+/** A run of this flow is under way here or in the native executor. */
+export function isFlowRunning(flowId: string): boolean {
+  return [...live.values()].some((l) => l.record.flowId === flowId);
+}
+
+function show(l: Live, patch: Partial<ActiveRun>): void {
+  l.shown = { ...l.shown, ...patch };
+  useStore.getState().setActive((a) => (a && a.runId === l.runId ? l.shown : a));
 }
 
 /** Characters of a value or log line kept in the run history. A clipboard of a megabyte, read twice a second, filled the memory. */
@@ -97,10 +109,9 @@ function onEvent(l: Live, e: RunEvent): void {
     l.record.events.splice(0, 500);
     l.record.dropped = (l.record.dropped ?? 0) + 500; // the Ledger says how much of the log is missing
   }
-  const set = useStore.getState().setActive;
-  if (e.type === "state") set((a) => (a && a.runId === l.runId ? { ...a, state: e.state, countdownMs: e.state === "countdown" ? a.countdownMs : undefined } : a));
-  else if (e.type === "countdown") set((a) => (a && a.runId === l.runId ? { ...a, countdownMs: e.remainingMs } : a));
-  else if (e.type === "stepStart") set((a) => (a && a.runId === l.runId ? { ...a, stepId: e.stepId, stepType: e.stepType, actions: a.actions + (["click", "move", "drag", "scroll", "key", "type"].includes(e.stepType) ? 1 : 0) } : a));
+  if (e.type === "state") show(l, { state: e.state, countdownMs: e.state === "countdown" ? l.shown.countdownMs : undefined });
+  else if (e.type === "countdown") show(l, { countdownMs: e.remainingMs });
+  else if (e.type === "stepStart") show(l, { stepId: e.stepId, stepType: e.stepType, actions: l.shown.actions + (["click", "move", "drag", "scroll", "key", "type"].includes(e.stepType) ? 1 : 0) });
 }
 
 async function end(l: Live, result: RunResult): Promise<void> {
@@ -109,7 +120,8 @@ async function end(l: Live, result: RunResult): Promise<void> {
   const st = useStore.getState();
   // The run is over either way: a failed history write (full storage) must not leave the run bar
   // stuck on "running" and every later run refused as "already running".
-  st.setActive((a) => (a && a.runId === l.runId ? null : a));
+  // A schedule may have started this run during a longer one: that one gets the bar (and its Stop button) back.
+  st.setActive((a) => (a && a.runId === l.runId ? ([...live.values()].at(-1)?.shown ?? null) : a));
   await st.recordRun(l.record).catch((e) => console.warn("run history not saved", e));
   void import("./stats").then((m) => {
     m.track(result.status === "failed" ? "run_failed" : "run_ok");

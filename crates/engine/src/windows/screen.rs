@@ -224,6 +224,12 @@ pub fn to_absolute(x: i32, y: i32) -> (i32, i32) {
     crate::display::virtual_desk_absolute((v.left, v.top, v.right - v.left, v.bottom - v.top), x, y)
 }
 
+/// Bounds (left, top, width, height) of the monitor the point lies on.
+pub fn display_area(x: i32, y: i32) -> Option<crate::look::Area> {
+    let inside = |r: &::windows::Win32::Foundation::RECT| x >= r.left && x < r.right && y >= r.top && y < r.bottom;
+    monitors().iter().map(|m| m.rect).find(inside).map(|r| (r.left, r.top, r.right - r.left, r.bottom - r.top))
+}
+
 /// True when the point lies on some monitor.
 pub fn on_screen(x: i32, y: i32) -> bool {
     monitors().iter().any(|m| x >= m.rect.left && x < m.rect.right && y >= m.rect.top && y < m.rect.bottom)

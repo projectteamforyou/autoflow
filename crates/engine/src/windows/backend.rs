@@ -6,7 +6,9 @@ use crate::actions::{file_action, http_action, run_interruptible};
 use crate::display::DisplayInfo;
 use crate::engine::{BackendError, ErrorCategory, InputAction, InputBackend, RunControl, ScreenInfo};
 use crate::expr::default_random;
-use crate::schema::{KeyAction, Platform, Target};
+use crate::imagematch::Gray;
+use crate::look::{decode_look, locate, LOOK_WAIT_MS};
+use crate::schema::{ClickLook, KeyAction, Platform, Space, Target};
 use crate::value::Value;
 use ::windows::core::{BOOL, PCWSTR};
 use ::windows::Win32::Foundation::{HWND, LPARAM, POINT, WPARAM};
@@ -272,6 +274,36 @@ impl InputBackend for WindowsBackend {
 
     fn displays(&mut self) -> Vec<DisplayInfo> {
         screen::displays()
+    }
+
+    fn locate_look(&mut self, target: &Target, look: &ClickLook, control: &RunControl) -> Result<Option<Target>, BackendError> {
+        let Some((x, y)) = screen::resolve_basic(target, &default_random)? else { return Ok(Some(target.clone())) };
+        let tpl = decode_look(&look.png)?;
+        let home = (x - look.dx, y - look.dy);
+        let deadline = Instant::now() + Duration::from_millis(LOOK_WAIT_MS);
+        loop {
+            // Asked again each time: a monitor may come or go while waiting.
+            let Some(area) = screen::display_area(x, y) else { return Ok(None) };
+            let found = locate(&tpl, home, (look.dx, look.dy), area, control, &mut |(l, t, w, h)| {
+                match capture::capture(l, t, w, h) {
+                    Ok(s) => Ok(Gray::from_bgra(s.w, s.h, &s.bgra)),
+                    Err(e) if e.aborted => Err(e),
+                    // A screen that cannot be read just now is one the picture is not on: `onMiss` decides.
+                    Err(_) => Ok(Gray { w: 0, h: 0, px: Vec::new() }),
+                }
+            })?;
+            if let Some((l, t)) = found {
+                if (l, t) == home {
+                    return Ok(Some(target.clone()));
+                }
+                let (x, y) = (f64::from(l + look.dx), f64::from(t + look.dy));
+                return Ok(Some(Target::Point { x, y, space: Space::Screen, monitor: None, display: None }));
+            }
+            if Instant::now() >= deadline {
+                return Ok(None);
+            }
+            input::pause(150, control)?;
+        }
     }
 
     fn pointer_position(&mut self) -> Option<(f64, f64)> {

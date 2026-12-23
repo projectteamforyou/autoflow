@@ -45,7 +45,7 @@ function mount(start: Flow, Form: (p: { flow: Flow; set: (f: Flow) => void }) =>
 }
 const mountStep = (step: Record<string, unknown>, extra: Partial<Flow> = {}) =>
   mount({ ...createFlow({ name: "t" }), ...extra, steps: [{ id: "s", ...step } as Step] }, ({ flow, set }) => (
-    <StepForm step={flow.steps[0]!} flow={flow} issues={[]} onChange={(s: Step) => set({ ...flow, steps: [s] })} onDelete={noop} onDuplicate={noop} onClose={noop} onMove={noop} position={{ first: true, last: true }} onWrap={noop} onRun={noop} onShortcuts={noop} />
+    <StepForm step={flow.steps[0]!} flow={flow} issues={[]} onChange={(s: Step) => set({ ...flow, steps: [s] })} onDelete={noop} onDuplicate={noop} onClose={noop} onMove={noop} position={{ first: true, last: true }} onWrap={noop} onRun={noop} onFlow={set} onShortcuts={noop} />
   ));
 const mountSettings = (f: Partial<Flow>) => mount({ ...createFlow({ name: "t" }), ...f }, ({ flow, set }) => <FlowSettings flow={flow} onChange={set} />);
 
@@ -176,4 +176,27 @@ describe("Easy editor", () => {
     expect(changes).toBe(0);
     expect(JSON.stringify(flow.steps)).toContain('"count":42');
   });
+});
+
+test("a table pasted into a for-each step brings its rows and names the cells", async () => {
+  mountStep({ type: "forEach", list: "range(3)", itemVar: "item", body: [] });
+  click(button("editor.table.paste"));
+  const area = document.querySelector<HTMLInputElement>(".modal textarea")!;
+  await act(async () => setValue(area, "Name\tPrice\nPen\t1200\nInk, blue\t900"));
+  const dialog = document.querySelector(".modal")!;
+  expect(dialog.textContent).toContain("table.rows");
+  click([...dialog.querySelectorAll("button")].find((b) => b.textContent === "table.insert")!);
+  expect(flow.variables).toEqual([{ name: "rows", type: "list", initial: ["Pen\t1200", "Ink, blue\t900"] }]);
+  expect(step()).toMatchObject({ list: "rows", itemVar: "item", body: [{ type: "setVar", name: "Name", value: 'split(item, "\\t")[0]' }, { type: "setVar", name: "Price" }] });
+  expect(changes).toBe(1);
+  expect(button("editor.table.edit")).toBeTruthy();
+});
+
+test("the picture of a click goes when the click is moved", () => {
+  const look = { png: "iVBORw0KGgo=", dx: 1, dy: 2, onMiss: "point" };
+  mountStep({ type: "click", target: { kind: "point", x: 10, y: 20, space: "screen" }, button: "left", clicks: 1, holdMs: 0, modifiers: [], look });
+  expect(host.querySelector("img.look")).toBeTruthy();
+  setValue(input("x"), "300");
+  expect(step().look).toBeUndefined();
+  expect(host.querySelector("img.look")).toBeNull();
 });

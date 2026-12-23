@@ -350,6 +350,7 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
             position={positionOf(flow.steps, sel.id)}
             onWrap={(kind) => wrap(sel.id, kind)}
             onRun={(mode) => onRunPartial(sel.id, mode)}
+            onFlow={onChange}
             onShortcuts={onShortcuts}
           />
         )}
