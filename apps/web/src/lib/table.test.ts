@@ -1,6 +1,6 @@
 import { FlowRun, SandboxBackend, createFlow, createVirtualClock, parseFlow, sanitizeForSharing, type Step } from "@autoflow/core";
 import { describe, expect, test } from "vitest";
-import { TABLE_MAX_ROWS, columnNames, columnsOf, formFillFlow, guessHeader, guessSeparator, parseTable, readTableFile, showTable, tableOf, tableProblem, tablesIn, needsLines, parseLines, showLines, withTable, withoutTableRows } from "./table";
+import { TABLE_MAX_ROWS, columnNames, columnsOf, liveFileOf, formFillFlow, guessHeader, guessSeparator, parseTable, readTableFile, showTable, tableOf, tableProblem, tablesIn, withCsvFile, withPastedTable, needsLines, parseLines, showLines, withTable, withoutTableRows } from "./table";
 
 type ForEach = Extract<Step, { type: "forEach" }>;
 const loop = (body: Step[] = []): ForEach => ({ id: "l", type: "forEach", list: "range(3)", itemVar: "item", body });
@@ -113,5 +113,39 @@ describe("a table in a flow", () => {
     const items = ["Seoul, KR", "two\nlines", "back\\slash \\n"];
     expect(needsLines({ name: "l", type: "list", initial: items })).toBe(true);
     expect(parseLines(showLines(items))).toEqual(items);
+  });
+  test("a CSV file read at every run: the rows are not kept, and the file can be changed", async () => {
+    const base = createFlow({ name: "t" });
+    const made = formFillFlow(base, rows, columns);
+    const live = withCsvFile({ ...made, variables: [] }, made.steps[0]!.id, { path: "C:\\a.csv", skip: 1 }, rows.length, columns);
+    expect(JSON.stringify(live)).not.toContain("a@x.com");
+    expect(live.steps.map((s) => s.type)).toEqual(["file", "forEach"]);
+    const parsed = parseFlow(JSON.parse(JSON.stringify(live)));
+    expect(parsed.ok).toBe(true);
+    const backend = new SandboxBackend({ platform: "windows" });
+    await backend.perform({ type: "file", op: "write", path: "C:\\a.csv", content: "who,mail\r\nZoe,z@x.com\r\n\"Kim, B\",\r\n" } as never, new AbortController().signal);
+    const r = await new FlowRun(live, backend, { skipCountdown: true, clock: createVirtualClock(0), confirmRisk: async () => true }).start();
+    expect(r.error).toBeUndefined();
+    expect(backend.typed).toEqual(["Zoe", "z@x.com", "Kim, B", ""]);
+    const step = live.steps[1] as ForEach;
+    expect(liveFileOf(live.steps, step)).toEqual({ path: "C:\\a.csv", skip: 1 });
+    expect(columnsOf(step)).toEqual(columns);
+    const again = withCsvFile(live, step.id, { path: "D:\\b.csv", skip: 0 }, 1, [{ name: "who", index: 1 }]);
+    expect(again.steps).toHaveLength(2);
+    expect(liveFileOf(again.steps, again.steps[1] as ForEach)).toEqual({ path: "D:\\b.csv", skip: 0 });
+    expect(columnsOf(again.steps[1] as ForEach)).toEqual([{ name: "who", index: 1 }]);
+    // Back to pasted rows: the file is not read any more.
+    const pasted = withPastedTable(again, step.id, rows, columns);
+    expect(pasted.steps.map((x) => x.type)).toEqual(["forEach"]);
+    expect(columnsOf(pasted.steps[0] as ForEach)).toEqual(columns);
+    expect(pasted.variables).toHaveLength(1);
+    // And to the file again: the rows are gone from the flow, so none of them can be shared by accident.
+    const back = withCsvFile(pasted, step.id, { path: "C:\\a.csv", skip: 1, sep: "" }, rows.length, columns);
+    expect(back.variables).toEqual([]);
+    expect(JSON.stringify(back)).not.toContain("a@x.com");
+    expect(liveFileOf(back.steps, back.steps[1] as ForEach)).toEqual({ path: "C:\\a.csv", skip: 1, sep: "" });
+    // A list somebody else still needs stays, and is still asked about when the flow is shared.
+    const used = withCsvFile({ ...pasted, steps: [...pasted.steps, { id: "n", type: "setVar", name: "n", value: `len(${pasted.variables[0]!.name})` }] }, step.id, { path: "C:\\a.csv", skip: 1 }, rows.length, columns);
+    expect(tablesIn(used)).toEqual([{ name: pasted.variables[0]!.name, rows: rows.length }]);
   });
 });

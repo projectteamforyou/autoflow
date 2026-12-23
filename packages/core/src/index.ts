@@ -1,5 +1,6 @@
 export * from "./schema.js";
 export * from "./expr.js";
+export { guessSeparator, parseTable, type Separator } from "./csv.js";
 export { compileSafeRegex, RegexError, type SafeRegex } from "./safe-regex.js";
 export * from "./engine.js";
 export * from "./trace.js";

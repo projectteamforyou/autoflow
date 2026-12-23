@@ -15,7 +15,7 @@ use crate::run_window;
 use crate::state::{emit, lock, notify_flow_problem, AppState, Hooks, RunEntry};
 use autoflow_engine::bridge::{BridgeEvent, TriggerSource};
 use autoflow_engine::risk::RiskReport;
-use autoflow_engine::schema::{Flow, Platform};
+use autoflow_engine::schema::{Flow, Modifier, Platform, Trigger};
 use autoflow_engine::{
     ErrorCategory, FlowRun, InputBackend, MockBackend, RunControl, RunError, RunEvent, RunHandle, RunOptions, RunResult, RunState,
     RunStatus, Value,
@@ -45,6 +45,23 @@ pub enum Origin {
     /// Schedules and app/device events: nobody to ask, so risky steps only pass when exactly
     /// these steps were approved in the app before.
     Unattended,
+}
+
+/// The modifiers a hand is still on when `flow` starts: those of the hotkey or gesture that started it.
+fn start_keys(flow: &Flow, origin: Origin) -> Vec<Modifier> {
+    if origin != Origin::Attended {
+        return Vec::new();
+    }
+    let mut keys = Vec::new();
+    match &flow.trigger {
+        Trigger::Hotkey { hotkey, .. } => keys.extend(&hotkey.modifiers),
+        Trigger::Gesture { modifiers, .. } => keys.extend(modifiers),
+        // A Keyforge mapping: its keys are not known here. Shift is left out, it is held for its own sake in games.
+        _ if flow.hotkeys.start.is_none() => keys.extend([Modifier::Ctrl, Modifier::Alt, Modifier::Meta]),
+        _ => {}
+    }
+    keys.extend(flow.hotkeys.start.iter().flat_map(|h| &h.modifiers));
+    keys
 }
 
 /// Why a run did not start.
@@ -210,7 +227,7 @@ fn try_start(app: &AppHandle, flow: Flow, inputs: IndexMap<String, Value>, origi
         let displays = platform::displays();
         Box::new(if displays.is_empty() { mock } else { mock.with_displays(displays) })
     } else {
-        platform::real_backend(Arc::new(Hooks { app: app.clone() })).map_err(StartError::Failed)?
+        platform::real_backend(Arc::new(Hooks { app: app.clone() }), start_keys(&flow, origin)).map_err(StartError::Failed)?
     };
     let (flow_id, flow_name, prevent_overlap) = (flow.id.clone(), flow.name.clone(), flow.limits.prevent_overlap);
     let run = FlowRun::new(flow, backend, opts);

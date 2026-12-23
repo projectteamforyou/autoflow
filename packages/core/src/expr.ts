@@ -10,6 +10,7 @@
  * The grammar is mirrored in the Rust and Kotlin executors.
  */
 
+import { MAX_CELLS, parseTable, type Separator } from "./csv.js";
 import { compileSafeRegex, MAX_PATTERN, RegexError, type SafeRegex } from "./safe-regex.js";
 
 export type Value = number | string | boolean | null | Value[];
@@ -32,6 +33,7 @@ const MAX_SOURCE = 2000;
 const MAX_DEPTH = 64;
 const MAX_STEPS = 20_000;
 const MAX_STRING = 1_000_000;
+const SEPARATORS: ReadonlySet<string> = new Set([",", ";", "\t", ""]);
 const MAX_LIST = 100_000;
 /**
  * Total characters held by the strings of one list (UTF-16 units). The node and string limits alone
@@ -359,6 +361,19 @@ export const FUNCTIONS: Record<string, Fn> = {
     return a.length === 3 ? s.substr(start, toNum(a[2]!)) : s.substr(start);
   },
   split: (a) => (arity("split", a, 2), toStr(a[0]!).split(toStr(a[1]!)).slice(0, MAX_LIST)),
+  /**
+   * Rows of a CSV file or of copied cells, each one text with tabs between its cells, like the rows of a pasted table:
+   * `split(row, "\t")[0]`. `skip`: rows to leave out at the top (titles). `separator`: recognised when left out.
+   */
+  csv: (a) => {
+    arity("csv", a, 1, 3);
+    const skip = a.length > 1 ? Math.max(0, Math.trunc(toNum(a[1]!))) : 0;
+    const sep = a.length > 2 ? toStr(a[2]!) : undefined;
+    if (sep !== undefined && !SEPARATORS.has(sep)) throw new ExprError("csv() separator must be a comma, a semicolon, a tab or empty");
+    const rows = parseTable(toStr(a[0]!), sep as Separator | undefined);
+    if (rows.reduce((n, r) => Math.max(n, r.length), 0) * rows.length > MAX_CELLS) throw new ExprError("list too large");
+    return rows.slice(skip).map((r) => r.map((c) => c.replace(/\t/g, " ")).join("\t"));
+  },
   join: (a) => {
     arity("join", a, 2);
     const items = Array.isArray(a[0]) ? a[0] : [a[0]!];

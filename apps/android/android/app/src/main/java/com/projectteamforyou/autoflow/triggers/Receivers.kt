@@ -58,6 +58,12 @@ class BootReceiver : BroadcastReceiver() {
  * The comparison runs on the trigger thread: the main thread never waits for the stored triggers to load.
  */
 class NotificationTriggerService : NotificationListenerService() {
+    private val seen = SeenNotifications()
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        sbn?.key?.let(seen::forget)
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         sbn ?: return
         try {
@@ -73,6 +79,7 @@ class NotificationTriggerService : NotificationListenerService() {
                 extras?.getCharSequence(android.app.Notification.EXTRA_TEXT),
                 extras?.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT),
             ).joinToString("\n")
+            if (!seen.isNews(sbn.key, text, sbn.notification)) return
             TriggerEngine.background {
                 TriggerEngine.init(app)
                 if (TriggerEngine.all().any { it.trigger is Trigger.Notification }) TriggerEngine.onNotification(app, pkg, text)
@@ -80,5 +87,32 @@ class NotificationTriggerService : NotificationListenerService() {
         } catch (e: Exception) {
             Log.w("AutoFlowTriggers", "notification not checked: ${e.javaClass.simpleName}")
         }
+    }
+}
+
+/**
+ * Android reports every update of a notification like a new one: a download posts its progress several times a second
+ * under the same title. Such a running notification only counts when its words changed; any other one also when it is
+ * posted anew with the same words (a camera's "Motion detected"), and a chat when it has one more message.
+ */
+internal class SeenNotifications(private val max: Int = 200) {
+    private val last = object : LinkedHashMap<String, String>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?) = size > max
+    }
+
+    @Synchronized
+    fun isNews(key: String, text: String, n: android.app.Notification?): Boolean {
+        val extras = n?.extras
+        val quiet = android.app.Notification.FLAG_ONLY_ALERT_ONCE or android.app.Notification.FLAG_ONGOING_EVENT or android.app.Notification.FLAG_FOREGROUND_SERVICE
+        val running = n == null || n.flags and quiet != 0 || (extras?.getInt(android.app.Notification.EXTRA_PROGRESS_MAX) ?: 0) > 0
+        @Suppress("DEPRECATION")
+        val messages = extras?.getParcelableArray(android.app.Notification.EXTRA_MESSAGES)
+        val stamp = (messages?.lastOrNull() as? android.os.Bundle)?.getLong("time") ?: if (running) 0L else n?.`when` ?: 0L
+        return "$stamp\n$text".let { last.put(key, it) != it }
+    }
+
+    @Synchronized
+    fun forget(key: String) {
+        last.remove(key)
     }
 }

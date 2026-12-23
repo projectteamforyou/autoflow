@@ -24,6 +24,7 @@
 pub mod actions;
 pub mod bridge;
 pub mod capabilities;
+pub mod csv;
 pub mod display;
 pub mod engine;
 pub mod expr;

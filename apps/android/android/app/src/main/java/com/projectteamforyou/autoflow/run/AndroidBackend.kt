@@ -41,6 +41,9 @@ import kotlin.random.Random
  * location triggers (no location permission is declared).
  */
 class AndroidBackend(private val context: Context) : Backend {
+    /** Whether the run is paused; a target that shows up meanwhile is not tapped before it goes on. */
+    @Volatile var paused: () -> Boolean = { false }
+
     override val platform = Platform.ANDROID
 
     override suspend fun screen(): ScreenInfo = DeviceState.screen(context)
@@ -53,6 +56,13 @@ class AndroidBackend(private val context: Context) : Backend {
 
     /** Physical pixel for a target. */
     private suspend fun point(t: Target, svc: AutoFlowAccessibilityService?): Pair<Float, Float> {
+        val at = pointNow(t, svc)
+        if (!paused() || (t !is Target.Element && t !is Target.Image)) return at
+        while (paused()) delay(50)
+        return point(t, null) // it may be elsewhere by now
+    }
+
+    private suspend fun pointNow(t: Target, svc: AutoFlowAccessibilityService?): Pair<Float, Float> {
         val s = DeviceState.screen(context)
         return when (t) {
             is Target.Point -> if (t.space == "normalized") (t.x * s.width).toFloat() to (t.y * s.height).toFloat() else t.x.toFloat() to t.y.toFloat()
@@ -64,8 +74,14 @@ class AndroidBackend(private val context: Context) : Backend {
                 ((t.x + t.w * fx) * sw).toFloat() to ((t.y + t.h * fy) * sh).toFloat()
             }
             is Target.Element -> {
-                val r = (svc ?: a11y()).findElement(t.selector)
-                    ?: throw BackendException("no on-screen element matches ${describe(t.selector)}", ErrorCategory.TARGET)
+                // Like an image, up to 3 s: the screen the tap before this one opened may still be on its way.
+                val until = System.nanoTime() + 3_000_000_000L
+                var r = (svc ?: a11y()).findElement(t.selector)
+                while (r == null && (System.nanoTime() < until || paused())) {
+                    delay(200)
+                    r = a11y().findElement(t.selector)
+                }
+                r ?: throw BackendException("no on-screen element matches ${describe(t.selector)}", ErrorCategory.TARGET)
                 r.exactCenterX() to r.exactCenterY()
             }
             is Target.Image -> {
@@ -290,7 +306,7 @@ class AndroidBackend(private val context: Context) : Backend {
                 throw BackendException("HTTP $code redirect to $to (redirects are not followed)", ErrorCategory.ACTION)
             }
             val stream = if (code >= 400) conn.errorStream else conn.inputStream
-            val text = stream?.use { readCapped(it, 1_000_000) } ?: ""
+            val text = stream?.use { decodeBody(readCapped(it), conn.contentType) } ?: ""
             if (code >= 400) throw BackendException("HTTP $code from ${URL(a.url).host}", ErrorCategory.ACTION)
             Value.Str(text)
         } catch (e: BackendException) {
@@ -303,15 +319,16 @@ class AndroidBackend(private val context: Context) : Backend {
         }
     }
 
-    private fun readCapped(input: java.io.InputStream, max: Int): String {
+    /** The whole answer, or an error: half a JSON file that counts as success is worse. Same limit as the desktop engine. */
+    private fun readCapped(input: java.io.InputStream): ByteArray {
         val out = java.io.ByteArrayOutputStream()
         val buf = ByteArray(8192)
-        while (out.size() < max) {
-            val n = input.read(buf, 0, minOf(buf.size, max - out.size()))
-            if (n < 0) break
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) return out.toByteArray()
+            if (out.size() + n > MAX_HTTP_BYTES) throw BackendException("the response is larger than ${MAX_HTTP_BYTES / 1024 / 1024} MB", ErrorCategory.ACTION)
             out.write(buf, 0, n)
         }
-        return out.toString("UTF-8")
     }
 
     /* ------------------------------------------------------------------ file */
@@ -365,3 +382,26 @@ class AndroidBackend(private val context: Context) : Backend {
 
 /** Largest file a `file read` step loads (MAX_BODY in crates/engine/src/actions.rs). */
 private const val MAX_FILE_READ_BYTES = 10L * 1024 * 1024
+private const val MAX_HTTP_BYTES = 10L * 1024 * 1024
+
+/** Text of a response in the charset its Content-Type names (older Korean and Japanese sites), else UTF-8. */
+internal fun decodeBody(bytes: ByteArray, contentType: String?): String {
+    val name = contentType?.split(';')?.drop(1)?.firstNotNullOfOrNull { p ->
+        p.split('=', limit = 2).takeIf { it.size == 2 && it[0].trim().equals("charset", ignoreCase = true) }?.get(1)?.trim()?.trim('"')
+    }
+    // What pages named so really use, as in browsers and the Windows app: more letters than the plain standard has.
+    val wider = when (name?.lowercase()) {
+        "euc-kr", "ks_c_5601-1987", "ksc5601" -> "x-windows-949"
+        "shift_jis", "shift-jis", "sjis" -> "windows-31j"
+        "iso-8859-1", "latin1", "us-ascii" -> "windows-1252"
+        else -> null
+    }
+    val mark = when {
+        bytes.size < 2 -> null
+        bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte() -> Charsets.UTF_16LE
+        bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte() -> Charsets.UTF_16BE
+        else -> null
+    }
+    val charset = mark ?: listOfNotNull(wider, name).firstNotNullOfOrNull { runCatching { java.nio.charset.Charset.forName(it) }.getOrNull() } ?: Charsets.UTF_8
+    return String(bytes, charset).removePrefix("\uFEFF")
+}

@@ -28,6 +28,12 @@ describe("leaving Keyforge with an unfinished entry", () => {
     expect(p.textExpansions).toHaveLength(2);
     expect(withoutInvalid(good)).toBe(good);
     expect(withoutInvalid({ ...good, name: "" })).toBeNull();
+    // Entries that were fine before go back to that; the rules as a whole.
+    const saved = { ...good, layers: [{ ...good.layers[0]!, mappings: [mapping("m1", "a"), mapping("m2", "q")] }], rules: [{ kind: "time" as const, from: "09:00", to: "18:00", days: [1] }] };
+    const back = withoutInvalid({ ...saved, layers: p.layers, textExpansions: [{ ...good.textExpansions[0]!, abbreviation: ";" }], rules: [{ ...saved.rules[0]!, from: "" }] }, saved)!;
+    expect(back.layers[0]!.mappings).toEqual([mapping("m1", "a"), mapping("m2", "q"), mapping("m3", "b")]);
+    expect(back.textExpansions).toEqual(good.textExpansions);
+    expect(back.rules).toEqual(saved.rules);
   });
 });
 

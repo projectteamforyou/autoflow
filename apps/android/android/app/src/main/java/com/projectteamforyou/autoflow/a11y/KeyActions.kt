@@ -67,7 +67,7 @@ class KeyActions(private val service: AutoFlowAccessibilityService) {
 
     private fun append(s: String) {
         val node = text.focusedEditable() ?: throw BackendException("no text field is focused — add a tap on the field first", ErrorCategory.TARGET)
-        text.setText(node, text.currentText(node) + s)
+        text.insert(node, s)
     }
 
     private fun enter() {
@@ -75,7 +75,7 @@ class KeyActions(private val service: AutoFlowAccessibilityService) {
         if (Build.VERSION.SDK_INT >= 30 && node.actionList.any { it.id == AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id }) {
             node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
         } else if (node.isMultiLine) {
-            text.setText(node, text.currentText(node) + "\n")
+            text.insert(node, "\n")
         } else {
             throw BackendException("this field has no Enter action on this Android version", ErrorCategory.UNSUPPORTED)
         }

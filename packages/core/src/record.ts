@@ -16,7 +16,7 @@ import { HangulComposer } from "./hangul.js";
 import { onDisplay, sortDisplays, type DisplayInfo } from "./displays.js";
 
 export type RecordedEvent =
-  | { t: number; kind: "mouseDown" | "mouseUp"; x: number; y: number; button: "left" | "right" | "middle" | "x1" | "x2"; displayId?: string; /** mouseDown only, when the recording keeps pictures. */ look?: ClickLook }
+  | { t: number; kind: "mouseDown" | "mouseUp"; x: number; y: number; button: "left" | "right" | "middle" | "x1" | "x2"; displayId?: string; /** mouseDown only, when the recording keeps pictures. */ look?: ClickLook; /** mouseDown only: the button, menu entry or tab that was clicked. */ name?: string }
   | { t: number; kind: "wheel"; dx: number; dy: number; x: number; y: number; displayId?: string }
   | { t: number; kind: "keyDown" | "keyUp"; key: string; modifiers: Modifier[]; sensitive?: boolean; ime?: "hangul" | "other"; dead?: boolean };
 
@@ -33,6 +33,8 @@ export interface RecordOptions {
   dragThreshold?: number;
   /** Store points as normalized coordinates relative to this screen size. */
   screen?: { width: number; height: number };
+  /** Step name for typing in password fields, in the user's language. */
+  maskedLabel?: string;
   /** Hold time (ms) above which a click is stored as press-and-hold. */
   holdThresholdMs?: number;
   /**
@@ -138,7 +140,7 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
     if (!textBuf && !textSensitive) return;
     if (textSensitive) {
       secretCount++;
-      steps.push({ id: newId(), type: "type", label: "Sensitive input (masked)", text: `{{secret:recorded_${secretCount}}}`, perCharDelayMs: 0 });
+      steps.push({ id: newId(), type: "type", label: opts.maskedLabel ?? "Sensitive input (masked)", text: `{{secret:recorded_${secretCount}}}`, perCharDelayMs: 0 });
     } else for (const text of typedTexts(textBuf)) steps.push({ id: newId(), type: "type", text, perCharDelayMs: 0 });
     textBuf = "";
     textSensitive = false;
@@ -267,7 +269,7 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
         } else {
           const look = e.look && lookChars + e.look.png.length <= MAX_LOOKS_TOTAL ? e.look : undefined;
           lookChars += look?.png.length ?? 0;
-          steps.push({ id: newId(), type: "click", target: point(e.x, e.y, e.displayId), button: e.button, clicks: 1, holdMs: held >= holdT ? Math.round(held / round) * round : 0, modifiers: mods, ...(look ? { look } : {}) });
+          steps.push({ id: newId(), type: "click", ...(e.name ? { label: e.name.slice(0, 120) } : {}), target: point(e.x, e.y, e.displayId), button: e.button, clicks: 1, holdMs: held >= holdT ? Math.round(held / round) * round : 0, modifiers: mods, ...(look ? { look } : {}) });
         }
       }
       lastT = up.t;

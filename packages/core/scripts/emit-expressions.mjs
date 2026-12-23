@@ -6,15 +6,25 @@
 //
 // `vars` values may be `{ "$repeat": [text, count] }` so a 350 000-character string is not stored in git.
 import { mkdirSync, writeFileSync } from "node:fs";
-import { evalExpr } from "../dist/index.js";
+import { evalExpr, mulberry32 } from "../dist/index.js";
+
+const rnd = mulberry32(140);
+const odd = Array.from({ length: 160 }, () => Array.from({ length: 4 + Math.floor(rnd() * 22) }, () => '"",,;\t\r\n ab'[Math.floor(rnd() * 11)]).join(""));
 
 const vars = {
+  odd,
   cr: "a\rb",
   nbsp: "a b",
   nel: "a\u0085b",
   nl: "\n",
   nul: "a\u0000b",
   abcnl: "abc\n",
+  sheet: "\ufeffname,note\r\n\"Kim, Ann\",\"said \"\"hi\"\"\r\nbye\"\r\n\r\nLee\r\n",
+  first: "\"이름\n(한글)\"\t전화\n김\t010",
+  many: { $repeat: ["a,b,c\n", 40_000] },
+  jagged: { $repeat: [",", 20_000] },
+  short: { $repeat: ["\na", 20_000] },
+  tooMany: { $repeat: ["a\n", 100_001] },
   tab: "a\tb",
   big: { $repeat: ["x", 350_000] },
   l: [{ $repeat: ["x", 350_000] }, { $repeat: ["x", 350_000] }, { $repeat: ["x", 350_000] }],
@@ -116,6 +126,39 @@ const exprs = [
   `num("１２")`,
   `num("0x１")`,
   `num("0b２")`,
+  // csv(): what spreadsheets copy and save
+  `csv(sheet)`,
+  `csv(sheet, 1)`,
+  `csv(sheet, 99)`,
+  `csv(sheet, -3)`,
+  `split(csv(sheet, 1.9)[0], "\\t")[1]`,
+  `csv("a;1,5\nb;2,5")`,
+  `csv("one\rtwo\r\n\r\nthree")`,
+  `csv("")`,
+  `csv("  ")`,
+  `csv('5" pipe\\t3\\n"tall\\t4')`,
+  `csv("\tPrice\nPen\t3")`,
+  `csv(first)`,
+  `csv('a,b,,\\nc,"d"  ,,')`,
+  `csv('"open, b\\nc,d')`,
+  `csv('a,"x"y,b')`,
+  `csv("a,b", 0, ";")`,
+  `csv("Seoul, Gangnam 1\nBusan", 0, "")`,
+  `csv('"Seoul, Gangnam 1"\nBusan', 0, "")`,
+  `csv("a\tb;c", 0, ";")`,
+  `csv("a\tb;c", 0, "\t")`,
+  `csv("a,b", 1, 2)`,
+  `csv("a,b", 1, ",", 3)`,
+  `csv("a,b", "x")`,
+  `len(csv(big))`,
+  `csv("😀,한글 \u00a0,x")`,
+  `len(csv(many))`,
+  `csv(tooMany)`,
+  // one long line above many short ones: not filled up to 400 million cells
+  `csv(jagged + "x" + short)`,
+  `csv('"  " "x",2')`,
+  // Any mix of quotes, separators and line breaks is read the same way everywhere.
+  ...odd.map((_, i) => `csv(odd[${i}])`),
 ];
 
 const env = { vars: Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, expand(v)])), now: () => Date.UTC(2026, 0, 1), random: () => 0.5 };

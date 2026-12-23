@@ -1,7 +1,7 @@
-AutoFlow 1.4.0
-• Paste a table from Excel or a CSV file: AutoFlow types it row by row
-• Tapping Run twice no longer starts a flow twice
-• Paused time no longer counts towards the time limit
-• Schedules run once when the clocks change
-• Backups no longer overwrite newer key profiles
-• Asks before a table is shared with a flow
+AutoFlow 1.5.0
+• Open an Excel file (.xlsx) and repeat for each row
+• See variables while a flow runs
+• A tap waits for a button that appears late
+• Text goes in at the cursor instead of replacing the field
+• Key profiles keep every edit
+• Fixes: swipe recording on the practice screen, backup errors, headset trigger

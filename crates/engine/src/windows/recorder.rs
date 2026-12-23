@@ -163,6 +163,8 @@ impl Sensitivity {
 
 /// A press older than this has already changed what is under the pointer (the menu closed, the page moved on).
 const LOOK_MAX_AGE_MS: u64 = 80;
+/// A name that took longer may be that of what is there after the click.
+const NAME_MAX_AGE_MS: u64 = 250;
 
 /// Picture of what was clicked, for a click step that finds it again.
 fn picture(x: i32, y: i32) -> Option<ClickLook> {
@@ -192,6 +194,8 @@ impl Recorder {
             .spawn(move || {
                 let mut out = Vec::new();
                 let mut sens = Sensitivity { checked_at: None, value: false };
+                // Until an app is too slow to say what was clicked: the events behind it must not wait each time.
+                let mut named = true;
                 let mut held_sensitive: HashMap<u32, bool> = HashMap::new();
                 // Monitors at recording start: each mouse event names the display it happened on.
                 let displays = screen::displays();
@@ -231,14 +235,19 @@ impl Recorder {
                         }
                         RawEvent::Button { button, down, x, y, .. } => {
                             // Before anything slower: the app reacts to the press while this thread works.
-                            let look = (looks && down && ms_since(start).saturating_sub(t) <= LOOK_MAX_AGE_MS)
-                                .then(|| picture(x, y))
-                                .flatten()
-                                .filter(|_| !(mask_sensitive && sens.current()));
+                            let fresh = down && ms_since(start).saturating_sub(t) <= LOOK_MAX_AGE_MS;
+                            let look = (looks && fresh).then(|| picture(x, y)).flatten();
+                            let name = (named && fresh)
+                                .then(|| uia::control_name_at(x, y))
+                                .and_then(|r| r.map_err(|()| named = false).ok().flatten())
+                                .filter(|_| ms_since(start).saturating_sub(t) <= NAME_MAX_AGE_MS);
+                            let hide = (look.is_some() || name.is_some()) && mask_sensitive && sens.current();
+                            let (look, name) = if hide { (None, None) } else { (look, name) };
+
                             sens.checked_at = None; // a click can move focus
                             let display_id = screen::display_id_at(&displays, x, y);
                             if down {
-                                RecordedEvent::MouseDown { t, x, y, button, display_id, look }
+                                RecordedEvent::MouseDown { t, x, y, button, display_id, look, name }
                             } else {
                                 RecordedEvent::MouseUp { t, x, y, button, display_id }
                             }

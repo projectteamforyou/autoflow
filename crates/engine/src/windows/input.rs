@@ -12,13 +12,14 @@ use ::windows::Win32::System::StationsAndDesktops::{
     CloseDesktop, GetUserObjectInformationW, OpenInputDesktop, DESKTOP_CONTROL_FLAGS, DESKTOP_READOBJECTS, UOI_NAME,
 };
 use ::windows::Win32::UI::Input::KeyboardAndMouse::{
-    MapVirtualKeyW, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY,
-    KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, MAPVK_VK_TO_VSC, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_HWHEEL, MOUSEEVENTF_LEFTDOWN,
-    MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP,
-    MOUSEEVENTF_VIRTUALDESK, MOUSEEVENTF_WHEEL, MOUSEEVENTF_XDOWN, MOUSEEVENTF_XUP, MOUSEINPUT, MOUSE_EVENT_FLAGS, VIRTUAL_KEY,
+    GetAsyncKeyState, MapVirtualKeyW, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYBD_EVENT_FLAGS,
+    KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, MAPVK_VK_TO_VSC, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_HWHEEL,
+    MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN,
+    MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_VIRTUALDESK, MOUSEEVENTF_WHEEL, MOUSEEVENTF_XDOWN, MOUSEEVENTF_XUP, MOUSEINPUT, MOUSE_EVENT_FLAGS,
+    VIRTUAL_KEY,
 };
 use ::windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetSystemMetrics, SM_SWAPBUTTON};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Refuses to inject while the secure desktop (UAC consent, lock screen, Ctrl+Alt+Del) or any
 /// other non-default desktop has input focus.
@@ -151,6 +152,31 @@ pub fn keys_up(keys: &[KeySpec]) -> Result<(), BackendError> {
 /// Sends a key-down for each of `keys`, in order (pressing again what a pause let go of).
 pub fn keys_down(keys: &[KeySpec]) -> Result<(), BackendError> {
     send(&keys.iter().map(|k| key_event(*k, false)).collect::<Vec<_>>())
+}
+
+/// How long a run waits for the keys of its hotkey to be let go.
+const HOTKEY_RELEASE: Duration = Duration::from_millis(5000);
+/// Waits until none of `keys`, the modifiers of the hotkey that started the run, is held. The run is faster than the
+/// hand that pressed Ctrl+Alt+S: its text arrived as shortcuts, Enter as Ctrl+Enter and clicks as Ctrl+click.
+///
+/// They are not let go of for the user: Windows would then not see Ctrl+Alt+Esc, the emergency stop, from a hand
+/// that still rests on Ctrl+Alt. Keys held for longer than this are held on purpose, and the run goes on.
+pub fn wait_for_hotkey_release(keys: &[Modifier], control: &RunControl) -> Result<(), BackendError> {
+    let until = Instant::now() + HOTKEY_RELEASE;
+    let held = |m: &Modifier| {
+        let vks: &[i32] = match m {
+            Modifier::Ctrl => &[0x11],
+            Modifier::Alt => &[0x12],
+            Modifier::Shift => &[0x10],
+            Modifier::Meta => &[0x5B, 0x5C],
+        };
+        // SAFETY: plain query; the sign bit is the key's state now.
+        vks.iter().any(|vk| unsafe { GetAsyncKeyState(*vk) } < 0)
+    };
+    while keys.iter().any(held) && Instant::now() < until {
+        pause(10, control)?;
+    }
+    Ok(())
 }
 
 /// Releases (`up = true`) or re-presses physically held modifiers around a remapped key.

@@ -30,7 +30,8 @@ export function KeyforgePage() {
 
   const apply = async () => {
     try {
-      const r = await applyProfiles(profiles, useStore.getState().flows);
+      const { profiles, flows } = useStore.getState();
+      const r = await applyProfiles(profiles, flows);
       useStore.getState().toast("success", t("keyforge.applied", { name: profiles.find((p) => p.id === r.active)?.name ?? "—" }));
       for (const w of r.warnings) useStore.getState().toast("warning", w);
     } catch (e) {
@@ -107,8 +108,12 @@ function contentOf(p: InputProfile): string {
   return stableStringify({ ...(r.success ? r.data : p), updatedAt: "" });
 }
 
-/** The profile without the entries the schema refuses; itself when all are fine, null when it is not about entries. */
-export function withoutInvalid(p: InputProfile): InputProfile | null {
+/**
+ * The profile with what the schema refuses taken back: an entry as it was in `saved`, or left out when it is new.
+ * The rules only mean something together (a profile without its time rule is active all day): all as they were.
+ * Itself when all is fine, null when it is not about entries.
+ */
+export function withoutInvalid(p: InputProfile, saved?: InputProfile): InputProfile | null {
   let cur = p;
   for (let tries = 0; tries < 50; tries++) {
     const r = InputProfileSchema.safeParse(cur);
@@ -122,7 +127,14 @@ export function withoutInvalid(p: InputProfile): InputProfile | null {
     let list: unknown = next;
     for (const k of path.slice(0, at)) list = (list as Record<string | number, unknown>)[k];
     if (!Array.isArray(list)) return null;
-    list.splice(path[at] as number, 1);
+    if (path[0] === "rules" && saved && cur.rules !== saved.rules) {
+      cur = { ...next, rules: saved.rules };
+      continue;
+    }
+    const entry = list[path[at] as number] as { id?: string };
+    const before = [...(saved?.textExpansions ?? []), ...(saved?.layers.flatMap((l) => l.mappings) ?? [])].find((x) => x.id === entry.id);
+    if (before && JSON.stringify(before) !== JSON.stringify(entry)) list.splice(path[at] as number, 1, structuredClone(before));
+    else list.splice(path[at] as number, 1);
     cur = next;
   }
   return null;
@@ -164,6 +176,8 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
     if (dirtyRef.current) useStore.getState().toast("warning", t("keyforge.changedElsewhere"));
     else setP(profile);
   }, [profile, t]);
+  const savedRef = useRef(profile);
+  savedRef.current = profile;
   const invalidRef = useRef(invalid);
   invalidRef.current = invalid;
   const saveQuietly = (next: InputProfile) => {
@@ -192,10 +206,13 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
   // (lib/pendingEdit.ts; the next start saves it).
   useEffect(() => {
     const flush = () => {
-      if (!dirtyRef.current || deletedRef.current || !InputProfileSchema.safeParse(pRef.current).success) return;
-      parkPendingProfile(pRef.current);
-      dirtyRef.current = false;
-      void saveQuietly(pRef.current);
+      if (!dirtyRef.current || deletedRef.current) return;
+      // One unfinished entry must not cost everything edited after it (it stays here, still to be finished).
+      const good = withoutInvalid(pRef.current, savedRef.current);
+      if (!good) return;
+      parkPendingProfile(good);
+      dirtyRef.current = good !== pRef.current;
+      void saveQuietly(good);
     };
     const onHidden = () => document.visibilityState === "hidden" && flush();
     window.addEventListener("pagehide", flush);
@@ -210,13 +227,22 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
     () => () => {
       if (!dirtyRef.current || deletedRef.current) return;
       // One unfinished entry (a 1-letter abbreviation) must not cost everything edited after it.
-      const good = withoutInvalid(pRef.current);
+      const good = withoutInvalid(pRef.current, savedRef.current);
       if (good) void saveQuietly(good);
       if (good !== pRef.current) useStore.getState().toast("warning", t(good ? "keyforge.leftInvalid" : "editor.leftUnsaved", { name: pRef.current.name.trim() || "?", issue: invalidRef.current ?? "" }));
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [save],
   );
+
+  /** Apply pressed within the half second before an edit is saved: that edit is part of it. */
+  const applyNow = async () => {
+    if (dirtyRef.current && !invalidRef.current) {
+      dirtyRef.current = false;
+      await saveQuietly(pRef.current);
+    }
+    onApply();
+  };
 
   const setLayer = (mappings: Mapping[]) => setP({ ...p, layers: p.layers.map((l) => (l.id === layer.id ? { ...l, mappings } : l)) });
   const mappedKeys = new Set(layer.mappings.filter((m) => m.from.kind === "key" && m.from.modifiers.length === 0).map((m) => (m.from as { key: string }).key.toUpperCase()));
@@ -269,7 +295,7 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
         <div className="row">
           {conflicts.length > 0 && <span className="badge warn">{t("keyforge.conflictsN", { n: conflicts.length })}</span>}
           {invalid && <span className="badge err" title={invalid}>{t("editor.notSaved", { issue: invalid })}</span>}
-          {hasNativeBridge && <button className="btn sm primary" disabled={!!invalid} onClick={onApply}><Icon name="Zap" size={15} /> {t("keyforge.apply")}</button>}
+          {hasNativeBridge && <button className="btn sm primary" disabled={!!invalid} onClick={() => void applyNow()}><Icon name="Zap" size={15} /> {t("keyforge.apply")}</button>}
           <button className="btn sm ghost" onClick={async () => { if (await confirmDialog({ title: t("keyforge.deleteTitle"), tone: "danger", confirmLabel: t("common.delete") })) { deletedRef.current = true; await del(p.id); navigate("/keyforge"); } }} title={t("common.delete")} aria-label={t("common.delete")}><Icon name="Trash2" size={15} /></button>
         </div>
       }

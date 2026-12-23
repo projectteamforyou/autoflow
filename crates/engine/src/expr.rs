@@ -223,7 +223,7 @@ pub enum Node {
 }
 
 /// Names of every function callable from expressions.
-pub const FUNCTION_NAMES: [&str; 30] = [
+pub const FUNCTION_NAMES: [&str; 31] = [
     "len",
     "upper",
     "lower",
@@ -234,6 +234,7 @@ pub const FUNCTION_NAMES: [&str; 30] = [
     "replace",
     "substr",
     "split",
+    "csv",
     "join",
     "num",
     "str",
@@ -725,6 +726,22 @@ fn call(name: &str, a: &[Value], env: &ExprEnv<'_>, steps_left: &mut u32) -> Res
         "split" => {
             arity(name, a, 2, 2)?;
             Value::List(js_split(&s(0)?, &s(1)?).into_iter().take(MAX_LIST).map(Value::Str).collect())
+        }
+        "csv" => {
+            arity(name, a, 1, 3)?;
+            let skip = if a.len() > 1 { to_num(&a[1])?.trunc().max(0.0) } else { 0.0 };
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            let skip = skip as usize;
+            let sep = match a.get(2).map(|_| s(2)).transpose()?.as_deref() {
+                None => None,
+                Some("") => Some(None),
+                Some("," | ";" | "\t") => Some(s(2)?.chars().next()),
+                Some(_) => return Err(ExprError::new("csv() separator must be a comma, a semicolon, a tab or empty")),
+            };
+            // One text per row with tabs between the cells, like the rows of a pasted table.
+            let rows = crate::csv::parse_table(&s(0)?, sep).ok_or_else(|| ExprError::new("list too large"))?.into_iter().skip(skip);
+            let line = |r: Vec<String>| r.iter().map(|c| c.replace('\t', " ")).collect::<Vec<_>>().join("\t");
+            Value::List(rows.map(|r| Value::Str(line(r))).collect())
         }
         "join" => {
             arity(name, a, 2, 2)?;

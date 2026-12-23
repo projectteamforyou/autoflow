@@ -68,6 +68,8 @@ class AutoFlowAccessibilityService : AccessibilityService() {
         private set
     @Volatile var foregroundClass: String? = null
         private set
+    /** The app in front as triggers and key profiles see it: the lock screen does not change it. */
+    private var lastApp: String? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -134,9 +136,13 @@ class AutoFlowAccessibilityService : AccessibilityService() {
         // The keyboard or a System UI panel opening over the app: the app in front is still the same one (a protected
         // System UI window, such as the bouncer, is still recorded so the guard sees it).
         if (reason == null && ProtectedScreens.overlaysForegroundApp(pkg, cls, currentImePackage())) return
-        val previous = foregroundPackage
         foregroundPackage = pkg
         foregroundClass = cls
+        // The lock screen covers the app, it does not close it: unlocking the phone started "app opened" flows, and
+        // locking it "app closed" ones that could only fail.
+        if (keyguardLocked()) return
+        val previous = lastApp
+        lastApp = pkg
         if (previous != pkg) {
             // A failing trigger or profile switch must not take the accessibility service (and the process) down.
             try {

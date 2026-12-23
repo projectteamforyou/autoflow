@@ -126,7 +126,7 @@ export const id: Content = {
     },
     eyebrow: "Baru di 1.3 · Gestur mouse di Windows",
     newTag: "BARU",
-    news: "1.4.0: tempel tabel dari Excel dan AutoFlow mengetiknya baris demi baris; di Windows, klik rekaman menemukan tombol dari tampilannya meski sudah berpindah; makro tidak lagi mulai dua kali tanpa sengaja",
+    news: "1.5.0: buka file Excel langsung, lihat variabel saat alur berjalan, klik rekaman diberi nama tombolnya, dan klik menunggu tombol yang terlambat muncul",
     h1a: "Otomatiskan semua yang Anda ulang.",
     h1b: "Dengan aman.",
     slogan: "Dunia baru: apa yang Anda bayangkan, Anda bangun — dan langsung berjalan.",

@@ -7,7 +7,7 @@ import { DraftInput, parseNumberDraft, NumberInput } from "../../components/Draf
 import { parseArgs, showArgs } from "../../lib/launchArgs";
 import { pickOnScreen } from "../../lib/pickPoint";
 import { STEP_BY_TYPE, updateStep, type WrapKind } from "../../lib/steps";
-import { columnsOf, tableLimits, tableOf, withTable } from "../../lib/table";
+import { columnsOf, liveFileOf, tableOf, withCsvFile, withPastedTable } from "../../lib/table";
 import { TableDialog } from "../../components/TableDialog";
 import type { PartialMode } from "../../lib/partialRun";
 import { useStore } from "../../lib/store";
@@ -544,24 +544,26 @@ function TableButton({ step, flow, onFlow }: { step: Extract<Step, { type: "forE
   const t = useT();
   const [open, setOpen] = useState(false);
   const table = tableOf(flow.variables, step);
-  const columns = table ? columnsOf(step) : [];
+  const live = liveFileOf(flow.steps, step);
+  const columns = table || live ? columnsOf(step) : [];
   const taken = new Set(flow.variables.map((v) => v.name));
   for (const c of columns) taken.delete(c.name);
   taken.add(step.itemVar);
   return (
     <>
-      <button type="button" className="btn sm" style={{ justifySelf: "start" }} onClick={() => setOpen(true)}><Icon name="Table" size={14} /> {table ? t("editor.table.edit", { n: table.rows.length }) : t("editor.table.paste")}</button>
+      <button type="button" className="btn sm" style={{ justifySelf: "start" }} onClick={() => setOpen(true)}><Icon name="Table" size={14} /> {table ? t("editor.table.edit", { n: table.rows.length }) : live ? t("editor.table.live") : t("editor.table.paste")}</button>
       {open && (
         <TableDialog
-          initial={table ? { rows: table.rows, columns } : undefined}
+          initial={table || live ? { rows: table?.rows ?? [], columns } : undefined}
+          live={live ?? undefined}
+          canReadFiles={platform === "windows" || !!live}
           taken={taken}
           note={(example) => t("table.use", { example })}
           confirmLabel={t("table.insert")}
           onClose={() => setOpen(false)}
-          onDone={(rows, cols) => {
-            const next = withTable(flow.variables, step, rows, cols);
-            onFlow({ ...flow, variables: next.variables, limits: tableLimits(flow.limits, rows.length, cols.length), steps: updateStep(flow.steps, step.id, () => next.step) });
+          onDone={(rows, cols, live) => {
             setOpen(false);
+            onFlow(live ? withCsvFile(flow, step.id, live, rows.length, cols) : withPastedTable(flow, step.id, rows, cols));
           }}
         />
       )}

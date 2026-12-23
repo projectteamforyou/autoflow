@@ -14,6 +14,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.5.0",
+    date: "2026-12-23",
+    platforms: ["windows", "android", "web"],
+    items: [
+      "Tables: open an Excel file (.xlsx) directly; dates, phone numbers and leading zeros come in as they look. On Windows, a flow can read a CSV file again at every run, so new rows are picked up without touching the flow; csv() does the same in expressions.",
+      "See the variables of a running flow with their latest values in the run bar.",
+      "Recording on Windows names each click after the button it hit, where Windows tells the name, so a recording can be read and edited later. Nothing is named while a password is entered.",
+      "A click on a button or text that has not appeared yet waits up to 3 seconds for it, instead of failing at once (Windows and Android).",
+      "Windows: a flow started by a hotkey waits until you let go of Ctrl, Alt or Shift, so its text no longer turns into shortcuts, and the Halt key keeps working meanwhile. Paths in quotes and with %USERPROFILE% work, and files and web answers in older text encodings are read correctly.",
+      "Keyforge: one unfinished entry no longer costs the edits made after it, and Apply always includes the last change.",
+      "The practice screen records swipes on a phone, and drags right after a double click.",
+      "In the newest Chrome, the arrow keys in the command palette (Ctrl+K) stopped the whole screen. Fixed.",
+      "Stop and the Halt key say so when they did not work, and an ended run no longer stays in the run bar.",
+      "Leaving the page while the AI writes a draft keeps the draft. A backup that could not be saved on Android says why, and a notification posted again with the same words starts its flow again.",
+      "The editor stays quick with flows of 500 steps and more, and on phones the step being edited and the add menu stay in view. Scrolling past the click board of the Easy editor no longer adds points.",
+    ],
+  },
+  {
     version: "1.4.0",
     date: "2026-12-23",
     platforms: ["windows", "android", "web"],

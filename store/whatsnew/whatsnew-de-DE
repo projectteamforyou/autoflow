@@ -1,7 +1,7 @@
-AutoFlow 1.4.0
-• Tabelle aus Excel oder CSV einfügen: AutoFlow tippt sie Zeile für Zeile
-• Zweimal auf Start tippen startet einen Flow nur einmal
-• Pausen zählen nicht mehr zum Zeitlimit
-• Zeitpläne laufen bei der Zeitumstellung genau einmal
-• Backups überschreiben keine neueren Tastenprofile
-• Fragt nach, bevor eine Tabelle mit geteilt wird
+AutoFlow 1.5.0
+• Excel-Datei (.xlsx) öffnen und für jede Zeile wiederholen
+• Variablen während der Ausführung sehen
+• Ein Tippen wartet auf Schaltflächen, die später erscheinen
+• Text kommt an die Cursorposition, statt das Feld zu ersetzen
+• Tastenprofile behalten jede Änderung
+• Behoben: Wischen im Übungsbereich, Backup-Fehler, Headset-Auslöser

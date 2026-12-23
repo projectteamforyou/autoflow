@@ -175,6 +175,10 @@ fn apply_to(hwnd: HWND, op: WindowOp, rect: Option<&Rect>) -> Result<(), Backend
                 let r = need_rect()?;
                 if IsZoomed(hwnd).as_bool() || IsIconic(hwnd).as_bool() {
                     let _prev = ShowWindow(hwnd, SW_RESTORE);
+                    // Minimized while maximized: the first restore only brings the maximized window back.
+                    if IsZoomed(hwnd).as_bool() {
+                        let _prev = ShowWindow(hwnd, SW_RESTORE);
+                    }
                 }
                 let mut cur = RECT::default();
                 GetWindowRect(hwnd, &mut cur).map_err(|e| BackendError::action(format!("cannot read window bounds: {e}")))?;

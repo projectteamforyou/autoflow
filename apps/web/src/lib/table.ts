@@ -3,7 +3,10 @@
  * row and the cells separated by tabs. A `forEach` step goes over it and the first steps inside name the cells, so
  * the steps after them just say {{name}}. Nothing new for the engines: every version of the app runs such a flow.
  */
-import { newId, walkSteps, type Flow, type Step, type VariableDef } from "@autoflow/core";
+import { insertStep, locate, removeStep, siblingsAt, updateStep } from "./steps";
+import { newId, walkSteps, type Flow, type Separator, type Step, type VariableDef } from "@autoflow/core";
+
+export { guessSeparator, parseTable, type Separator } from "@autoflow/core";
 
 export const TABLE_MAX_ROWS = 10_000;
 export const TABLE_MAX_COLUMNS = 40;
@@ -17,71 +20,6 @@ type ForEach = Extract<Step, { type: "forEach" }>;
 export type TableColumn = { name: string; index: number; title?: string };
 export type TableProblem = "rows" | "columns" | "size";
 
-/** What is between two cells; "" when a line is one cell. */
-export type Separator = "\t" | "," | ";" | "";
-
-/** A tab as soon as the first line has one (that is what a spreadsheet copies), else what splits the first lines most often. */
-export function guessSeparator(input: string): Separator {
-  // A leading tab is an empty first cell, not space to skip.
-  const text = input.replace(/^[\ufeff\r\n]+/, "").slice(0, 20_000);
-  const outside = text.replace(/"(?:[^"]|"")*"/g, "");
-  // Both ways: a line break inside the first cell ends no line, and a lone quote (5" pipe) opens no cell.
-  if ([text, outside].some((x) => /^[^\r\n]*\t/.test(x))) return "\t";
-  const count = (c: string) => outside.split(c).length - 1;
-  return count(";") && count(";") >= count(",") ? ";" : count(",") ? "," : "";
-}
-
-/** Rows of cells. Quoted cells may hold separators, line breaks and "" for a quote. Empty lines are left out; every row gets the same number of cells. */
-export function parseTable(input: string, sep: Separator = guessSeparator(input)): string[][] {
-  const text = input.replace(/^\ufeff/, "");
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cell = "";
-  let quoted = false;
-  const endCell = () => {
-    row.push(cell.trim());
-    cell = "";
-  };
-  const endRow = () => {
-    endCell();
-    if (row.some(Boolean)) rows.push(row);
-    row = [];
-  };
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i]!;
-    if (quoted) {
-      if (c !== '"') cell += c;
-      else if (text[i + 1] === '"') {
-        cell += '"';
-        i++;
-      } else quoted = false;
-    } else if (c === '"' && !cell.trim() && closes(text, i + 1, sep)) {
-      cell = "";
-      quoted = true;
-    } else if (sep && c === sep) endCell();
-    else if (c === "\n") endRow();
-    else if (c !== "\r") cell += c;
-    else if (text[i + 1] !== "\n") endRow();
-  }
-  endRow();
-  const width = rows.reduce((n, r) => Math.max(n, lastUsed(r)), 0);
-  return rows.map((r) => Array.from({ length: width }, (_, i) => r[i] ?? ""));
-}
-
-/** Does the quote before `from` open a quoted cell? A cell such as `"tall` or `5" pipe` only contains one. */
-function closes(text: string, from: number, sep: Separator): boolean {
-  for (let i = from; i < text.length; i++) {
-    if (text[i] !== '"') continue;
-    if (text[i + 1] === '"') i++;
-    else {
-      const next = text.slice(i + 1).match(/^ *([\s\S]?)/)![1]!;
-      return next === "" || (sep && next === sep) || next === "\n" || next === "\r";
-    }
-  }
-  return false;
-}
-
-const lastUsed = (r: string[]) => r.reduce((n, c, i) => (c ? i + 1 : n), 0);
 const looksLikeData = (c: string) => /\d/.test(c) || c.includes("@");
 
 /** True when the first row reads like column titles: every cell filled and different, and below them a column of numbers, dates or addresses. */
@@ -93,7 +31,8 @@ export function guessHeader(rows: string[][]): boolean {
 
 export function tableProblem(rows: string[][]): TableProblem | null {
   if (rows.length > TABLE_MAX_ROWS) return "rows";
-  if ((rows[0]?.length ?? 0) > TABLE_MAX_COLUMNS) return "columns";
+  // The widest row: a table far too large is not filled up to one width.
+  if (rows.reduce((n, r) => Math.max(n, r.length), 0) > TABLE_MAX_COLUMNS) return "columns";
   const items = tableItems(rows);
   return items.some((x) => x.length > MAX_ROW_CHARS) || new TextEncoder().encode(items.join("\n")).length > TABLE_MAX_BYTES ? "size" : null;
 }
@@ -135,10 +74,10 @@ export function tableOf(variables: readonly VariableDef[], step: ForEach): { var
 
 const cellExpr = (item: string, index: number) => `split(${item}, "\\t")[${index}]`;
 /** The column a step made here names, or null for any other step. */
-function namedCell(s: Step, item: string): number | null {
+function namedCell(s: Step, loop: ForEach): number | null {
   if (s.type !== "setVar") return null;
   const m = /^split\((\w+), "\\t"\)\[(\d+)\]$/.exec(s.value);
-  return m && m[1] === item ? Number(m[2]) : null;
+  return m && m[1] === loop.itemVar ? Number(m[2]) : null;
 }
 
 /** The variables that hold tables made here, with how many rows each has. */
@@ -148,6 +87,8 @@ export function tablesIn(flow: Pick<Flow, "variables" | "steps">): { name: strin
     const table = s.type === "forEach" ? tableOf(flow.variables, s) : null;
     if (table?.rows.length) found.set(table.variable.name, table.rows.length);
   });
+  // A table no loop goes over any more is still a table.
+  for (const v of flow.variables) if (v.type === "list" && Array.isArray(v.initial) && v.initial.some((x) => typeof x === "string" && x.includes("\t"))) found.set(v.name, v.initial.length);
   return [...found].map(([name, rows]) => ({ name, rows }));
 }
 
@@ -165,7 +106,7 @@ export const parseLines = (text: string): string[] =>
 /** Columns a "for each" step names now. */
 export function columnsOf(step: ForEach): TableColumn[] {
   return step.body.flatMap((s) => {
-    const index = namedCell(s, step.itemVar);
+    const index = namedCell(s, step);
     return index === null || s.type !== "setVar" ? [] : [{ name: s.name, index, ...(s.label ? { title: s.label } : {}) }];
   });
 }
@@ -191,11 +132,79 @@ export function withTable(variables: VariableDef[], step: ForEach, rows: string[
   const name = own?.name ?? freeName("rows", new Set([...names, item]));
   const table: VariableDef = { ...(own ?? { name }), type: "list", initial: tableItems(rows) };
   const cells: Step[] = columns.map((c) => ({ id: newId(), type: "setVar", ...titled(c), name: c.name, value: cellExpr(item, c.index) }));
-  const rest = step.body.filter((s) => namedCell(s, step.itemVar) === null);
+  const rest = step.body.filter((s) => namedCell(s, step) === null);
   return {
     variables: own ? variables.map((v) => (v === own ? table : v)) : [...variables, table],
     step: { ...step, list: name, itemVar: item, body: [...cells, ...rest] },
   };
+}
+
+/** A CSV file that is read again at every run. `skip`: title rows at its top; `sep`: only when it is not to be recognised. */
+export type LiveFile = { path: string; skip: number; sep?: Separator };
+
+/** A "for each" step over such a file: the variable with the file's text, and how it is read. */
+function liveList(step: ForEach): (Omit<LiveFile, "path"> & { text: string }) | null {
+  const m = /^csv\((\w+)(?:, (\d+)(?:, "(,|;|\\t|)")?)?\)$/.exec(step.list.trim());
+  return m && { text: m[1]!, skip: Number(m[2] ?? 0), ...(m[3] !== undefined ? { sep: (m[3] === "\\t" ? "\t" : m[3]) as Separator } : {}) };
+}
+const csvList = (text: string, f: LiveFile) => (f.sep !== undefined ? `csv(${text}, ${f.skip}, "${f.sep === "\t" ? "\\t" : f.sep}")` : f.skip ? `csv(${text}, ${f.skip})` : `csv(${text})`);
+
+type FileStep = Extract<Step, { type: "file" }>;
+const reads = (s: Step, name: string): s is FileStep => s.type === "file" && s.op === "read" && s.resultVar === name;
+
+/** The CSV file a loop made by {@link withCsvFile} reads. */
+export function liveFileOf(steps: Step[], step: ForEach): LiveFile | null {
+  const list = liveList(step);
+  let file: LiveFile | null = null;
+  if (list) walkSteps(steps, (s) => {
+    if (reads(s, list.text)) file = { path: s.path, skip: list.skip, ...(list.sep !== undefined ? { sep: list.sep } : {}) };
+  });
+  return file;
+}
+
+const mentions = (x: unknown, name: string) => new RegExp(`\\b${name}\\b`).test(JSON.stringify(x));
+
+/** How many rows a file that grows from day to day is given time for. */
+const LIVE_ROWS = 2000;
+
+function forEachAt(flow: Flow, stepId: string) {
+  const loc = locate(flow.steps, stepId);
+  const step = loc && siblingsAt(flow.steps, loc)[loc.index];
+  return loc && step?.type === "forEach" ? { loc, step } : null;
+}
+
+/** Makes `stepId` go over the rows of a CSV file that is read again at every run. Rows it had before leave the flow. */
+export function withCsvFile(flow: Flow, stepId: string, file: LiveFile, rows: number, columns: TableColumn[]): Flow {
+  const at = forEachAt(flow, stepId);
+  if (!at) return flow;
+  const { loc, step } = at;
+  const old = tableOf(flow.variables, step)?.variable;
+  const names = new Set([...flow.variables.map((v) => v.name), ...columns.map((c) => c.name)]);
+  const known = liveFileOf(flow.steps, step) ? liveList(step)!.text : null;
+  const item = old || step.body.length || !names.has(step.itemVar) ? step.itemVar : freeName("row", names);
+  const text = known ?? freeName("csvText", new Set([...names, item]));
+  const cells: Step[] = columns.map((c) => ({ id: newId(), type: "setVar", ...titled(c), name: c.name, value: cellExpr(item, c.index) }));
+  const next: ForEach = { ...step, list: csvList(text, file), itemVar: item, body: [...cells, ...step.body.filter((s) => namedCell(s, step) === null)] };
+  let steps = updateStep(flow.steps, stepId, () => next);
+  if (known) walkSteps(steps, (s) => reads(s, known) && (steps = updateStep(steps, s.id, () => ({ ...s, path: file.path }))));
+  else steps = insertStep(steps, loc, { id: newId(), type: "file", op: "read", path: file.path, resultVar: text });
+  const variables = old && !mentions(steps, old.name) ? flow.variables.filter((v) => v !== old) : flow.variables;
+  return { ...flow, variables, steps, limits: tableLimits(flow.limits, Math.max(rows, LIVE_ROWS), columns.length) };
+}
+
+/** Makes `stepId` go over these rows, kept in the flow. A file it read before is not read any more. */
+export function withPastedTable(flow: Flow, stepId: string, rows: string[][], columns: TableColumn[]): Flow {
+  const at = forEachAt(flow, stepId);
+  if (!at) return flow;
+  const live = liveFileOf(flow.steps, at.step) ? liveList(at.step)!.text : null;
+  const next = withTable(flow.variables, at.step, rows, columns);
+  let steps = updateStep(flow.steps, stepId, () => next.step);
+  if (live) {
+    let without = steps;
+    walkSteps(steps, (s) => reads(s, live) && (without = removeStep(without, s.id).steps));
+    if (!mentions(without, live)) steps = without;
+  }
+  return { ...flow, variables: next.variables, steps, limits: tableLimits(flow.limits, rows.length, columns.length) };
 }
 
 /** Time one cell takes to type and leave, and one row to send, when the run limit is worked out. */

@@ -1,7 +1,7 @@
-AutoFlow 1.4.0
-• Pega una tabla de Excel o CSV: AutoFlow la escribe fila por fila
-• Pulsar Ejecutar dos veces inicia el flujo solo una vez
-• El tiempo en pausa ya no cuenta para el límite
-• Con el cambio de hora, lo programado se ejecuta una sola vez
-• Las copias no sobrescriben perfiles más nuevos
-• Pregunta antes de compartir una tabla
+AutoFlow 1.5.0
+• Abre un archivo de Excel (.xlsx) y repite por cada fila
+• Mira las variables durante la ejecución
+• Un toque espera al botón que tarda en aparecer
+• El texto entra en el cursor sin reemplazar el campo
+• Los perfiles de teclas conservan cada cambio
+• Corregido: deslizar en la pantalla de práctica, errores de copia, auriculares

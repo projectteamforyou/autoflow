@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { LOCALES, hotkeyToString, walkSteps, type LocaleCode } from "@autoflow/core";
 import { Icon } from "./Icon";
@@ -10,7 +10,7 @@ import { useStore } from "../lib/store";
 import { cancelPageDialogs, useDialogs } from "../lib/dialog";
 import { openModalCount, popModal, pushModal } from "../lib/modalStack";
 import { blockImeSubmit, isImeKey } from "../lib/ime";
-import { haltAll, liveCounters, pauseRun, resumeRun, stopRun } from "../lib/runner";
+import { haltAll, liveCounters, liveVars, pauseRun, resumeRun, stopRun } from "../lib/runner";
 import { setLocale, useLocale, useT } from "../i18n";
 import { downloadBackup, startFlow } from "../lib/actions";
 import { platform, shell } from "../platform";
@@ -33,15 +33,71 @@ const NAV2 = [
   { to: "/settings", icon: "Settings", key: "nav.settings" },
 ];
 
+/** The menus are the same on every page: typing in a page must not draw their links again (each looks through the whole document). */
+const Sidebar = memo(function Sidebar({ onCommand }: { onCommand: () => void }) {
+  const t = useT();
+  const flows = useStore((s) => s.flows.length);
+  return (
+    <aside className="sidebar" aria-label={t("a11y.mainNav")}>
+      <NavLink to="/welcome?step=choose" className="brand" title={t("nav.chooseMode")}>
+        <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" />
+        <b>AutoFlow</b>
+      </NavLink>
+      {NAV.map((n) => (
+        <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
+          <Icon name={n.icon} />
+          {t(n.key)}
+          {n.to === "/flows" && flows > 0 && <span className="count">{flows}</span>}
+        </NavLink>
+      ))}
+      <div className="nav-section">{t("nav.tools")}</div>
+      {NAV2.map((n) => (
+        <NavLink key={n.to} to={n.to} className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
+          <Icon name={n.icon} />
+          {t(n.key)}
+        </NavLink>
+      ))}
+      <div className="sidebar-foot">
+        <EditionNote compact />
+        <StudioPromoLink />
+        <ModeSwitch />
+        <PlatformChip />
+        <button className="btn sm ghost cmd-open" onClick={onCommand}>
+          <Icon name="Command" size={15} /> {t("cmd.open")} <kbd style={{ marginLeft: "auto", whiteSpace: "nowrap" }}>Ctrl K</kbd>
+        </button>
+      </div>
+    </aside>
+  );
+});
+
+const MobileNav = memo(function MobileNav({ open, onMore }: { open: boolean; onMore: () => void }) {
+  const t = useT();
+  return (
+    <nav className="mobile-nav" aria-label={t("a11y.mainNav")}>
+      {[NAV[0]!, NAV[1]!, NAV[2]!, NAV[5]!, NAV2[3]!].map((n) => (
+        <NavLink key={n.to} to={n.to} end={"end" in n} className={({ isActive }) => (isActive ? "active" : "")}>
+          <Icon name={n.icon} size={20} />
+          {t(n.key)}
+        </NavLink>
+      ))}
+      <button type="button" onClick={onMore} aria-haspopup="dialog" aria-expanded={open}>
+        <Icon name="Menu" size={20} />
+        {t("nav.more")}
+      </button>
+    </nav>
+  );
+});
+
 /**
  * `dense`: a page with many top-bar controls (the flow editor) — tighter spacing and an icon-sized language
  * menu, so title, actions and the global controls stay on one row at common desktop widths (1280–1440 px).
  */
 export function Shell({ children, flush, title, actions, dense }: { children: ReactNode; flush?: boolean; title?: ReactNode; actions?: ReactNode; dense?: boolean }) {
   const t = useT();
-  const flows = useStore((s) => s.flows.length);
   const [cmd, setCmd] = useState(false);
   const [more, setMore] = useState(false);
+  const openCommands = useCallback(() => setCmd(true), []);
+  const openMore = useCallback(() => setMore(true), []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -71,35 +127,7 @@ export function Shell({ children, flush, title, actions, dense }: { children: Re
     <div className="shell">
       {/* HashRouter would read "#main" as the route /main, so move focus by hand. */}
       <a href="#main" className="sr-only" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>{t("a11y.skip")}</a>
-      <aside className="sidebar" aria-label={t("a11y.mainNav")}>
-        <NavLink to="/welcome?step=choose" className="brand" title={t("nav.chooseMode")}>
-          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" />
-          <b>AutoFlow</b>
-        </NavLink>
-        {NAV.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
-            <Icon name={n.icon} />
-            {t(n.key)}
-            {n.to === "/flows" && flows > 0 && <span className="count">{flows}</span>}
-          </NavLink>
-        ))}
-        <div className="nav-section">{t("nav.tools")}</div>
-        {NAV2.map((n) => (
-          <NavLink key={n.to} to={n.to} className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
-            <Icon name={n.icon} />
-            {t(n.key)}
-          </NavLink>
-        ))}
-        <div className="sidebar-foot">
-          <EditionNote compact />
-          <StudioPromoLink />
-          <ModeSwitch />
-          <PlatformChip />
-          <button className="btn sm ghost cmd-open" onClick={() => setCmd(true)}>
-            <Icon name="Command" size={15} /> {t("cmd.open")} <kbd style={{ marginLeft: "auto", whiteSpace: "nowrap" }}>Ctrl K</kbd>
-          </button>
-        </div>
-      </aside>
+      <Sidebar onCommand={openCommands} />
       <div className="main">
         <header ref={bar} className={`topbar${dense ? " dense" : ""}`}>
           <div className="topbar-title row">{title}</div>
@@ -113,18 +141,7 @@ export function Shell({ children, flush, title, actions, dense }: { children: Re
         </header>
         <main id="main" tabIndex={-1} className={`content${flush ? " flush" : ""}`}>{children}</main>
       </div>
-      <nav className="mobile-nav" aria-label={t("a11y.mainNav")}>
-        {[NAV[0]!, NAV[1]!, NAV[2]!, NAV[5]!, NAV2[3]!].map((n) => (
-          <NavLink key={n.to} to={n.to} end={"end" in n} className={({ isActive }) => (isActive ? "active" : "")}>
-            <Icon name={n.icon} size={20} />
-            {t(n.key)}
-          </NavLink>
-        ))}
-        <button type="button" onClick={() => setMore(true)} aria-haspopup="dialog" aria-expanded={more}>
-          <Icon name="Menu" size={20} />
-          {t("nav.more")}
-        </button>
-      </nav>
+      <MobileNav open={more} onMore={openMore} />
       {more && <MoreSheet onClose={() => setMore(false)} />}
       {cmd && <CommandPalette onClose={() => setCmd(false)} />}
     </div>
@@ -269,7 +286,10 @@ export function PulseBar() {
   const navigate = useNavigate();
   // Re-render twice a second while a run is active: the clock and the loop counter are not in the store.
   const [, tick] = useState(0);
+  const [showVars, setShowVars] = useState(false);
   const runId = active?.runId;
+  // Opened for one run: the values of the next one are not put on screen unasked.
+  useEffect(() => setShowVars(false), [runId]);
   useEffect(() => {
     if (!runId) return;
     const id = setInterval(() => tick((n) => n + 1), 500);
@@ -287,6 +307,7 @@ export function PulseBar() {
   const stepName = active.stepId ? [active.stepType ? t(`step.${active.stepType}`) : "", steps.get(active.stepId) ?? ""].filter(Boolean).join(" · ") : "";
   // Loop rounds come from the engine in this page (canvas runs); native runs do not report them.
   const round = liveCounters(active.runId)?.iterations ?? 0;
+  const vars = liveVars(active.runId);
   const pauseKey = flow?.hotkeys.pause ? hotkeyToString(flow.hotkeys.pause) : undefined;
   const stopKey = flow ? hotkeyToString(flow.hotkeys.stop) : undefined;
   return (
@@ -304,6 +325,17 @@ export function PulseBar() {
           {round > 0 ? ` · ${t("pulse.round", { n: round })}` : ""} · {active.where === "canvas" ? t("pulse.canvas") : t("pulse.native")} · {t("pulse.actions", { n: active.actions })}
         </div>
       </div>
+      {showVars && (
+        <div className="pulse-vars card" id="pulse-vars" role="region" aria-label={t("pulse.vars")} tabIndex={0}>
+          <b className="small">{t("pulse.vars")}</b>
+          {vars.length ? <dl>{vars.map(([k, v]) => <div key={k}><dt className="mono">{k}</dt><dd className="mono" title={v}>{v === "" ? "—" : v}</dd></div>)}</dl> : <p className="small muted">{t("pulse.noVars")}</p>}
+        </div>
+      )}
+      {(vars.length > 0 || showVars) && (
+        <button className="btn ghost icon sm" onClick={() => setShowVars(!showVars)} aria-expanded={showVars} aria-controls="pulse-vars" title={t("pulse.vars")} aria-label={t("pulse.vars")}>
+          <Icon name="Variable" size={16} />
+        </button>
+      )}
       {active.where === "canvas" && (
         <button className="btn ghost icon sm" onClick={() => navigate(`/canvas?flow=${encodeURIComponent(active.flowId)}`)} title={t("nav.canvas")} aria-label={t("nav.canvas")}>
           <Icon name="Eye" size={16} />
@@ -422,7 +454,8 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // The arrow keys can move past the visible part of the list.
-  useEffect(() => list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest" }), [sel]);
+  // void: Chrome answers with a promise since 2026, which React would take for a cleanup and stop the whole screen.
+  useEffect(() => void list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest" }), [sel]);
   const items = useMemo(() => {
     const newFlow = useStore.getState().settings.defaultMode === "pro" ? "/new/pro" : "/new/click";
     const base: { icon: string; label: string; go: string | (() => void) }[] = [

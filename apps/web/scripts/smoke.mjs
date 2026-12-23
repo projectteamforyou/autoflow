@@ -49,7 +49,7 @@ const SHOTS = process.env.SMOKE_SHOTS ?? join(tmpdir(), "autoflow-smoke-shots");
 mkdirSync(SHOTS, { recursive: true });
 const DESKTOP = { width: 1400, height: 900 };
 const PHONE = { width: 390, height: 844 };
-const exe = ["/opt/pw-browsers/chromium/chrome-linux/chrome", process.env.CHROME_PATH].find((p) => p && existsSync(p));
+const exe = ["/opt/pw-browsers/chromium", process.env.CHROME_PATH].find((p) => p && existsSync(p));
 const browser = await chromium.launch(exe ? { executablePath: exe } : {});
 const page = await browser.newPage({ viewport: DESKTOP, deviceScaleFactor: 1, acceptDownloads: true });
 page.setDefaultTimeout(10000);

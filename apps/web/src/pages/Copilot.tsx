@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { create } from "zustand";
 import { LOCALES, explainFlow, explainFlowEn, findProvider, type ProviderRegion } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
@@ -115,18 +116,28 @@ export function ProviderSettings() {
   );
 }
 
+/** What was asked and answered, outside the page: an answer takes up to two minutes and may cost money, so it has to survive a look at another page. */
+const useDraft = create<{ prompt: string; busy: "draft" | "review" | null; result: DraftResult | null; error: string | null; reviewFlow: string; review: string | null }>(() => ({ prompt: "", busy: null, result: null, error: null, reviewFlow: "", review: null }));
+/** The Copilot page is on screen. */
+let shown = false;
+
 export function CopilotPage() {
   const t = useT();
   const navigate = useNavigate();
   const ai = useStore((s) => s.settings.ai);
   const flows = useStore((s) => s.flows);
   const save = useStore((s) => s.saveFlow);
-  const [prompt, setPrompt] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<DraftResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [reviewFlow, setReviewFlow] = useState("");
-  const [review, setReview] = useState<string | null>(null);
+  const { prompt, busy, result, error, reviewFlow, review } = useDraft();
+  const setReviewFlow = (reviewFlow: string) => useDraft.setState({ reviewFlow });
+  const setReview = (review: string | null) => useDraft.setState({ review });
+  const setPrompt = (prompt: string) => useDraft.setState({ prompt });
+  const setBusy = (busy: "draft" | "review" | null) => useDraft.setState({ busy });
+  const setResult = (result: DraftResult | null) => useDraft.setState({ result });
+  const setError = (error: string | null) => useDraft.setState({ error });
+  useEffect(() => {
+    shown = true;
+    return () => void (shown = false);
+  }, []);
   const langName = LOCALES.find((l) => l.code === getLocale())?.english ?? "English";
 
   const confirmSend = async (text: string, includes: string[]) => {
@@ -147,15 +158,17 @@ export function CopilotPage() {
   const generate = async () => {
     if (!prompt.trim()) return;
     if (!(await confirmSend(prompt, ["copilot.inc.prompt"]))) return;
-    setBusy(true);
+    setBusy("draft");
     setError(null);
     setResult(null);
     try {
       setResult(await draftFlow(prompt, langName));
+      if (!shown) useStore.getState().toast("success", t("copilot.ready"), { label: t("copilot.showDraft"), run: () => void (location.hash = "#/copilot") });
     } catch (e) {
       setError(errorText(e));
+      if (!shown) useStore.getState().toast("error", errorText(e));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -164,15 +177,17 @@ export function CopilotPage() {
     if (!f) return;
     const text = explainFlowEn(f);
     if (!(await confirmSend(text, ["copilot.inc.flowSummary"]))) return;
-    setBusy(true);
+    setBusy("review");
     setError(null);
     setReview(null);
     try {
       setReview(await askText(`You review desktop/mobile automation flows for reliability and safety. Answer in ${langName}. Be concise: up to 6 bullet points with concrete improvements (waits, stop conditions, error handling, safer targets). Never suggest bypassing CAPTCHAs, anti-cheat or security prompts.`, text));
+      if (!shown) useStore.getState().toast("success", t("copilot.reviewReady"), { label: t("copilot.showDraft"), run: () => void (location.hash = "#/copilot") });
     } catch (e) {
       setError(errorText(e));
+      if (!shown) useStore.getState().toast("error", errorText(e));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -196,8 +211,8 @@ export function CopilotPage() {
                 {EXAMPLES.map((k) => <button key={k} className="badge" style={{ cursor: "pointer" }} onClick={() => setPrompt(t(k))}>{t(k).slice(0, 48)}…</button>)}
               </div>
               <div className="row end">
-                <button className="btn primary" onClick={generate} disabled={busy || ai.provider === "none" || !prompt.trim()}>
-                  <Icon name="Sparkles" size={15} /> {busy ? t("copilot.thinking") : t("copilot.generate")}
+                <button className="btn primary" onClick={generate} disabled={!!busy || ai.provider === "none" || !prompt.trim()}>
+                  <Icon name="Sparkles" size={15} /> {busy === "draft" ? t("copilot.thinking") : t("copilot.generate")}
                 </button>
               </div>
               {ai.provider === "none" && <div className="callout info small"><Icon name="Info" size={16} /> {t("copilot.setupFirst")}</div>}
@@ -221,7 +236,7 @@ export function CopilotPage() {
                     <div className="callout info small"><Icon name="Info" size={16} /> {t("copilot.draftNote")}</div>
                     <div className="row end">
                       <button className="btn" onClick={() => setResult(null)}>{t("common.discard")}</button>
-                      <button className="btn primary" onClick={() => void save(result.flow!, { snapshot: false, created: true }).then((f) => navigate(`/flows/${f.id}`), (e: unknown) => useStore.getState().toast("error", errorText(e)))}><Icon name="Save" size={15} /> {t("copilot.saveDraft")}</button>
+                      <button className="btn primary" onClick={() => void save(result.flow!, { snapshot: false, created: true }).then((f) => { useDraft.setState({ prompt: "", result: null }); navigate(`/flows/${f.id}`); }, (e: unknown) => useStore.getState().toast("error", errorText(e)))}><Icon name="Save" size={15} /> {t("copilot.saveDraft")}</button>
                     </div>
                   </>
                 ) : (
@@ -239,7 +254,7 @@ export function CopilotPage() {
                   <option value="">—</option>
                   {flows.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
                 </select>
-                <button className="btn" onClick={improve} disabled={!reviewFlow || busy || ai.provider === "none"}><Icon name="Sparkles" size={14} /> {t("copilot.reviewBtn")}</button>
+                <button className="btn" onClick={improve} disabled={!reviewFlow || !!busy || ai.provider === "none"}><Icon name="Sparkles" size={14} /> {busy === "review" ? t("copilot.thinking") : t("copilot.reviewBtn")}</button>
               </div>
               {review && <div className="card small" style={{ whiteSpace: "pre-wrap", background: "var(--af-bg-2)" }}>{review}</div>}
             </div>

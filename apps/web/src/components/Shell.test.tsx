@@ -41,7 +41,7 @@ test("theme System puts the OS theme on <html> and follows it", () => {
 });
 
 test("the command palette scrolls to the chosen row, keeps Tab, counts as a dialog and returns the focus", () => {
-  const seen = vi.fn();
+  const seen = vi.fn(() => Promise.resolve()); // what Chrome answers
   Element.prototype.scrollIntoView = seen;
   show(<Shell><button id="here">x</button></Shell>);
   const here = document.getElementById("here")!;
@@ -56,6 +56,7 @@ test("the command palette scrolls to the chosen row, keeps Tab, counts as a dial
   expect(document.getElementById(input.getAttribute("aria-activedescendant")!)!.getAttribute("aria-selected")).toBe("true");
   expect(key(input, "Tab").defaultPrevented).toBe(true);
   key(window, "Escape");
+  expect(document.getElementById("here")).not.toBeNull(); // the page behind it did not go down with it
   expect(host!.querySelector("[role=combobox]")).toBeNull();
   expect(openModalCount()).toBe(0);
   expect(document.activeElement).toBe(here);

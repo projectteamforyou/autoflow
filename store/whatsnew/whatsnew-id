@@ -1,7 +1,7 @@
-AutoFlow 1.4.0
-• Tempel tabel Excel atau CSV: AutoFlow mengetiknya baris demi baris
-• Mengetuk Jalankan dua kali hanya memulai alur sekali
-• Waktu jeda tidak lagi dihitung ke batas waktu
-• Jadwal berjalan sekali saat jam berubah
-• Cadangan tidak menimpa profil tombol yang lebih baru
-• Bertanya sebelum tabel ikut dibagikan
+AutoFlow 1.5.0
+• Buka file Excel (.xlsx) dan ulangi untuk setiap baris
+• Lihat variabel saat alur berjalan
+• Ketukan menunggu tombol yang terlambat muncul
+• Teks masuk di posisi kursor tanpa mengganti isi kolom
+• Profil tombol menyimpan setiap perubahan
+• Perbaikan: rekaman geser di layar latihan, galat cadangan, headset

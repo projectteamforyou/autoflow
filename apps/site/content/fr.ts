@@ -126,7 +126,7 @@ export const fr: Content = {
     },
     eyebrow: "Nouveau dans 1.3 · Gestes de souris sous Windows",
     newTag: "NOUVEAU",
-    news: "1.4.0 : collez un tableau Excel et AutoFlow le saisit ligne par ligne ; sous Windows, les clics enregistrés retrouvent un bouton par son apparence même s’il a bougé ; une macro ne démarre plus deux fois par erreur",
+    news: "1.5.0 : ouvrez directement un fichier Excel, suivez les variables pendant l’exécution, les clics enregistrés portent le nom du bouton, et un clic attend un bouton qui tarde à s’afficher",
     h1a: "Automatisez tout ce que vous répétez.",
     h1b: "En toute sécurité.",
     slogan: "Un nouveau monde : ce que vous imaginez, vous le construisez, et ça tourne.",

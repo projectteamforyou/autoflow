@@ -354,6 +354,17 @@ val FUNCTIONS: Map<String, ExprFn> = mapOf(
         Value.Str(jsSubstr(toStr(a[0]), toNum(a[1]), if (a.size == 3) toNum(a[2]) else null))
     },
     "split" to { a, _, _ -> arity("split", a, 2); Value.VList(jsSplit(toStr(a[0]), toStr(a[1])).take(MAX_LIST).map { Value.Str(it) }) },
+    "csv" to { a, _, _ ->
+        arity("csv", a, 1, 3)
+        val skip = if (a.size > 1) maxOf(0.0, toNum(a[1])).toInt() else 0
+        val sep = if (a.size > 2) toStr(a[2]) else null
+        if (sep != null && sep !in setOf(",", ";", "\t", "")) throw ExprError("csv() separator must be a comma, a semicolon, a tab or empty")
+        // One text per row with tabs between the cells, like the rows of a pasted table.
+        val text = toStr(a[0])
+        val rows = if (sep == null) Csv.parse(text) else Csv.parse(text, sep.firstOrNull())
+        if (rows == null) throw ExprError("list too large")
+        Value.VList(rows.drop(skip).map { r -> Value.Str(r.joinToString("\t") { it.replace('\t', ' ') }) })
+    },
     "join" to { a, _, _ ->
         arity("join", a, 2)
         val x = a[0]

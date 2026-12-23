@@ -110,6 +110,7 @@ object RunManager {
         active = a
         runs[run.id] = a
         // A trigger-started run: the web app learns its id before any of its events (it buffers early ones anyway).
+        (backend as? AndroidBackend)?.paused = { run.currentState == RunState.PAUSED }
         if (req.origin != "manual") {
             BridgeEvents.triggerRun(run.id, req.flow.id, triggerSource(req.origin))
         }

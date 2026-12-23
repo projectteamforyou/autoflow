@@ -1,7 +1,7 @@
-AutoFlow 1.4.0
-• Dán bảng Excel hoặc CSV: AutoFlow gõ từng dòng
-• Chạm Chạy hai lần chỉ khởi động luồng một lần
-• Thời gian tạm dừng không còn tính vào giới hạn
-• Lịch chỉ chạy một lần khi đổi giờ
-• Bản sao lưu không ghi đè hồ sơ phím mới hơn
-• Hỏi trước khi chia sẻ kèm bảng
+AutoFlow 1.5.0
+• Mở tệp Excel (.xlsx) và lặp lại cho từng dòng
+• Xem biến khi luồng đang chạy
+• Lần chạm chờ nút xuất hiện chậm
+• Văn bản được chèn tại con trỏ, không thay thế cả ô
+• Hồ sơ phím giữ lại mọi thay đổi
+• Sửa: ghi thao tác vuốt ở màn hình luyện tập, lỗi sao lưu, tai nghe
