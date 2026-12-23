@@ -13,6 +13,7 @@ vi.mock("./api", async (orig) => {
   const mod = await orig<any>();
   return { ...mod, api: vi.fn(async (path: string, init: any = {}) => {
     calls.push({ path, method: init.method ?? "GET" });
+    if (!init.method && path.includes("/items/")) throw new mod.ApiError(404, "not_found", "gone");
     if (path.startsWith("/v1/sync?")) return { items: pullItems, cursor: "1", hasMore: false };
     if (init.method === "DELETE") { await new Promise((r) => setTimeout(r, deleteDelay)); return { item: { revision: ++revision } }; }
     if (init.method === "PUT") return { item: { revision: ++revision } };

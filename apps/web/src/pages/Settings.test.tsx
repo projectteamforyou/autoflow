@@ -41,9 +41,8 @@ test.each([[0, "network"], [503, "service_unavailable"], [429, "rate_limited"]])
   expect(host.querySelector("input[type=email]")).toBeNull();
 });
 
-test("an ended session shows the sign-in form and drops the sync state", async () => {
+test("an ended session shows the sign-in form", async () => {
   me = async () => null;
   await show();
   expect(host.querySelector("input[type=email]")).not.toBeNull();
-  expect(useStore.getState().settings.sync).toEqual({ enabled: false });
 });

@@ -24,6 +24,10 @@ vi.mock("./api", async (orig) => {
       const [, kind, id] = /items\/(\w+)\/(.+)$/.exec(path)!;
       const key = `${kind}:${id}`;
       const cur = server.get(key);
+      if (!init.method) {
+        if (cur) return { item: cur };
+        throw new mod.ApiError(404, "not_found", "gone");
+      }
       if (dropPuts) throw new mod.ApiError(0, "network", "offline");
       if ((cur?.revision ?? 0) !== Number(init.headers?.["If-Match"])) throw new mod.ApiError(409, "conflict", "The item changed on the server", { error: { details: { current: cur ?? null } } });
       const next: Item = { kind: kind as "flow", id: id!, revision: (cur?.revision ?? 0) + 1, deleted: init.method === "DELETE", contentHash: init.json?.contentHash ?? null, ciphertext: init.json?.ciphertext, iv: init.json?.iv, seq: ++seq };
@@ -37,7 +41,8 @@ vi.mock("./api", async (orig) => {
 const { db, kv } = await import("./db");
 const { seal } = await import("./crypto");
 const { useStore } = await import("./store");
-const { resetSyncState, setSyncKey, syncNow } = await import("./sync");
+const { leaveAccount } = await import("./account");
+const { setSyncKey, syncNow } = await import("./sync");
 const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 
 /** What another device uploads. */
@@ -136,8 +141,7 @@ test("signing out while a sync runs leaves nothing for the next account", async 
   await useStore.getState().updateSettings({ sync: { enabled: true, accountId: "a" } });
   await other("flow", createFlow({ id: "f_1", name: "Base" }));
   const running = syncNow().catch(() => undefined);
-  await resetSyncState();
-  await useStore.getState().updateSettings({ sync: { enabled: false } });
+  await leaveAccount();
   await running;
   expect(await kv.get("sync:state")).toBeUndefined();
   expect(useStore.getState().settings.sync).toEqual({ enabled: false });

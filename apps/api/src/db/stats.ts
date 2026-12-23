@@ -15,7 +15,7 @@ export async function increment(db: Db, ...keys: string[]): Promise<void> {
       INSERT INTO stats_counters (key, value) SELECT key, 1 FROM k ORDER BY key
       ON CONFLICT (key) DO UPDATE SET value = stats_counters.value + 1
     )
-    INSERT INTO stats_daily (day, key, value) SELECT (now() AT TIME ZONE 'utc')::date, key, 1 FROM k ORDER BY key
+    INSERT INTO stats_daily (day, key, value) SELECT (now() AT TIME ZONE 'Asia/Seoul')::date, key, 1 FROM k ORDER BY key
     ON CONFLICT (day, key) DO UPDATE SET value = stats_daily.value + 1`;
 }
 
@@ -67,7 +67,7 @@ async function recordEnded(db: Db, rows: readonly { surface: Surface; secs: numb
       INSERT INTO stats_counters (key, value) SELECT key, n FROM k ORDER BY key
       ON CONFLICT (key) DO UPDATE SET value = stats_counters.value + EXCLUDED.value
     )
-    INSERT INTO stats_daily (day, key, value) SELECT (now() AT TIME ZONE 'utc')::date, key, n FROM k ORDER BY key
+    INSERT INTO stats_daily (day, key, value) SELECT (now() AT TIME ZONE 'Asia/Seoul')::date, key, n FROM k ORDER BY key
     ON CONFLICT (day, key) DO UPDATE SET value = stats_daily.value + EXCLUDED.value`;
 }
 
@@ -95,7 +95,7 @@ export async function snapshot(db: Db): Promise<Snapshot> {
   const [counters, online, today] = await Promise.all([
     db<{ key: string; value: string }[]>`SELECT key, value FROM stats_counters`,
     db<{ surface: Surface; n: string }[]>`SELECT surface, count(*) AS n FROM stats_presence WHERE last_seen > now() - make_interval(secs => ${ONLINE_WINDOW_SECONDS}) GROUP BY surface`,
-    db<{ key: string; value: string }[]>`SELECT key, value FROM stats_daily WHERE day = (now() AT TIME ZONE 'utc')::date`,
+    db<{ key: string; value: string }[]>`SELECT key, value FROM stats_daily WHERE day = (now() AT TIME ZONE 'Asia/Seoul')::date`,
   ]);
   const c = Object.fromEntries(counters.map((r) => [r.key, Number(r.value)]));
   const d = Object.fromEntries(today.map((r) => [r.key, Number(r.value)]));
@@ -154,11 +154,11 @@ export interface DailyRow {
   value: number;
 }
 
-/** stats_daily for the last `days` UTC days (today included), oldest first. */
+/** stats_daily for the last `days` days (today included; the operator's, Asia/Seoul), oldest first. */
 export async function daily(db: Db, days: number): Promise<DailyRow[]> {
   const rows = await db<{ day: string; key: string; value: string }[]>`
     SELECT to_char(day, 'YYYY-MM-DD') AS day, key, value FROM stats_daily
-    WHERE day > (now() AT TIME ZONE 'utc')::date - ${days}::int
+    WHERE day > (now() AT TIME ZONE 'Asia/Seoul')::date - ${days}::int
     ORDER BY day, key`;
   return rows.map((r) => ({ day: r.day, key: r.key, value: Number(r.value) }));
 }

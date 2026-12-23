@@ -126,7 +126,7 @@ export const de: Content = {
     },
     eyebrow: "Neu in 1.3 · Mausgesten unter Windows",
     newTag: "NEU",
-    news: "1.5.1: Excel-Dateien direkt öffnen, Variablen während der Ausführung sehen, aufgezeichnete Klicks tragen den Namen der Schaltfläche, und ein Klick wartet auf Schaltflächen, die später erscheinen",
+    news: "1.5.2: Excel-Dateien direkt öffnen, Variablen während der Ausführung sehen, aufgezeichnete Klicks tragen den Namen der Schaltfläche, und ein Klick wartet auf Schaltflächen, die später erscheinen",
     h1a: "Automatisiere alles, was du wiederholst.",
     h1b: "Sicher.",
     slogan: "Eine neue Welt: Was du dir vorstellst, baust du – und es läuft.",

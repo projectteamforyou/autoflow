@@ -10,7 +10,7 @@ import { useStore } from "../lib/store";
 import { justStarted, liveEvents, runInCanvas, stepRun, stopRun } from "../lib/runner";
 import { practiceWorld, renderPractice, usePracticeCount } from "../lib/displays";
 import { collectInputs } from "../lib/actions";
-import { recordingRunLimit } from "../lib/recording";
+import { DOUBLE_CLICK_MS, recordingRunLimit } from "../lib/recording";
 import { formatDuration, useT } from "../i18n";
 import { errorText } from "../lib/errorText";
 
@@ -212,7 +212,7 @@ export function CanvasPage() {
   const stopRecording = async (leaving = false) => {
     recordingRef.current = false;
     if (!leaving) setRecording(false);
-    const steps = eventsToSteps(recEvents.current, world ? { displays: world.displays } : { screen: { width: W, height: H } });
+    const steps = eventsToSteps(recEvents.current, { doubleClickMs: DOUBLE_CLICK_MS, ...(world ? { displays: world.displays } : { screen: { width: W, height: H } }) });
     if (!steps.length) return leaving ? undefined : useStore.getState().toast("info", t("canvas.recordEmpty"));
     const f = createFlow({ name: t("canvas.recordedName", { date: new Date().toLocaleString() }), id: newId("f"), mode: "pro", icon: "sparkles", color: "#EF4444", limits: { maxDurationMs: recordingRunLimit(recEvents.current, useStore.getState().settings.maxDurationMs) }, steps: [{ id: newId(), type: "group", name: t("canvas.recording"), body: steps }], ...(world ? {} : { screen: { width: W, height: H, scale: 1 } }) });
     try {

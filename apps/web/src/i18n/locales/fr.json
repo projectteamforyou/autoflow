@@ -1109,8 +1109,6 @@
   "sync.passBody": "Utilisez la même phrase sur chaque appareil. Au moins 10 caractères. Elle ne quitte jamais cet appareil.",
   "sync.passphrase": "Phrase secrète",
   "sync.passTooShort": "Utilisez au moins 10 caractères.",
-  "sync.mismatchTitle": "Phrase différente ?",
-  "sync.mismatchBody": "Cette phrase ne correspond pas à celle utilisée précédemment, donc les flux synchronisés existants ne peuvent pas être déchiffrés. Continuez uniquement si vous souhaitez repartir de zéro.",
   "sync.fingerprint": "Empreinte de clé",
   "sync.last": "Dernière synchro {when}",
   "sync.done": "Synchronisé : {up} ↑, {down} ↓. Conflits conservés en copie : {conflicts}.",
@@ -1874,5 +1872,11 @@
   "lint.elementEmpty": "Décrivez l’élément à trouver : saisissez son nom, son texte ou son type.",
   "lint.unknownKey": "AutoFlow ne connaît pas la touche « {key} ». Choisissez-en une autre.",
   "editor.profileAuto": "Automatique (selon les règles des profils)",
-  "risk.launchVars": "Lance une application avec des valeurs connues seulement à l’exécution"
+  "risk.launchVars": "Lance une application avec des valeurs connues seulement à l’exécution",
+  "sync.wrongTitle": "Cette phrase secrète n’ouvre pas vos données synchronisées",
+  "sync.wrongBody": "Saisissez la phrase secrète utilisée sur vos autres appareils. Rien n’a été envoyé.\n\nSi vous l’avez oubliée, vous pouvez repartir de zéro : tout ce qui est sur cet appareil est renvoyé avec la nouvelle phrase secrète. Mettez ensuite AutoFlow à jour sur vos autres appareils et déverrouillez-les avec la même phrase ; leur contenu s’ajoute. Les éléments synchronisés qui ne sont sur aucun de vos appareils ne pourront plus être ouverts.",
+  "sync.startOver": "Repartir de zéro",
+  "sync.otherPass": "Saisir une autre phrase secrète",
+  "billing.otherAccount": "Ce paiement n’est pas lié à {email}. Si vous avez un autre compte, connectez-vous avec celui utilisé pour payer, puis vérifiez à nouveau.",
+  "record.split": "Cet enregistrement était trop long pour un seul flux. Il a été réparti en {n} flux : exécutez-les l’un après l’autre."
 }

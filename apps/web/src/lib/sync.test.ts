@@ -16,6 +16,7 @@ vi.mock("./api", async (orig) => {
     ...mod,
     api: vi.fn(async (path: string, init: { method?: string; headers?: Record<string, string> } = {}) => {
       calls.push({ path, method: init.method ?? "GET", headers: init.headers });
+      if (!init.method && path.includes("/items/")) throw new mod.ApiError(404, "not_found", "gone");
       if (path.startsWith("/v1/sync?")) return { items: pullItems, cursor: "1", hasMore: false };
       if (init.method === "PUT" || init.method === "DELETE") return { item: { revision: ++revision } };
       throw new Error(`unexpected ${init.method} ${path}`);

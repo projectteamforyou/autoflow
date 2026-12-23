@@ -147,11 +147,14 @@ fn sensitive_title() -> &'static Regex {
 struct Sensitivity {
     checked_at: Option<Instant>,
     value: bool,
+    /// The focus may just have moved (Tab, Enter): an answer from before it did must not stand for the next field.
+    settling: Option<Instant>,
 }
 
 impl Sensitivity {
     fn current(&mut self) -> bool {
-        if self.checked_at.is_some_and(|t| t.elapsed() < Duration::from_millis(250)) {
+        let settling = self.settling.is_some_and(|t| t.elapsed() < Duration::from_millis(1000));
+        if self.checked_at.is_some_and(|t| t.elapsed() < Duration::from_millis(if settling { 15 } else { 250 })) {
             return self.value;
         }
         let by_uia = uia::focused_is_password();
@@ -193,7 +196,7 @@ impl Recorder {
             .name("autoflow-recorder".into())
             .spawn(move || {
                 let mut out = Vec::new();
-                let mut sens = Sensitivity { checked_at: None, value: false };
+                let mut sens = Sensitivity { checked_at: None, value: false, settling: None };
                 // Until an app is too slow to say what was clicked: the events behind it must not wait each time.
                 let mut named = true;
                 let mut held_sensitive: HashMap<u32, bool> = HashMap::new();
@@ -209,9 +212,17 @@ impl Recorder {
                             } else {
                                 held_sensitive.remove(&vk).unwrap_or(false)
                             };
+                            if down && matches!(vk, 0x09 | 0x0D | 0x1B) {
+                                sens.checked_at = None;
+                                sens.settling = Some(Instant::now());
+                            }
                             let sensitive = sensitive.then_some(true);
                             let e = if down {
                                 let chord = modifiers.iter().any(|m| *m != Modifier::Shift);
+                                // Ctrl and "+" of the number pad: by its character it would be played as Ctrl+Shift+=.
+                                if let Some(pad) = super::keymap::numpad_name(vk).filter(|_| chord) {
+                                    key = pad.to_owned();
+                                }
                                 let letter = (0x41..=0x5A).contains(&vk);
                                 let ime = if sensitive.is_none() && !chord && text.is_some() { active_ime() } else { None }
                                     .filter(|i| letter || *i != "hangul");

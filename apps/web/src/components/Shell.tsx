@@ -417,7 +417,7 @@ export function DialogHost() {
         </>
       }
     >
-      {top.body && <div className="muted">{top.body}</div>}
+      {top.body && <div className="muted" style={{ whiteSpace: "pre-line" }}>{top.body}</div>}
       {top.input && (
         <form onKeyDown={blockImeSubmit} onSubmit={(e) => { e.preventDefault(); submit(); }} className="field">
           <span>{top.input.label}</span>

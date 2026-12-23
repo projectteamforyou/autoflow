@@ -451,7 +451,7 @@ paths:
                   downloads: { $ref: "#/components/schemas/Downloads" }
                   today:
                     type: object
-                    description: Since midnight UTC
+                    description: Since midnight in Korea (Asia/Seoul)
                     properties:
                       visits: { type: integer }
                       downloads: { type: integer }
@@ -524,10 +524,10 @@ paths:
       tags: [admin]
       summary: Daily anonymous counters (admin role or deployment operator)
       parameters:
-        - { name: days, in: query, description: "UTC days, today included", schema: { type: integer, minimum: 1, maximum: 365, default: 30 } }
+        - { name: days, in: query, description: "days (Asia/Seoul), today included", schema: { type: integer, minimum: 1, maximum: 365, default: 30 } }
       responses:
         "200":
-          description: Counters per UTC day, oldest first
+          description: Counters per day (Asia/Seoul), oldest first
           content:
             application/json:
               schema:
@@ -1521,6 +1521,7 @@ paths:
       summary: Recent orders (operators only)
       parameters:
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, maximum: 1000000, default: 0 } }
         - { name: status, in: query, schema: { type: string, enum: [pending, paid, failed, cancelled] } }
       responses:
         "200":
@@ -1609,6 +1610,7 @@ paths:
       summary: List license keys, masked (operators only)
       parameters:
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, maximum: 1000000, default: 0 } }
         - { name: status, in: query, schema: { type: string, enum: [issued, redeemed, revoked] } }
       responses:
         "200":
@@ -1643,6 +1645,7 @@ paths:
       summary: Admin audit log (operators only)
       parameters:
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, maximum: 1000000, default: 0 } }
       responses:
         "200":
           description: "Entries, newest first"

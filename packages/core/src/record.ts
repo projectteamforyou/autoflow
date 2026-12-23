@@ -42,6 +42,13 @@ export interface RecordOptions {
    * coordinates of the display they happened on (the event's displayId, else the one containing it).
    */
   displays?: DisplayInfo[];
+  /**
+   * The events come from a real keyboard and the engine presses real keys (Windows): keys held down are kept as such,
+   * and a lone character is a press of its key. Without it (Android, whose keyboard reports text) all of it is typing.
+   */
+  keyboard?: boolean;
+  /** Two clicks whose presses are at most this far apart are a double click to the system. Without it: the pause between them. */
+  doubleClickMs?: number;
 }
 
 /** Schema bounds of the generated steps (wait.ms, holdMs, durationMs, scroll.dx/dy, type.text, steps per list): a recording must always save as a valid flow. */
@@ -55,6 +62,12 @@ const MAX_SCROLL = 10_000;
 const MAX_LOOKS_TOTAL = 800_000;
 /** A pause this long between two typed characters is meant (a game macro: 1, two seconds, 2), not typing speed. */
 const TYPING_PAUSE_MS = 1000;
+/** A key down this long is held on purpose (walking in a game). Typing, even slow, lets go much sooner. */
+const HELD_KEY_MS = 400;
+/** The longest pause before and between a keyboard's own repeats (Windows' slowest setting is a second). */
+const KEY_REPEAT_MS = 1200;
+/** How far apart (px) the clicks of a double click may be. */
+const DOUBLE_CLICK_PX = 4;
 /** Dead keys and the combining mark they put on the next letter. */
 const ACCENTS: Record<string, string> = {
   "`": "\u0300", "´": "\u0301", "'": "\u0301", "^": "\u0302", "~": "\u0303", "¯": "\u0304", "˘": "\u0306", "˙": "\u0307", "¨": "\u0308", '"': "\u0308", "°": "\u030a", "˚": "\u030a", "˝": "\u030b", "ˇ": "\u030c", "¸": "\u0327", "˛": "\u0328",
@@ -119,6 +132,9 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
   let lastT: number | undefined;
   let textBuf = "";
   let textSensitive = false;
+  /** The key behind `textBuf` while that is one plain character. */
+  let loneKey: string | undefined;
+  let lastClick: { x: number; y: number; t: number } | undefined;
   let secretCount = 0;
   let accent = "";
   let lookChars = 0;
@@ -141,9 +157,13 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
     if (textSensitive) {
       secretCount++;
       steps.push({ id: newId(), type: "type", label: opts.maskedLabel ?? "Sensitive input (masked)", text: `{{secret:recorded_${secretCount}}}`, perCharDelayMs: 0 });
+    } else if (loneKey) {
+      // A single character is as often a key as text: Space on a checkbox, 1 in a game. Pressed, it is both.
+      steps.push({ id: newId(), type: "key", key: keyStepName(loneKey), modifiers: [], action: "press", repeat: 1 });
     } else for (const text of typedTexts(textBuf)) steps.push({ id: newId(), type: "type", text, perCharDelayMs: 0 });
     textBuf = "";
     textSensitive = false;
+    loneKey = undefined;
   };
 
   // Modifiers held at each event. One whose release was not recorded (lock screen, canvas) does not count.
@@ -177,6 +197,36 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
     steps.push(step);
     for (const m of [...mods].reverse()) steps.push({ id: newId(), type: "key", key: MODIFIER_NAMES[m], modifiers: [], action: "up", repeat: 1 });
   };
+  const pushKey = (key: string, action: "down" | "up", modifiers: Modifier[] = []) => steps.push({ id: newId(), type: "key", key: keyStepName(key), modifiers, action, repeat: 1 });
+  /** Keys written as pressed and let go separately, until their release: those held on purpose, and what goes with them. */
+  const down = new Map<string, "key" | "modifier">();
+  const holding = () => [...down.values()].includes("key");
+  const isDown = (m: Modifier) => down.has(MODIFIER_NAMES[m].toLowerCase());
+  /** The release of the key pressed at `i`. Undefined: not recorded (lock screen). */
+  const releaseOf = (i: number, key: string): RecordedEvent | undefined => {
+    let last = sorted[i]!.t;
+    for (let j = i + 1; j < sorted.length; j++) {
+      const x = sorted[j]!;
+      if ((x.kind !== "keyUp" && x.kind !== "keyDown") || x.key.toLowerCase() !== key) continue;
+      if (x.kind === "keyUp") return x;
+      // Repeats follow each other quickly: this is a new press.
+      if (x.t - last > KEY_REPEAT_MS) return undefined;
+      last = x.t;
+    }
+    return undefined;
+  };
+  /** Alt stays down over several Tabs: each on its own would only go back and forth between two windows. */
+  const tabsAgain = (i: number) => {
+    let up = false;
+    let again = false;
+    for (let j = i + 1; j < sorted.length; j++) {
+      const x = sorted[j]!;
+      if (x.kind === "keyUp" && x.key === "Alt") return again;
+      if (x.kind === "keyUp" && x.key === "Tab") up = true;
+      if (x.kind === "keyDown" && x.key === "Tab" && up) again = true;
+    }
+    return false;
+  };
   const sameKeys = (a: Modifier[], b: Modifier[]) => a.length === b.length && a.every((m) => b.includes(m));
 
   for (let i = 0; i < sorted.length; i++) {
@@ -186,6 +236,34 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
       const altGr = altGrAt[i] && !e.modifiers.includes("meta");
       const printable = [...e.key].length === 1 && (altGr || !e.modifiers.some((m) => m !== "shift"));
       if (e.key === "Unidentified" || e.key === "Dead") continue; // no engine can press it: the flow would always fail there
+      const id = e.key.toLowerCase();
+      // The keyboard's own repeats of a key that is held.
+      if (down.has(id)) continue;
+      const release = opts.keyboard && !e.sensitive && !e.ime && !e.dead ? releaseOf(i, id) : undefined;
+      if (release && e.key in MODIFIER_KEYS && e.key !== "AltGraph" && holding()) {
+        // Running while walking: Shift goes down and up between the other keys.
+        flushText();
+        pushWait(e.t);
+        pushKey(e.key, "down");
+        down.set(id, "modifier");
+        lastT = e.t;
+        continue;
+      }
+      const plain = /^[a-z0-9 ]$/i.test(e.key) && !altGr && !e.modifiers.some((m) => m !== "shift");
+      const typingNow = !!textBuf || !hangul.isEmpty || !!accent || textSensitive;
+      const letGo = (m: Modifier) => isDown(m) || sorted.some((x, j) => j > i && x.kind === "keyUp" && x.key === MODIFIER_NAMES[m]);
+      if (release && plain && e.modifiers.every(letGo) && (holding() || (!typingNow && release.t - e.t >= HELD_KEY_MS))) {
+        flushText();
+        pushWait(e.t);
+        for (const m of e.modifiers) if (!isDown(m)) {
+          pushKey(MODIFIER_NAMES[m], "down");
+          down.set(MODIFIER_NAMES[m].toLowerCase(), "modifier");
+        }
+        pushKey(e.key, "down");
+        down.set(id, "key");
+        lastT = e.t;
+        continue;
+      }
       if (e.key in MODIFIER_KEYS) {
         // Held for the next key or click, which has it. Only on its own is it a step.
         if ((e.key === "Meta" || e.key === "Alt") && isLone(i, e.key) && sorted[i - 1]?.kind !== "keyDown") {
@@ -207,7 +285,9 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
       if (printable) {
         const typing = !!textBuf || !hangul.isEmpty || !!accent;
         if (typing && !textSensitive && lastT !== undefined && e.t - lastT >= TYPING_PAUSE_MS) flushText();
-        if (!textBuf && hangul.isEmpty && !accent && !textSensitive) pushWait(e.t);
+        const first = !textBuf && hangul.isEmpty && !accent && !textSensitive;
+        if (first) pushWait(e.t);
+        loneKey = first && opts.keyboard && /^[a-z0-9 ]$/.test(e.key) && !e.modifiers.length && !e.ime && !e.dead && !e.sensitive ? e.key : undefined;
         if (e.sensitive) textSensitive = true;
         else if (e.ime === "hangul" && hangul.key(e.key, e.modifiers.includes("shift"))) {
           /* the composer has it */
@@ -229,12 +309,23 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
         } else if (accent) accent = "";
         else if (!hangul.isEmpty) hangul.back();
         else textBuf = [...textBuf].slice(0, -1).join("");
+        loneKey = undefined;
         lastT = e.t;
         continue;
       }
       flushText();
       pushWait(e.t);
-      steps.push({ id: newId(), type: "key", key: e.key, modifiers: e.modifiers, action: "press", repeat: 1 });
+      if (opts.keyboard && e.key === "Tab" && e.modifiers.includes("alt") && !isDown("alt") && tabsAgain(i)) {
+        pushKey("Alt", "down");
+        down.set("alt", "modifier");
+      }
+      steps.push({ id: newId(), type: "key", key: e.key, modifiers: e.modifiers.filter((m) => !isDown(m)), action: "press", repeat: 1 });
+      lastT = e.t;
+    } else if (e.kind === "keyUp") {
+      if (!down.delete(e.key.toLowerCase())) continue;
+      flushText();
+      pushWait(e.t);
+      pushKey(e.key, "up");
       lastT = e.t;
     } else if (e.kind === "mouseDown") {
       flushText();
@@ -257,8 +348,11 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
       const moved = Math.hypot(up.x - e.x, up.y - e.y) > dragT;
       const held = Math.min(MAX_WAIT_MS, up.t - e.t);
       const prevStep = steps[steps.length - 1];
-      const mods = heldAt[i]!;
-      const isSecondClick = !moved && prevStep?.type === "click" && sameKeys(prevStep.modifiers, mods) && prevStep?.type === "click" && prevStep.clicks === 1 && prevStep.button === e.button && prevStep.holdMs === 0 && held < holdT && prevStep.target.kind === "point" && sameSpot(prevStep.target, point(e.x, e.y, e.displayId)) && lastT !== undefined && e.t - lastT < 350;
+      const mods = heldAt[i]!.filter((m) => !isDown(m));
+      const near = opts.doubleClickMs === undefined
+        ? lastT !== undefined && e.t - lastT < 350
+        : !!lastClick && e.t - lastClick.t <= opts.doubleClickMs && Math.abs(e.x - lastClick.x) <= DOUBLE_CLICK_PX && Math.abs(e.y - lastClick.y) <= DOUBLE_CLICK_PX;
+      const isSecondClick = !moved && prevStep?.type === "click" && sameKeys(prevStep.modifiers, mods) && prevStep?.type === "click" && prevStep.clicks === 1 && prevStep.button === e.button && prevStep.holdMs === 0 && held < holdT && prevStep.target.kind === "point" && sameSpot(prevStep.target, point(e.x, e.y, e.displayId)) && near;
       if (!isSecondClick) pushWait(e.t);
       if (moved) withKeysDown(mods, { id: newId(), type: "drag", from: point(e.x, e.y, e.displayId), to: point(up.x, up.y, up.displayId), durationMs: Math.max(50, Math.round(held / round) * round), button: e.button });
       else {
@@ -272,7 +366,10 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
           steps.push({ id: newId(), type: "click", ...(e.name ? { label: e.name.slice(0, 120) } : {}), target: point(e.x, e.y, e.displayId), button: e.button, clicks: 1, holdMs: held >= holdT ? Math.round(held / round) * round : 0, modifiers: mods, ...(look ? { look } : {}) });
         }
       }
-      lastT = up.t;
+      lastClick = moved ? undefined : { x: e.x, y: e.y, t: e.t };
+      // A short click is played as an instant one: the pause after it counts from the press, or every click came
+      // earlier than it was made, and two of them became a double click.
+      lastT = moved || held >= holdT || opts.doubleClickMs === undefined ? up.t : e.t;
     } else if (e.kind === "wheel") {
       flushText();
       pushWait(e.t);
@@ -280,7 +377,7 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
       const dx = clampScroll(e.dx);
       const dy = clampScroll(e.dy);
       // Merged notches stay within the schema's ±10000 per step; a longer scroll continues in a new step.
-      const mods = heldAt[i]!;
+      const mods = heldAt[i]!.filter((m) => !isDown(m));
       if (mods.length) {
         // Ctrl + wheel (zoom): notches of one turn stay in the same step, before the keys are let go.
         const last = steps[steps.length - 1 - mods.length];
@@ -299,6 +396,11 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
   }
   flushText();
   return intoGroups(steps);
+}
+
+/** A key as the editor stores it: letters as printed on the key, the space bar by its name. */
+function keyStepName(key: string): string {
+  return key === " " ? "Space" : /^[a-z]$/.test(key) ? key.toUpperCase() : key;
 }
 
 function sameSpot(a: Target, b: Target): boolean {

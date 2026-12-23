@@ -99,3 +99,46 @@ describe("recording", () => {
     expect(parseFlow({ ...createFlow({ name: "t" }), steps: eventsToSteps(click(0, "x".repeat(500))) }).ok).toBe(true);
   });
 });
+
+describe("a real keyboard (Windows)", () => {
+  const down = (t: number, key: string, modifiers: ("ctrl" | "alt" | "shift")[] = []): RecordedEvent => ({ t, kind: "keyDown", key, modifiers });
+  const up = (t: number, key: string): RecordedEvent => ({ t, kind: "keyUp", key, modifiers: [] });
+  const run = (events: RecordedEvent[]) => eventsToSteps(events, { keyboard: true, doubleClickMs: 500 }).map((s) => (s.type === "key" ? `${[...s.modifiers, s.key].join("+")} ${s.action}` : s.type === "wait" ? s.ms : s.type === "type" ? `"${s.text}"` : s.type === "click" ? `click×${s.clicks}` : s.type));
+  const repeats = (from: number, to: number, key: string) => Array.from({ length: Math.floor((to - from) / 30) }, (_, i) => down(from + i * 30, key));
+
+  it("a key held down is held, not typed again and again", () => {
+    expect(run([down(0, "w"), ...repeats(500, 2000, "w"), up(2000, "w")])).toEqual(["W down", 2000, "W up"]);
+  });
+  it("walking: other keys and Shift go down and up in between, clicks too", () => {
+    expect(run([
+      down(0, "w"), down(500, "Shift"), down(700, "D", ["shift"]), up(1000, "D"), up(1200, "Shift"),
+      { t: 1500, kind: "mouseDown", x: 5, y: 5, button: "left" }, { t: 1600, kind: "mouseUp", x: 5, y: 5, button: "left" }, up(2000, "w"),
+    ])).toEqual(["W down", 500, "Shift down", 200, "D down", 300, "D up", 200, "Shift up", 300, "click×1", 500, "W up"]);
+    expect(run([down(0, "Shift"), down(100, "W", ["shift"]), up(900, "W"), up(1000, "Shift")])).toEqual(["Shift down", "W down", 800, "W up", 100, "Shift up"]);
+  });
+  it("typing stays typing, also with a slow last letter; a lone character is its key", () => {
+    expect(run([down(0, "h"), up(90, "h"), down(150, "i"), ...repeats(650, 900, "i"), up(900, "i")])[0]).toMatch(/^"hi+"$/);
+    expect(run([down(0, "Tab"), up(50, "Tab"), down(400, " "), up(450, " ")])).toEqual(["Tab press", 400, "Space press"]);
+    expect(run([down(0, "1"), up(50, "1"), down(2000, "2"), up(2050, "2")])).toEqual(["1 press", 2000, "2 press"]);
+    expect(eventsToSteps([down(0, "1"), up(900, "1")]).map((s) => s.type)).toEqual(["type"]); // Android reports text
+  });
+  it("a key whose release was not recorded is not left down", () => {
+    expect(run([down(0, "w"), ...repeats(500, 700, "w")]).some((s) => String(s).includes("down"))).toBe(false);
+  });
+  it("a release that was lost: the next press of the key is a new one, and Shift is not left down", () => {
+    const steps = run([down(0, "w"), down(20_000, "e"), up(20_050, "e"), down(60_000, "w"), up(60_050, "w")]);
+    expect(steps).toEqual(["W press", 20_000, "E press", 40_000, "W press"]);
+    const shift = run([down(0, "Shift"), down(100, "W", ["shift"]), ...repeats(600, 900, "W"), up(900, "W"), down(2000, "x"), up(2050, "x")]);
+    expect(shift.filter((s) => String(s).endsWith("down")).length).toBe(shift.filter((s) => String(s).endsWith("up")).length);
+  });
+  it("Alt stays down over several Tabs", () => {
+    expect(run([down(0, "Alt"), down(100, "Tab", ["alt"]), up(150, "Tab"), down(300, "Tab", ["alt"]), up(350, "Tab"), up(500, "Alt")])).toEqual(["Alt down", "Tab press", 200, "Tab press", 200, "Alt up"]);
+    expect(run([down(0, "Alt"), down(100, "Tab", ["alt"]), up(150, "Tab"), up(500, "Alt")])).toEqual(["alt+Tab press"]);
+  });
+  it("clicks keep their distance: separate ones do not become a double click", () => {
+    const click = (t: number, held = 110, x = 5): RecordedEvent[] => [{ t, kind: "mouseDown", x, y: 5, button: "left" }, { t: t + held, kind: "mouseUp", x, y: 5, button: "left" }];
+    expect(run([...click(0), ...click(553), ...click(1106)])).toEqual(["click×1", 550, "click×1", 550, "click×1"]);
+    expect(run([...click(0), ...click(300)])).toEqual(["click×2"]);
+    expect(run([...click(0), ...click(300, 110, 15)])).toEqual(["click×1", 300, "click×1"]);
+  });
+});

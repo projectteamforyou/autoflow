@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { summarize } from "./usage";
+import { everyDay, summarize } from "./usage";
 
 describe("admin usage summary", () => {
   it("sums days per surface, computes the funnel against first opens and session shares", () => {
@@ -35,4 +35,9 @@ describe("admin usage summary", () => {
       { day: "2026-12-17", visits: 12, downloads: 3 },
     ]);
   });
+});
+
+it("days without a visit are days of the chart too", () => {
+  const days = everyDay([{ day: "2026-12-30", visits: 3 }], 4, "2027-01-01", { visits: 0 });
+  expect(days).toEqual([{ day: "2026-12-29", visits: 0 }, { day: "2026-12-30", visits: 3 }, { day: "2026-12-31", visits: 0 }, { day: "2027-01-01", visits: 0 }]);
 });

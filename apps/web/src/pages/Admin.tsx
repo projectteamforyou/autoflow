@@ -3,7 +3,7 @@
  * recent orders, Business entitlements, license keys and the audit log. Secrets are write-only here — the
  * server returns whether each one is set and at most its last four characters.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CURRENCIES, formatPrice, fromDecimalAmount, toDecimalAmount, type BillingPeriod, type Currency, type PriceTable } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
@@ -100,6 +100,39 @@ function LoadError({ text, retry }: { text: string; retry: () => void }) {
       <button className="btn sm" onClick={retry}><Icon name="RotateCcw" size={14} /> {t("common.refresh")}</button>
     </div>
   );
+}
+
+const PAGE = 100;
+
+/** A list of the admin API, a page at a time; the newest first. */
+function usePaged<T extends { id: string }>(path: string, field: string) {
+  const [items, setItems] = useState<T[] | null>(null);
+  const [more, setMore] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // An answer for another filter, or from before a refresh, is dropped.
+  const gen = useRef(0);
+  const fetchFrom = useCallback(async (offset: number) => {
+    const mine = ++gen.current;
+    try {
+      const r = await api<Record<string, T[]>>(`${path}${path.includes("?") ? "&" : "?"}limit=${PAGE}&offset=${offset}`);
+      if (mine !== gen.current) return;
+      const got = r[field] ?? [];
+      // Something new came in since the last page: its last entries are sent once more.
+      setItems((prev) => (offset && prev ? [...prev, ...got.filter((g) => !prev.some((p) => p.id === g.id))] : got));
+      setMore(got.length === PAGE);
+      setError(null);
+    } catch (e) {
+      if (mine === gen.current) setError(errorText(e));
+    }
+  }, [path, field]);
+  const load = useCallback(() => void fetchFrom(0), [fetchFrom]);
+  useEffect(load, [load]);
+  return { items, error, load, more: more ? () => void fetchFrom(items?.length ?? 0) : null };
+}
+
+function MoreButton({ more }: { more: (() => void) | null }) {
+  const t = useT();
+  return more && <div className="row" style={{ justifyContent: "center" }}><button className="btn sm" onClick={more}>{t("atlas.showMore")}</button></div>;
 }
 
 /** Sign in (or create the operator account) right here, so /admin works on a fresh browser. */
@@ -341,13 +374,7 @@ function LicenseKeysCard() {
   const [busy, setBusy] = useState(false);
   const [fresh, setFresh] = useState<{ keys: string[]; at: Date; period: BillingPeriod; note: string } | null>(null);
   const [status, setStatus] = useState("");
-  const [keys, setKeys] = useState<AdminLicense[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(() => {
-    api<{ keys: AdminLicense[] }>(`/v1/admin/billing/license-keys?limit=100${status ? `&status=${status}` : ""}`).then((r) => { setKeys(r.keys); setError(null); }).catch((e) => setError(errorText(e)));
-  }, [status]);
-  useEffect(load, [load]);
+  const { items: keys, error, load, more } = usePaged<AdminLicense>(`/v1/admin/billing/license-keys${status ? `?status=${status}` : ""}`, "keys");
 
   const issue = async () => {
     setBusy(true);
@@ -443,6 +470,7 @@ function LicenseKeysCard() {
           </table>
         </div>
       )}
+      <MoreButton more={more} />
     </section>
   );
 }
@@ -451,12 +479,7 @@ function OrdersCard() {
   const t = useT();
   const loc = useLocale();
   const [status, setStatus] = useState("");
-  const [orders, setOrders] = useState<AdminOrder[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const load = useCallback(() => {
-    api<{ orders: AdminOrder[] }>(`/v1/admin/billing/orders?limit=100${status ? `&status=${status}` : ""}`).then((r) => { setOrders(r.orders); setError(null); }).catch((e) => setError(errorText(e)));
-  }, [status]);
-  useEffect(load, [load]);
+  const { items: orders, error, load, more } = usePaged<AdminOrder>(`/v1/admin/billing/orders${status ? `?status=${status}` : ""}`, "orders");
   return (
     <section className="card stack">
       <div className="row between">
@@ -503,19 +526,14 @@ function OrdersCard() {
           </table>
         </div>
       )}
+      <MoreButton more={more} />
     </section>
   );
 }
 
 function AuditCard() {
   const t = useT();
-  const [entries, setEntries] = useState<AuditEntry[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const load = useCallback(() => {
-    setError(null);
-    api<{ entries: AuditEntry[] }>("/v1/admin/billing/audit?limit=50").then((r) => setEntries(r.entries)).catch((e) => setError(errorText(e)));
-  }, []);
-  useEffect(load, [load]);
+  const { items: entries, error, load, more } = usePaged<AuditEntry>("/v1/admin/billing/audit", "entries");
   return (
     <section className="card stack-sm">
       <h3><Icon name="ScrollText" size={16} /> {t("admin.audit")}</h3>
@@ -534,6 +552,7 @@ function AuditCard() {
           ))}
         </ul>
       )}
+      <MoreButton more={more} />
     </section>
   );
 }

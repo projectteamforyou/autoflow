@@ -1101,8 +1101,6 @@
   "sync.passBody": "Sử dụng cùng một cụm mật khẩu trên mọi thiết bị. Tối thiểu 10 ký tự. Cụm mật khẩu này không rời khỏi thiết bị.",
   "sync.passphrase": "Cụm mật khẩu",
   "sync.passTooShort": "Dùng ít nhất 10 ký tự.",
-  "sync.mismatchTitle": "Cụm mật khẩu khác?",
-  "sync.mismatchBody": "Cụm mật khẩu này không khớp với trước đó, nên các luồng đã đồng bộ sẽ không giải mã được. Chỉ tiếp tục nếu bạn muốn bắt đầu lại.",
   "sync.fingerprint": "Dấu vân tay khóa",
   "sync.last": "Đồng bộ lần cuối {when}",
   "sync.done": "Đã đồng bộ: {up} lên, {down} xuống. Xung đột giữ thành bản sao: {conflicts}.",
@@ -1863,5 +1861,11 @@
   "lint.elementEmpty": "Mô tả phần tử cần tìm: nhập tên, văn bản hoặc loại.",
   "lint.unknownKey": "AutoFlow không biết phím “{key}”. Hãy chọn phím khác.",
   "editor.profileAuto": "Tự động (theo quy tắc của hồ sơ)",
-  "risk.launchVars": "Mở ứng dụng với các giá trị chỉ biết khi luồng chạy"
+  "risk.launchVars": "Mở ứng dụng với các giá trị chỉ biết khi luồng chạy",
+  "sync.wrongTitle": "Cụm mật khẩu này không mở được dữ liệu đã đồng bộ",
+  "sync.wrongBody": "Hãy nhập cụm mật khẩu bạn dùng trên các thiết bị khác. Chưa có gì được tải lên.\n\nNếu không còn nhớ, bạn có thể bắt đầu lại: mọi thứ trên thiết bị này được tải lên lại với cụm mật khẩu mới. Sau đó hãy cập nhật AutoFlow trên các thiết bị khác và mở khóa bằng cùng cụm mật khẩu đó; nội dung trên đó sẽ được thêm vào. Các mục đã đồng bộ không có trên thiết bị nào sẽ không thể mở được nữa.",
+  "sync.startOver": "Bắt đầu lại",
+  "sync.otherPass": "Nhập cụm mật khẩu khác",
+  "billing.otherAccount": "Khoản thanh toán này không thuộc về {email}. Nếu bạn có tài khoản khác, hãy đăng nhập bằng tài khoản đã thanh toán rồi kiểm tra lại.",
+  "record.split": "Bản ghi này quá dài cho một luồng. Nó đã được lưu thành {n} luồng: hãy chạy lần lượt."
 }

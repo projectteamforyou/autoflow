@@ -1109,8 +1109,6 @@
   "sync.passBody": "Verwende auf jedem Gerät dieselbe Passphrase. Mindestens 10 Zeichen. Sie verlässt dieses Gerät nie.",
   "sync.passphrase": "Passphrase",
   "sync.passTooShort": "Mindestens 10 Zeichen verwenden.",
-  "sync.mismatchTitle": "Andere Passphrase?",
-  "sync.mismatchBody": "Diese Passphrase stimmt nicht mit der zuvor verwendeten überein, daher können bestehende synchronisierte Flows nicht entschlüsselt werden. Nur fortfahren, wenn du neu beginnen möchtest.",
   "sync.fingerprint": "Schlüssel-Fingerabdruck",
   "sync.last": "Letzte Synchronisierung {when}",
   "sync.done": "Synchronisiert: {up} hoch, {down} runter. Als Kopie behaltene Konflikte: {conflicts}.",
@@ -1874,5 +1872,11 @@
   "lint.elementEmpty": "Beschreibe das gesuchte Element: Gib Name, Text oder Typ ein.",
   "lint.unknownKey": "Die Taste „{key}“ kennt AutoFlow nicht. Wähle eine andere.",
   "editor.profileAuto": "Automatisch (nach den Regeln der Profile)",
-  "risk.launchVars": "Startet eine App mit Werten, die erst bei der Ausführung feststehen"
+  "risk.launchVars": "Startet eine App mit Werten, die erst bei der Ausführung feststehen",
+  "sync.wrongTitle": "Diese Passphrase öffnet die synchronisierten Daten nicht",
+  "sync.wrongBody": "Gib die Passphrase ein, die du auf deinen anderen Geräten verwendest. Es wurde nichts hochgeladen.\n\nWenn du sie nicht mehr weißt, kannst du neu beginnen: Alles auf diesem Gerät wird mit der neuen Passphrase erneut hochgeladen. Aktualisiere danach AutoFlow auf deinen anderen Geräten und entsperre sie ebenfalls damit; was dort liegt, kommt hinzu. Synchronisierte Einträge, die auf keinem deiner Geräte sind, lassen sich nicht mehr öffnen.",
+  "sync.startOver": "Neu beginnen",
+  "sync.otherPass": "Andere Passphrase eingeben",
+  "billing.otherAccount": "Diese Zahlung gehört nicht zu {email}. Wenn du ein anderes Konto hast, melde dich mit dem an, mit dem du bezahlt hast, und prüfe erneut.",
+  "record.split": "Diese Aufnahme war zu lang für einen Flow. Sie wurde in {n} Flows gespeichert: Führe sie nacheinander aus."
 }

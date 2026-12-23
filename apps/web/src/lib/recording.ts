@@ -1,5 +1,5 @@
-import { createFlow, eventsToSteps, newId, type BridgeResult, type Flow, type Hotkey, type RecordedEvent } from "@autoflow/core";
-import { hasNativeBridge, invoke } from "../platform";
+import { MAX_TOTAL_STEPS, countSteps, createFlow, eventsToSteps, newId, type BridgeResult, type Flow, type Hotkey, type RecordedEvent, type Step } from "@autoflow/core";
+import { hasNativeBridge, invoke, platform } from "../platform";
 import { t } from "../i18n";
 import { errorText } from "./errorText";
 import { tryInvoke } from "./native";
@@ -13,17 +13,25 @@ const MODIFIER_KEYS = new Set(["control", "alt", "shift", "meta", "altgraph"]);
  * does not finish by pressing the stop hotkey — replaying that would halt the run.
  */
 export function trimStopHotkey(events: RecordedEvent[], hotkey: Hotkey): RecordedEvent[] {
-  // The recorder reports what a number pad key types.
-  const pad = /^numpad(.+)$/i.exec(hotkey.key)?.[1]?.toLowerCase();
-  const key = pad ? ({ add: "+", subtract: "-", multiply: "*", divide: "/", decimal: "." }[pad] ?? pad) : hotkey.key.toLowerCase();
+  // The recorder reports a number pad key by its name or by what it types.
+  const typed = (k: string) => {
+    const pad = /^numpad(.+)$/i.exec(k)?.[1]?.toLowerCase();
+    return pad ? ({ add: "+", subtract: "-", multiply: "*", divide: "/", decimal: "." }[pad] ?? pad) : k.toLowerCase();
+  };
+  const key = typed(hotkey.key);
   let end = events.length;
   while (end > 0) {
     const e = events[end - 1]!;
     if (e.kind !== "keyDown" && e.kind !== "keyUp") break;
-    const k = e.key.toLowerCase();
+    const k = typed(e.key);
     if (!MODIFIER_KEYS.has(k) && k !== key) break;
     // The stop key counts only with the hotkey's modifiers held; a plain press of the same key was the user's own.
-    if (k === key && hotkey.modifiers.some((m) => !e.modifiers.includes(m))) break;
+    // Its release may come after theirs: fingers leave the keys in any order.
+    if (k === key && e.kind === "keyDown" && hotkey.modifiers.some((m) => !e.modifiers.includes(m))) {
+      const release = events.findIndex((x, i) => i >= end && x.kind === "keyUp" && typed(x.key) === key);
+      if (release >= 0) end = release + 1;
+      break;
+    }
     end--;
   }
   return end === events.length ? events : events.slice(0, end);
@@ -45,9 +53,38 @@ export async function saveRecording(r: BridgeResult<"record_stop">, byHotkey = f
   // With several monitors, points are stored relative to the monitor they were recorded on.
   const displays = await invoke("displays_list", {}).catch(() => []);
   const multi = displays.length > 1;
-  const steps = eventsToSteps(events, { maskedLabel: t("record.maskedStep"), ...(multi ? { displays } : { screen: { width: r.screen.width, height: r.screen.height } }) });
+  const steps = eventsToSteps(events, { maskedLabel: t("record.maskedStep"), ...(platform === "windows" ? { keyboard: true, doubleClickMs: DOUBLE_CLICK_MS } : {}), ...(multi ? { displays } : { screen: { width: r.screen.width, height: r.screen.height } }) });
   if (!steps.length) return null;
-  return saveFlow(createFlow({ name: t("canvas.recordedName", { date: new Date().toLocaleString() }), id: newId("f"), mode: "pro", icon: "sparkles", color: "#EF4444", limits: { maxDurationMs: recordingRunLimit(events, settings.maxDurationMs) }, steps, ...(multi ? { onMissingDisplay: "ask" as const } : { screen: r.screen }) }), { snapshot: false, created: true });
+  const name = t("canvas.recordedName", { date: new Date().toLocaleString() });
+  const parts = inParts(steps);
+  // The first part is saved last: it is the newest in the library, and the one that opens.
+  let first: Flow | null = null;
+  for (let i = parts.length - 1; i >= 0; i--) first = await save(parts[i]!, parts.length > 1 ? `${name} (${i + 1}/${parts.length})` : name);
+  if (parts.length > 1) useStore.getState().toast("info", t("record.split", { n: parts.length }));
+  return first;
+
+  function save(steps: Step[], name: string) {
+    return saveFlow(createFlow({ name, id: newId("f"), mode: "pro", icon: "sparkles", color: "#EF4444", limits: { maxDurationMs: recordingRunLimit(events, settings.maxDurationMs) }, steps, ...(multi ? { onMissingDisplay: "ask" as const } : { screen: r.screen }) }), { snapshot: false, created: true });
+  }
+}
+
+/** Windows' own setting unless the user changed it. */
+export const DOUBLE_CLICK_MS = 500;
+
+/** A flow holds a limited number of steps: what a very long recording has beyond that goes into further flows. */
+export function inParts(steps: Step[], max = MAX_TOTAL_STEPS): Step[][] {
+  const parts: Step[][] = [[]];
+  let n = 0;
+  for (const s of steps) {
+    const size = countSteps([s]);
+    if (n + size > max && n) {
+      parts.push([]);
+      n = 0;
+    }
+    parts[parts.length - 1]!.push(s);
+    n += size;
+  }
+  return parts;
 }
 
 /**

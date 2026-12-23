@@ -15,7 +15,9 @@ use ::windows::Win32::UI::Accessibility::{
     CUIAutomation, IUIAutomation, IUIAutomation2, IUIAutomationCondition, IUIAutomationElement, PropertyConditionFlags_IgnoreCase,
     PropertyConditionFlags_None, TreeScope_Descendants, UIA_AutomationIdPropertyId, UIA_ControlTypePropertyId, UIA_NamePropertyId,
 };
-use ::windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+use ::windows::Win32::UI::WindowsAndMessaging::{
+    GetClassNameW, GetForegroundWindow, GetGUIThreadInfo, GetWindowLongW, GetWindowThreadProcessId, GUITHREADINFO, GWL_STYLE,
+};
 use std::cell::RefCell;
 use std::time::{Duration, Instant};
 
@@ -57,12 +59,32 @@ fn limit_waiting(a: &IUIAutomation) {
 /// hold it (and "stop recording") up. No answer in time counts as a password field: a key masked for
 /// nothing is harmless, a password stored in clear text is not.
 pub fn focused_is_password() -> Option<bool> {
+    if focused_is_password_box() {
+        return Some(true);
+    }
     let a = automation().ok()?;
     limit_waiting(&a);
     let asked = Instant::now();
     // SAFETY: COM calls on valid interface pointers.
     let answer = unsafe { a.GetFocusedElement().and_then(|el| el.CurrentIsPassword()) };
     password_answer(answer.ok().map(|b| b.as_bool()), asked.elapsed())
+}
+
+/// A classic edit control says it itself, also where UI Automation is not available or wrong.
+fn focused_is_password_box() -> bool {
+    const ES_PASSWORD: i32 = 0x20;
+    let mut info = GUITHREADINFO { cbSize: size_of::<GUITHREADINFO>() as u32, ..Default::default() };
+    // SAFETY: plain queries with a local buffer.
+    unsafe {
+        if GetGUIThreadInfo(GetWindowThreadProcessId(GetForegroundWindow(), None), &mut info).is_err() || info.hwndFocus.is_invalid() {
+            return false;
+        }
+        let mut class = [0u16; 64];
+        let n = GetClassNameW(info.hwndFocus, &mut class).max(0) as usize;
+        // "Edit", "WindowsForms10.EDIT…", "TEdit", "RICHEDIT50W": for other classes the bit means something else.
+        String::from_utf16_lossy(&class[..n.min(class.len())]).to_lowercase().contains("edit")
+            && GetWindowLongW(info.hwndFocus, GWL_STYLE) & ES_PASSWORD != 0
+    }
 }
 
 /// A failure after the time limit is an app that did not answer; an immediate one (no focus, a protected window)

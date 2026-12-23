@@ -1,7 +1,8 @@
-AutoFlow 1.5.1
+AutoFlow 1.5.2
 • Ouvrez un fichier Excel (.xlsx) et répétez pour chaque ligne
 • Suivez les variables pendant l’exécution
 • Un appui attend un bouton qui tarde à s’afficher
 • Le texte s’insère au curseur sans remplacer le champ
 • Les boucles rapides ne figent plus l’app ; les flux continuent écran éteint
+• La synchro reste propre après un changement de compte
 • Corrigé : touche Retour dans l’éditeur et les modèles, curseurs modifiés en défilant, sauvegarde, casque

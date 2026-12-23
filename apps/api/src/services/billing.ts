@@ -48,7 +48,7 @@ import { ApiError, errors } from "../errors.js";
 import type { AppDeps, AuthContext } from "../deps.js";
 import * as db from "../db/billing.js";
 import type { LicenseKey, Order } from "../db/billing.js";
-import { findUserByEmail, lockUser, updateUsageType, type User } from "../db/users.js";
+import { findUserByEmail, findUserById, lockUser, updateUsageType, type User } from "../db/users.js";
 import type { Db, Tx } from "../db/client.js";
 import { base62Id, sha256Hex } from "../lib/crypto.js";
 import { loadBillingSettings, type BillingSettings } from "./billing-settings.js";
@@ -508,7 +508,9 @@ export async function confirm(deps: AppDeps, auth: AuthContext, input: { provide
     throw new ApiError(402, "payment_failed", "The payment failed or was cancelled", { reason: order.failureReason });
   }
   // Shown once: a repeated confirmation of an already-paid order returns licenseKey: null.
-  return { order: orderDto(result), licenseKey, billing: await status(deps, auth) };
+  // The payment made the account a business one: read again, or the page still says "Personal, free" after paying.
+  const user = (await findUserById(deps.sql, auth.user.id)) ?? auth.user;
+  return { order: orderDto(result), licenseKey, billing: await status(deps, { ...auth, user }) };
 }
 
 /* ------------------------------------------------------------- housekeeping */

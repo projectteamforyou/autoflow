@@ -1,7 +1,8 @@
-AutoFlow 1.5.1
+AutoFlow 1.5.2
 • Buka file Excel (.xlsx) dan ulangi untuk setiap baris
 • Lihat variabel saat alur berjalan
 • Ketukan menunggu tombol yang terlambat muncul
 • Teks masuk di posisi kursor tanpa mengganti isi kolom
 • Perulangan cepat tidak lagi membekukan aplikasi; alur lanjut saat layar mati
+• Sinkronisasi tetap rapi saat berganti akun
 • Perbaikan: tombol Kembali di editor dan templat, penggeser berubah saat menggulir, galat cadangan, headset

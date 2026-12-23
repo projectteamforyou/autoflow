@@ -8,7 +8,7 @@ import { Seg } from "../components/ui";
 import { api } from "../lib/api";
 import { useT } from "../i18n";
 import { errorText } from "../lib/errorText";
-import { pct, summarize, type DailyRow, type Surface } from "../lib/usage";
+import { pct, everyDay, summarize, type DailyRow, type Surface } from "../lib/usage";
 
 interface AdminStats {
   days: number;
@@ -32,7 +32,9 @@ export function UsageCard() {
     };
   }, [days]);
   const sum = useMemo(() => (data ? summarize(data.daily) : null), [data]);
-  const maxDay = sum ? Math.max(1, ...sum.days.map((d) => d.visits)) : 1;
+  const maxDay = sum ? Math.max(1, ...sum.days.map((d) => Math.max(d.visits, d.downloads))) : 1;
+  // The server counts by days of Korea (en-CA writes dates as YYYY-MM-DD).
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" });
 
   return (
     <section className="card stack-sm usage-card">
@@ -110,7 +112,7 @@ export function UsageCard() {
             <p className="muted small">{t("admin.usage.noData")}</p>
           ) : (
             <div className="usage-days" role="img" aria-label={t("admin.usage.daily")}>
-              {sum.days.map((d) => (
+              {everyDay(sum.days, data.days, today, { visits: 0, downloads: 0 }).map((d) => (
                 <div key={d.day} className="usage-day" title={`${d.day} · ${t("admin.usage.visits")} ${d.visits} · ${t("admin.usage.downloads")} ${d.downloads}`}>
                   <span className="usage-col" style={{ height: `${(d.visits / maxDay) * 100}%` }} />
                   <span className="usage-col dl" style={{ height: `${(d.downloads / maxDay) * 100}%` }} />
