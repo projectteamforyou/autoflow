@@ -40,6 +40,10 @@ object Scheduler {
     private const val KEY_FLOW = "flowId"
     /** Prefix of the stored time a flow was last started by its schedule. */
     private const val FIRED = "fired:"
+    /** Prefix: this periodic schedule follows its start date (those set before 1.5.3 counted from when they were saved). */
+    private const val ANCHORED = "anchored:"
+    /** A time of day missed by less than this (phone off, app killed) is made up for at the next start. */
+    private const val CATCH_UP_MS = 30 * 60_000L
     private const val SMALL_CORRECTION_MS = 10 * 60_000L
     /** A delayed one-shot (cron without exact alarms): it only hands over to [handOff] when its time comes. */
     private const val KEY_DELAYED = "delayed"
@@ -49,6 +53,16 @@ object Scheduler {
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     private fun noteNext(context: Context, flowId: String, at: Long) = prefs(context).edit().putLong(flowId, at).apply()
+
+    /**
+     * The next time of "every [every] ms": from the start date on, in steps of the interval, as on Windows
+     * (schedule.rs `from_trigger`). "Every 24 hours from 09:00" is at 09:00, not at the time it was saved.
+     */
+    internal fun nextInterval(start: Long?, every: Long, now: Long): Long = when {
+        start == null -> now + every
+        start > now -> start
+        else -> start + ((now - start) / every + 1) * every
+    }
 
     private fun workName(id: String) = "schedule-$id"
 
@@ -70,7 +84,7 @@ object Scheduler {
     fun cancel(context: Context, flowId: String) {
         WorkManager.getInstance(context).cancelUniqueWork(workName(flowId))
         context.getSystemService(AlarmManager::class.java)?.cancel(alarmIntent(context, flowId))
-        prefs(context).edit().remove(flowId).remove(FIRED + flowId).apply()
+        prefs(context).edit().remove(flowId).remove(FIRED + flowId).remove(ANCHORED + flowId).apply()
     }
 
     private fun alarmIntent(context: Context, flowId: String): PendingIntent = PendingIntent.getBroadcast(
@@ -88,7 +102,8 @@ object Scheduler {
             cancel(context, flow.id)
             return
         }
-        val start = t.startAt?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() } ?: now
+        val startAt = t.startAt?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
+        val start = startAt ?: now
         val wm = WorkManager.getInstance(context)
         val exact = DeviceState.canScheduleExactAlarms(context)
         val cron = t.cron
@@ -97,29 +112,48 @@ object Scheduler {
             cron != null -> {
                 val from = ZonedDateTime.now().let { z -> if (start > now) ZonedDateTime.ofInstant(Instant.ofEpochMilli(start - 60_000), z.zone) else z }
                 val at = runCatching { Cron.parse(cron).next(from) }.getOrNull()?.toInstant()?.toEpochMilli() ?: return
+                val noted = prefs(context).getLong(flow.id, 0L)
+                // An exact alarm is gone after the phone was off. Shortly after its time it is made up for; if the alarm
+                // is only just being delivered, the run it starts sets the next one over this one.
+                if (exact && !replace && noted in (now - CATCH_UP_MS)..now && prefs(context).getLong(FIRED + flow.id, 0L) < noted) {
+                    noteNext(context, flow.id, now + 60_000)
+                    setAlarm(context, flow.id, now + 60_000, replace = false)
+                    return
+                }
                 if (end != null && at > end) return
+                // Asked again before that (boot restores twice, the app syncs when it opens): it stays.
+                if (exact && !replace && noted > now && noted < at) return setAlarm(context, flow.id, noted, replace = false)
                 // A noted time that has passed may belong to work Doze still holds back, which a restore keeps: noting the
                 // following time instead would let a time zone change replace that work, and its run would be lost.
-                val overdue = prefs(context).getLong(flow.id, 0L) in 1..now
+                val overdue = noted in 1..now
                 if (replace || exact || !overdue) noteNext(context, flow.id, at)
                 if (exact) setAlarm(context, flow.id, at, replace) else oneShot(context, flow.id, at - now, replace)
             }
-            everyMs != null && everyMs >= MIN_PERIODIC_MS -> {
+            everyMs != null && everyMs >= MIN_PERIODIC_MS && startAt == null -> {
                 val req = PeriodicWorkRequestBuilder<ScheduleWorker>(everyMs, TimeUnit.MILLISECONDS)
-                    .setInitialDelay(maxOf(start - now, everyMs), TimeUnit.MILLISECONDS)
+                    .setInitialDelay(everyMs, TimeUnit.MILLISECONDS)
                     .setInputData(workDataOf(KEY_FLOW to flow.id))
                     .addTag("autoflow-schedule")
                     .build()
                 wm.enqueueUniquePeriodicWork(workName(flow.id), if (replace) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP, req)
             }
-            everyMs != null && exact -> {
+            // With a start date one occurrence after the other, each counted from that date: periodic work counts from
+            // the end of the last run, and "daily at 09:00" came later every day.
+            everyMs != null && (exact || everyMs >= MIN_PERIODIC_MS) -> {
+                val first = startAt != null && !prefs(context).getBoolean(ANCHORED + flow.id, false)
+                val fresh = replace || first
                 // Unchanged (a sync after an unrelated edit, a process start, a reboot): keep the pending occurrence.
                 // Counting from now again would push the alarm back on every sync, so it might never fire. Setting
                 // the same time again is harmless and restores the alarm after a reboot.
                 val noted = prefs(context).getLong(flow.id, 0L)
-                val at = if (!replace && noted > now) noted else maxOf(start, now + everyMs)
+                val missed = !fresh && startAt != null && noted in 1..now && prefs(context).getLong(FIRED + flow.id, 0L) < noted
+                val at = if (!fresh && noted > now) noted else if (missed) now + 60_000 else nextInterval(startAt, everyMs, now)
                 noteNext(context, flow.id, at)
-                setAlarm(context, flow.id, at, replace)
+                if (startAt != null) prefs(context).edit().putBoolean(ANCHORED + flow.id, true).apply()
+                if (exact) setAlarm(context, flow.id, at, fresh) else {
+                    if (first) wm.cancelUniqueWork(workName(flow.id))
+                    oneShot(context, flow.id, at - now, fresh)
+                }
             }
             else -> Log.w(TAG, "${flow.id}: interval under 15 minutes without exact-alarm permission — not scheduled")
         }

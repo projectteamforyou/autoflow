@@ -1,0 +1,23 @@
+/** Texts inside the steps of the built-in templates (packages/core templates.ts) → their translation key. */
+export const TEMPLATE_TEXTS: Record<string, string> = {
+  "Best regards,\n{{name}}\n{{date()}}": "tplText.signature",
+  "Your Name": "tplText.yourName",
+  "Rows (fields separated by ; and rows by |)": "tplText.rows",
+  "Submit {{fields[0]}}?": "tplText.submit",
+  "Eye break": "tplText.eyeTitle",
+  "Look at something 20 feet (6 m) away for 20 seconds.": "tplText.eyeBody",
+  "Smoke test failed": "tplText.smokeFailed",
+  "Wind down": "tplText.windTitle",
+  "Phone is charging — time to rest.": "tplText.windBody",
+  "Site check failed": "tplText.siteFailed",
+  "Clipboard cleaned": "tplText.clipTitle",
+  "{{len(clip)}} characters": "tplText.clipBody",
+  "Focus started": "tplText.focusTitle",
+  "25 minutes. You've got this.": "tplText.focusBody",
+  "Time for a break": "tplText.breakTitle",
+  "Stand up and stretch for 5 minutes.": "tplText.breakBody",
+  "Idle run finished": "tplText.idleTitle",
+  "{{collected}} rewards collected.": "tplText.idleBody",
+  "Daily check-in done": "tplText.dailyTitle",
+  "Next one in 24 hours.": "tplText.dailyBody",
+};

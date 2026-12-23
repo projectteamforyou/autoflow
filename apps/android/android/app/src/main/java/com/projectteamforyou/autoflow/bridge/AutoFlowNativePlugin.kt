@@ -248,6 +248,8 @@ class AutoFlowNativePlugin : Plugin() {
             requestPermissionForAlias("notifications", call, "onNotificationPermission")
             return
         }
+        // Asked by a run that is about to start: Settings would come up under its first taps.
+        if (args(call).bool("quiet")) return ok(call, DeviceState.permissionStatus(context, permission))
         if (permission == "screenCapture") {
             // Granted in the system consent dialog, per process start; never through Settings.
             if (ScreenCapture.isActive) return ok(call, DeviceState.permissionStatus(context, permission))
@@ -282,7 +284,7 @@ class AutoFlowNativePlugin : Plugin() {
             } catch (_: Exception) {
                 false
             }
-            if (silent) Intents.start(context, Intents.settings(context, "notifications"))
+            if (silent && !args(call).bool("quiet")) Intents.start(context, Intents.settings(context, "notifications"))
         }
         ok(call, status)
     }

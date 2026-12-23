@@ -7,7 +7,7 @@ import { keyFromEvent, withoutNumpad } from "../components/ui";
 import { rescueRecording } from "../lib/recording";
 import { attachRunBridge, haltAll, pauseRun, resumeRun, stopRun } from "../lib/runner";
 import { isTypingTarget } from "../pages/editor/Shortcuts";
-import { invoke, hasNativeBridge } from "../platform";
+import { invoke, hasNativeBridge, platform } from "../platform";
 import { armedFlows } from "../lib/triggers";
 import { errorText } from "../lib/errorText";
 import { applyProfiles, profileLibrary, wasApplied } from "../lib/keyforgeApply";
@@ -127,7 +127,7 @@ function Effects() {
     if (!hasNativeBridge || !ready) return;
     const id = setTimeout(() => {
       // Flows the armed ones call ("run flow") go along: a schedule that fires must be able to resolve them.
-      const armed = armedFlows(flows, paused);
+      const armed = armedFlows(flows, paused, platform);
       const called = calledFlows(armed, (id) => flows.find((f) => f.id === id));
       void invoke("triggers_sync", { flows: armed, emergencyStop: settings.haltHotkey, gestures: settings.gestures, known: flows.map((f) => f.id), ...(called.length ? { library: called } : {}) })
         .then((r) => {

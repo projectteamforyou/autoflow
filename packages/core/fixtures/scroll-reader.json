@@ -25,7 +25,7 @@
     }
   },
   "limits": {
-    "maxDurationMs": 3600000,
+    "maxDurationMs": 3900000,
     "maxActions": 100000,
     "maxIterations": 1000000,
     "countdownMs": 3000,
@@ -35,9 +35,18 @@
   "variables": [],
   "steps": [
     {
+      "id": "began",
+      "type": "setVar",
+      "name": "startedAt",
+      "value": "now()"
+    },
+    {
       "id": "loop",
       "type": "loop",
-      "mode": "forever",
+      "mode": "while",
+      "condition": {
+        "expr": "now() - startedAt < 3600000"
+      },
       "body": [
         {
           "id": "s",

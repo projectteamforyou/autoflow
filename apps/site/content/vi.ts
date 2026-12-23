@@ -126,7 +126,7 @@ export const vi: Content = {
     },
     eyebrow: "Mới trong 1.3 · Cử chỉ chuột trên Windows",
     newTag: "MỚI",
-    news: "1.5.2: mở trực tiếp tệp Excel, xem biến khi luồng đang chạy, cú nhấp đã ghi mang tên nút, và cú nhấp chờ nút xuất hiện chậm",
+    news: "1.5: mở trực tiếp tệp Excel, xem biến khi luồng đang chạy, cú nhấp đã ghi mang tên nút, và cú nhấp chờ nút xuất hiện chậm",
     h1a: "Tự động hóa mọi việc bạn lặp lại.",
     h1b: "Một cách an toàn.",
     slogan: "Một thế giới mới: tưởng tượng gì, tạo nấy — và chạy ngay.",

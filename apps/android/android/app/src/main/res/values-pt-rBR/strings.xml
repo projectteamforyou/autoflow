@@ -17,6 +17,7 @@
     <string name="run_state_running">Em execução — toque em Parar para encerrar</string>
     <string name="run_failed_title" formatted="true">Falha no fluxo: %1$s</string>
     <string name="run_failed_no_reason">Ele parou antes de terminar.</string>
+    <string name="run_blocked_by_paused">A execução anterior deste fluxo ainda está pausada, por isso ele não foi iniciado de novo. Retome-a ou pare-a no AutoFlow.</string>
     <string name="action_stop">Parar</string>
     <string name="action_pause">Pausar</string>
     <string name="action_resume">Retomar</string>

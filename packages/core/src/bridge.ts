@@ -98,7 +98,7 @@ export interface DeviceInfo {
 export interface BridgeCommands {
   device_info: [Record<string, never>, DeviceInfo];
   permissions_status: [Record<string, never>, PermissionStatus[]];
-  permission_request: [{ permission: NativePermission }, PermissionStatus];
+  permission_request: [{ permission: NativePermission; /** Only what can be asked in a dialog; never opens Settings (Android, since 1.5.3). */ quiet?: boolean }, PermissionStatus];
   /** Starts a run in the native executor; events arrive as BridgeEvent{kind:"run"}. */
   run_start: [{ flow: Flow; inputs?: Record<string, unknown>; approvedRisk: boolean; approvedScreenChange: boolean; dryRun?: boolean; /** A temporary variant of a saved flow ("run from here"): the executor must not keep it for triggers or remember its approval. */ transient?: boolean; /** Flows this one reaches through "run flow" (the executor only knows flows with triggers otherwise). */ library?: Flow[] }, { runId: string }];
   run_pause: [{ runId: string }, void];

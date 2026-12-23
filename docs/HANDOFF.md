@@ -2,7 +2,7 @@
 
 갱신: 2026-12-23 KST · 저장소 `projectteamforyou/autoflow`(구 `work517/autoflow`) · 기본 브랜치 `main` · 작업 브랜치 `claude/intelligent-maxwell-4kcv1b` · 최신 릴리스 1.5.1 (7-28)
 
-## 1. 현재 배포 상태 (Windows·Android·웹 1.5.2, 7-29 참고) — 아래 표의 1.2.1 세부는 당시 기록
+## 1. 현재 배포 상태 (Windows·Android·웹 1.5.3, 7-30 참고) — 아래 표의 1.2.1 세부는 당시 기록
 | 항목 | 값 |
 |---|---|
 | 사이트 (12개 언어, 710페이지 — 가이드 24·대체 프로그램 21 × 12개 언어 포함) | https://autoflowmacro.com |
@@ -383,6 +383,17 @@ scripts/        release/publish-r2.mjs, play/publish.mjs, play/demo-video.mjs, w
 - 결제 확인 응답은 사용자 정보를 다시 읽어 만든다(결제 직후 "무료"로 보이던 문제). 관리자 목록은 `offset`으로 이어 보고, 통계의 하루는 한국 시간 기준이다.
 - **녹화 변환**(`packages/core/src/record.ts`): Windows 녹화는 `keyboard: true`, `doubleClickMs: 500`으로 부른다. 400ms 넘게 누른 키는 누름·대기·뗌, 그동안의 다른 키와 Shift도 따로 누르고 뗀다. 글자 하나만 입력되면 키 단계(체크박스의 스페이스, 게임의 1). Android는 키보드가 글자를 알려 주므로 이 옵션을 쓰지 않는다. 짧은 클릭 뒤의 대기는 누른 때부터 센다.
 - 남긴 것: 드래그 중에 누른 키와 오른쪽 버튼을 누른 채 왼쪽 클릭은 동시에 재생되지 않는다. 마우스를 올려 두기만 한 움직임은 녹화하지 않는다. 짧게 누른 글자 두 개 이상이 1초 안에 이어지면 글자 입력으로 저장된다(게임에서는 키 단계로 바꿔야 함). 예약이 있는 플로우는 두 번째 기기에도 켜진 채로 내려와 두 기기에서 모두 실행될 수 있다. 앱 안에 비밀번호 변경 화면은 없다(재설정 메일로 변경).
+- 릴리스(2026-12-23 22:59 KST 완료): main 3ffb6fb(PR 80), Windows 실행 51347471946(서명 5개), Android 실행 51347476448(versionCode 53, 에뮬레이터 6단계 통과, 첫 화면 2.4초), R2 `latest.json` 1.5.2와 파일 5개 SHA-256 일치, Play 업로드 51349210104 후 프로덕션 제출(Google 심사 대기).
+
+## 7-30. 예약·트리거, Android 녹화, 템플릿 전수 대조 → 1.5.3 (2026-12-24)
+- 방식: 편집기가 저장하는 값과 각 엔진의 동작을 하나씩 대조(Robolectric 두 SDK, 가짜 시계, Rust 시험, Chromium).
+- **간격 예약의 시작 시각**: Android `Scheduler.nextInterval`이 Windows `schedule.rs` `from_trigger`와 같은 규칙을 쓴다(시작 전이면 시작 시각, 지났으면 시작 + 간격의 배수). 시작 시각이 있으면 WorkManager 주기 작업 대신 한 번짜리 예약을 이어 붙인다(주기 작업은 지난 실행이 끝난 때부터 세어 매일 조금씩 밀림). 1.5.2 이하에서 저장한 것은 앱이 다시 시작될 때 한 번 다시 맞춘다(`anchored:` 표시).
+- **놓친 시각**: cron 예약은 30분 이내로 놓쳤으면 한 번 실행한다(Windows `Cron::missed`, Android `CATCH_UP_MS`). 더 늦으면 건너뛰며 기록은 남지 않는다(다음에 할 일).
+- **두 기기**: 처음 받는 자동 시작 플로우와 복제본은 이 기기에서 꺼진 채로 들어온다(`pausedTriggers`는 기기별). "실행 대상"에 없는 기기에는 등록하지 않는다(`armedFlows(…, platform)`, `startsHere`). Android에서 실행할 수 없는 단계가 있는 플로우는 예약기에 넣지 않는다.
+- 일시정지된 실행 때문에 예약이 시작되지 못하면 알림을 한 번 보낸다(Android `run_blocked_by_paused`, Windows `runs.rs` `NOTICED`).
+- **Android 녹화**(`Recorder.kt`): 비밀번호 칸은 `isPassword`뿐 아니라 입력 유형과 "이번 녹화에서 비밀번호였던 칸"(포커스를 받을 때, 화면을 누르기 직전에 훑어 기억)으로도 판단한다(`isSecret`, `rememberPasswordFields`). 어느 칸인지 모르는 이벤트는 마지막 포커스를 따른다. 터치마다 그 순간의 화면 크기를 함께 저장하고(`screen`) `record.ts`가 그것으로 비율을 계산한다. 앱을 누른 뒤 0.7초 안에 앱이 스스로 넣은 글자는 기록하지 않는다. 20,000개에 이르면 녹화를 끝내고 앱을 앞으로 가져온다.
+- 템플릿 안의 문구는 `apps/web/src/lib/templateTexts.ts`로 번역한다. 새 템플릿에 알림·질문·입력 글이 있으면 여기에 추가해야 시험이 통과한다. 정한 시간만 도는 템플릿은 `repeatFor`를 쓴다(실행 제한으로 끝나면 "실패"로 표시됨).
+- 남긴 것: Android 녹화에서 홈·뒤로 스와이프는 기록되지 않고, 길게 눌러 끌기와 두 손가락 벌리기는 다르게 재생되며, 연속으로 빠르게 쓸어 넘기면 일부가 빠질 수 있다. 놓친 예약의 기록과 "다음 실행 시각" 표시가 없다. 브라우저에서는 예약과 단축키가 작동하지 않는다. 서로 다른 플로우 둘이 같은 시각에 시작하면 동시에 실행된다.
 
 ## 8. 러너 메모
 - 회사 PC 러너(FELIXLEE*)는 2026-11-25 현재 **`ghrunner` 계정**으로 동작(예전엔 LocalSystem). WiX ICE 검사는 LocalSystem에서만 되므로 `windows.yml`이 그 외 계정에서는 `-sval`로 MSI를 만듦(7-10). 전체 ICE 검사를 되살리려면 러너 서비스를 LocalSystem으로 바꾸면 됨. Rust는 `CARGO_HOME=C:\Rust\cargo`

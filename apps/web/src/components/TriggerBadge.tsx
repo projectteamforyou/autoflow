@@ -3,7 +3,8 @@ import { Icon } from "./Icon";
 import { Switch } from "./ui";
 import { AccessibilityBadge } from "./AccessibilityNeeded";
 import { useStore } from "../lib/store";
-import { hasTrigger, hotkeyConflicts, type HotkeyConflict } from "../lib/triggers";
+import { platform } from "../platform";
+import { hasTrigger, hotkeyConflicts, startsHere, type HotkeyConflict } from "../lib/triggers";
 import { tp, useT } from "../i18n";
 
 // One conflict scan per library state, shared by every badge on the page (each card would otherwise rescan all flows).
@@ -35,6 +36,14 @@ export function TriggerBadge({ flow }: { flow: Flow }) {
   const label = parts.join(" · ");
   // Same combination listed once per other flow, not once per role pair.
   const conflictText = [...new Set(conflicts.map((c) => t("triggers.conflictWith", { key: c.combo, name: c.otherFlowName })))].join("\n");
+  if (!startsHere(flow, platform)) {
+    return (
+      <span className="trigger-badge off">
+        <span className="badge" title={label}><Icon name="Zap" size={12} /> <span className="truncate">{label}</span></span>
+        <span className="badge" title={t("cap.native")}>{t("cap.unsupported")}</span>
+      </span>
+    );
+  }
   return (
     <span className={`trigger-badge${off ? " off" : ""}`}>
       <span className="badge" title={label}>

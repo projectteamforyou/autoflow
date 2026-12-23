@@ -1,8 +1,9 @@
-AutoFlow 1.5.2
+AutoFlow 1.5.3
 • Excel-Datei (.xlsx) öffnen und für jede Zeile wiederholen
 • Variablen während der Ausführung sehen
 • Ein Tippen wartet auf Schaltflächen, die später erscheinen
+• Aufnahme: sichtbare Passwörter bleiben verborgen
+• „Täglich ab 9:00“ läuft um 9:00
 • Text kommt an die Cursorposition, statt das Feld zu ersetzen
-• Schnelle Schleifen frieren die App nicht ein; Flows laufen bei ausgeschaltetem Bildschirm weiter
 • Sync bleibt beim Kontowechsel sauber
 • Behoben: Zurück-Taste im Editor und in Vorlagen, Regler beim Scrollen, Backup-Fehler, Headset-Auslöser

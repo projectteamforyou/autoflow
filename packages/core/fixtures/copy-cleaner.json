@@ -8,7 +8,6 @@
   "color": "#A855F7",
   "targets": [
     "windows",
-    "android",
     "web"
   ],
   "mode": "pro",
@@ -52,7 +51,7 @@
       "id": "s",
       "type": "setVar",
       "name": "clip",
-      "value": "replace(replace(clip, \"\\n\", \" \"), \"  \", \" \")"
+      "value": "trim(replace(replace(replace(replace(replace(replace(replace(clip, \"\\n\", \" \"), \"  \", \" \"), \"  \", \" \"), \"  \", \" \"), \"  \", \" \"), \"  \", \" \"), \"  \", \" \"))"
     },
     {
       "id": "p",

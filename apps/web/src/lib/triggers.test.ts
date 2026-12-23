@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createFlow, type Flow, type Hotkey } from "@autoflow/core";
-import { armedFlows, comboKey, cronProblem, hasTrigger, hotkeyConflicts, needsAccessibility } from "./triggers";
+import { armedFlows, comboKey, cronProblem, hasTrigger, hotkeyConflicts, needsAccessibility, startsHere } from "./triggers";
 
 const hk = (key: string, ...modifiers: Hotkey["modifiers"]): Hotkey => ({ key, modifiers });
 const flow = (id: string, patch: Partial<Flow> = {}): Flow => ({ ...createFlow({ name: id, id }), ...patch });
@@ -93,3 +93,18 @@ describe("cronProblem (same grammar as the native schedulers)", () => {
   });
 });
 
+describe("where a flow starts by itself", () => {
+  const f = (o: object) => createFlow({ name: "F", trigger: { type: "schedule", everyMs: 3_600_000 }, ...o } as never);
+  it("only on the devices chosen under Runs on, and never in the browser", () => {
+    expect(startsHere(f({}), "android")).toBe(true);
+    expect(startsHere(f({}), "web")).toBe(false);
+    expect(startsHere(f({ targets: ["windows"] }), "android")).toBe(false);
+    expect(startsHere(f({ trigger: { type: "notification", app: "x" } }), "windows")).toBe(false);
+    expect(armedFlows([f({ targets: ["windows"] })], [], "android")).toEqual([]);
+    expect(armedFlows([f({ targets: ["windows"] })], [], "windows")).toHaveLength(1);
+  });
+  it("device events need the accessibility service to be heard for long, a restart does not", () => {
+    expect(needsAccessibility(f({ trigger: { type: "deviceEvent", event: "charging" } }))).toEqual(["deviceEvent"]);
+    expect(needsAccessibility(f({ trigger: { type: "deviceEvent", event: "bootCompleted" } }))).toEqual([]);
+  });
+});

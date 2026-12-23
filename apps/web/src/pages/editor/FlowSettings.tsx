@@ -7,6 +7,7 @@ import { Field, Group, HotkeyInput, Switch } from "../../components/ui";
 import { DraftInput, DraftTextarea, parseNumberDraft, NumberInput } from "../../components/DraftInput";
 import { formatDuration, tp, useT } from "../../i18n";
 import { platform } from "../../platform";
+import { startsHere } from "../../lib/triggers";
 import { isoToLocalInput, localInputToIso } from "../../lib/datetime";
 import { clip } from "../../lib/clip";
 import { PAIR, VarNameInput } from "./fields";
@@ -72,6 +73,7 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
       </Field>
       {TRIGGER_CAPABILITIES[tr.type][platform].noteKey && <p className="hint">{t(TRIGGER_CAPABILITIES[tr.type][platform].noteKey!)}</p>}
       <AccessibilityCallout flow={flow} />
+      {flow.trigger.type !== "manual" && startsHere(flow, platform) && risk.needsConfirm && <div className="callout warn small"><Icon name="ShieldCheck" size={16} /> <span>{t("triggers.needsApproval")}</span></div>}
       {tr.type === "hotkey" && (
         <div className="row wrap">
           <HotkeyInput value={tr.hotkey} onChange={(h) => h && setTrigger({ ...tr, hotkey: h })} />
@@ -127,7 +129,7 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
       )}
       {tr.type === "deviceEvent" && (
         <select className="select" value={tr.event} onChange={(e) => setTrigger({ ...tr, event: e.target.value as (typeof DEVICE_EVENTS)[number] })}>
-          {DEVICE_EVENTS.map((x) => <option key={x} value={x}>{t(`trigger.device.${x}`)}</option>)}
+          {DEVICE_EVENTS.map((x) => <option key={x} value={x}>{t(`trigger.device.${x}`)}{platform === "windows" && x !== "charging" && x !== "batteryLow" ? ` (${t("cap.unsupported")})` : ""}</option>)}
         </select>
       )}
       {tr.type === "location" && (

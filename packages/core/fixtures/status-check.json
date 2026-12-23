@@ -33,13 +33,7 @@
     "preventOverlap": true,
     "cooldownMs": 0
   },
-  "variables": [
-    {
-      "name": "url",
-      "type": "string",
-      "initial": "https://example.com"
-    }
-  ],
+  "variables": [],
   "steps": [
     {
       "id": "try",

@@ -106,6 +106,62 @@ class TriggersTest {
     }
 
     @Test
+    fun `an interval follows its start date, as on Windows`() {
+        fun minutes(start: Long, every: Int): Long {
+            val at = Instant.ofEpochMilli(System.currentTimeMillis() + start * 60_000)
+            sync(flow("i", """{"type":"schedule","everyMs":${every * 60_000L},"startAt":"$at"}"""))
+            val next = alarms.single().triggerAtMs
+            sync()
+            return Math.round((next - System.currentTimeMillis()) / 60_000.0)
+        }
+        assertEquals("starts in two hours", 120L, minutes(120, 1440))
+        assertEquals("started five hours ago", 1140L, minutes(-300, 1440))
+        assertEquals(2L, minutes(2, 10))
+        assertEquals(7L, minutes(-3, 10))
+    }
+
+    @Test
+    fun `a daily interval stays at its time, whenever the last run really came`() {
+        val start = System.currentTimeMillis() - 5 * 3_600_000
+        for (exact in listOf(true, false)) {
+            if (!exact) { assumeTrue(Build.VERSION.SDK_INT >= 31); exactAlarms(false) }
+            sync(flow("i", """{"type":"schedule","everyMs":86400000,"startAt":"${Instant.ofEpochMilli(start)}"}"""))
+            runBlocking { Scheduler.fireScheduled(app, "i", rescheduleAfter = true) }
+            val next = app.getSharedPreferences("autoflow.schedule", 0).getLong("i", 0)
+            assertEquals("exact=$exact", start + 86_400_000, next)
+            if (exact) assertEquals(next, alarms.single().triggerAtMs) else assertEquals(1, work("i").count { !it.state.isFinished })
+            RunManager.haltAll("test")
+            sync()
+        }
+    }
+
+    @Test
+    fun `a flow with steps for a PC is reported and never started`() {
+        val pc = flowJson("pc", trigger = """{"type":"schedule","everyMs":3600000}""", steps = """{"id":"w","type":"window","op":"focus","match":{"app":"a.exe"}}""")
+        assertEquals(listOf("pc"), sync(pc).failed.map { it.first })
+        assertTrue(work("pc").all { it.state.isFinished })
+        assertFalse(TriggerEngine.fireById(app, "pc", "schedule"))
+    }
+
+    @Test
+    fun `a time of day missed while the phone was off is made up for when it is recent`() {
+        fun next(missedMinutesAgo: Long, fired: Boolean): Long {
+            sync(flow("nine", """{"type":"schedule","cron":"0 9 * * *"}"""))
+            val was = System.currentTimeMillis() - missedMinutesAgo * 60_000
+            app.getSharedPreferences("autoflow.schedule", 0).edit().putLong("nine", was).putLong("fired:nine", if (fired) was + 50 else 0).commit()
+            newProcess()
+            TriggerEngine.init(app)
+            // Boot restores once more after the process has, and the app syncs when it is opened.
+            send(Intent.ACTION_MY_PACKAGE_REPLACED)
+            sync(flow("nine", """{"type":"schedule","cron":"0 9 * * *"}"""))
+            return ((alarms.single().triggerAtMs - System.currentTimeMillis()) / 1000).also { sync() }
+        }
+        assertTrue(next(10, fired = false) in 50..61)
+        assertTrue("already run", next(10, fired = true) > 61)
+        assertTrue("too long ago", next(120, fired = false) > 61)
+    }
+
+    @Test
     fun `an unchanged sync or restart keeps the pending occurrence`() {
         val f = flow("fast", """{"type":"schedule","everyMs":600000}""")
         sync(f)

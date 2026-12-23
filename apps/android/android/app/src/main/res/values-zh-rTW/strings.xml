@@ -17,6 +17,7 @@
     <string name="run_state_running">執行中 — 輕觸停止即可結束</string>
     <string name="run_failed_title" formatted="true">流程失敗：%1$s</string>
     <string name="run_failed_no_reason">流程在完成前已停止。</string>
+    <string name="run_blocked_by_paused">此流程上一次的執行仍處於暫停狀態，因此沒有再次啟動。請在 AutoFlow 中繼續或停止它。</string>
     <string name="action_stop">停止</string>
     <string name="action_pause">暫停</string>
     <string name="action_resume">繼續</string>

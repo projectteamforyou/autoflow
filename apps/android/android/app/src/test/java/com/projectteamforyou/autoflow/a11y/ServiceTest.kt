@@ -249,6 +249,7 @@ class ServiceTest {
         gestures().last().callback()!!.onCompleted(null)
         assertEquals("records again", 0, p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
 
+        advance(1000) // text right after a tap is the app's own answer to it
         val typed = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED).apply { text.add("hé"); addedCount = 2; fromIndex = 0 }
         service.onAccessibilityEvent(typed)
         val secret = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED).apply { text.add("hunter2"); addedCount = 7; fromIndex = 0; isPassword = true }

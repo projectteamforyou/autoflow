@@ -34,7 +34,6 @@
     "category": "office",
     "platforms": [
       "windows",
-      "android",
       "web"
     ],
     "explain": "When you press Ctrl+Alt+S\n  Type “Best regards,\n{{name}}\n{{date()}}”\nStops automatically after 10m · emergency stop Ctrl+Alt+Escape"
@@ -66,7 +65,7 @@
       "windows",
       "web"
     ],
-    "explain": "When you press Run\n  Repeat until stopped:\n    Move the pointer to 50% across, 50% down the screen\n    Move the pointer to 51% across, 50% down the screen\n    Wait 1m\nStops automatically after 2h · emergency stop Ctrl+Alt+Escape"
+    "explain": "When you press Run\n  Set startedAt = now()\n  Repeat while now() - startedAt < 7200000:\n    Move the pointer to 50% across, 50% down the screen\n    Move the pointer to 51% across, 50% down the screen\n    Wait 1m\nStops automatically after 2h 5m · emergency stop Ctrl+Alt+Escape"
   },
   {
     "id": "ui-smoke",
@@ -86,7 +85,7 @@
       "android",
       "web"
     ],
-    "explain": "When you press Run\n  Repeat until stopped:\n    Scroll by (0, 120)\n    Wait 4s\nStops automatically after 1h · emergency stop Ctrl+Alt+Escape"
+    "explain": "When you press Run\n  Set startedAt = now()\n  Repeat while now() - startedAt < 3600000:\n    Scroll by (0, 120)\n    Wait 4s\nStops automatically after 1h 5m · emergency stop Ctrl+Alt+Escape"
   },
   {
     "id": "dwell-click",
@@ -104,7 +103,7 @@
       "android",
       "web"
     ],
-    "explain": "When you press Run\n  Repeat until stopped:\n    Drag from 50% across, 75% down the screen to 50% across, 30% down the screen\n    Wait 6s\nStops automatically after 30m · emergency stop Ctrl+Alt+Escape"
+    "explain": "When you press Run\n  Set startedAt = now()\n  Repeat while now() - startedAt < 1800000:\n    Drag from 50% across, 75% down the screen to 50% across, 30% down the screen\n    Wait 6s\nStops automatically after 35m · emergency stop Ctrl+Alt+Escape"
   },
   {
     "id": "android-night-routine",
@@ -137,10 +136,9 @@
     "category": "office",
     "platforms": [
       "windows",
-      "android",
       "web"
     ],
-    "explain": "When you press Ctrl+Alt+V\n  Read the clipboard into clip\n  Set clip = replace(replace(clip, \"\\n\", \" \"), \"  \", \" \")\n  Copy text to the clipboard\n  Show notification “Clipboard cleaned”\nStops automatically after 10m · emergency stop Ctrl+Alt+Escape"
+    "explain": "When you press Ctrl+Alt+V\n  Read the clipboard into clip\n  Set clip = trim(replace(replace(replace(replace(replace(replace(replace(clip, \"\\n\", \" \"), \"  \", \" \"), \"  \", \" \"), \"  \", \" \"), \"  \", \" \"), \"  \", \" \"), \"  \", \" \"))\n  Copy text to the clipboard\n  Show notification “Clipboard cleaned”\nStops automatically after 10m · emergency stop Ctrl+Alt+Escape"
   },
   {
     "id": "gesture-close-tab",

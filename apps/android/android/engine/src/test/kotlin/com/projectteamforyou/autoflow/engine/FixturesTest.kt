@@ -8,6 +8,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -49,7 +50,10 @@ class FixturesTest {
             // would run here; the parser maps such triggers to manual, so the raw type is read from the fixture.
             val triggerType = Json.parseToJsonElement(File(dir, "$id.json").readText()).jsonObject["trigger"]?.jsonObject?.get("type")?.jsonPrimitive?.content ?: "manual"
             val triggerOk = TRIGGER_CAPABILITIES[triggerType]?.get(Platform.ANDROID)?.support != Support.UNSUPPORTED
-            assertEquals("$id android support", "android" in platforms, triggerOk && isRunnableOn(flow.steps, Platform.ANDROID))
+            // Every step runs on a phone, but not the way the template is meant: from a key press on a keyboard, with the
+            // clipboard of the app in front. They are not offered there.
+            if (id in setOf("signature", "copy-cleaner")) assertFalse("$id is not for phones", "android" in platforms)
+            else assertEquals("$id android support", "android" in platforms, triggerOk && isRunnableOn(flow.steps, Platform.ANDROID))
             assertEquals("$id web support", "web" in platforms, isRunnableOn(flow.steps, Platform.WEB))
         }
     }

@@ -126,7 +126,7 @@ export const ptBR: Content = {
     },
     eyebrow: "Novo na 1.3 · Gestos do mouse no Windows",
     newTag: "NOVO",
-    news: "1.5.2: abra arquivos do Excel diretamente, veja as variáveis durante a execução, os cliques gravados levam o nome do botão e um clique espera o botão que demora a aparecer",
+    news: "1.5: abra arquivos do Excel diretamente, veja as variáveis durante a execução, os cliques gravados levam o nome do botão e um clique espera o botão que demora a aparecer",
     h1a: "Automatize tudo o que você repete.",
     h1b: "Com segurança.",
     slogan: "Um novo mundo: o que você imagina, você constrói — e funciona.",

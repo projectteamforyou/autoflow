@@ -385,17 +385,20 @@ export const useStore = create<State>((set, get) => ({
     if (!src) return undefined;
     const now = new Date().toISOString();
     const copy: Flow = { ...structuredClone(src), id: newId("f"), name: t("flow.copyName", { name: src.name }).slice(0, 120), createdAt: now, updatedAt: now, revision: 0, favorite: false };
+    delete copy.copyOf;
     const saved = await get().saveFlow(copy, { snapshot: false, created: true });
-    // A copy of a flow whose trigger is switched off starts switched off too (it would fire on the same schedule / hotkey).
-    const paused = get().settings.pausedTriggers;
-    if (paused.includes(id)) await get().updateSettings({ pausedTriggers: [...paused, saved.id] });
+    // It would fire on the same schedule or hotkey as the original: everything ran twice.
+    if (hasTrigger(saved)) {
+      await get().setTriggerPaused([saved.id], true);
+      if (!get().settings.pausedTriggers.includes(id)) get().toast("info", t("import.copiesPaused"));
+    }
     return saved;
   },
 
   async installTemplate(templateId) {
     const tpl = TEMPLATES.find((t) => t.id === templateId);
     if (!tpl) return undefined;
-    const flow = instantiateTemplate(tpl, newId("f"));
+    const flow = await inLanguage(instantiateTemplate(tpl, newId("f")));
     // Use the localized template name/description for the user's copy.
     const { t } = await import("../i18n");
     const name = t(`tpl.${tpl.id}.name`);
@@ -645,4 +648,13 @@ export function remapRunFlow(steps: Step[], idMap: ReadonlyMap<string, string>):
     return n;
   });
   return changed ? out : steps;
+}
+
+/** What a template writes and shows (notifications, questions, its signature) in the user's language, too. */
+async function inLanguage(flow: Flow): Promise<Flow> {
+  const { TEMPLATE_TEXTS } = await import("./templateTexts");
+  const { t } = await import("../i18n");
+  const walk = (v: unknown): unknown =>
+    typeof v === "string" ? (Object.hasOwn(TEMPLATE_TEXTS, v) ? t(TEMPLATE_TEXTS[v]!) : v) : Array.isArray(v) ? v.map(walk) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)])) : v;
+  return { ...flow, steps: walk(flow.steps) as Flow["steps"], variables: walk(flow.variables) as Flow["variables"] };
 }
