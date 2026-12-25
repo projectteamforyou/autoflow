@@ -455,7 +455,7 @@ scripts/        release/publish-r2.mjs, play/publish.mjs, play/demo-video.mjs, w
 - Keyforge 프로필 하나를 파일로 내보내고 가져온다(`autoflow.profile`). 가져온 것은 꺼진 채로 들어온다.
 
 ## 7-34. Android 다시 실행 막대 → 1.5.7 (2026-12-25)
-- 시작 막대에서 시작한 실행이 끝나거나 ■로 멈추면 같은 자리에 "시작을 누르면 다시 실행합니다" 막대가 다시 나온다(`RunManager.offerAgain`, `StartRequest.again`). 반복할 때마다 AutoFlow로 돌아갈 필요가 없다. 실패로 끝났거나, AutoFlow·보호 화면이 앞에 있거나, 같은 플로우가 이미 돌고 있으면 나오지 않는다. AutoFlow로 돌아오면(`handleOnResume` → `withdrawAgain`) 저절로 사라지고, 30분이 지나도 사라진다.
+- 시작 막대에서 시작한 실행이 끝나거나 ■로 멈추면 같은 자리에 "시작을 누르면 다시 실행합니다" 막대가 다시 나온다(`RunManager.offerAgain`, `StartRequest.again`). 반복할 때마다 AutoFlow로 돌아갈 필요가 없다. 실패로 끝났거나, AutoFlow·보호 화면이 앞에 있거나, 같은 플로우가 이미 돌고 있거나, 실행 중에 AutoFlow로 한 번이라도 돌아왔으면(`Active.returned`, 그사이 플로우를 고쳤을 수 있어 옛 내용으로 다시 실행하지 않음) 나오지 않는다. AutoFlow로 돌아오면(`handleOnResume` → `withdrawAgain`) 저절로 사라지고, 30분이 지나도 사라진다.
 - 다시 실행은 새 실행 번호로 시작하고 웹에는 `triggerRun`(`source: "manual"`, `waiting: true`)으로 알린다. 막대에서 기다리는 실행은 시작을 눌러야 기록에 저장된다(`runner.ts` `begin`의 `waiting`). 기다리는 동안 Android가 앱을 닫아도 "중단됨" 기록이 남지 않는다.
 - 새 실행은 이전 실행이 끝났다고 서비스에 알리기 **전에** 만든다. 뒤에 만들면 백그라운드에서 포그라운드 서비스를 다시 켜는 것을 Android 12 이상이 거부한다.
 

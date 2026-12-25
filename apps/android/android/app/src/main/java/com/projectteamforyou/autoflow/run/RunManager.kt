@@ -54,6 +54,8 @@ object RunManager {
         @Volatile var waiting = false
         /** Offered after a run that ended over another app ([StartRequest.again]). */
         var again = false
+        /** The user was back in AutoFlow meanwhile: the flow may have been changed there, so this copy is not offered again. */
+        @Volatile var returned = false
         var job: Job? = null
         val startedAt: Long = System.currentTimeMillis()
         internal val events = EventTail()
@@ -175,7 +177,7 @@ object RunManager {
             }
             Log.i(TAG, "run ${run.id} (${req.origin}) ended: ${result.status.json}")
             // Before the service hears that nothing runs: started anew from the background, Android would refuse it.
-            if (bar && !a.waiting && result.status != RunStatus.FAILED) offerAgain(app, req)
+            if (bar && !a.waiting && !a.returned && result.status != RunStatus.FAILED) offerAgain(app, req)
             RunService.update(app)
             AutoFlowAccessibilityService.instance?.onRunsChanged()
             if (bar) sayEnd(app, req.flow, result)
@@ -232,11 +234,19 @@ object RunManager {
     private fun offerAgain(app: Context, req: StartRequest) {
         val front = AutoFlowAccessibilityService.instance?.frontPackage() ?: return
         if (front == app.packageName || front in ProtectedScreens.PACKAGES || runs.values.any { it.flow.id == req.flow.id }) return
-        start(app, StartRequest(req.flow, req.inputs, req.approvedRisk, req.approvedScreenChange, transient = req.transient, bar = true, again = true))
+        try {
+            start(app, StartRequest(req.flow, req.inputs, req.approvedRisk, req.approvedScreenChange, transient = req.transient, bar = true, again = true))
+        } catch (e: Exception) {
+            // Only an offer: the run that has just ended is still finished properly.
+            Log.w(TAG, "not offered again: ${e.javaClass.simpleName}: ${e.message}")
+        }
     }
 
     /** Back in AutoFlow: Run is right here, the offer over the other apps is over. */
-    fun withdrawAgain() = runs.values.filter { it.waiting && it.again }.forEach { it.run.stop("user") }
+    fun withdrawAgain() = runs.values.forEach {
+        it.returned = true
+        if (it.waiting && it.again) it.run.stop("user")
+    }
 
     /** The run ended over another app, where nothing else says so. */
     private suspend fun sayEnd(app: Context, flow: Flow, result: RunResult) {
