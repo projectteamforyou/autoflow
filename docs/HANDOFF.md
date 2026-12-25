@@ -1,8 +1,8 @@
 # AutoFlow — 인수인계 (새 채팅에서 이어서 작업용)
 
-갱신: 2026-12-24 KST · 저장소 `projectteamforyou/autoflow`(구 `work517/autoflow`) · 기본 브랜치 `main` · 작업 브랜치 `claude/intelligent-maxwell-4kcv1b` · 최신 릴리스 1.5.3 (7-30) · 다음 버전 준비 중인 초안 PR 82
+갱신: 2026-12-25 KST · 저장소 `projectteamforyou/autoflow`(구 `work517/autoflow`) · 기본 브랜치 `main` · 작업 브랜치 `claude/intelligent-maxwell-4kcv1b` · 최신 릴리스 1.5.4 (7-31)
 
-## 1. 현재 배포 상태 (Windows·Android·웹 1.5.3, 7-30 참고) — 아래 표의 1.2.1 세부는 당시 기록
+## 1. 현재 배포 상태 (Windows·Android·웹 1.5.4, 7-31 참고) — 아래 표의 1.2.1 세부는 당시 기록
 | 항목 | 값 |
 |---|---|
 | 사이트 (12개 언어, 710페이지 — 가이드 24·대체 프로그램 21 × 12개 언어 포함) | https://autoflowmacro.com |
