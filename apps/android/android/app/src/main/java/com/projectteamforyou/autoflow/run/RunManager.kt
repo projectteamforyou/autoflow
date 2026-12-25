@@ -189,7 +189,8 @@ object RunManager {
             null
         }
         when (go) {
-            false -> a.run.stop("user")
+            // Still "waiting": it ends without a word, for nothing has happened.
+            false -> return a.run.stop("user")
             // No bar on the screen: the countdown it stands for, so that the app can still be changed.
             null -> {
                 a.waiting = false
@@ -288,6 +289,7 @@ object RunManager {
     }
 
     private fun onEvent(context: Context, a: Active, e: RunEvent) {
+        if (a.waiting) return // cancelled at the start bar
         when (e) {
             is RunEvent.State -> {
                 val wasPaused = a.state == RunState.PAUSED

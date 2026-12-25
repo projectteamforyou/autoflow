@@ -500,6 +500,11 @@ async function runOverAnotherApp(ui) {
   await sh(`input tap ${again.cancel.x} ${again.cancel.y}`);
   await waitFor("the run cancelled at the bar", () => ended(4), { timeout: 10_000 });
   await front();
+  const kept = await ui.cdp.eval(() => new Promise((done) => {
+    const o = indexedDB.open("autoflow");
+    o.onsuccess = () => { const g = o.result.transaction("runs").objectStore("runs").getAll(); g.onsuccess = () => { o.result.close(); done(g.result.length); }; };
+  }));
+  if (kept !== 1) fail(`runs that were cancelled before they began are in the history: ${kept} instead of 1`);
   await waitFor("no run bar in the app", () => ui.cdp.eval(() => !document.querySelector(".pulse")), { timeout: 10_000 });
   await shot("after-cancelled-run");
   await setService(false);
