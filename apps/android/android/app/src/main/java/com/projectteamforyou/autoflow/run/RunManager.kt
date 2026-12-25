@@ -5,6 +5,7 @@ import android.os.PowerManager
 import android.util.Log
 import com.projectteamforyou.autoflow.R
 import com.projectteamforyou.autoflow.a11y.AutoFlowAccessibilityService
+import com.projectteamforyou.autoflow.a11y.ProtectedScreens
 import com.projectteamforyou.autoflow.bridge.BridgeEvents
 import com.projectteamforyou.autoflow.engine.Approvals
 import com.projectteamforyou.autoflow.engine.Backend
@@ -51,6 +52,10 @@ object RunManager {
         @Volatile var stepLabel: String? = null
         /** The start bar is on the screen: nothing has begun yet. */
         @Volatile var waiting = false
+        /** Offered after a run that ended over another app ([StartRequest.again]). */
+        var again = false
+        /** The user was back in AutoFlow meanwhile: the flow may have been changed there, so this copy is not offered again. */
+        @Volatile var returned = false
         var job: Job? = null
         val startedAt: Long = System.currentTimeMillis()
         internal val events = EventTail()
@@ -100,6 +105,8 @@ object RunManager {
          * there. The app itself was in front, and after the countdown the flow tapped on AutoFlow.
          */
         val bar: Boolean = false,
+        /** The bar that comes back when such a run is over: once more without a way back through AutoFlow. */
+        val again: Boolean = false,
     )
 
     /** Starts a run and returns its id; events arrive on [BridgeEvents]. */
@@ -141,14 +148,18 @@ object RunManager {
                 skipCountdown = bar,
             ),
         )
+        if (req.again && !bar) return ""
         val a = Active(req.flow, run, req.origin, inputs)
         a.waiting = bar
+        a.again = req.again
         active = a
         runs[run.id] = a
         // A trigger-started run: the web app learns its id before any of its events (it buffers early ones anyway).
         (backend as? AndroidBackend)?.paused = { run.currentState == RunState.PAUSED }
         if (req.origin != "manual") {
             BridgeEvents.triggerRun(run.id, req.flow.id, triggerSource(req.origin))
+        } else if (req.again) {
+            BridgeEvents.triggerRun(run.id, req.flow.id, "manual", waiting = bar)
         }
         RunService.update(app)
         updateWakeLock(app)
@@ -165,6 +176,8 @@ object RunManager {
                 BridgeEvents.runEnded(run.id, result.toJson())
             }
             Log.i(TAG, "run ${run.id} (${req.origin}) ended: ${result.status.json}")
+            // Before the service hears that nothing runs: started anew from the background, Android would refuse it.
+            if (bar && !a.waiting && !a.returned && result.status != RunStatus.FAILED) offerAgain(app, req)
             RunService.update(app)
             AutoFlowAccessibilityService.instance?.onRunsChanged()
             if (bar) sayEnd(app, req.flow, result)
@@ -183,7 +196,7 @@ object RunManager {
     private suspend fun awaitStart(app: Context, a: Active) {
         val overlays = AutoFlowAccessibilityService.instance?.overlays
         val go = try {
-            overlays?.awaitStart(a.flow.name) { a.run.stopRequested }
+            overlays?.awaitStart(a.flow.name, a.again) { a.run.stopRequested }
         } catch (e: Exception) {
             Log.w(TAG, "start bar: ${e.javaClass.simpleName}")
             null
@@ -193,6 +206,8 @@ object RunManager {
             false -> return a.run.stop("user")
             // No bar on the screen: the countdown it stands for, so that the app can still be changed.
             null -> {
+                // Offered, not asked for: without a bar there is nobody who said yes.
+                if (a.again) return a.run.stop("user")
                 a.waiting = false
                 AutoFlowAccessibilityService.instance?.onRunsChanged()
                 var left = a.flow.limits.countdownMs
@@ -213,6 +228,24 @@ object RunManager {
         AutoFlowAccessibilityService.instance?.onRunsChanged()
         updateWakeLock(app)
         RunService.update(app)
+    }
+
+    /** The start bar again, as long as the user is in another app and nothing else runs the flow. */
+    private fun offerAgain(app: Context, req: StartRequest) {
+        val front = AutoFlowAccessibilityService.instance?.frontPackage() ?: return
+        if (front == app.packageName || front in ProtectedScreens.PACKAGES || runs.values.any { it.flow.id == req.flow.id }) return
+        try {
+            start(app, StartRequest(req.flow, req.inputs, req.approvedRisk, req.approvedScreenChange, transient = req.transient, bar = true, again = true))
+        } catch (e: Exception) {
+            // Only an offer: the run that has just ended is still finished properly.
+            Log.w(TAG, "not offered again: ${e.javaClass.simpleName}: ${e.message}")
+        }
+    }
+
+    /** Back in AutoFlow: Run is right here, the offer over the other apps is over. */
+    fun withdrawAgain() = runs.values.forEach {
+        it.returned = true
+        if (it.waiting && it.again) it.run.stop("user")
     }
 
     /** The run ended over another app, where nothing else says so. */

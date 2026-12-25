@@ -85,7 +85,7 @@ export async function askScreenChange(rec: ScreenInfo, now: ScreenInfo): Promise
   });
 }
 
-function begin(flow: Flow, where: "canvas" | "native", runId: string, plat: Platform, partial = false, adopted = false): Live {
+function begin(flow: Flow, where: "canvas" | "native", runId: string, plat: Platform, partial = false, adopted = false, waiting = false): Live {
   const record: RunRecord = { id: runId, flowId: flow.id, flowName: flow.name, platform: plat, where, status: "running", actions: 0, iterations: 0, durationMs: 0, startedAt: Date.now(), events: [], ...(partial ? { partial: true } : {}) };
   const l: Live = { runId, record, shown: { runId, flowId: flow.id, flowName: flow.name, where, state: "preflight", startedAt: Date.now(), actions: 0 }, vars: new Map(), stepTypes: new Map() };
   const top = flow.steps.filter((s) => !s.disabled);
@@ -98,7 +98,9 @@ function begin(flow: Flow, where: "canvas" | "native", runId: string, plat: Plat
   walkSteps(flow.steps, (s) => void l.stepTypes!.set(s.id, s.type));
   live.set(runId, l);
   // The app may be killed or the battery run empty: a run without an end is then still in the history (`settleUnfinished`).
-  if (where === "native" && !adopted) void useStore.getState().startRun({ ...record, events: [] }).catch((e) => console.warn("run start not saved", e));
+  // One that waits at the start bar is not one yet ([onEvent] stores it when it begins).
+  if (waiting) l.shown = { ...l.shown, state: "waiting" };
+  if (where === "native" && !adopted && !waiting) void useStore.getState().startRun({ ...record, events: [] }).catch((e) => console.warn("run start not saved", e));
   useStore.getState().setActive(l.shown);
   return l;
 }
@@ -140,6 +142,7 @@ function onEvent(l: Live, e: RunEvent): void {
   if (l.shown.state === "waiting") {
     l.record.startedAt = Date.now();
     show(l, { state: "preflight", startedAt: l.record.startedAt });
+    void useStore.getState().startRun({ ...l.record, events: [] }).catch((err) => console.warn("run start not saved", err));
   }
   if (e.type === "state") {
     // The pace is that of the rounds, not of the time somebody had it paused.
@@ -328,7 +331,7 @@ function attachBridge(): void {
       if (live.has(e.runId)) return;
       const flow = useStore.getState().flows.find((f) => f.id === e.flowId);
       // A flow deleted meanwhile: its buffered events age out of `early`.
-      if (flow) claimEarly(begin(flow, "native", e.runId, platform));
+      if (flow) claimEarly(begin(flow, "native", e.runId, platform, false, false, e.waiting));
     } else if (e.kind === "gesture") {
       useStore.getState().logGesture(e.report);
     } else if (e.kind === "hotkey" && e.action === "halt") {
@@ -474,8 +477,7 @@ export async function runNative(flow: Flow, inputs?: Record<string, unknown>, op
   // must not store it as the copy that hotkeys and schedules start, nor remember its approval.
   // The executor only knows flows with triggers: the flows this one calls travel with it (`called`, above).
   const { runId, waiting } = await invoke("run_start", { flow, inputs, approvedRisk, approvedScreenChange, ...(platform === "android" ? { bar: true } : {}), ...(opts.transient ? { transient: true } : {}), ...(called.length ? { library: called } : {}) });
-  const l = begin(flow, "native", runId, platform, opts.transient);
-  if (waiting) show(l, { state: "waiting" });
+  const l = begin(flow, "native", runId, platform, opts.transient, false, waiting);
   claimEarly(l);
   return runId;
 }

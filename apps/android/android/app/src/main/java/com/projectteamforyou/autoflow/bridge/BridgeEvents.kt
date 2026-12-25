@@ -65,8 +65,8 @@ object BridgeEvents {
      * A trigger started [runId] (TriggerSource in bridge.ts: hotkey, schedule, appEvent, deviceEvent, keyforge,
      * notification); the web app then follows the run like its own. Sent before the run's own events.
      */
-    fun triggerRun(runId: String, flowId: String, source: String) =
-        emit(buildJsonObject { put("kind", "triggerRun"); put("runId", runId); put("flowId", flowId); put("source", source) })
+    fun triggerRun(runId: String, flowId: String, source: String, waiting: Boolean = false) =
+        emit(buildJsonObject { put("kind", "triggerRun"); put("runId", runId); put("flowId", flowId); put("source", source); if (waiting) put("waiting", true) })
     fun hotkey(action: String, flowId: String? = null) = emit(buildJsonObject { put("kind", "hotkey"); put("action", action); flowId?.let { put("flowId", it) } })
     fun permission(permission: String, granted: Boolean) = emit(buildJsonObject { put("kind", "permission"); put("permission", permission); put("granted", granted) })
     fun recording(event: JsonObject) = emit(buildJsonObject { put("kind", "recording"); put("event", event) })

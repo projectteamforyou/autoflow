@@ -88,6 +88,8 @@ class FinishedRunsTest {
         return runId
     }
 
+    /** The file is not there before the first run has been written. */
+    private fun kept(id: String) = file.isFile && id in file.readText()
     private fun stored() = if (file.isFile) JSONObject(file.readText()).getJSONArray("runs").length() else 0
 
     @Test
@@ -153,7 +155,7 @@ class FinishedRunsTest {
         }
         file.writeText("""{"runs":[null,3,{"flowId":"no id"},{"runId":"good"}]}""")
         // Each stored before the next one starts: two that end in the same moment may be stored in either order.
-        val ids = (1..52).map { n -> run("f$n").also { id -> assertTrue(idleUntil { id in file.readText() }) } }
+        val ids = (1..52).map { n -> run("f$n").also { id -> assertTrue(idleUntil { kept(id) }) } }
         assertEquals(50, stored())
         open()
         // A few at a time, as the page asks for them: each question acknowledges the answer before.
@@ -172,7 +174,7 @@ class FinishedRunsTest {
     fun `all kept runs together stay small`() {
         // Each about 40,000 characters: the newest ones that fit are kept.
         val long = (1..30).joinToString(",") { """{"id":"s$it","type":"log","level":"info","message":"${"y".repeat(1900)}"}""" }
-        val ids = (1..25).map { n -> run("g$n", long).also { id -> assertTrue(idleUntil { id in file.readText() }) } }
+        val ids = (1..25).map { n -> run("g$n", long).also { id -> assertTrue(idleUntil { kept(id) }) } }
         assertTrue("${file.length()}", file.length() < 700_000)
         assertTrue(stored() in 5..24)
         assertTrue(ids.last() in file.readText())

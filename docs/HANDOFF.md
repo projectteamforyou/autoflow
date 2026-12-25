@@ -1,8 +1,8 @@
 # AutoFlow — 인수인계 (새 채팅에서 이어서 작업용)
 
-갱신: 2026-12-25 KST · 저장소 `projectteamforyou/autoflow`(구 `work517/autoflow`) · 기본 브랜치 `main` · 작업 브랜치 `claude/intelligent-maxwell-4kcv1b` · 최신 릴리스 1.5.6 (7-33)
+갱신: 2026-12-25 KST · 저장소 `projectteamforyou/autoflow`(구 `work517/autoflow`) · 기본 브랜치 `main` · 작업 브랜치 `claude/intelligent-maxwell-4kcv1b` · 최신 릴리스 1.5.7 (7-34)
 
-## 1. 현재 배포 상태 (Windows·Android·웹 1.5.6, 7-33 참고) — 아래 표의 1.2.1 세부는 당시 기록
+## 1. 현재 배포 상태 (Windows·Android·웹 1.5.7, 7-34 참고) — 아래 표의 1.2.1 세부는 당시 기록
 | 항목 | 값 |
 |---|---|
 | 사이트 (12개 언어, 710페이지 — 가이드 24·대체 프로그램 21 × 12개 언어 포함) | https://autoflowmacro.com |
@@ -453,6 +453,11 @@ scripts/        release/publish-r2.mjs, play/publish.mjs, play/demo-video.mjs, w
 - 출시 전 전 기능 회귀 시험(단계 34종, 트리거 8종, 표, 라이브러리, Keyforge, 기록, 설정, 화면 크기 3종, 오프라인·저장소 가득 참·플로우 500개)에서 출시를 막을 문제는 없었고, 작은 결함 7건과 제안 2건을 고쳤다. 실행 중 시각을 바꾸면 연습 실행이 끝나거나 소요 시간이 음수가 되던 것(`engine.ts` `runClock`, 실행 시작 시각 + 단조 시계), 읽을 수 없는 cron을 문제 목록에 표시(`lint.cronInvalid`), 날짜가 없는 손으로 쓴 파일도 가져오기 등이다.
 - 태블릿과 가로로 든 휴대폰(641–900px)도 상단 바가 한 줄이고 언어·테마는 "더보기"에 있다.
 - Keyforge 프로필 하나를 파일로 내보내고 가져온다(`autoflow.profile`). 가져온 것은 꺼진 채로 들어온다.
+
+## 7-34. Android 다시 실행 막대 → 1.5.7 (2026-12-25)
+- 시작 막대에서 시작한 실행이 끝나거나 ■로 멈추면 같은 자리에 "시작을 누르면 다시 실행합니다" 막대가 다시 나온다(`RunManager.offerAgain`, `StartRequest.again`). 반복할 때마다 AutoFlow로 돌아갈 필요가 없다. 실패로 끝났거나, AutoFlow·보호 화면이 앞에 있거나, 같은 플로우가 이미 돌고 있거나, 실행 중에 AutoFlow로 한 번이라도 돌아왔으면(`Active.returned`, 그사이 플로우를 고쳤을 수 있어 옛 내용으로 다시 실행하지 않음) 나오지 않는다. AutoFlow로 돌아오면(`handleOnResume` → `withdrawAgain`) 저절로 사라지고, 30분이 지나도 사라진다.
+- 다시 실행은 새 실행 번호로 시작하고 웹에는 `triggerRun`(`source: "manual"`, `waiting: true`)으로 알린다. 막대에서 기다리는 실행은 시작을 눌러야 기록에 저장된다(`runner.ts` `begin`의 `waiting`). 기다리는 동안 Android가 앱을 닫아도 "중단됨" 기록이 남지 않는다.
+- 새 실행은 이전 실행이 끝났다고 서비스에 알리기 **전에** 만든다. 뒤에 만들면 백그라운드에서 포그라운드 서비스를 다시 켜는 것을 Android 12 이상이 거부한다.
 
 ## 8. 러너 메모
 - 회사 PC 러너(FELIXLEE*)는 2026-11-25 현재 **`ghrunner` 계정**으로 동작(예전엔 LocalSystem). WiX ICE 검사는 LocalSystem에서만 되므로 `windows.yml`이 그 외 계정에서는 `-sval`로 MSI를 만듦(7-10). 전체 ICE 검사를 되살리려면 러너 서비스를 LocalSystem으로 바꾸면 됨. Rust는 `CARGO_HOME=C:\Rust\cargo`
