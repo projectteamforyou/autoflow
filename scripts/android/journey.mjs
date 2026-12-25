@@ -242,6 +242,12 @@ class Ui {
       r = await this.waitFind(label, q, 5000);
     }
     if (!r.hit) fail(`${label} is covered or off screen`);
+    // The page knows a new screen before a busy emulator has drawn it, and a tap then goes to the old one: like a
+    // person, tap what is on the screen. One tap only, so an app that loses one is still found out.
+    await this.cdp.eval(() => new Promise((done) => {
+      setTimeout(done, 3000);
+      requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 250)));
+    }));
     if (this.cal) {
       const p = toScreen(this.cal, r.cx, r.cy);
       log(`tap ${label} (“${r.text}”) at ${p.x},${p.y}`);
