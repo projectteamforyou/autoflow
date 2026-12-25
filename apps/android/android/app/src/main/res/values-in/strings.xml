@@ -27,6 +27,7 @@
     <string name="confirm_no">Tidak</string>
     <string name="halt_button">Hentikan semua alur (Halt)</string>
     <string name="start_bar_hint">Buka aplikasi, lalu ketuk Mulai</string>
+    <string name="start_bar_again">Ketuk Mulai untuk mengulang</string>
     <string name="start_bar_start">▶ Mulai</string>
     <string name="run_done" formatted="true">%1$s selesai</string>
     <string name="pick_point_start">Pilih titik</string>

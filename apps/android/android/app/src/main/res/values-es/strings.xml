@@ -27,6 +27,7 @@
     <string name="confirm_no">No</string>
     <string name="halt_button">Detener todos los flujos (Halt)</string>
     <string name="start_bar_hint">Abre la app y toca Iniciar</string>
+    <string name="start_bar_again">Toca Iniciar para repetir</string>
     <string name="start_bar_start">▶ Iniciar</string>
     <string name="run_done" formatted="true">%1$s: terminado</string>
     <string name="pick_point_start">Elegir un punto</string>

@@ -14,6 +14,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.5.7",
+    date: "2026-12-25",
+    platforms: ["windows", "android", "web"],
+    items: [
+      "Android: when a run is over, the small bar comes back over your app. Tap Start to run it again, or ✕ to put it away. It goes by itself when you return to AutoFlow.",
+      "Android: a run you prepared but never started no longer shows up in the history as cut off when Android closes the app.",
+    ],
+  },
+  {
     version: "1.5.6",
     date: "2026-12-25",
     platforms: ["windows", "android", "web"],

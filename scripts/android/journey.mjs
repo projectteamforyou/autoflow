@@ -476,8 +476,13 @@ async function runOverAnotherApp(ui) {
   await shot("running-over-another-app");
   if ((await inFront()) === PKG) fail("AutoFlow came to the front during the run");
   await sh(`input tap ${halt[1]} ${halt[2]}`);
-  await waitFor("the run stopped by Halt", () => logged("run \\S+ \\(manual\\) ended: stopped"), { timeout: 10_000 });
+  await waitFor("the run stopped by Halt", () => ended(1), { timeout: 10_000 });
+  // Once more, without a way back through AutoFlow; and gone when the user is back there.
+  await waitFor("the bar that offers another run", () => logged("start bar at", 1), { timeout: 10_000 });
+  await sleep(800);
+  await shot("again-bar");
   await front();
+  await waitFor("the offer withdrawn", () => ended(2), { timeout: 10_000 });
   // Its taps are in the history: it did not only wait.
   const runs = await waitFor("the run in the history", () => ui.cdp.eval(() => new Promise((done) => {
     const o = indexedDB.open("autoflow");
@@ -488,17 +493,17 @@ async function runOverAnotherApp(ui) {
   })).then((r) => r.length && r), { timeout: 15_000 });
   if (!(runs[0].actions > 0)) fail(`the run tapped nothing: ${JSON.stringify(runs)}`);
   report.notes.push(`run over another app: ${runs[0].actions} taps in about 4 s`);
-  await press(1);
-  await front();
-  await ui.tap("Stop in the app", { sel: ".pulse button", text: S["pulse.stop"], exact: false });
-  await waitFor("the waiting run stopped from the app", () => ended(2), { timeout: 10_000 });
-  // Run pressed again while the first one still waits: the new one takes its place; then ✕ on the bar.
   await press(2);
   await front();
-  const again = await press(3);
-  await waitFor("the first of the two replaced", () => ended(3), { timeout: 10_000 });
+  await ui.tap("Stop in the app", { sel: ".pulse button", text: S["pulse.stop"], exact: false });
+  await waitFor("the waiting run stopped from the app", () => ended(3), { timeout: 10_000 });
+  // Run pressed again while the first one still waits: the new one takes its place; then ✕ on the bar.
+  await press(3);
+  await front();
+  const again = await press(4);
+  await waitFor("the first of the two replaced", () => ended(4), { timeout: 10_000 });
   await sh(`input tap ${again.cancel.x} ${again.cancel.y}`);
-  await waitFor("the run cancelled at the bar", () => ended(4), { timeout: 10_000 });
+  await waitFor("the run cancelled at the bar", () => ended(5), { timeout: 10_000 });
   await front();
   const kept = await ui.cdp.eval(() => new Promise((done) => {
     const o = indexedDB.open("autoflow");

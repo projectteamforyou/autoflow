@@ -393,7 +393,7 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
         pendingStart?.complete(false)
     }
 
-    suspend fun awaitStart(name: String, stopped: () -> Boolean): Boolean? {
+    suspend fun awaitStart(name: String, again: Boolean, stopped: () -> Boolean): Boolean? {
         val answer = CompletableDeferred<Boolean>()
         var view: View? = null
         try {
@@ -404,8 +404,9 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
                 val (bar, p) = floatingBar()
                 bar.addView(TextView(service).apply {
                     // What to do: AutoFlow has just gone, and a name with a button said nothing.
-                    text = service.getString(R.string.start_bar_hint)
-                    contentDescription = "$name. ${service.getString(R.string.start_bar_hint)}"
+                    val hint = service.getString(if (again) R.string.start_bar_again else R.string.start_bar_hint)
+                    text = hint
+                    contentDescription = "$name. $hint"
                     setTextColor(Color.WHITE)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                     maxLines = 3

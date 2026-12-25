@@ -50,3 +50,18 @@ test("cancelled at the bar: it ends as stopped", async () => {
   listener!({ kind: "runEnded", runId: "r1", result: { status: "stopped", actions: 0, iterations: 0, steps: 0, durationMs: 0 } as never });
   await vi.waitFor(() => expect(useStore.getState().active).toBeNull());
 });
+
+test("the bar offers another run after the first: it waits, too, and is in the history only once it began", async () => {
+  const flow = useStore.getState().flows.find((f) => f.name === "Tapper")!;
+  const ids = () => useStore.getState().runs.map((r) => r.id);
+  listener!({ kind: "triggerRun", runId: "r2", flowId: flow.id, source: "manual", waiting: true });
+  await vi.waitFor(() => expect(useStore.getState().active).toMatchObject({ runId: "r2", state: "waiting" }));
+  listener!({ kind: "runEnded", runId: "r2", result: { status: "stopped", actions: 0, iterations: 0, steps: 0, durationMs: 0 } as never });
+  await vi.waitFor(() => expect(useStore.getState().active).toBeNull());
+  expect(ids()).not.toContain("r2");
+  listener!({ kind: "triggerRun", runId: "r3", flowId: flow.id, source: "manual", waiting: true });
+  listener!({ kind: "run", runId: "r3", event: { type: "state", state: "running", at: Date.now() } });
+  await vi.waitFor(() => expect(useStore.getState().active).toMatchObject({ runId: "r3", state: "running" }));
+  listener!({ kind: "runEnded", runId: "r3", result: { status: "completed", actions: 2, iterations: 0, steps: 1, durationMs: 9 } as never });
+  await vi.waitFor(() => expect(useStore.getState().runs.find((r) => r.id === "r3")).toMatchObject({ status: "completed", actions: 2 }));
+});

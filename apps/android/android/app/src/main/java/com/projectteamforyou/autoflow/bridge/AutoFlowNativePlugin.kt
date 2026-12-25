@@ -189,6 +189,7 @@ class AutoFlowNativePlugin : Plugin() {
     /** Returning from Settings: report every permission whose state changed. */
     override fun handleOnResume() {
         super.handleOnResume()
+        RunManager.withdrawAgain()
         snapshotPermissions(emit = true)
         if (snapshotTriggerAccess()) {
             // Exact alarms or notification access changed in Settings: register the current triggers again so

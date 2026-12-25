@@ -45,7 +45,7 @@ export type BridgeEvent =
   /** Windows: the window preferences changed (also from the tray's "Always on top"). */
   | { kind: "windowPrefs"; prefs: WindowPrefs }
   /** A trigger (hotkey, gesture, schedule, app/device event, Keyforge, notification) started a run. */
-  | { kind: "triggerRun"; runId: string; flowId: string; source: TriggerSource }
+  | { kind: "triggerRun"; runId: string; flowId: string; source: TriggerSource | "manual"; /** Android: the start bar offers another run over the other app. */ waiting?: boolean }
   /** Windows: a mouse gesture was recognized, missed, cancelled or skipped (Settings → Mouse gestures). */
   | { kind: "gesture"; report: GestureReport };
 

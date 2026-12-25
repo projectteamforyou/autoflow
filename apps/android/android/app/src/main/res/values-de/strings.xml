@@ -27,6 +27,7 @@
     <string name="confirm_no">Nein</string>
     <string name="halt_button">Alle Flows stoppen (Halt)</string>
     <string name="start_bar_hint">App öffnen, dann Start tippen</string>
+    <string name="start_bar_again">Start tippen, um es zu wiederholen</string>
     <string name="start_bar_start">▶ Start</string>
     <string name="run_done" formatted="true">%1$s ist fertig</string>
     <string name="pick_point_start">Punkt wählen</string>
