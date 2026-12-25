@@ -5,6 +5,7 @@ import { isIP } from "node:net";
 import { z, type ZodTypeAny } from "zod";
 import { ApiError, errors } from "../errors.js";
 import type { AppEnv, AuthContext } from "../deps.js";
+import type { AuditActor } from "../db/billing.js";
 import type { RateLimiter } from "./rate-limit.js";
 import { isModerator, isOperator } from "../services/auth.js";
 
@@ -159,6 +160,9 @@ export function requireOperator(c: Context<AppEnv>): AuthContext {
   if (!isOperator(auth.user, c.get("deps").config.adminEmails)) throw errors.forbidden("Operator access required");
   return auth;
 }
+
+/** Who did it, for the admin audit log. */
+export const auditActor = (c: Context<AppEnv>, a: AuthContext): AuditActor => ({ actorId: a.user.id, actorEmail: a.user.email, ip: c.get("clientIp") });
 
 export const uuidParam = z.string().uuid();
 export const base62Param = z.string().regex(/^[0-9A-Za-z]{10}$/);

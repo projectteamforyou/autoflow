@@ -1,5 +1,5 @@
 import { useT } from "../i18n";
-import { DraftInput } from "./DraftInput";
+import { DraftInput, useRefused } from "./DraftInput";
 import { formatDuration, parseDuration, setDurationUnit, splitDuration, useDurationUnit, type DurationUnit } from "../lib/duration";
 
 /**
@@ -47,6 +47,7 @@ function DurationCore({
     if (ms < min || ms > max) return undefined;
     return ms;
   };
+  const note = useRefused((text) => parse(text) === undefined);
   const bump = (dir: 1 | -1) => {
     const by = unit === "s" ? Math.max(100, step ?? 100) : (step ?? 1);
     const next = Math.max(min, Math.min(max, Math.round((value ?? 0) + dir * by)));
@@ -69,6 +70,7 @@ function DurationCore({
           show={(v) => (v === null ? "" : formatDuration(v, unit))}
           parse={parse}
           onChange={onChange}
+          {...note.props(rest.onBlur)}
           onKeyDown={(e) => {
             if (e.key === "ArrowUp" || e.key === "ArrowDown") {
               e.preventDefault();
@@ -85,7 +87,8 @@ function DurationCore({
           ))}
         </span>
       </span>
-      {hint && value !== null && (unit === "s" ? value > 0 : value >= 1000) && <span className="duration-hint small muted">= {durationText(value, other, t)}</span>}
+      {note.on && <span className="field-error small" role="alert">{t("field.time", { min: durationText(min, min < 1000 ? "ms" : "s", t), max: durationText(max, "s", t) })}</span>}
+      {hint && !note.on && value !== null && (unit === "s" ? value > 0 : value >= 1000) && <span className="duration-hint small muted">= {durationText(value, other, t)}</span>}
     </span>
   );
 }

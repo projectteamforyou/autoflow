@@ -26,6 +26,7 @@
     <string name="confirm_yes">Ya</string>
     <string name="confirm_no">Tidak</string>
     <string name="halt_button">Hentikan semua alur (Halt)</string>
+    <string name="pick_point_start">Pilih titik</string>
     <string name="pick_point_hint">Ketuk titik yang ingin digunakan</string>
     <string name="recording_banner">● Merekam — ketuk di sini untuk selesai</string>
     <string name="a11y_disclosure_title">AutoFlow menggunakan Layanan Aksesibilitas</string>
@@ -38,4 +39,8 @@
     <string name="a11y_restricted_title">Tidak bisa mengaktifkan AutoFlow?</string>
     <string name="a11y_restricted_body" formatted="true">Jika tombol %1$s berwarna abu-abu atau Android menampilkan “Setelan terbatas”, Android memblokirnya karena AutoFlow dipasang dari luar Google Play.\n\nUntuk mengizinkannya, ketuk “Buka info aplikasi”, lalu ⋮ (kanan atas) › “Izinkan setelan terbatas” dan konfirmasi. Setelah itu kembali ke AutoFlow dan aktifkan %1$s lagi.</string>
     <string name="a11y_restricted_open">Buka info aplikasi</string>
+    <string name="webview_title">AutoFlow memerlukan WebView yang lebih baru</string>
+    <string name="webview_body">AutoFlow ditampilkan oleh Android System WebView, yang tidak ada, dinonaktifkan, atau terlalu lama di ponsel ini. Instal, aktifkan, atau perbarui “Android System WebView” dan “Chrome” di Play Store, lalu ketuk “Coba lagi”.</string>
+    <string name="webview_update">Buka Play Store</string>
+    <string name="webview_retry">Coba lagi</string>
 </resources>

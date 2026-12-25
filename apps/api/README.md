@@ -130,7 +130,12 @@ export and account deletion are never blocked.
   (order lookup → capture) and settles only if status, amount, currency and our pending order all match.
   A PortOne payment that does not match is refunded through the cancel API. `pending → paid` happens once
   (row lock + `UNIQUE (provider, provider_payment_id)`), with the user's row locked while the entitlement grows.
+- A payment the provider reports as paid but that cannot be applied keeps its order `pending` with
+  `failure_reason = settle_failed`: logged as an error (`billing.settle_failed`), retried by every sweep without an age
+  limit, never expired. Operators find it in the order list under "pending". Entitlements end by 2100-01-01 at the latest.
 - Orders survive account deletion (`user_id` → NULL) because Korean e-commerce law requires payment records for 5 years.
+  Orders that were never paid keep neither the buyer's address nor the provider's payload, and the address is replaced by
+  `deleted-user:<start of id>` in `admin_audit_log` and license key notes.
 
 ## Security notes
 
@@ -139,7 +144,7 @@ export and account deletion are never blocked.
 - Body limits per route (64 KB default, ~2.8 MB sync items, 528 KB flows, 256 KB relay). Compressed request bodies are refused (415).
 - Emails are plain text in the account's language (12 locales, taken from `Accept-Language` at signup) with English below; sending never blocks or fails the request and is retried twice.
 - Housekeeping (hourly): dead sessions, expired share links and email tokens, stale presence, pending orders.
-- Rate limits: in-memory token buckets (global per IP, auth per IP and per account, publish, shares, relay, installs, stats, billing, admin; IPv6 clients count per /64) behind a `RateLimiter` interface — swap for a shared store before running more than one replica.
+- Rate limits: in-memory token buckets (global per IP, auth per IP and per account, publish, shares, relay, installs, stats, download counting, billing, admin; IPv6 clients count per /64) behind a `RateLimiter` interface — swap for a shared store before running more than one replica.
 - All SQL is parameterized (tagged templates). Logs are JSON with recursive redaction of tokens, passwords, keys and ciphertext.
 - Email links carry tokens in the URL fragment (`#token=`), so they are not sent to servers or leaked through `Referer`.
 - Production 5xx responses never include error messages or stack traces.

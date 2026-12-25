@@ -1,5 +1,6 @@
+import type { BridgeEvent } from "@autoflow/core";
 import { t } from "../i18n";
-import { invoke, platform } from "../platform";
+import { invoke, onBridgeEvent, pickBefore, platform } from "../platform";
 import { errorText } from "./errorText";
 import { requestAccessibility } from "../components/AccessibilityNeeded";
 import { useStore } from "./store";
@@ -13,12 +14,30 @@ export interface PickedAt {
 
 const r4 = (v: number) => +v.toFixed(4);
 
+/** Picks this page is waiting for. */
+let waiting = 0;
+
+/**
+ * Android may close the app's screen while the user is in another app to pick a place. The place then arrives at the new
+ * page, where nobody waits for it: say where it was, so it can be typed in.
+ */
+export function announceLatePicks(): void {
+  const say = (e: BridgeEvent) => {
+    if (e.kind !== "pointPicked" || waiting > 0) return;
+    useStore.getState().toast("info", t("pick.late", { x: Math.round((e.x / e.screen.width) * 1000) / 10, y: Math.round((e.y / e.screen.height) * 1000) / 10 }));
+  };
+  const before = pickBefore();
+  if (before) say(before);
+  onBridgeEvent(say);
+}
+
 /**
  * "Pick on screen": the app's crosshair. Resolves with the point as 0..1 of its monitor, or null when the
  * person cancelled or it could not be shown — the second is said, or the button just looks dead (Android
  * without the accessibility service is the usual case).
  */
 export async function pickOnScreen(): Promise<PickedAt | null> {
+  waiting++;
   try {
     const r = await invoke("pick_point", {});
     // Stored relative to its monitor, the point replays there even if the monitors move.
@@ -31,5 +50,7 @@ export async function pickOnScreen(): Promise<PickedAt | null> {
     // Both apps answer "… cancelled" when the person closed the crosshair, and "… timed out" when nothing was picked.
     else if (!/cancel|timed out/i.test(errorText(e))) toast("error", errorText(e));
     return null;
+  } finally {
+    waiting--;
   }
 }

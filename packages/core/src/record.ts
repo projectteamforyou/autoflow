@@ -18,7 +18,7 @@ import { onDisplay, sortDisplays, type DisplayInfo } from "./displays.js";
 export type RecordedEvent =
   | { t: number; kind: "mouseDown" | "mouseUp"; x: number; y: number; button: "left" | "right" | "middle" | "x1" | "x2"; displayId?: string; /** The screen as it was held at that moment (Android). */ screen?: { width: number; height: number }; /** mouseDown only, when the recording keeps pictures. */ look?: ClickLook; /** mouseDown only: the button, menu entry or tab that was clicked. */ name?: string }
   | { t: number; kind: "wheel"; dx: number; dy: number; x: number; y: number; displayId?: string }
-  | { t: number; kind: "keyDown" | "keyUp"; key: string; modifiers: Modifier[]; sensitive?: boolean; ime?: "hangul" | "other"; dead?: boolean };
+  | { t: number; kind: "keyDown" | "keyUp"; key: string; modifiers: Modifier[]; sensitive?: boolean; ime?: "hangul" | "other"; dead?: boolean; /** Name of the number pad key that was pressed. */ pad?: string; /** A letter key of a keyboard that also types Hangul, kana or Chinese. */ cjk?: boolean };
 
 type Modifier = "ctrl" | "alt" | "shift" | "meta";
 const MODIFIER_KEYS: Record<string, Modifier | null> = { Control: "ctrl", Alt: "alt", Shift: "shift", Meta: "meta", AltGraph: null };
@@ -203,6 +203,8 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
   const pushKey = (key: string, action: "down" | "up", modifiers: Modifier[] = []) => steps.push({ id: newId(), type: "key", key: keyStepName(key), modifiers, action, repeat: 1 });
   /** Keys written as pressed and let go separately, until their release: those held on purpose, and what goes with them. */
   const down = new Map<string, "key" | "modifier">();
+  /** The key as it was written then: the release does not say that it was one of the number pad. */
+  const downAs = new Map<string, string>();
   const holding = () => [...down.values()].includes("key");
   const isDown = (m: Modifier) => down.has(MODIFIER_NAMES[m].toLowerCase());
   /** The release of the key pressed at `i`. Undefined: not recorded (lock screen). */
@@ -262,8 +264,9 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
           pushKey(MODIFIER_NAMES[m], "down");
           down.set(MODIFIER_NAMES[m].toLowerCase(), "modifier");
         }
-        pushKey(e.key, "down");
+        pushKey(e.pad ?? e.key, "down");
         down.set(id, "key");
+        downAs.set(id, e.pad ?? e.key);
         lastT = e.t;
         continue;
       }
@@ -290,7 +293,7 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
         if (typing && !textSensitive && lastT !== undefined && e.t - lastT >= TYPING_PAUSE_MS) flushText();
         const first = !textBuf && hangul.isEmpty && !accent && !textSensitive;
         if (first) pushWait(e.t);
-        loneKey = first && opts.keyboard && /^[a-z0-9 ]$/.test(e.key) && !e.modifiers.length && !e.ime && !e.dead && !e.sensitive ? e.key : undefined;
+        loneKey = first && opts.keyboard && /^[a-z0-9 ]$/.test(e.key) && !e.modifiers.length && !e.ime && !e.dead && !e.sensitive && !e.cjk ? (e.pad ?? e.key) : undefined;
         if (e.sensitive) textSensitive = true;
         else if (e.ime === "hangul" && hangul.key(e.key, e.modifiers.includes("shift"))) {
           /* the composer has it */
@@ -328,7 +331,8 @@ export function eventsToSteps(events: RecordedEvent[], opts: RecordOptions = {})
       if (!down.delete(e.key.toLowerCase())) continue;
       flushText();
       pushWait(e.t);
-      pushKey(e.key, "up");
+      pushKey(downAs.get(e.key.toLowerCase()) ?? e.key, "up");
+      downAs.delete(e.key.toLowerCase());
       lastT = e.t;
     } else if (e.kind === "mouseDown") {
       flushText();

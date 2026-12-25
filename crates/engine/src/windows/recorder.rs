@@ -85,6 +85,13 @@ impl Sink {
     }
 }
 
+/// Whether the window in front has a keyboard whose letter keys can also type Hangul, kana or Chinese.
+fn cjk_layout() -> bool {
+    // SAFETY: plain queries.
+    let layout = unsafe { GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), None)) }.0 as usize & 0x3FF;
+    matches!(layout, 0x04 | 0x11 | 0x12)
+}
+
 /// The input method that turns keys into characters in the window in front, if one is switched on. The hook sees the
 /// keys before it does: 한글 arrives as "gksrmf", and typed back like that it stays Latin.
 fn active_ime() -> Option<&'static str> {
@@ -238,6 +245,8 @@ impl Recorder {
                                     sensitive,
                                     ime: ime.map(str::to_owned),
                                     dead: (dead.is_some() && ime.is_none()).then_some(true),
+                                    pad: super::keymap::numpad_name(vk).map(str::to_owned),
+                                    cjk: (letter && cjk_layout()).then_some(true),
                                 }
                             } else {
                                 RecordedEvent::KeyUp { t, key, modifiers, sensitive }

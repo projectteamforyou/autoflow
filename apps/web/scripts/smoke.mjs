@@ -1227,6 +1227,13 @@ try {
     await openFlow(pro.id);
     await select("__flow");
     await field("Start when").locator("select").selectOption("schedule");
+    // The picker: Monday to Friday at 09:00, in words and as dates, then the same as a cron line.
+    await inspector().getByText("Every day at 09:00").first().waitFor();
+    await inspector().getByRole("button", { name: "Mon–Fri", exact: true }).click();
+    await inspector().getByText("Monday to Friday at 09:00").first().waitFor();
+    await inspector().getByText(/^Next: .+ · .+ · /).waitFor();
+    await savedFlow(pro.id, (f) => f.trigger.cron === "0 9 * * 1-5", "the weekday schedule");
+    await inspector().getByRole("button", { name: "cron", exact: true }).click();
     const cron = field("cron").locator("input");
     await cron.fill("0 25 * * *");
     await inspector().getByText(/Not a valid schedule/).waitFor();

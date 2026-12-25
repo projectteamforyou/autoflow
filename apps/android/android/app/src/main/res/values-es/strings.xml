@@ -26,6 +26,7 @@
     <string name="confirm_yes">Sí</string>
     <string name="confirm_no">No</string>
     <string name="halt_button">Detener todos los flujos (Halt)</string>
+    <string name="pick_point_start">Elegir un punto</string>
     <string name="pick_point_hint">Toca el punto que quieres usar</string>
     <string name="recording_banner">● Grabando: toca aquí para terminar</string>
     <string name="a11y_disclosure_title">AutoFlow usa el servicio de accesibilidad</string>
@@ -38,4 +39,8 @@
     <string name="a11y_restricted_title">¿No pudiste activar AutoFlow?</string>
     <string name="a11y_restricted_body" formatted="true">Si el interruptor de %1$s estaba en gris o Android mostró «Ajuste restringido», Android lo bloquea porque AutoFlow se instaló fuera de Google Play.\n\nPara permitirlo, toca «Abrir información de la app» y luego ⋮ (arriba a la derecha) › «Permitir ajustes restringidos» y confirma. Después vuelve a AutoFlow y activa %1$s de nuevo.</string>
     <string name="a11y_restricted_open">Abrir información de la app</string>
+    <string name="webview_title">AutoFlow necesita un WebView más reciente</string>
+    <string name="webview_body">AutoFlow se muestra con Android System WebView, que falta, está desactivado o es demasiado antiguo en este teléfono. Instala, activa o actualiza «Android System WebView» y «Chrome» en Play Store y luego toca «Reintentar».</string>
+    <string name="webview_update">Abrir Play Store</string>
+    <string name="webview_retry">Reintentar</string>
 </resources>

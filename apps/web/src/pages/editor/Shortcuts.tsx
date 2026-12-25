@@ -26,6 +26,7 @@ export function ShortcutsSheet({ pro, onClose }: { pro: boolean; onClose: () => 
     { keys: [[MOD, "Shift", "Z"], [MOD, "Y"]], label: t("common.redo") },
     { keys: [[MOD, "S"]], label: t("shortcuts.save") },
     { keys: [[MOD, "Enter"]], label: t("shortcuts.run") },
+    { keys: [[MOD, "F"]], label: t("editor.find") },
     { keys: [["?"]], label: t("shortcuts.open") },
   ];
   const steps: Row[] = [

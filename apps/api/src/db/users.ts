@@ -76,6 +76,12 @@ export async function lockUser(db: Db, id: string): Promise<boolean> {
   return rows.length === 1;
 }
 
+/** Like `lockUser`, but rows of others may refer to this user meanwhile. Not before deleting the user. */
+export async function lockUserForChange(db: Db, id: string): Promise<boolean> {
+  const rows = await db`SELECT 1 FROM users WHERE id = ${id} FOR NO KEY UPDATE`;
+  return rows.length === 1;
+}
+
 /** Locks the account and says whether this is still its password (hash); false as well when the account is gone. */
 export async function lockUserWithPassword(db: Db, id: string, passwordHash: string): Promise<boolean> {
   const rows = await db<{ password_hash: string }[]>`SELECT password_hash FROM users WHERE id = ${id} FOR UPDATE`;

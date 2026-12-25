@@ -4,6 +4,7 @@
  * English renderer used for logs, exports and as a fallback.
  */
 import type { Condition, DisplayRef, Flow, Step, Target, Trigger } from "./schema.js";
+import { cronTime } from "./schedule.js";
 import { hotkeyToString } from "./engine.js";
 import { gestureArrows } from "./gesture.js";
 
@@ -142,6 +143,8 @@ export function describeStep(s: Step): Phrase {
       const every: Record<string, string> = s.cooldownMs ? { every: fmtSec(s.cooldownMs) } : {};
       if (s.mode === "count") return p(`explain.loopCount${cd}`, { n: s.count ?? 0, ...every });
       if (s.mode === "forever") return p(`explain.loopForever${cd}`, every);
+      const forMs = loopTime(s);
+      if (forMs) return p(`explain.loopFor${cd}`, { s: fmtSec(forMs.ms), ...every });
       const [params, nested] = condParams(s.condition);
       return p(`explain.loopWhile${cd}`, { ...params, ...every }, nested);
     }
@@ -160,8 +163,19 @@ export function describeTrigger(t: Trigger): Phrase {
       return p("trigger.manual");
     case "hotkey":
       return p("trigger.hotkey", { key: hotkeyToString(t.hotkey) });
-    case "schedule":
+    case "schedule": {
+      const at = cronTime(t.cron);
+      if (at) {
+        const time = `${String(at.hour).padStart(2, "0")}:${String(at.minute).padStart(2, "0")}`;
+        const d = at.weekdays.join();
+        if (at.weekdays.length === 7) return p("trigger.dailyAt", { time });
+        if (d === "1,2,3,4,5") return p("trigger.weekdaysAt", { time });
+        if (d === "0,6") return p("trigger.weekendAt", { time });
+        // `d`: for a renderer that knows the names of the days in the user's language.
+        return p("trigger.daysAt", { time, d, days: at.weekdays.map((x) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][x]).join(", ") });
+      }
       return t.cron ? p("trigger.cron", { cron: t.cron }) : p("trigger.every", { s: fmtSec(t.everyMs ?? 0) });
+    }
     case "appEvent":
       return p(`trigger.app.${t.event}`, { app: t.app });
     case "deviceEvent":
@@ -181,12 +195,21 @@ export function describeTrigger(t: Trigger): Phrase {
   }
 }
 
+/** `now() - startedAt < 7200000`: how the Easy editor and the templates write "for 2 hours". */
+function loopTime(s: Step): { name: string; ms: number } | null {
+  if (s.type !== "loop" || s.mode !== "while" || !s.condition || Object.keys(s.condition).some((k) => k !== "expr" && s.condition![k as "expr"] !== undefined)) return null;
+  const m = /^\s*now\(\)\s*-\s*([A-Za-z_]\w*)\s*<\s*(\d+)\s*$/.exec(s.condition.expr ?? "");
+  return m ? { name: m[1]!, ms: Number(m[2]) } : null;
+}
+
 export function explainFlow(flow: Flow): ExplainLine[] {
   const out: ExplainLine[] = [{ depth: 0, phrase: describeTrigger(flow.trigger) }];
   if (flow.stage) out.push({ depth: 0, phrase: p(flow.stage.pauseOnTakeover === false ? "explain.stageNoPause" : "explain.stage", {}, { display: describeDisplay(flow.stage.display) }) });
   const walk = (list: Step[], depth: number) => {
-    for (const s of list) {
+    for (const [i, s] of list.entries()) {
       if (s.disabled) continue;
+      // The clock such a loop starts from says nothing to a reader.
+      if (s.type === "setVar" && s.value === "now()" && list[i + 1] && loopTime(list[i + 1]!)?.name === s.name) continue;
       out.push({ depth, stepId: s.id, phrase: s.label ? p("explain.label", { label: s.label }) : describeStep(s) });
       if (s.type === "if") {
         walk(s.then, depth + 1);
@@ -309,6 +332,8 @@ export const EXPLAIN_EN: Record<string, string> = {
   "explain.loopWhileCooldown": "Repeat while {expr}, at most once every {every}:",
   "explain.loopForeverCooldown": "Repeat until stopped, at most once every {every}:",
   "explain.forEach": "For each {item} in {list}:",
+  "explain.loopFor": "Repeat for {s}:",
+  "explain.loopForCooldown": "Repeat for {s}, at most once every {every}:",
   "explain.try": "Try:",
   "explain.catch": "If something fails:",
   "explain.group": "{name}",
@@ -319,6 +344,10 @@ export const EXPLAIN_EN: Record<string, string> = {
   "trigger.gesture": "When you draw {gesture} with {mods}{button} mouse button",
   "trigger.gestureApp": "When you draw {gesture} with {mods}{button} mouse button in {app}",
   "trigger.cron": "On schedule ({cron})",
+  "trigger.dailyAt": "Every day at {time}",
+  "trigger.weekdaysAt": "Monday to Friday at {time}",
+  "trigger.weekendAt": "Saturday and Sunday at {time}",
+  "trigger.daysAt": "{days} at {time}",
   "trigger.every": "Every {s}",
   "trigger.app.launched": "When {app} opens",
   "trigger.app.closed": "When {app} closes",

@@ -115,10 +115,17 @@ impl Cron {
 
     /// The PC slept over a time of this schedule and woke up shortly after it: it is due now instead of not at all, as
     /// for intervals.
-    fn missed(&self, before_ms: i64, now_ms: i64, now: &NaiveDateTime) -> bool {
+    /// `ran`: the last occurrence that ran, in real minutes and on the wall. A clock that was corrected, or a journey to
+    /// another time zone, does not make it one that was missed.
+    fn missed(&self, before_ms: i64, now_ms: i64, now: &NaiveDateTime, ran: (Option<i64>, Option<NaiveDateTime>)) -> bool {
         // Whole minutes nobody looked at, the latest ones: how long the PC slept does not matter, only how late it is.
-        let skipped = now_ms.div_euclid(60_000) - before_ms.div_euclid(60_000) - 1;
-        (1..=skipped.min(CATCH_UP_MIN)).any(|m| self.matches(&(*now - chrono::Duration::minutes(m))))
+        let minute = now_ms.div_euclid(60_000);
+        let looked = before_ms.div_euclid(60_000).max(ran.0.unwrap_or(i64::MIN));
+        (1..=(minute - looked - 1).min(CATCH_UP_MIN)).any(|m| {
+            let at = *now - chrono::Duration::minutes(m);
+            let done = !self.every_hour() && ran.1.is_some_and(|last| at.date() == last.date() && at < last + chrono::Duration::minutes(1));
+            !done && self.matches(&at)
+        })
     }
 
     /// True when the local wall-clock minute matches (Vixie semantics: when both day fields are
@@ -231,7 +238,9 @@ impl Schedule {
                 let minute = now_i.div_euclid(60_000);
                 let local_minute = local.with_second(0).and_then(|t| t.with_nanosecond(0));
                 let before = self.seen.replace((now_i, *local));
-                let skipped = before.is_some_and(|(at, wall)| c.matches_in_gap(now_i - at, &wall, local) || c.missed(at, now_i, local));
+                let skipped = before.is_some_and(|(at, wall)| {
+                    c.matches_in_gap(now_i - at, &wall, local) || c.missed(at, now_i, local, (self.last_minute, self.last_local))
+                });
                 // A schedule for every hour goes on through the repeated hour; one for a time of day runs once.
                 let again = !c.every_hour()
                     && local_minute.is_some_and(|l| self.last_local.is_some_and(|last| l <= last))
@@ -365,6 +374,23 @@ mod tests {
         assert_eq!(run((8, 58), (9, 0)), (true, false, false), "in time");
         assert_eq!(run((8, 59), (11, 0)), (false, false, false));
         assert_eq!(run((9, 1), (9, 20)), (false, false, false));
+    }
+
+    #[test]
+    fn a_time_that_has_run_is_not_made_up_for() {
+        let t = Trigger::Schedule { cron: Some("0 9 * * *".into()), every_ms: None, start_at: None, end_at: None };
+        let ms = |h: u32, m: u32| u64::from(h * 60 + m) * 60_000;
+        // It ran at 9:00; the clock was ten minutes fast and is put right, then wrong and right again.
+        let mut s = Schedule::from_trigger(&t, 0).expect("valid");
+        assert!(!s.due(ms(8, 59), &at(19, 8, 59)) && s.due(ms(9, 0), &at(19, 9, 0)));
+        assert!(!s.due(ms(8, 50), &at(19, 8, 50)));
+        assert!(!s.due(ms(9, 7), &at(19, 9, 7)));
+        // The PC slept on a flight one zone west: 9:10 there, an hour and ten minutes after the run.
+        let mut s = Schedule::from_trigger(&t, 0).expect("valid");
+        assert!(!s.due(ms(8, 59), &at(19, 8, 59)) && s.due(ms(9, 0), &at(19, 9, 0)));
+        assert!(!s.due(ms(10, 10), &at(19, 9, 10)));
+        // The next day it is.
+        assert!(s.due(ms(34, 5), &at(20, 9, 5)));
     }
 
     #[test]

@@ -519,7 +519,7 @@ function OrdersCard() {
                   <td>{o.provider}</td>
                   <td>{t(`billing.period.${o.period}`)}</td>
                   <td>{formatPrice(o.amount, o.currency, loc)}</td>
-                  <td><span className={`badge ${o.status === "paid" ? "ok" : o.status === "failed" ? "err" : ""}`} title={o.failureReason ?? undefined}>{t(`billing.order.status.${o.status}`)}</span></td>
+                  <td><span className={`badge ${o.status === "paid" ? "ok" : o.status === "failed" ? "err" : ""}`} title={o.failureReason ?? undefined}>{t(`billing.order.status.${o.status}`)}</span>{o.failureReason && <div className="small mono muted">{o.failureReason}</div>}</td>
                 </tr>
               ))}
             </tbody>

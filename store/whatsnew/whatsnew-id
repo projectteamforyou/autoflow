@@ -1,9 +1,9 @@
-AutoFlow 1.5.3
-• Buka file Excel (.xlsx) dan ulangi untuk setiap baris
-• Lihat variabel saat alur berjalan
-• Ketukan menunggu tombol yang terlambat muncul
-• Rekaman: kata sandi yang ditampilkan tetap disembunyikan
-• “Setiap hari mulai 9.00” berjalan pukul 9.00
-• Teks masuk di posisi kursor tanpa mengganti isi kolom
-• Sinkronisasi tetap rapi saat berganti akun
-• Perbaikan: tombol Kembali di editor dan templat, penggeser berubah saat menggulir, galat cadangan, headset
+AutoFlow 1.5.4
+• Jadwal menurut jam dan hari, dengan tiga jalan berikutnya
+• Aplikasi langsung terbuka meski riwayatnya panjang
+• Pilih posisi di layar aplikasi apa pun
+• Klik mengikuti jeda yang Anda atur
+• Lihat kemajuan dan sisa waktu
+• Jalan yang selesai saat aplikasi tertutup masuk riwayat
+• Cari langkah di alur panjang, ciutkan semua
+• Diperbaiki: klik tambahan di tengah layar, lompatan kesalahan di alur yang dipanggil, bahasa dari setelan sistem

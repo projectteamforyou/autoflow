@@ -84,6 +84,14 @@ export function previewRequest(ai: AiSettings, prompt: string, includes: string[
   return { provider: currentPreset(ai)?.label ?? ai.provider, host, model: ai.model, bytes: new TextEncoder().encode(prompt).length, includes, viaRelay: ai.useRelay && !isLocalUrl(ai.baseUrl) && !!currentPreset(ai) };
 }
 
+interface AnthropicAnswer {
+  content: { type: string; text?: string }[];
+  stop_reason?: string;
+}
+interface ChatAnswer {
+  choices: { message: { content: string }; finish_reason?: string }[];
+}
+
 async function chat(system: string, user: string, json: boolean): Promise<string> {
   const ai = useStore.getState().settings.ai;
   if (ai.provider === "none") throw new AiError(t("ai.err.off"));
@@ -95,22 +103,26 @@ async function chat(system: string, user: string, json: boolean): Promise<string
   const relay = ai.useRelay && !isLocalUrl(ai.baseUrl) && preset && !preset.local ? preset : undefined;
 
   if (ai.provider === "anthropic") {
-    const body = { model: ai.model, max_tokens: 4096, system, messages: [{ role: "user", content: user }] };
+    const body = { model: ai.model, max_tokens: 8192, system, messages: [{ role: "user", content: user }] };
     const data = relay
-      ? await viaRelay<{ content: { type: string; text?: string }[] }>(relay.id, chatPath(relay), body, key)
-      : await providerFetch<{ content: { type: string; text?: string }[] }>(`${ai.baseUrl.replace(/\/+$/, "")}/messages`, body, { "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" });
+      ? await viaRelay<AnthropicAnswer>(relay.id, chatPath(relay), body, key)
+      : await providerFetch<AnthropicAnswer>(`${ai.baseUrl.replace(/\/+$/, "")}/messages`, body, { "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" });
     if (!Array.isArray(data?.content)) throw unusable(data);
+    if (json && data.stop_reason === "max_tokens") throw new AiError(t("ai.err.cutOff"));
     return data.content.filter((c) => c.type === "text").map((c) => c.text ?? "").join("");
   }
 
-  const body: Record<string, unknown> = { model: ai.model, messages: [{ role: "system", content: system }, { role: "user", content: user }], temperature: 0.2 };
+  const body: Record<string, unknown> = { model: ai.model, messages: [{ role: "system", content: system }, { role: "user", content: user }] };
+  // The reasoning models refuse every temperature but their own.
+  if (!/(^|\/)(gpt-[5-9]|o\d)/i.test(ai.model)) body.temperature = 0.2;
   if (json) body.response_format = { type: "json_object" };
   const data =
     relay
-      ? await viaRelay<{ choices: { message: { content: string } }[] }>(relay.id, chatPath(relay), body, key)
-      : await providerFetch<{ choices: { message: { content: string } }[] }>(`${ai.baseUrl.replace(/\/+$/, "")}/chat/completions`, body, key ? { Authorization: `Bearer ${key}` } : {});
+      ? await viaRelay<ChatAnswer>(relay.id, chatPath(relay), body, key)
+      : await providerFetch<ChatAnswer>(`${ai.baseUrl.replace(/\/+$/, "")}/chat/completions`, body, key ? { Authorization: `Bearer ${key}` } : {});
   const answer = data?.choices?.[0]?.message?.content;
   if (typeof answer !== "string") throw unusable(data);
+  if (json && data.choices[0]!.finish_reason === "length") throw new AiError(t("ai.err.cutOff"));
   return answer;
 }
 
@@ -177,31 +189,84 @@ export interface DraftResult {
   raw: string;
 }
 
-/** The JSON object of an answer: bare, in a code fence, or with a sentence before / after it (small local models). */
-function answerJson(raw: string): Record<string, unknown> {
-  const bare = raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
-  let data: unknown;
-  try {
-    data = JSON.parse(bare);
-  } catch {
-    data = JSON.parse(bare.slice(bare.indexOf("{"), bare.lastIndexOf("}") + 1));
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+
+/** Every `{…}` of a text that closes again, outermost first (braces inside strings do not count). */
+function* objectsIn(text: string): Generator<string> {
+  let budget = 5_000_000; // characters looked at: an answer full of open braces must not hang the page
+  for (let from = text.indexOf("{"); from >= 0 && budget > 0; from = text.indexOf("{", from + 1)) {
+    let depth = 0;
+    let quoted = false;
+    for (let i = from; i < text.length; i++, budget--) {
+      const c = text[i];
+      if (quoted) {
+        if (c === "\\") i++;
+        else if (c === '"') quoted = false;
+      } else if (c === '"') quoted = true;
+      else if (c === "{") depth++;
+      else if (c === "}" && --depth === 0) {
+        yield text.slice(from, i + 1);
+        break;
+      }
+    }
   }
-  if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("not an object");
-  return data as Record<string, unknown>;
 }
 
 /**
- * Gives steps without an id (or with one already used) a new one. Models often leave ids out, and a draft
- * was thrown away for "steps.0.id: Required" although nothing in it depended on the id.
+ * The flow in an answer: bare, in a code fence, after the model's thoughts, or among sentences that have braces of
+ * their own ("types {{date()}}").
  */
-function fillStepIds(list: unknown, seen: Set<string>): void {
-  if (!Array.isArray(list)) return;
-  for (const s of list as Record<string, unknown>[]) {
-    if (!s || typeof s !== "object") continue;
-    if (typeof s.id !== "string" || !s.id || seen.has(s.id)) s.id = newId();
-    seen.add(s.id as string);
-    for (const k of ["body", "then", "else", "catch"]) fillStepIds(s[k], seen);
+export function answerJson(raw: string): Record<string, unknown> {
+  const text = raw.replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, "").trim().slice(0, 400_000);
+  const read = (s: string): unknown => {
+    try {
+      return JSON.parse(s);
+    } catch {
+      return undefined;
+    }
+  };
+  const whole = read(text.replace(/^```(?:json)?\s*|\s*```$/g, ""));
+  if (isObject(whole)) return whole;
+  let tries = 0;
+  for (const part of objectsIn(text)) {
+    const o = read(part);
+    if (isObject(o) && (Array.isArray(o.steps) || typeof o.refused === "string")) return o;
+    if (++tries > 200) break;
   }
+  throw new Error("no flow in the answer");
+}
+
+/** `"trigger": null` for "none": models say it, the schema does not know it. */
+function withoutNulls(v: unknown): unknown {
+  if (Array.isArray(v)) return v.filter((x) => x !== null).map(withoutNulls);
+  if (!isObject(v)) return v;
+  return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== null).map(([k, x]) => [k, withoutNulls(x)]));
+}
+
+/**
+ * Gives steps without an id (or with one already used, or one like "step 1") a new one; error jumps follow. Models often
+ * leave ids out, and a draft was thrown away for "steps.0.id: Required" although nothing in it depended on the id.
+ */
+function fillStepIds(steps: unknown): void {
+  const seen = new Set<string>();
+  const renamed = new Map<string, string>();
+  const jumps: Record<string, unknown>[] = [];
+  const walk = (list: unknown): void => {
+    if (!Array.isArray(list)) return;
+    for (const s of list as Record<string, unknown>[]) {
+      if (!isObject(s)) continue;
+      const was = s.id;
+      if (typeof was !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(was) || seen.has(was)) {
+        s.id = newId();
+        if (typeof was === "string" && !seen.has(was) && !renamed.has(was)) renamed.set(was, s.id as string);
+      }
+      seen.add(s.id as string);
+      if (isObject(s.onError)) jumps.push(s.onError);
+      for (const k of ["body", "then", "else", "catch"]) walk(s[k]);
+    }
+  };
+  walk(steps);
+  for (const j of jumps) if (typeof j.gotoStepId === "string") j.gotoStepId = renamed.get(j.gotoStepId) ?? j.gotoStepId;
 }
 
 /** Natural language → validated draft flow (never saved automatically). */
@@ -209,13 +274,13 @@ export async function draftFlow(description: string, language: string): Promise<
   const raw = await chat(FLOW_SYSTEM, `Language of names/messages: ${language}.\nRequest:\n${description}`, true);
   let data: Record<string, unknown>;
   try {
-    data = answerJson(raw);
+    data = withoutNulls(answerJson(raw)) as Record<string, unknown>;
   } catch {
     return { issues: [{ path: "", message: t("ai.err.badAnswer") }], lint: [], raw };
   }
   if (typeof data.refused === "string") return { refused: data.refused, issues: [], lint: [], raw };
   const now = new Date().toISOString();
-  fillStepIds(data.steps, new Set());
+  fillStepIds(data.steps);
   const candidate = { ...data, schemaVersion: SCHEMA_VERSION, id: newId("f"), createdAt: now, updatedAt: now, revision: 0, tags: ["copilot"] };
   const parsed = parseFlow(candidate);
   if (!parsed.ok) return { issues: parsed.issues, lint: [], raw };

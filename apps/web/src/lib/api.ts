@@ -168,6 +168,10 @@ export const auth = {
   async requestReset(email: string): Promise<void> {
     await api("/v1/auth/password/forgot", { method: "POST", json: { email }, auth: false });
   },
+  /** Other devices are signed out; this one stays. */
+  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    await api("/v1/auth/password/change", { method: "POST", json: { currentPassword, newPassword } });
+  },
   async deleteAccount(password: string): Promise<void> {
     await api("/v1/me", { method: "DELETE", json: { password } });
     await leaveAccount(true);

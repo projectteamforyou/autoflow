@@ -8,6 +8,7 @@ export * from "./capabilities.js";
 export * from "./risk.js";
 export * from "./lint.js";
 export * from "./easy.js";
+export * from "./schedule.js";
 export * from "./explain.js";
 export * from "./input-profile.js";
 export * from "./record.js";

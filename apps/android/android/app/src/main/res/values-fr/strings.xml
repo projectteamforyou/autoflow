@@ -26,6 +26,7 @@
     <string name="confirm_yes">Oui</string>
     <string name="confirm_no">Non</string>
     <string name="halt_button">Arrêter tous les flux (Halt)</string>
+    <string name="pick_point_start">Choisir un point</string>
     <string name="pick_point_hint">Appuyez sur le point à utiliser</string>
     <string name="recording_banner">● Enregistrement — appuyez ici pour terminer</string>
     <string name="a11y_disclosure_title">AutoFlow utilise le service d\'accessibilité</string>
@@ -38,4 +39,8 @@
     <string name="a11y_restricted_title">Impossible d\'activer AutoFlow ?</string>
     <string name="a11y_restricted_body" formatted="true">Si l\'interrupteur de %1$s était grisé ou si Android a affiché « Paramètre restreint », Android le bloque car AutoFlow a été installé en dehors de Google Play.\n\nPour l\'autoriser, appuyez sur « Ouvrir les infos de l\'appli », puis sur ⋮ (en haut à droite) › « Autoriser les paramètres restreints » et confirmez. Revenez ensuite dans AutoFlow et activez de nouveau %1$s.</string>
     <string name="a11y_restricted_open">Ouvrir les infos de l\'appli</string>
+    <string name="webview_title">AutoFlow a besoin d’une WebView plus récente</string>
+    <string name="webview_body">AutoFlow s’affiche grâce à Android System WebView, qui est absent, désactivé ou trop ancien sur ce téléphone. Installez, activez ou mettez à jour « Android System WebView » et « Chrome » dans le Play Store, puis appuyez sur « Réessayer ».</string>
+    <string name="webview_update">Ouvrir le Play Store</string>
+    <string name="webview_retry">Réessayer</string>
 </resources>

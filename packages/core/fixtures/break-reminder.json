@@ -40,10 +40,22 @@
       "type": "notify",
       "title": "Eye break",
       "body": "Look at something 20 feet (6 m) away for 20 seconds."
+    },
+    {
+      "id": "w",
+      "type": "wait",
+      "ms": 20000,
+      "jitterMs": 0
+    },
+    {
+      "id": "e",
+      "type": "notify",
+      "title": "Done",
+      "body": "20 seconds are over. Back to work."
     }
   ],
   "favorite": false,
-  "createdAt": "2026-10-19T00:00:00.000Z",
-  "updatedAt": "2026-10-19T00:00:00.000Z",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
   "revision": 0
 }

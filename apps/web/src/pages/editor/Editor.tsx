@@ -19,6 +19,7 @@ import { ShortcutsSheet, isTypingTarget } from "./Shortcuts";
 import { openModalCount } from "../../lib/modalStack";
 import { errorText } from "../../lib/errorText";
 import { clearPendingEdit, parkPendingEdit } from "../../lib/pendingEdit";
+import { touched } from "../../lib/freshFlow";
 
 /**
  * One editor instance per flow. Going from /flows/A to /flows/B (command palette, Pulse bar pen,
@@ -146,6 +147,7 @@ function EditorInner() {
       setDirty(true);
       flowRef.current = next;
       dirtyRef.current = true;
+      touched(next.id);
       clearTimeout(timer.current);
       timer.current = setTimeout(() => void persist(next), 700);
     },
@@ -281,6 +283,7 @@ function EditorInner() {
         return;
       }
       if (!(e.ctrlKey || e.metaKey)) return;
+      if (typeof e.key !== "string") return;
       const k = e.key.toLowerCase();
       // Undo / redo: in a text field the browser's own text undo wins; behind an open dialog nothing happens.
       if ((k === "z" || k === "y") && !e.altKey) {

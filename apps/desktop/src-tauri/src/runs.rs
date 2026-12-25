@@ -220,8 +220,13 @@ fn try_start(
     let run_window = (matches!(origin, Origin::Ui { .. }) && !dry_run && run_window::uses_screen(&flow, &library))
         .then(|| run_window::RunWindow::new(app));
     let sink_window = run_window.clone();
+    // Dropped with the run's event sink, when the run is over.
+    let awake = if dry_run { None } else { platform::keep_awake() };
     let opts = RunOptions {
         on_event: Some(Arc::new(move |e: &RunEvent| {
+            if let (Some(k), RunEvent::State { state, .. }) = (&awake, e) {
+                k.set(matches!(state, RunState::Running | RunState::Countdown));
+            }
             if let (Some(w), RunEvent::State { state: RunState::Running, .. }) = (&sink_window, e) {
                 w.engage();
             }

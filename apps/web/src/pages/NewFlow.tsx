@@ -1,6 +1,6 @@
 import { SITE_URL } from "../lib/site";
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useNavigationType, useParams } from "react-router-dom";
 import { hotkeyToString } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
@@ -10,6 +10,7 @@ import { TableDialog } from "../components/TableDialog";
 import { useStore } from "../lib/store";
 import { getLocale, useT } from "../i18n";
 import { hasNativeBridge, invoke, onBridgeEvent, platform } from "../platform";
+import { dropUntouched, markFresh } from "../lib/freshFlow";
 import { saveRecording } from "../lib/recording";
 import { errorText } from "../lib/errorText";
 import { requestAccessibility } from "../components/AccessibilityNeeded";
@@ -23,17 +24,24 @@ export function NewFlowPage() {
   const fromIntro = (useLocation().state as { fromIntro?: boolean } | null)?.fromIntro === true;
   // Keyed by kind: the same page instance is reused when only :kind changes (command palette).
   const once = useRef<string | null>(null);
+  // Back leads here after a double click on a tile (and a reload may): another flow is not what was asked for.
+  const cameBack = useNavigationType() === "POP" && useLocation().key !== "default";
   useEffect(() => {
     if (once.current === kind || kind === "record" || kind === "table") return;
     once.current = kind;
-    createFromKind(kind, { fromIntro })
-      .then((f) => navigate(`/flows/${f.id}`, { replace: true }))
+    if (cameBack) return void navigate("/flows", { replace: true });
+    dropUntouched()
+      .then(() => createFromKind(kind, { fromIntro }))
+      .then((f) => {
+        if (!fromIntro) markFresh(f);
+        navigate(`/flows/${f.id}`, { replace: true });
+      })
       .catch((e: unknown) => {
         // A refused save (full storage, schema) — in words, not a bare "QuotaExceededError" or an empty toast.
         useStore.getState().toast("error", errorText(e));
         navigate("/flows", { replace: true });
       });
-  }, [kind, navigate, fromIntro]);
+  }, [kind, navigate, fromIntro, cameBack]);
   if (kind === "table") return <TableStart />;
   if (kind === "record") return hasNativeBridge ? <NativeRecorder /> : <RecordIntro />;
   return (

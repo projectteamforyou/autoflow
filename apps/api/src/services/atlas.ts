@@ -9,6 +9,7 @@ import { ApiError, errors } from "../errors.js";
 import type { AppDeps, AuthContext } from "../deps.js";
 import * as atlas from "../db/atlas.js";
 import type { AtlasTemplate, AtlasTemplateWithFlow, ReportReason, SearchQuery } from "../db/atlas.js";
+import { insertAudit, type AuditActor } from "../db/billing.js";
 import { lockUser } from "../db/users.js";
 import { base62Id } from "../lib/crypto.js";
 import { isModerator } from "./auth.js";
@@ -194,13 +195,17 @@ export async function moderationQueue(deps: AppDeps, limit: number) {
   return atlas.moderationQueue(deps.sql, limit);
 }
 
-export async function moderate(deps: AppDeps, auth: AuthContext, id: string, action: "approve" | "remove"): Promise<void> {
+/** The audit entry commits with the decision: who put a template back or took it down, and what it was before. */
+export async function moderate(deps: AppDeps, actor: AuditActor, id: string, action: "approve" | "remove"): Promise<void> {
   await deps.sql.begin(async (tx) => {
-    const ok = await atlas.setTemplateStatus(tx, id, action === "approve" ? "published" : "removed");
-    if (!ok) throw errors.notFound("Template");
-    await atlas.resolveReports(tx, id, action === "approve" ? "dismissed" : "actioned");
+    const previous = await atlas.lockTemplateStatus(tx, id);
+    if (!previous) throw errors.notFound("Template");
+    const status = action === "approve" ? "published" : "removed";
+    await atlas.setTemplateStatus(tx, id, status);
+    const reports = await atlas.resolveReports(tx, id, action === "approve" ? "dismissed" : "actioned");
+    await insertAudit(tx, { ...actor, action: `atlas.template.${action}`, target: id, details: { previous, status, reports } });
   });
-  deps.logger.info("atlas.moderated", { templateId: id, action, adminId: auth.user.id });
+  deps.logger.info("atlas.moderated", { templateId: id, action, adminId: actor.actorId });
 }
 
 /* ---------------------------------------------------------- official (core) */

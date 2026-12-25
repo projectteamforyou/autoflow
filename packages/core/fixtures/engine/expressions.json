@@ -722,6 +722,34 @@
       }
     },
     {
+      "expr": "split(\"a👍b\", \"\")",
+      "expect": {
+        "value": [
+          "a",
+          "👍",
+          "b"
+        ]
+      }
+    },
+    {
+      "expr": "len(split(\"👍👍\", \"\"))",
+      "expect": {
+        "value": 2
+      }
+    },
+    {
+      "expr": "join(split(\"a👍\", \"\"), \"\")",
+      "expect": {
+        "value": "a👍"
+      }
+    },
+    {
+      "expr": "replace(\"a👍\", \"\", \"-\")",
+      "expect": {
+        "value": "a-👍"
+      }
+    },
+    {
       "expr": "csv(sheet)",
       "expect": {
         "value": [

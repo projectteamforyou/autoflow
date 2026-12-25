@@ -109,12 +109,14 @@ for (const loc of LOCALES) {
   }
 }
 
-{
-  const t = CONTENT.en;
-  const ctx: Ctx = { lang: "en", t, page: "404", path: "/404.html" };
+// Cloudflare Pages serves the nearest 404.html above the missing address: one per language, English at the root.
+for (const { code: lang } of LOCALES) {
+  const t = CONTENT[lang];
+  const path = lang === "en" ? "/404.html" : `/${lang}/404.html`;
+  const ctx: Ctx = { lang, t, page: "404", path };
   const out = notFound(ctx);
   const graph = baseGraph(ctx, out.title, out.description, []);
-  await emit("/404.html", tidy(document(ctx, { title: out.title, description: out.description, ogImage: "/og/en/home.png", ogAlt: t.home.h1a, jsonld: [graph], noindex: true, alternates: false }, out.main, assets)));
+  await emit(path, tidy(document(ctx, { title: out.title, description: out.description, ogImage: `/og/${lang}/home.png`, ogAlt: t.home.h1a, jsonld: [graph], noindex: true, alternates: false }, out.main, assets)));
 }
 
 /* ---------------------------------------------------------------- static files */

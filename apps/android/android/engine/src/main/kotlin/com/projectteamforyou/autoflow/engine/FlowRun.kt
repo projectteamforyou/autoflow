@@ -44,6 +44,8 @@ class FlowRun(
     @Volatile private var externalError: RunError? = null
     private val vars = LinkedHashMap<String, Value>()
     private var actions = 0L
+    /** When the last click, key or text of an Easy flow began and how long it holds on purpose, until the wait after it. */
+    private var began: Pair<Long, Long>? = null
     private var iterations = 0L
     private var stepCount = 0L
 
@@ -390,12 +392,16 @@ class FlowRun(
         }
     }
 
-    private suspend fun runTopLevel(steps: List<Step>) {
+    /**
+     * The steps of a flow, with the jumps of "on error, go to". [under]: the path of the step that called it; such a jump
+     * stays in the called flow (engine.ts `runTopLevel`).
+     */
+    private suspend fun runTopLevel(steps: List<Step>, under: String? = null) {
         var i = 0
         var gotos = 0L
         while (i < steps.size) {
             try {
-                runStep(steps[i], "$i")
+                runStep(steps[i], if (under == null) "$i" else "$under.$i")
                 i++
             } catch (e: Interrupt) {
                 when (e.kind) {
@@ -405,7 +411,7 @@ class FlowRun(
                         if (++gotos > flow.limits.maxIterations) throw RunFailure(RunError(message = "too many error jumps", category = ErrorCategory.LIMIT))
                         i = idx
                     }
-                    Interrupt.Kind.BREAK, Interrupt.Kind.CONTINUE -> i++
+                    Interrupt.Kind.BREAK, Interrupt.Kind.CONTINUE -> if (under == null) i++ else throw e
                     Interrupt.Kind.STOP -> throw e
                 }
             }
@@ -594,10 +600,19 @@ class FlowRun(
     private suspend fun perform(action: InputAction): Value? = abortable { backend.perform(action) }
 
     private suspend fun exec(s: Step, path: String) {
+        if (s !is Step.Wait) began = null
         if (s.type in INPUT_TYPES) {
             countAction()
             checkTakeover()
             if (s !is Step.Key) humanDelay()
+            if (flow.mode == "easy" && humanize == null) {
+                val held = when (s) {
+                    is Step.Click -> s.holdMs * s.clicks
+                    is Step.Type, is Step.Key -> 0L
+                    else -> null
+                }
+                began = held?.let { activeNow() to it }
+            }
         }
         when (s) {
             is Step.Click -> {
@@ -629,10 +644,17 @@ class FlowRun(
                 humanDelay()
                 perform(InputAction.Key(s.key, s.modifiers, s.action))
             }
-            is Step.Type -> perform(InputAction.TypeText(text(s.text), s.perCharDelayMs))
+            is Step.Type -> {
+                val text = text(s.text)
+                began = began?.copy(second = s.perCharDelayMs * text.length)
+                perform(InputAction.TypeText(text, s.perCharDelayMs))
+            }
             is Step.Wait -> {
                 val jitter = if (s.jitterMs > 0) Math.floor((opts.random ?: Math::random)() * (s.jitterMs + 1)).toLong() else 0L
-                sleep(s.ms + jitter)
+                // "Every 250 ms" in an Easy flow is from click to click (`waitAfterInput` in engine.ts).
+                val took = began?.let { (at, held) -> (activeNow() - at - held).coerceAtLeast(0) } ?: 0L
+                began = null
+                sleep((s.ms - took).coerceAtLeast(0) + jitter)
             }
             is Step.WaitFor -> {
                 val deadline = activeNow() + s.timeoutMs
@@ -729,7 +751,7 @@ class FlowRun(
                     initVars(target.variables, callee = true)
                     this.scope = own
                     if (moved) lastPointer = null
-                    runList(target.steps, "$path>${s.flowId}")
+                    runTopLevel(target.steps, "$path>${s.flowId}")
                 } finally {
                     callDepth--
                     this.scope = caller

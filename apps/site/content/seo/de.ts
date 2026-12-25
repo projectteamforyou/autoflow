@@ -166,7 +166,7 @@ export const de: SeoContent = {
       title: "Tasten neu belegen unter Windows | AutoFlow",
       description: "Tasten neu belegen: auf eine andere Taste, Text, App, Medientaste oder einen Flow. Ebenen, App-Profile, Konfliktprüfung mit Keyforge. Privat kostenlos.",
       h1: "Jede Taste unter Windows neu belegen mit Keyforge",
-      intro: "Keyforge, das Remapping-Tool von AutoFlow, macht aus jeder Taste eine andere Taste, einen Textbaustein, einen App-Starter, eine Medientaste oder einen ganzen Flow – und wechselt Profile automatisch nach App, Uhrzeit oder Gerät.",
+      intro: "Keyforge, das Remapping-Tool von AutoFlow, macht aus jeder Taste eine andere Taste, einen Textbaustein, einen App-Starter, eine Medientaste oder einen ganzen Flow – und wechselt Profile automatisch nach App oder Uhrzeit.",
       steps: [
         "Öffnen Sie Keyforge und legen Sie ein Profil an.",
         "Drücken Sie die Taste, die Sie ändern möchten, und wählen Sie, was sie tun soll.",
@@ -377,7 +377,7 @@ export const de: SeoContent = {
         "Automatisieren Sie keine Formulare, die das verbieten, etwa CAPTCHA-geschützte Registrierungen.",
       ],
       faq: [
-        { q: "Kann es Werte aus einer Tabelle lesen?", a: "Exportieren Sie die Tabelle als CSV oder Text, lesen Sie sie mit Datei-Schritten ein und durchlaufen Sie die Zeilen." },
+        { q: "Kann es Werte aus einer Tabelle lesen?", a: "Ja. Öffnen Sie eine Excel- (.xlsx) oder CSV-Datei oder fügen Sie kopierte Zellen ein, und sie werden Zeile für Zeile eingetippt." },
         { q: "Funktioniert es in Webformularen?", a: "Ja, über normale Tastatur- und Mauseingaben in jedem Browser." },
       ],
     },
@@ -780,7 +780,7 @@ export const de: SeoContent = {
       intro: "X-Mouse Button Control ist ein beliebtes kostenloses Tool, um Maustasten unter Windows pro Anwendung neu zu belegen. Keyforge in AutoFlow belegt Tasten und Maustasten ebenfalls mit App-Profilen, und jede Taste kann einen ganzen Flow starten.",
       points: [
         "Einfaches, doppeltes und langes Drücken pro Taste; Mausrad nach Richtung.",
-        "Profile wechseln nach App, Tageszeit oder Gerät.",
+        "Profile wechseln nach App oder Tageszeit.",
         "Tasten auf Tasten, Text, Apps, Medientasten oder Flows legen.",
         "Konfliktprüfung vor dem Speichern.",
       ],
@@ -798,7 +798,7 @@ export const de: SeoContent = {
         "Ebenen machen die Grundreihe zu Pfeilen, Zahlen oder Shortcuts.",
         "Textersetzung für Textbausteine und Signaturen.",
         "Maustasten und Mausrad in denselben Profilen.",
-        "Automatischer Profilwechsel nach App, Uhrzeit oder Gerät.",
+        "Automatischer Profilwechsel nach App oder Uhrzeit.",
       ],
       faq: [
         { q: "Kann ich beide Tools nutzen?", a: "Ja, aber belegen Sie nicht dieselbe Taste in beiden. Keyforge meldet Konflikte, die es erkennen kann." },

@@ -166,7 +166,7 @@ export const fr: SeoContent = {
       title: "Remapper les touches sous Windows | AutoFlow",
       description: "Remappez toute touche vers une autre touche, du texte, une app, une touche média ou un flux. Couches et profils par app, gratuit en usage perso.",
       h1: "Remappez n’importe quelle touche sous Windows avec Keyforge",
-      intro: "Keyforge, l’outil de remappage d’AutoFlow, transforme n’importe quelle touche en une autre touche, un extrait de texte, un lanceur d’app, une touche média ou un flux complet — et change de profil automatiquement selon l’app, l’heure ou l’appareil.",
+      intro: "Keyforge, l’outil de remappage d’AutoFlow, transforme n’importe quelle touche en une autre touche, un extrait de texte, un lanceur d’app, une touche média ou un flux complet — et change de profil automatiquement selon l’app ou l’heure.",
       steps: [
         "Ouvrez Keyforge et créez un profil.",
         "Appuyez sur la touche à modifier et choisissez ce qu’elle doit faire.",
@@ -377,7 +377,7 @@ export const fr: SeoContent = {
         "N’automatisez pas les formulaires qui l’interdisent, comme les inscriptions protégées par CAPTCHA.",
       ],
       faq: [
-        { q: "Peut-il lire des valeurs depuis un tableur ?", a: "Exportez la feuille en CSV ou en texte, lisez-la avec des étapes fichier, puis bouclez sur les lignes." },
+        { q: "Peut-il lire des valeurs depuis un tableur ?", a: "Oui. Ouvrez un fichier Excel (.xlsx) ou CSV, ou collez des cellules copiées, et il les saisit ligne par ligne." },
         { q: "Fonctionne-t-il dans les formulaires web ?", a: "Oui, via des entrées clavier et souris normales dans n’importe quel navigateur." },
       ],
     },
@@ -780,7 +780,7 @@ export const fr: SeoContent = {
       intro: "X-Mouse Button Control est un outil gratuit et populaire pour remapper les boutons de souris par application sous Windows. Keyforge, dans AutoFlow, remappe aussi boutons et touches avec des profils par app, et n’importe quel bouton peut lancer un flux complet.",
       points: [
         "Appui simple, double et long sur chaque bouton ; molette par sens.",
-        "Les profils changent selon l’app, l’heure ou l’appareil.",
+        "Les profils changent selon l’app ou l’heure.",
         "Associez les boutons à des touches, du texte, des apps, des touches média ou des flux.",
         "Détection des conflits avant l’enregistrement.",
       ],
@@ -798,7 +798,7 @@ export const fr: SeoContent = {
         "Les couches transforment la rangée de repos en flèches, chiffres ou raccourcis.",
         "Expansion de texte pour les extraits et les signatures.",
         "Boutons de souris et molette dans les mêmes profils.",
-        "Changement de profil automatique selon l’app, l’heure ou l’appareil.",
+        "Changement de profil automatique selon l’app ou l’heure.",
       ],
       faq: [
         { q: "Puis-je utiliser les deux outils ?", a: "Oui, mais évitez d’associer la même touche dans les deux. Keyforge signale les conflits qu’il peut détecter." },

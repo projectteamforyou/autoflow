@@ -166,7 +166,7 @@ export const es: SeoContent = {
       title: "Reasignar teclas en Windows: cualquier tecla | AutoFlow",
       description: "Reasigna teclas a otra tecla, texto, app, tecla multimedia o flujo. Capas, perfiles por app y aviso de conflictos con Keyforge. Gratis para uso personal.",
       h1: "Reasigna cualquier tecla en Windows con Keyforge",
-      intro: "Keyforge, la herramienta de reasignación de AutoFlow, convierte cualquier tecla en otra tecla, un fragmento de texto, un lanzador de apps, una tecla multimedia o un flujo completo, y cambia de perfil automáticamente según la app, la hora o el dispositivo.",
+      intro: "Keyforge, la herramienta de reasignación de AutoFlow, convierte cualquier tecla en otra tecla, un fragmento de texto, un lanzador de apps, una tecla multimedia o un flujo completo, y cambia de perfil automáticamente según la app o la hora.",
       steps: [
         "Abre Keyforge y crea un perfil.",
         "Pulsa la tecla que quieres cambiar y elige qué debe hacer.",
@@ -377,7 +377,7 @@ export const es: SeoContent = {
         "No automatices formularios que lo prohíben, como los registros protegidos con CAPTCHA.",
       ],
       faq: [
-        { q: "¿Puede leer valores de una hoja de cálculo?", a: "Exporta la hoja como CSV o texto, léela con pasos de archivo y recorre las líneas en un bucle." },
+        { q: "¿Puede leer valores de una hoja de cálculo?", a: "Sí. Abre un archivo de Excel (.xlsx) o CSV, o pega las celdas copiadas, y las escribe fila por fila." },
         { q: "¿Funciona en formularios web?", a: "Sí, mediante la entrada normal de teclado y ratón en cualquier navegador." },
       ],
     },
@@ -780,7 +780,7 @@ export const es: SeoContent = {
       intro: "X-Mouse Button Control es una popular herramienta gratuita para reasignar botones del ratón por aplicación en Windows. Keyforge de AutoFlow también reasigna botones y teclas con perfiles por app, y cualquier botón puede iniciar un flujo completo.",
       points: [
         "Pulsación simple, doble y larga en cada botón; rueda por dirección.",
-        "Los perfiles cambian según la app, la hora del día o el dispositivo.",
+        "Los perfiles cambian según la app o la hora del día.",
         "Asigna botones a teclas, texto, apps, teclas multimedia o flujos.",
         "Detección de conflictos antes de guardar.",
       ],
@@ -798,7 +798,7 @@ export const es: SeoContent = {
         "Las capas convierten la fila central en flechas, números o atajos.",
         "Expansión de texto para fragmentos y firmas.",
         "Botones del ratón y rueda en los mismos perfiles.",
-        "Cambio automático de perfil según la app, la hora o el dispositivo.",
+        "Cambio automático de perfil según la app o la hora.",
       ],
       faq: [
         { q: "¿Puedo usar ambas herramientas?", a: "Sí, pero evita asignar la misma tecla en las dos. Keyforge señala los conflictos que puede detectar." },

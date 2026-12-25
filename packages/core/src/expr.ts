@@ -248,7 +248,7 @@ function replaceAll(s: string, from: string, to: string): string {
   }
   const out = s.length - (from === "" ? 0 : (pieces - 1) * from.length) + Math.max(0, pieces - 1) * to.length;
   if (out > MAX_STRING) throw new ExprError("string too large");
-  return s.split(from).join(to);
+  return (from === "" ? Array.from(s) : s.split(from)).join(to);
 }
 
 const regexCache = new Map<string, SafeRegex>();
@@ -360,7 +360,8 @@ export const FUNCTIONS: Record<string, Fn> = {
     const start = toNum(a[1]!);
     return a.length === 3 ? s.substr(start, toNum(a[2]!)) : s.substr(start);
   },
-  split: (a) => (arity("split", a, 2), toStr(a[0]!).split(toStr(a[1]!)).slice(0, MAX_LIST)),
+  // Split into characters with "": whole ones, not the halves an emoji is stored as.
+  split: (a) => (arity("split", a, 2), (toStr(a[1]!) === "" ? Array.from(toStr(a[0]!)) : toStr(a[0]!).split(toStr(a[1]!))).slice(0, MAX_LIST)),
   /**
    * Rows of a CSV file or of copied cells, each one text with tabs between its cells, like the rows of a pasted table:
    * `split(row, "\t")[0]`. `skip`: rows to leave out at the top (titles). `separator`: recognised when left out.

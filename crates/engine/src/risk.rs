@@ -59,7 +59,11 @@ fn sensitive_url() -> &'static Regex {
 fn secret_ref() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     #[allow(clippy::unwrap_used)] // constant pattern
-    R.get_or_init(|| Regex::new(r"\{\{\s*secret:").unwrap())
+    // JavaScript's white space (`is_js_whitespace`), as the interpolation trims it: `\s` here leaves out U+FEFF, and a secret
+    // behind that invisible character was used without being asked for.
+    R.get_or_init(|| {
+        Regex::new(r"\{\{[\x09-\x0D\x20\u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}]*secret:").unwrap()
+    })
 }
 
 /// `{{...}}` interpolation: the real target is only known at run time (`DYNAMIC` in risk.ts).
@@ -328,6 +332,16 @@ mod tests {
 
     fn keys(r: &RiskReport) -> Vec<&str> {
         r.findings.iter().map(|f| f.key.as_str()).collect()
+    }
+
+    /// The interpolation trims JavaScript's white space, so the check has to see through it, too.
+    #[test]
+    fn a_secret_behind_an_invisible_character_needs_confirm() {
+        for blank in ["", " ", "\u{FEFF}", "\u{2028}", "\u{3000}\t"] {
+            let text = format!("{{{{{blank}secret:k}}}}");
+            let r = analyze_risk(&flow(serde_json::json!([{ "id": "c", "type": "clipboard", "op": "set", "value": text }])));
+            assert!(r.needs_confirm, "{text:?}");
+        }
     }
 
     #[test]

@@ -27,7 +27,7 @@
       "android",
       "web"
     ],
-    "explain": "When you press Run\n  Set __easyStart = now()\n  Repeat while now() - __easyStart < 300000:\n    Press Space ×1\n    Wait 200ms\nStops automatically after 6m · emergency stop Ctrl+Alt+Escape"
+    "explain": "When you press Run\n  Repeat for 5m:\n    Press Space ×1\n    Wait 200ms\nStops automatically after 6m · emergency stop Ctrl+Alt+Escape"
   },
   {
     "id": "signature",
@@ -56,7 +56,7 @@
       "android",
       "web"
     ],
-    "explain": "Every 20m\n  Show notification “Eye break”\nStops automatically after 10m · emergency stop Ctrl+Alt+Escape"
+    "explain": "Every 20m\n  Show notification “Eye break”\n  Wait 20s\n  Show notification “Done”\nStops automatically after 10m · emergency stop Ctrl+Alt+Escape"
   },
   {
     "id": "anti-idle-test",
@@ -65,7 +65,7 @@
       "windows",
       "web"
     ],
-    "explain": "When you press Run\n  Set startedAt = now()\n  Repeat while now() - startedAt < 7200000:\n    Move the pointer to 50% across, 50% down the screen\n    Move the pointer to 51% across, 50% down the screen\n    Wait 1m\nStops automatically after 2h 5m · emergency stop Ctrl+Alt+Escape"
+    "explain": "When you press Run\n  Repeat for 2h:\n    Move the pointer to 50% across, 50% down the screen\n    Move the pointer to 51% across, 50% down the screen\n    Wait 1m\nStops automatically after 2h 5m · emergency stop Ctrl+Alt+Escape"
   },
   {
     "id": "ui-smoke",
@@ -85,7 +85,7 @@
       "android",
       "web"
     ],
-    "explain": "When you press Run\n  Set startedAt = now()\n  Repeat while now() - startedAt < 3600000:\n    Scroll by (0, 120)\n    Wait 4s\nStops automatically after 1h 5m · emergency stop Ctrl+Alt+Escape"
+    "explain": "When you press Run\n  Repeat for 1h:\n    Scroll by (0, 120)\n    Wait 4s\nStops automatically after 1h 5m · emergency stop Ctrl+Alt+Escape"
   },
   {
     "id": "dwell-click",
@@ -103,7 +103,7 @@
       "android",
       "web"
     ],
-    "explain": "When you press Run\n  Set startedAt = now()\n  Repeat while now() - startedAt < 1800000:\n    Drag from 50% across, 75% down the screen to 50% across, 30% down the screen\n    Wait 6s\nStops automatically after 35m · emergency stop Ctrl+Alt+Escape"
+    "explain": "When you press Run\n  Repeat for 30m:\n    Drag from 50% across, 75% down the screen to 50% across, 30% down the screen\n    Wait 6s\nStops automatically after 35m · emergency stop Ctrl+Alt+Escape"
   },
   {
     "id": "android-night-routine",

@@ -106,6 +106,11 @@ export interface BridgeCommands {
   run_stop: [{ runId: string; reason?: string }, void];
   /** Runs under way now: the page may have been loaded again since they started (since 1.5.1). */
   runs_active: [Record<string, never>, { runs: { runId: string; flowId: string; startedAt: number; paused: boolean }[] }];
+  /**
+   * Android: runs that ended while no page was there to hear of it (a schedule after a restart), newest last. `ack`
+   * drops the ones the page has stored (since 1.5.4).
+   */
+  runs_finished: [{ ack?: string[] }, { runs: { runId: string; flowId: string; flowName: string; startedAt: number; endedAt: number; result: RunResult; events: RunEvent[] }[] }];
   /** Stops every run immediately (Halt). */
   halt_all: [Record<string, never>, void];
   /** Flows with hotkey/schedule/app/device triggers that the native side must watch. */

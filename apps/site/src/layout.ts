@@ -4,6 +4,7 @@ import { SEO } from "../content/seo/index.js";
 import { API_ORIGIN, BRAND, BUSINESS, LINKS, LOCALE_BY_CODE, PAGES, SITE_URL, abs, pagePath, type PageId } from "./config.js";
 import { brand, icon, mark } from "./icons.js";
 import { esc, html } from "./util.js";
+import { afterCopy } from "./after.js";
 
 export interface Ctx {
   lang: LocaleCode;
@@ -207,13 +208,22 @@ ${dlChoice(ctx)}
  */
 function dlChoice(ctx: Ctx): string {
   const c = ctx.t.dl;
+  const a = afterCopy(ctx.lang);
+  const steps = (os: "windows" | "android") => `<ol class="dl-steps" data-after="${os}" hidden>${a[os].map((x) => `<li>${esc(x)}</li>`).join("")}</ol>`;
   return html`<dialog class="dl-modal" id="dl-choice" aria-labelledby="dl-title">
+<div data-dl-ask>
 <h2 id="dl-title">${esc(c.title)}</h2>
 <p class="dl-body">${esc(c.body)}</p>
 <a class="btn btn-primary dl-opt" data-dl-personal href="${LINKS.windows}">${icon("download", 18)}<span>${esc(c.personal)}</span></a>
 <a class="btn btn-secondary dl-opt" href="${LINKS.app}#/business">${icon("shield", 18)}<span>${esc(c.business)}</span></a>
 <a class="text-link dl-have" data-dl-have href="${LINKS.windows}">${esc(c.have)}</a>
 <p class="dl-note">${esc(c.note)}</p>
+</div>
+<div data-dl-after hidden>
+<h2 id="dl-after-title" tabindex="-1" data-dl-after-title>${esc(a.title)}</h2>
+${steps("windows")}${steps("android")}
+<a class="text-link" data-dl-again href="${LINKS.windows}">${esc(a.again)}</a>
+</div>
 <button type="button" class="btn btn-secondary dl-close" data-dl-close>${esc(c.close)}</button>
 </dialog>`;
 }

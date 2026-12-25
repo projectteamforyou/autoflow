@@ -80,7 +80,11 @@ kbd {
   background: color-mix(in srgb, var(--af-bg) 85%, transparent); backdrop-filter: blur(12px); flex-shrink: 0;
 }
 .topbar .spacer { flex: 1; }
+:root { --warn-ink: #fbbf24; --err-ink: #f87171; }
+:root[data-theme="light"] { --warn-ink: #9a5b00; --err-ink: #c81e1e; }
 .content { flex: 1; overflow-y: auto; padding: 24px; scroll-behavior: smooth; }
+/* A field reached with Tab must not end up behind the run bar or the phone's menu. */
+.content, .easy-wrap, .inspector { scroll-padding-block: 16px 110px; }
 .content.flush { padding: 0; overflow: hidden; display: flex; }
 .page { max-width: 1180px; margin: 0 auto; display: grid; gap: 24px; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
@@ -336,7 +340,8 @@ kbd {
 }
 
 /* ---------- easy editor ---------- */
-.easy-wrap { max-width: 860px; margin: 0 auto; display: grid; gap: 18px; padding: 24px; overflow-y: auto; width: 100%; }
+/* Full width, so that the scroll bar is at the edge of the window and not beside the text. */
+.easy-wrap { display: grid; gap: 18px; padding: 24px max(24px, calc((100% - 812px) / 2)); overflow-y: auto; width: 100%; }
 .choice-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .choice {
   display: grid; gap: 6px; padding: 14px; border-radius: 14px; border: 1.5px solid var(--af-border); background: var(--af-bg-2); cursor: pointer; text-align: left;
@@ -379,15 +384,16 @@ kbd {
 }
 .stage .target.hit { transform: scale(1.18); background: radial-gradient(circle, rgba(34, 195, 166, .95), rgba(34, 195, 166, .4)); }
 .stage .hud { position: absolute; left: 12px; top: 12px; display: flex; gap: 8px; z-index: 6; flex-wrap: wrap; }
-.stage .typed { position: absolute; left: 12px; right: 12px; bottom: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(0, 0, 0, .45); color: #fff; font-family: var(--af-mono); font-size: 12.5px; min-height: 40px; z-index: 6; white-space: pre-wrap; overflow: hidden; max-height: 30%; }
+.stage .typed { position: absolute; left: 12px; right: 12px; bottom: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(0, 0, 0, .45); color: #fff; font-family: var(--af-mono); font-size: 12.5px; min-height: 40px; z-index: 6; white-space: pre-wrap; overflow-y: auto; scrollbar-width: none; max-height: 30%; }
 .stage .notif { position: absolute; right: 12px; top: 12px; width: 260px; padding: 10px 12px; border-radius: 12px; background: var(--af-surface); border: 1px solid var(--af-border-strong); box-shadow: var(--af-shadow); z-index: 7; animation: slidein .25s ease-out; }
 .stage .countdown { position: absolute; inset: 0; display: grid; place-items: center; font-size: 96px; font-weight: 800; z-index: 8; background: rgba(0, 0, 0, .35); color: #fff; }
 .event-log { overflow-y: auto; padding: 12px; border-left: 1px solid var(--af-border); background: var(--af-bg-2); display: grid; align-content: start; gap: 4px; font-size: 12.5px; }
 .event { display: grid; grid-template-columns: 62px 1fr; gap: 8px; padding: 5px 8px; border-radius: 8px; }
 .event:hover { background: var(--af-surface); }
 .event time { color: var(--af-subtle); font-family: var(--af-mono); font-size: 11.5px; }
-.event.err { color: #f87171; }
-.event.warn { color: #fbbf24; }
+.event.err { color: var(--err-ink); }
+.event.warn, .warn-ink { color: var(--warn-ink); }
+.err-ink { color: var(--err-ink); }
 @keyframes ripple { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
 @keyframes fade { to { opacity: 0; } }
 @keyframes slidein { from { transform: translateY(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -447,7 +453,10 @@ kbd {
 }
 .capture { cursor: pointer; }
 .capture.listening { border-color: var(--af-primary); box-shadow: var(--af-focus); animation: beat 1.2s infinite; }
-.kb { display: grid; gap: 6px; }
+.kb { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.kb-block { display: grid; gap: 6px; flex: 15 1 460px; align-content: start; }
+.kb-block.side { flex: 3 1 150px; max-width: 240px; }
+.kb-key.none { visibility: hidden; }
 .kb-row { display: flex; gap: 6px; }
 .kb-key { flex: 1 0 0; height: 38px; border-radius: 8px; display: grid; place-items: center; font-size: 11.5px; font-weight: 600; background: var(--af-surface-2); border: 1px solid var(--af-border); border-bottom-width: 3px; color: var(--af-muted); position: relative; }
 .kb-key.mapped { color: #fff; background: color-mix(in srgb, var(--af-primary) 55%, var(--af-surface-2)); border-color: var(--af-primary); }
@@ -728,3 +737,16 @@ button.badge { white-space: normal; height: auto; min-height: 22px; padding-bloc
 @media (max-width: 560px) { .usage-sessions { grid-template-columns: 1fr; } }
 .usage-days { overflow-x: auto; }
 .usage-day { min-width: 3px; }
+/* Days of the week as round buttons (schedule trigger). */
+.weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; max-width: 380px; }
+.weekdays button { min-width: 0; height: 40px; padding: 0; border-radius: 20px; border: 1px solid var(--af-border-strong); background: transparent; color: var(--af-muted); font-weight: 600; font-size: 13px; cursor: pointer; }
+.weekdays button[aria-pressed="true"] { background: var(--af-primary); border-color: var(--af-primary); color: #fff; }
+.btn.ghost[aria-pressed="true"] { color: var(--af-text); background: var(--af-surface-2); }
+/* What a number field accepts, when something else was typed. */
+.field-error, .field .field-error { color: var(--err-ink); display: block; margin-top: 4px; }
+/* On a phone what one can make comes first; where to get the app comes after it. */
+@media (max-width: 640px) { .page.home > .hero, .page.home > .callout { order: -1; } }
+/* Stays in view above a long flow. */
+.flow-finder { position: sticky; top: -16px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 560px; margin: 0 auto 14px; padding: 6px 8px; border-radius: 12px; background: var(--af-surface); border: 1px solid var(--af-border); }
+.flow-finder ~ .flow-col .node { scroll-margin-block: 90px 32px; }
+.flow-finder .input-group { flex: 1 1 180px; min-width: 0; }

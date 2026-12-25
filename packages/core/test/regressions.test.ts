@@ -608,3 +608,49 @@ describe("input profiles: time windows", () => {
     expect(at("00:00", "00:00", [5], new Date(2026, 0, 3, 12, 0))).toBe(false);
   });
 });
+
+describe("engine: the interval of an Easy flow is from click to click", () => {
+  const went = async (over: Partial<Flow>, step: Record<string, unknown> = {}) => {
+    const clock = createVirtualClock(0);
+    const backend = new SandboxBackend();
+    const at: number[] = [];
+    const real = backend.perform.bind(backend);
+    // A click that takes 70 ms (the drawn one of the canvas, a gesture on Android).
+    backend.perform = async (a, s) => {
+      at.push(clock.now());
+      clock.advance(70 + ((step.holdMs as number) ?? 0));
+      return real(a, s);
+    };
+    const click = { id: "c", type: "click", target: { kind: "point", x: 1, y: 1, space: "screen" }, button: "left", clicks: 1, holdMs: 0, modifiers: [], ...step };
+    const flow = mk([{ id: "l", type: "loop", mode: "count", count: 3, body: [click, { id: "w", type: "wait", ms: 250, jitterMs: 0 }] }], over);
+    const r = await new FlowRun(flow, backend, { clock, skipCountdown: true }).start();
+    expect(r.status).toBe("completed");
+    return at;
+  };
+  it("takes what the click took off the wait", async () => expect(await went({ mode: "easy" })).toEqual([0, 250, 500]));
+  it("but not the time a button is held on purpose", async () => expect(await went({ mode: "easy" }, { holdMs: 1000 })).toEqual([0, 1250, 2500]));
+  it("variation switched on with nothing in it changes nothing", async () => expect(await went({ mode: "easy", humanize: { offsetPx: 0, delayMs: 0 } } as Partial<Flow>)).toEqual([0, 250, 500]));
+  it("a wait in a Pro flow is a step of its own", async () => expect(await went({ mode: "pro" })).toEqual([0, 320, 640]));
+  it("the time a text from a variable is typed in is not taken off either", async () => {
+    const clock = createVirtualClock(0);
+    const backend = new SandboxBackend();
+    const at: number[] = [];
+    backend.perform = async (a) => {
+      at.push(clock.now());
+      if (a.type === "type") clock.advance(a.text.length * a.perCharDelayMs + 20);
+    };
+    const flow = mk([{ id: "l", type: "loop", mode: "count", count: 2, body: [{ id: "t", type: "type", text: "{{v}}", perCharDelayMs: 50 }, { id: "w", type: "wait", ms: 500, jitterMs: 0 }] }], { mode: "easy", variables: [{ name: "v", type: "string", initial: "x".repeat(100) }] as Flow["variables"] });
+    await new FlowRun(flow, backend, { clock, skipCountdown: true }).start();
+    expect(at).toEqual([0, 5500]);
+  });
+  it("a click slower than the interval is followed by the next at once", async () => expect(await went({ mode: "easy" }, { clicks: 2, holdMs: 0 })).toEqual([0, 250, 500]));
+});
+
+describe("explain: loops that run for a time", () => {
+  it("says for how long, and nothing of the clock inside", () => {
+    const flow = applyEasy(createFlow({ name: "t" }), { ...defaultEasyModel("click"), repeat: { mode: "duration", ms: 7_200_000 } });
+    const text = String(explainFlowEn(flow));
+    expect(text).toMatch(/Repeat for 2 ?h/);
+    expect(text).not.toMatch(/now\(\)|__easyStart/);
+  });
+});

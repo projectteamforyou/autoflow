@@ -21,7 +21,8 @@ export interface Template {
   flow: Flow;
 }
 
-const VERIFIED = "2026-10-19T00:00:00.000Z";
+/** Last time every template was opened, checked and run (the tests do it with every release). */
+const VERIFIED = "2026-12-25T00:00:00.000Z";
 
 function t(id: string, category: TemplateCategory, difficulty: "easy" | "pro", name: string, description: string, f: Omit<FlowInput, "schemaVersion" | "id" | "name" | "createdAt" | "updatedAt">): Template {
   const flow = FlowSchema.parse({ schemaVersion: SCHEMA_VERSION, id: `tpl_${id}`, name, description, createdAt: VERIFIED, updatedAt: VERIFIED, ...f });
@@ -117,7 +118,7 @@ export const TEMPLATES: Template[] = [
     color: "#EC4899",
     mode: "pro",
     trigger: { type: "schedule", everyMs: 1_200_000 },
-    steps: [{ id: "n", type: "notify", title: "Eye break", body: "Look at something 20 feet (6 m) away for 20 seconds." }],
+    steps: [{ id: "n", type: "notify", title: "Eye break", body: "Look at something 20 feet (6 m) away for 20 seconds." }, { id: "w", type: "wait", ms: 20_000, jitterMs: 0 }, { id: "e", type: "notify", title: "Done", body: "20 seconds are over. Back to work." }],
     limits: { countdownMs: 0 },
   }),
   t("anti-idle-test", "testing", "pro", "Session keep-alive check", "Moves the pointer slightly once a minute while a long upload or render finishes, then stops after 2 hours. Visible in the run bar at all times.", {

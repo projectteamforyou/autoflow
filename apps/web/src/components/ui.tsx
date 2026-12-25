@@ -188,7 +188,8 @@ const NO_KEY = new Set(["Dead", "Process", "Unidentified", "Compose", "ZenkakuHa
 
 /** The key as the engines know it; null while there is none (a modifier alone, a key that cannot be used). */
 export function keyFromEvent(e: KeyboardEvent | React.KeyboardEvent): Hotkey | null {
-  if (MOD_KEYS.has(e.key)) return null;
+  // The browser's own form filling sends "keydown" events without a key.
+  if (typeof e.key !== "string" || typeof e.code !== "string" || MOD_KEYS.has(e.key)) return null;
   // @ on a German keyboard is AltGr+Q: the character, whose keys the engine finds by itself. AltGr counts as Ctrl+Alt.
   if (e.getModifierState?.("AltGraph") && [...e.key].length === 1) return { key: e.key, modifiers: e.metaKey ? ["meta"] : [] };
   const modifiers: Hotkey["modifiers"] = [];

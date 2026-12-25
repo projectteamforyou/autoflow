@@ -26,6 +26,7 @@
     <string name="confirm_yes">Да</string>
     <string name="confirm_no">Нет</string>
     <string name="halt_button">Остановить все сценарии (Halt)</string>
+    <string name="pick_point_start">Выбрать точку</string>
     <string name="pick_point_hint">Нажмите на нужную точку</string>
     <string name="recording_banner">● Идёт запись — нажмите здесь, чтобы закончить</string>
     <string name="a11y_disclosure_title">AutoFlow использует службу специальных возможностей</string>
@@ -38,4 +39,8 @@
     <string name="a11y_restricted_title">Не получилось включить AutoFlow?</string>
     <string name="a11y_restricted_body" formatted="true">Если переключатель %1$s был серым или Android показал «Ограниченная настройка», Android блокирует его, потому что AutoFlow установлен не из Google Play.\n\nЧтобы разрешить, нажмите «Открыть сведения о приложении», затем ⋮ (вверху справа) › «Разрешить ограниченные настройки» и подтвердите. Потом вернитесь в AutoFlow и снова включите %1$s.</string>
     <string name="a11y_restricted_open">Открыть сведения о приложении</string>
+    <string name="webview_title">AutoFlow нужна более новая версия WebView</string>
+    <string name="webview_body">AutoFlow отображается с помощью Android System WebView, но на этом телефоне он отсутствует, отключён или устарел. Установите, включите или обновите «Android System WebView» и «Chrome» в Play Маркете, затем нажмите «Повторить».</string>
+    <string name="webview_update">Открыть Play Маркет</string>
+    <string name="webview_retry">Повторить</string>
 </resources>

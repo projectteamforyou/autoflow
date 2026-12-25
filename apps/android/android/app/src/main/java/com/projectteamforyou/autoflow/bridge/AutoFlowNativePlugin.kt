@@ -33,6 +33,7 @@ import com.projectteamforyou.autoflow.engine.Target
 import com.projectteamforyou.autoflow.engine.Value
 import com.projectteamforyou.autoflow.engine.placeRect
 import com.projectteamforyou.autoflow.keyforge.ProfileManager
+import com.projectteamforyou.autoflow.run.FinishedRuns
 import com.projectteamforyou.autoflow.run.RunManager
 import com.projectteamforyou.autoflow.run.TemplateImages
 import com.projectteamforyou.autoflow.secrets.SecretStore
@@ -102,7 +103,7 @@ class AutoFlowNativePlugin : Plugin() {
     override fun load() {
         // Never blocks: the stored triggers are restored on the trigger thread (usually already by AutoFlowApp).
         TriggerEngine.initAsync(context)
-        unsubscribe = BridgeEvents.subscribe { event ->
+        unsubscribe = BridgeEvents.attachPage(this) { event ->
             enqueueEvent(event, urgent = (event["kind"] as? JsonPrimitive)?.content != "run")
         }
         snapshotPermissions(emit = false)
@@ -111,11 +112,13 @@ class AutoFlowNativePlugin : Plugin() {
 
     override fun handleOnDestroy() {
         unsubscribe?.invoke()
-        synchronized(outbox) {
+        unsubscribe = null
+        val unseen = synchronized(outbox) {
             mainHandler.removeCallbacks(flushTask)
-            outbox.clear()
             flushPosted = false
+            outbox.clear()
         }
+        unseen.forEach { FinishedRuns.missed(context, it) }
         scope.cancel()
         super.handleOnDestroy()
     }
@@ -147,9 +150,11 @@ class AutoFlowNativePlugin : Plugin() {
             next
         }
         if (bridge == null) return
-        for (js in batch) {
+        for (event in batch) {
+            // The page does not listen yet, or was just loaded again: the end of a run is kept for it, a picked point waits.
+            event.endedRun?.let { if (unsubscribe != null && hasListeners(BridgeEvents.EVENT_NAME)) FinishedRuns.seen(it) else FinishedRuns.missed(context, it) }
             try {
-                notifyListeners(BridgeEvents.EVENT_NAME, js)
+                notifyListeners(BridgeEvents.EVENT_NAME, event.js, event.kind == "pointPicked")
             } catch (e: Exception) {
                 Log.w(TAG, "event not delivered: ${e.javaClass.simpleName}")
             }
@@ -196,8 +201,10 @@ class AutoFlowNativePlugin : Plugin() {
     private fun args(call: PluginCall): JsonObject = FlowParser.json.parseToJsonElement(call.data.toString()).jsonObject
 
     private fun ok(call: PluginCall, value: JsonElement = JsonNull) {
-        call.resolve(JSObject(buildJsonObject { put("value", value) }.toString()))
+        call.resolve(wrap(value))
     }
+
+    private fun wrap(value: JsonElement) = JSObject(buildJsonObject { put("value", value) }.toString())
 
     private fun fail(call: PluginCall, message: String, code: String) = call.reject(message, code)
 
@@ -208,7 +215,8 @@ class AutoFlowNativePlugin : Plugin() {
     private fun async(call: PluginCall, block: suspend () -> JsonElement) {
         scope.launch {
             try {
-                ok(call, withContext(Dispatchers.Default) { block() })
+                // Written and parsed again on the way to the page: not on the main thread, answers can be large.
+                call.resolve(withContext(Dispatchers.Default) { wrap(block()) })
             } catch (e: CancellationException) {
                 fail(call, "cancelled", "user")
             } catch (e: FlowParseException) {
@@ -376,6 +384,18 @@ class AutoFlowNativePlugin : Plugin() {
         ok(call, buildJsonObject { put("runs", JsonArray(list)) })
     }
 
+    /**
+     * Runs that ended while no page was there ([FinishedRuns]), oldest first. The page asks once after it began to listen
+     * for events, stores them in its run history and asks again with their ids in `ack`, which removes them here. A few
+     * at a time, until none is left: after a night of schedules they are many, and the app has only just started.
+     */
+    @PluginMethod
+    fun runs_finished(call: PluginCall) = async(call) {
+        val ack = (args(call)["ack"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
+        val runs = FinishedRuns.take(context, ack.toSet())
+        buildJsonObject { put("runs", JsonArray(runs.take(FinishedRuns.BATCH))) }
+    }
+
     @PluginMethod
     fun halt_all(call: PluginCall) {
         RunManager.haltAll("halt")
@@ -425,13 +445,16 @@ class AutoFlowNativePlugin : Plugin() {
         val svc = a11yOrReject(call) ?: return
         scope.launch {
             try {
-                val (x, y) = svc.overlays.pickPoint()
-                val screen = DeviceState.screen(context).toJson()
-                BridgeEvents.pointPicked(x, y, screen)
-                svc.overlays.openApp()
-                ok(call, buildJsonObject { put("x", x); put("y", y); put("screen", screen) })
+                // Picking goes on in the service when this activity, now in the background, is destroyed: the point then
+                // arrives as an event only (BridgeEvents.pointPicked).
+                val pick = svc.overlays.startPick()
+                // Out of the way, so the user can open the app the point is in. Not when nothing could be shown.
+                if (pick.isActive) activity?.moveTaskToBack(true)
+                ok(call, pick.await())
             } catch (e: CancellationException) {
                 fail(call, "point picking was cancelled", "user")
+            } catch (e: BackendException) {
+                fail(call, e.message ?: "point picking failed", e.category.json)
             } catch (e: Exception) {
                 fail(call, "point picking failed: ${e.message ?: e.javaClass.simpleName}", "internal")
             }

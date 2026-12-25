@@ -181,6 +181,8 @@ struct PendingHold {
     down_at: u64,
     hold: Mapping,
     single: Option<Mapping>,
+    /// Another mapping was used while the button was down: letting it go is not a click of its own any more.
+    used: bool,
 }
 
 /// Keyforge state machine for one active profile.
@@ -201,6 +203,8 @@ pub struct Remapper {
     last_up: HashMap<MouseButton, u64>,
     /// The button whose current press is the second of a `double`.
     double_press: Option<MouseButton>,
+    /// Buttons whose press was swallowed under the profile before: their release is, too.
+    orphaned: HashSet<MouseButton>,
 }
 
 fn same_mods(a: &[Modifier], b: &[Modifier]) -> bool {
@@ -241,6 +245,11 @@ impl Remapper {
     /// Switches profile. Returns actions that release whatever the old profile still held.
     pub fn set_profile(&mut self, profile: Option<InputProfile>) -> Vec<RemapAction> {
         let mut out = Vec::new();
+        for button in [MouseButton::Left, MouseButton::Right, MouseButton::Middle, MouseButton::X1, MouseButton::X2] {
+            if self.pending_hold.contains_key(&button) || self.pressed.contains_key(&format!("mouse:{}", button.as_str())) {
+                self.orphaned.insert(button);
+            }
+        }
         for (_, p) in self.pressed.drain() {
             out.extend(p.on_release.into_iter().filter(|a| !matches!(a, RemapAction::LayersChanged { .. })));
         }
@@ -296,6 +305,11 @@ impl Remapper {
 
     /// Decides what to do with one physical event at time `now_ms`.
     pub fn handle(&mut self, input: &RemapInput, now_ms: u64) -> Decision {
+        match input {
+            RemapInput::MouseDown { button } => _ = self.orphaned.remove(button),
+            RemapInput::MouseUp { button } if self.orphaned.remove(button) => return Decision::swallow(Vec::new()),
+            _ => {}
+        }
         if self.profile.is_none() {
             return Decision::pass();
         }
@@ -310,7 +324,32 @@ impl Remapper {
         }
     }
 
+    fn toggle_layer(&mut self, layer_id: &str) -> RemapAction {
+        if let Some(i) = self.toggled_layers.iter().position(|l| l == layer_id) {
+            self.toggled_layers.remove(i);
+        } else {
+            self.toggled_layers.push(layer_id.to_owned());
+        }
+        RemapAction::LayersChanged { active: self.active_layers() }
+    }
+
+    /// The whole of a mapping at once, for what has no release of its own: a wheel notch, and a mouse button whose
+    /// press was only understood when it was let go. "Layer while held" switches the layer there: nothing holds it.
+    fn tap(&mut self, m: &Mapping) -> Vec<RemapAction> {
+        self.used();
+        if let InputOutput::Layer { layer_id, .. } = &m.to {
+            return vec![self.toggle_layer(layer_id)];
+        }
+        press_style(&m.to, &[]).into_iter().collect()
+    }
+
+    /// Notes on the buttons being held that something else was done meanwhile.
+    fn used(&mut self) {
+        self.pending_hold.values_mut().for_each(|p| p.used = true);
+    }
+
     fn start_mapping(&mut self, src: String, m: &Mapping, held_mods: &[Modifier]) -> Decision {
+        self.used();
         let release: Vec<Modifier> = match &m.to {
             InputOutput::Key { modifiers, .. } => held_mods.iter().copied().filter(|h| !modifiers.contains(h)).collect(),
             _ => Vec::new(),
@@ -323,14 +362,7 @@ impl Remapper {
                 pressed.held_layer = true;
                 actions.push(RemapAction::LayersChanged { active: self.active_layers() });
             }
-            InputOutput::Layer { layer_id, mode: LayerMode::Toggle } => {
-                if let Some(i) = self.toggled_layers.iter().position(|l| l == layer_id) {
-                    self.toggled_layers.remove(i);
-                } else {
-                    self.toggled_layers.push(layer_id.clone());
-                }
-                actions.push(RemapAction::LayersChanged { active: self.active_layers() });
-            }
+            InputOutput::Layer { layer_id, mode: LayerMode::Toggle } => actions.push(self.toggle_layer(layer_id)),
             InputOutput::Disabled => {}
             out => match m.repeat {
                 RepeatMode::WhileHeld => {
@@ -485,17 +517,22 @@ impl Remapper {
     fn mouse_down(&mut self, button: MouseButton, now: u64) -> Decision {
         self.buffer.clear();
         let src = format!("mouse:{}", button.as_str());
-        if let Some(hold) = self.mouse_mapping(button, Gesture::Hold) {
-            let single = self.mouse_mapping(button, Gesture::Single);
-            self.pending_hold.insert(button, PendingHold { down_at: now, hold, single });
-            return Decision::swallow(Vec::new());
-        }
+        // Before "hold": with both on one button, the double was never recognised.
         if let Some(double) = self.mouse_mapping(button, Gesture::Double) {
             if self.last_up.get(&button).is_some_and(|t| now.saturating_sub(*t) <= DOUBLE_MS) {
                 self.last_up.remove(&button);
                 self.double_press = Some(button);
                 return self.start_mapping(src, &double, &[]);
             }
+        }
+        if let Some(hold) = self.mouse_mapping(button, Gesture::Hold) {
+            let single = self.mouse_mapping(button, Gesture::Single);
+            // A layer for as long as the button is held is there from the first moment, not when it is let go.
+            let layer = if let InputOutput::Layer { layer_id, mode: LayerMode::Hold } = &hold.to { Some(layer_id.clone()) } else { None };
+            self.pending_hold.insert(button, PendingHold { down_at: now, hold, single, used: false });
+            let Some(layer) = layer else { return Decision::swallow(Vec::new()) };
+            self.held_layers.push((src, layer));
+            return Decision::swallow(vec![RemapAction::LayersChanged { active: self.active_layers() }]);
         }
         if let Some(single) = self.mouse_mapping(button, Gesture::Single) {
             return self.start_mapping(src, &single, &[]);
@@ -505,11 +542,24 @@ impl Remapper {
 
     fn mouse_up(&mut self, button: MouseButton, now: u64) -> Decision {
         if let Some(pending) = self.pending_hold.remove(&button) {
-            let chosen = if now.saturating_sub(pending.down_at) >= HOLD_MS { Some(pending.hold) } else { pending.single };
-            let actions = match chosen {
-                Some(m) => press_style(&m.to, &[]).into_iter().collect(),
-                None => vec![RemapAction::Mouse { button, action: ButtonAction::Click }],
-            };
+            let src = format!("mouse:{}", button.as_str());
+            let mut actions = Vec::new();
+            let held_layer = self.held_layers.iter().any(|(s, _)| *s == src);
+            if held_layer {
+                self.held_layers.retain(|(s, _)| *s != src);
+                actions.push(RemapAction::LayersChanged { active: self.active_layers() });
+            }
+            if now.saturating_sub(pending.down_at) >= HOLD_MS {
+                if !held_layer {
+                    actions.extend(self.tap(&pending.hold));
+                }
+            } else if !(held_layer && pending.used) {
+                self.last_up.insert(button, now);
+                match pending.single {
+                    Some(m) => actions.extend(self.tap(&m)),
+                    None => actions.push(RemapAction::Mouse { button, action: ButtonAction::Click }),
+                }
+            }
             return Decision::swallow(actions);
         }
         let src = format!("mouse:{}", button.as_str());
@@ -524,7 +574,8 @@ impl Remapper {
 
     fn wheel(&mut self, direction: WheelDirection) -> Decision {
         let Some(m) = self.find(|s| matches!(s, InputSource::Wheel { direction: d } if *d == direction)) else { return Decision::pass() };
-        Decision::swallow(press_style(&m.to, &[]).into_iter().collect())
+        let actions = self.tap(&m);
+        Decision::swallow(actions)
     }
 }
 
@@ -565,6 +616,81 @@ mod tests {
     }
     fn to(k: &str) -> InputOutput {
         InputOutput::Key { key: k.into(), modifiers: vec![] }
+    }
+
+    #[test]
+    fn layers_from_the_wheel_and_from_held_buttons_and_double_beside_hold() {
+        let mouse = |gesture| InputSource::Mouse { button: MouseButton::X1, gesture };
+        let layer = |mode| InputOutput::Layer { layer_id: "two".into(), mode };
+        let with = |mappings: Vec<Mapping>| {
+            let mut r = Remapper::new();
+            let two = Layer { id: "two".into(), name: "Two".into(), mappings: vec![] };
+            r.set_profile(Some(profile(vec![Layer { id: "base".into(), name: "Base".into(), mappings }, two], vec![])));
+            r
+        };
+        let (dn, up) = (RemapInput::MouseDown { button: MouseButton::X1 }, RemapInput::MouseUp { button: MouseButton::X1 });
+        let wheel = RemapInput::Wheel { direction: WheelDirection::Up };
+        for mode in [LayerMode::Toggle, LayerMode::Hold] {
+            let mut r = with(vec![mapping("w", InputSource::Wheel { direction: WheelDirection::Up }, layer(mode), RepeatMode::None)]);
+            r.handle(&wheel, 0);
+            assert_eq!(r.active_layers(), ["two", "base"]);
+            r.handle(&wheel, 10);
+            assert_eq!(r.active_layers(), ["base"]);
+        }
+        // "Layer while held" on a long press, with a single press beside it.
+        let mut r = with(vec![
+            mapping("h", mouse(Gesture::Hold), layer(LayerMode::Hold), RepeatMode::None),
+            mapping("s", mouse(Gesture::Single), to("F5"), RepeatMode::None),
+        ]);
+        r.handle(&dn, 0);
+        assert_eq!(r.active_layers(), ["two", "base"]);
+        assert_eq!(r.handle(&up, 5000).actions, [RemapAction::LayersChanged { active: vec!["base".into()] }]);
+        r.handle(&dn, 9000);
+        let short = r.handle(&up, 9050).actions;
+        assert!(matches!(&short[..], [RemapAction::LayersChanged { .. }, RemapAction::Key { key, .. }] if key == "F5"), "{short:?}");
+        // Used for the layer, however shortly: no click ("Back" in a browser) when it is let go.
+        let mut r = Remapper::new();
+        let two = Layer {
+            id: "two".into(),
+            name: "Two".into(),
+            mappings: vec![mapping("w", InputSource::Wheel { direction: WheelDirection::Up }, to("F6"), RepeatMode::None)],
+        };
+        let base = Layer {
+            id: "base".into(),
+            name: "Base".into(),
+            mappings: vec![mapping("h", mouse(Gesture::Hold), layer(LayerMode::Hold), RepeatMode::None)],
+        };
+        r.set_profile(Some(profile(vec![base, two], vec![])));
+        r.handle(&dn, 0);
+        assert_eq!(r.handle(&wheel, 150).actions.len(), 1);
+        assert_eq!(r.handle(&up, 300).actions, [RemapAction::LayersChanged { active: vec!["base".into()] }]);
+        // Another profile while it is down: the release does not reach the app alone.
+        r.handle(&dn, 1000);
+        r.set_profile(None);
+        assert!(r.handle(&up, 1100).swallow);
+        assert!(!r.handle(&dn, 2000).swallow);
+        assert!(!r.handle(&up, 2100).swallow);
+        // Toggle on a long press.
+        let mut r = with(vec![mapping("h", mouse(Gesture::Hold), layer(LayerMode::Toggle), RepeatMode::None)]);
+        r.handle(&dn, 0);
+        r.handle(&up, 5000);
+        assert_eq!(r.active_layers(), ["two", "base"]);
+        // Double and hold on one button.
+        let mut r = with(vec![
+            mapping("d", mouse(Gesture::Double), to("F6"), RepeatMode::None),
+            mapping("h", mouse(Gesture::Hold), to("F5"), RepeatMode::None),
+        ]);
+        let mut keys = Vec::new();
+        for (e, at) in [(&dn, 0), (&up, 50), (&dn, 150), (&up, 200), (&dn, 5000), (&up, 9000)] {
+            keys.extend(r.handle(e, at).actions.into_iter().filter_map(|a| {
+                if let RemapAction::Key { key, action, .. } = a {
+                    Some(format!("{key} {action:?}"))
+                } else {
+                    None
+                }
+            }));
+        }
+        assert_eq!(keys, ["F6 Down", "F6 Up", "F5 Press"]);
     }
 
     #[test]

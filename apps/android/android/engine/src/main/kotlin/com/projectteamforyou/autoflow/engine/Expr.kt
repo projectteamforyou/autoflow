@@ -260,8 +260,18 @@ private fun arity(name: String, args: List<Value>, min: Int, max: Int = min) {
     }
 }
 
-/** JavaScript `"a,b".split(sep)` — an empty separator splits into UTF-16 units. */
-private fun jsSplit(s: String, sep: String): List<String> = if (sep.isEmpty()) s.map { it.toString() } else s.split(sep)
+/** `split(s, sep)` of expr.ts: an empty separator splits into characters, whole ones and not the halves of an emoji. */
+private fun jsSplit(s: String, sep: String): List<String> {
+    if (sep.isNotEmpty()) return s.split(sep)
+    val out = ArrayList<String>()
+    var i = 0
+    while (i < s.length) {
+        val n = Character.charCount(s.codePointAt(i))
+        out.add(s.substring(i, i + n))
+        i += n
+    }
+    return out
+}
 
 /**
  * JavaScript `Math.round`: halves round toward +∞. Not `floor(x + 0.5)`: that adds a rounding error of its own, so

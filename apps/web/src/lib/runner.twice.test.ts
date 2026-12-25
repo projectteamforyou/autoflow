@@ -38,6 +38,8 @@ test("the same flow starts once at a time; others and the opt-out still start", 
   expect(runs).toBe(3);
   await startFlow({ ...flow, limits: { ...flow.limits, preventOverlap: false } }, () => undefined);
   expect(runs).toBe(4);
+  // Said once its record is stored; the next test looks at the latest message.
+  await vi.waitFor(() => expect(useStore.getState().toasts.some((x) => x.text.includes("finished"))).toBe(true));
 });
 
 test("Halt and Stop say what really happened, and a run the executor lost does not stay for ever", async () => {

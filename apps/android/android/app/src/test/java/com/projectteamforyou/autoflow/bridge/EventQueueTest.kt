@@ -20,7 +20,7 @@ class EventQueueTest {
         repeat(50_000) { q.add(run("""{"type":"stepStart","stepId":"s","stepType":"setVar","path":"0","at":$it}""")) }
         q.add(run("""{"type":"state","state":"completed","at":3}"""))
         q.add(Json.parseToJsonElement("""{"kind":"runEnded","runId":"r","result":{}}""") as JsonObject)
-        val got = generateSequence { q.take().ifEmpty { null } }.onEach { assertTrue(it.size <= EventQueue.BATCH) }.flatten().toList()
+        val got = generateSequence { q.take().ifEmpty { null } }.onEach { assertTrue(it.size <= EventQueue.BATCH) }.flatten().map { it.js }.toList()
         assertTrue("${got.size}", got.size <= EventQueue.FLOOD + 3)
         assertEquals("running", got[0].getJSONObject("event").getString("state"))
         assertEquals("once", got[1].getJSONObject("event").getString("name"))

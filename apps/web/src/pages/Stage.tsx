@@ -33,7 +33,8 @@ import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
 import { Field, Seg, Switch } from "../components/ui";
 import { NumberInput } from "../components/DraftInput";
-import { useStore } from "../lib/store";
+import { runEvents, useStore } from "../lib/store";
+import { chooseDialog } from "../lib/dialog";
 import { practiceWorld, refFor, renderPractice, sameDisplay, useDisplays } from "../lib/displays";
 import { justStarted, haltAll, liveCounters, liveEvents, pauseRun, resumeRun, runInCanvas, runNative, stopRun } from "../lib/runner";
 import { collectInputs } from "../lib/actions";
@@ -142,13 +143,15 @@ export function StagePage() {
 
   const failed = (e: unknown) => toast("error", errorText(e));
 
+  /** The flow with the stage as it is set up on this page. */
+  const withStage = (f: Flow): Flow => ({
+    ...f,
+    stage: { display: refFor(displays, stageDisplay!), ...(pause ? {} : { pauseOnTakeover: false }), ...(px !== 24 ? { takeoverPx: px } : {}) },
+    onMissingDisplay: missing,
+  });
   const applyStage = async () => {
     if (!flow || !stageDisplay) return;
-    const next: Flow = {
-      ...flow,
-      stage: { display: refFor(displays, stageDisplay), ...(pause ? {} : { pauseOnTakeover: false }), ...(px !== 24 ? { takeoverPx: px } : {}) },
-      onMissingDisplay: missing,
-    };
+    const next = withStage(flow);
     await save(next).then(() => toast("success", t("stage.applied", { n: sel + 1 })), failed);
   };
 
@@ -242,11 +245,15 @@ export function StagePage() {
   }, [runId]);
   // After a run, keep showing its log from the Ledger record.
   const runs = useStore((s) => s.runs);
-  // Another flow: its own last log, not that of the one before.
-  useEffect(() => setEvents(useStore.getState().runs.find((r) => r.flowId === flow?.id)?.events ?? []), [flow?.id]);
+  // The last log of the chosen flow, not that of another one.
+  const last = runs.find((r) => r.flowId === flow?.id);
   useEffect(() => {
-    if (!runId && runs[0] && runs[0].flowId === flow?.id) setEvents(runs[0].events);
-  }, [runId, runs, flow?.id]);
+    if (runId) return;
+    if (!last?.stored) return setEvents(last?.events ?? []);
+    let on = true;
+    void runEvents(last).catch(() => []).then((e) => on && setEvents(e));
+    return () => void (on = false);
+  }, [runId, last]);
 
   const run = useCallback(async () => {
     // A double click on Run: one run.
@@ -256,13 +263,20 @@ export function StagePage() {
       const inputs = await collectInputs(flow);
       if (inputs === null) return;
       if (useStore.getState().active) return toast("warning", t("run.alreadyRunning"));
+      let playing = flow;
+      // "Run on stage" played a flow without a stage on the main monitor, whatever monitor was chosen here.
+      if (!flow.stage && stageDisplay && !stageDisplay.primary) {
+        const answer = await chooseDialog({ title: t("stage.askTitle", { n: sel + 1 }), body: t("stage.askBody", { n: sel + 1 }), confirmLabel: t("stage.askSet", { n: sel + 1 }), otherLabel: t("stage.askMain") });
+        if (!answer) return;
+        if (answer === "main") playing = await save(withStage(flow));
+      }
       setEvents([]);
       if (hasNativeBridge) {
-        await runNative(flow, inputs);
+        await runNative(playing, inputs);
         return;
       }
       const world = practiceWorld(count);
-      const r = await runInCanvas(flow, { world, displays: world.displays, speed: settings.canvasSpeed, inputs, notify: (title, body) => toast("info", `${title} — ${body}`) });
+      const r = await runInCanvas(playing, { world, displays: world.displays, speed: settings.canvasSpeed, inputs, notify: (title, body) => toast("info", `${title} — ${body}`) });
       backend.current = r.backend;
       void r.done.finally(() => (backend.current = null));
     } catch (e) {

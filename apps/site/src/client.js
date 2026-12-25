@@ -97,20 +97,40 @@
     var dlPersonal = dl.querySelector("[data-dl-personal]");
     var dlHave = dl.querySelector("[data-dl-have]");
     var dlFrom = null;
+    var ask = dl.querySelector("[data-dl-ask]");
+    var done = dl.querySelector("[data-dl-after]");
+    /* The page used to go quiet after the click: say what to do with the file. */
+    var after = function (a) {
+      var os = a.href.indexOf("/android") > 0 ? "android" : "windows";
+      ask.hidden = true;
+      dl.setAttribute("aria-labelledby", "dl-after-title");
+      done.hidden = false;
+      done.querySelectorAll("[data-after]").forEach(function (l) { l.hidden = l.getAttribute("data-after") !== os; });
+      done.querySelector("[data-dl-again]").href = a.href;
+      if (!dl.open) dl.showModal();
+      done.querySelector("[data-dl-after-title]").focus();
+    };
     d.addEventListener("click", function (e) {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       var a = e.target.closest && e.target.closest('a[href*="/v1/stats/download/"]');
       if (!a || dl.contains(a)) return;
-      if (store.get("af-dl-personal") === "1") return; // answered "personal" before: download right away
-      e.preventDefault();
       dlFrom = a;
+      if (store.get("af-dl-personal") === "1") return after(a); // answered "personal" before: download right away
+      e.preventDefault();
+      ask.hidden = false;
+      dl.setAttribute("aria-labelledby", "dl-title");
+      done.hidden = true;
       dlPersonal.href = a.href;
       dlHave.href = a.href;
       dl.showModal();
       dlPersonal.focus();
     });
-    // Choosing an option closes the layer; the link itself does the download / navigation.
-    dl.querySelectorAll("a").forEach(function (o) { o.addEventListener("click", function () { setTimeout(function () { dl.close(); }, 0); }); });
+    // The link itself does the download / navigation.
+    dl.querySelectorAll("a").forEach(function (o) {
+      o.addEventListener("click", function () {
+        setTimeout(function () { if (o === dlPersonal || o === dlHave) after(o); else if (!o.hasAttribute("data-dl-again")) dl.close(); }, 0);
+      });
+    });
     dlPersonal.addEventListener("click", function () { store.set("af-dl-personal", "1"); });
     dl.querySelector("[data-dl-close]").addEventListener("click", function () { dl.close(); });
     dl.addEventListener("click", function (e) { // backdrop only: the dialog's own padding is part of the dialog

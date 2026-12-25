@@ -166,7 +166,7 @@ export const en: SeoContent = {
       title: "Key remapper for Windows — remap any key | AutoFlow",
       description: "Remap any key to another key, text, app, media key or flow. Layers, per-app profiles and conflict checks with Keyforge. Free for personal use.",
       h1: "Remap any key on Windows with Keyforge",
-      intro: "Keyforge, AutoFlow’s remapping tool, turns any key into another key, a text snippet, an app launcher, a media key or a whole flow — and switches profiles automatically by app, time or device.",
+      intro: "Keyforge, AutoFlow’s remapping tool, turns any key into another key, a text snippet, an app launcher, a media key or a whole flow — and switches profiles automatically by app or time of day.",
       steps: [
         "Open Keyforge and create a profile.",
         "Press the key you want to change and choose what it should do.",
@@ -377,7 +377,7 @@ export const en: SeoContent = {
         "Do not automate forms that forbid it, such as CAPTCHA-protected sign-ups.",
       ],
       faq: [
-        { q: "Can it read values from a spreadsheet?", a: "Export the sheet as CSV or text and read it with file steps, then loop over the lines." },
+        { q: "Can it read values from a spreadsheet?", a: "Yes. Open an Excel (.xlsx) or CSV file, or paste copied cells, and it types them row by row." },
         { q: "Does it work in web forms?", a: "Yes, through normal keyboard and mouse input in any browser." },
       ],
     },
@@ -780,7 +780,7 @@ export const en: SeoContent = {
       intro: "X-Mouse Button Control is a popular free tool for remapping mouse buttons per application on Windows. AutoFlow’s Keyforge remaps buttons and keys with per-app profiles too, and any button can start a full flow.",
       points: [
         "Single, double and long press on each button; wheel by direction.",
-        "Profiles switch by app, time of day or device.",
+        "Profiles switch by app or time of day.",
         "Map buttons to keys, text, apps, media keys or flows.",
         "Conflict checks before you save.",
       ],
@@ -798,7 +798,7 @@ export const en: SeoContent = {
         "Layers turn the home row into arrows, numbers or shortcuts.",
         "Text expansion for snippets and signatures.",
         "Mouse buttons and the wheel in the same profiles.",
-        "Automatic profile switching by app, time or device.",
+        "Automatic profile switching by app or time of day.",
       ],
       faq: [
         { q: "Can I use both tools?", a: "Yes, but avoid mapping the same key in both. Keyforge flags conflicts it can detect." },

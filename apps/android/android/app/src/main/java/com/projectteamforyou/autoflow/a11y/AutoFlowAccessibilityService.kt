@@ -104,6 +104,9 @@ class AutoFlowAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
+    /** What was waiting for this service (a gesture, a question, a point) fails with when it goes away. */
+    fun turnedOff() = BackendException("the AutoFlow accessibility service was turned off", ErrorCategory.PERMISSION)
+
     private fun shutdown() {
         if (instance !== this) return
         instance = null
@@ -113,7 +116,7 @@ class AutoFlowAccessibilityService : AccessibilityService() {
         val waiting = ArrayList(inFlight)
         inFlight.clear()
         for (cont in waiting) {
-            if (cont.isActive) cont.resumeWithException(BackendException("the AutoFlow accessibility service was turned off", ErrorCategory.PERMISSION))
+            if (cont.isActive) cont.resumeWithException(turnedOff())
         }
         scope.cancel()
         BridgeEvents.permission("accessibility", false)

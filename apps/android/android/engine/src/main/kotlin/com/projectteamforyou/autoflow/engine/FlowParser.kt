@@ -153,7 +153,9 @@ private val SPECIAL_SCHEMES = setOf("http", "https", "ws", "wss", "ftp", "file")
  * not — WHATWG skips extra slashes — but `http://:80`, `http://user@/x` and whitespace in the host do). Exotic host
  * failures (bad percent-encoding, out-of-range IPv4 literals, > 65535 ports) are not reproduced.
  */
-internal fun isWhatwgUrl(s: String): Boolean {
+internal fun isWhatwgUrl(raw: String): Boolean {
+    // `new URL()` drops control characters and blanks at both ends: a pasted "https://example.com " is an address.
+    val s = raw.trim { it <= ' ' }
     val m = URL_SCHEME.find(s) ?: return false
     val scheme = m.value.dropLast(1).lowercase()
     if (scheme !in SPECIAL_SCHEMES || scheme == "file") return true

@@ -69,8 +69,14 @@ export async function deleteShare(db: Db, id: string, ownerId: string): Promise<
   return rows.length === 1;
 }
 
-export async function listOwnerShares(db: Db, ownerId: string): Promise<Share[]> {
-  const rows = await db<ShareRow[]>`SELECT * FROM shares WHERE owner_id = ${ownerId} ORDER BY created_at DESC`;
+/** Newest first. The ids alone: 500 links can hold 128 MB of flows. */
+export async function listOwnerShareIds(db: Db, ownerId: string): Promise<string[]> {
+  const rows = await db<{ id: string }[]>`SELECT id FROM shares WHERE owner_id = ${ownerId} ORDER BY created_at DESC, id`;
+  return rows.map((r) => r.id);
+}
+
+export async function getOwnerShares(db: Db, ownerId: string, ids: string[]): Promise<Share[]> {
+  const rows = await db<ShareRow[]>`SELECT * FROM shares WHERE owner_id = ${ownerId} AND id IN ${db(ids)} ORDER BY created_at DESC, id`;
   return rows.map(mapShare);
 }
 

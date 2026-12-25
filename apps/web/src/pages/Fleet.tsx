@@ -8,6 +8,7 @@ import { hasNativeBridge, invoke, onBridgeEvent, platform, shell } from "../plat
 import { useStore } from "../lib/store";
 import { tryInvoke } from "../lib/native";
 import { errorText } from "../lib/errorText";
+import { browserName } from "../lib/browserName";
 
 export function FleetPage() {
   const t = useT();
@@ -73,7 +74,7 @@ export function FleetPage() {
         <div className="grid cols-3">
           <div className="card stack-sm">
             <div className="row"><Icon name={platform === "windows" ? "Monitor" : platform === "android" ? "Smartphone" : "Globe"} /><h2 className="h3">{t("fleet.thisDevice")}</h2></div>
-            <div className="small muted">{shell === "browser" ? navigator.userAgent.slice(0, 120) : `${info?.os ?? ""} ${info?.osVersion ?? ""}`}</div>
+            <div className="small muted">{shell === "browser" ? browserName(navigator.userAgent) : `${info?.os ?? ""} ${info?.osVersion ?? ""}`}</div>
             <div className="row wrap">
               <span className={`badge ${hasNativeBridge ? "ok" : "primary"}`}>{hasNativeBridge ? t("platform.native") : t("platform.sandbox")}</span>
               {info && <span className="badge">{t("fleet.engine")} {info.engineVersion}</span>}

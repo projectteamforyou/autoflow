@@ -31,6 +31,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Recording on Android. Accessibility cannot observe other apps' touches, so while recording a transparent overlay
@@ -187,6 +188,8 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
     @Volatile private var secretFocus = false
     /** The burst that is being collected has touches on the keyboard. */
     private var keysInBurst = false
+    private val scanning = AtomicBoolean(false)
+    private val scanAgain = AtomicBoolean(false)
     private val scanner = Executors.newSingleThreadExecutor { r -> Thread(r, "autoflow-recorder").apply { isDaemon = true } }
 
     private fun windowsKnown() = try { service.windows.isNotEmpty() } catch (_: Exception) { false }
@@ -345,19 +348,31 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
 
     /** Notes the password fields of the screen before a tap reaches it, which may be the one that shows their characters. */
     private fun rememberPasswordFields() {
+        // One look at a time: quick taps must not queue up behind a large page.
+        // One more after it, though: the screen may be another one by now.
+        scanAgain.set(true)
+        if (!scanning.compareAndSet(false, true)) return
         scanner.execute {
             try {
-                val queue = ArrayDeque<AccessibilityNodeInfo>()
-                service.rootInActiveWindow?.let(queue::add)
-                var left = MAX_SCAN
-                while (active && queue.isNotEmpty() && left-- > 0) {
-                    val n = queue.removeFirst()
-                    if (isPasswordField(n)) secretFields.add(n.hashCode())
-                    for (k in 0 until n.childCount) n.getChild(k)?.let(queue::add)
-                }
+                while (scanAgain.getAndSet(false)) scanPasswordFields()
             } catch (_: RuntimeException) {
                 // The window went away.
+            } finally {
+                scanning.set(false)
             }
+            // Asked for between the last look and here.
+            if (scanAgain.get()) rememberPasswordFields()
+        }
+    }
+
+    private fun scanPasswordFields() {
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        service.rootInActiveWindow?.let(queue::add)
+        var left = MAX_SCAN
+        while (active && queue.isNotEmpty() && left-- > 0) {
+            val n = queue.removeFirst()
+            if (isPasswordField(n)) secretFields.add(n.hashCode())
+            for (k in 0 until n.childCount) n.getChild(k)?.let(queue::add)
         }
     }
 

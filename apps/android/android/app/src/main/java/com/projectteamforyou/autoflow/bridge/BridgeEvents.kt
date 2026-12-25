@@ -1,5 +1,6 @@
 package com.projectteamforyou.autoflow.bridge
 
+import android.os.SystemClock
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -19,6 +20,33 @@ object BridgeEvents {
     fun subscribe(listener: (JsonObject) -> Unit): () -> Unit {
         listeners.add(listener)
         return { listeners.remove(listener) }
+    }
+
+    /** The plugin whose page gets the events; null while there is no WebView (nobody sees what is sent then). */
+    @Volatile var page: Any? = null
+        private set
+
+    /** A point picked while no page was there, and when (elapsedRealtime). Guarded by this object. */
+    private var keptPoint: Pair<JsonObject, Long>? = null
+
+    /**
+     * Like [subscribe], for the plugin of a page ([owner]). A point picked shortly before, while the page was gone, is
+     * sent again: the app had been closed under the pick and was opened again with its result.
+     */
+    fun attachPage(owner: Any, listener: (JsonObject) -> Unit): () -> Unit {
+        val point = synchronized(this) {
+            listeners.add(listener)
+            page = owner
+            keptPoint.also { keptPoint = null }
+        }
+        if (point != null && SystemClock.elapsedRealtime() - point.second <= KEEP_POINT_MS) listener(point.first)
+        return {
+            synchronized(this) {
+                listeners.remove(listener)
+                // A newer page may be there already: Android can destroy the old activity after it created the next one.
+                if (page === owner) page = null
+            }
+        }
     }
 
     fun emit(event: JsonObject) {
@@ -43,5 +71,12 @@ object BridgeEvents {
     fun permission(permission: String, granted: Boolean) = emit(buildJsonObject { put("kind", "permission"); put("permission", permission); put("granted", granted) })
     fun recording(event: JsonObject) = emit(buildJsonObject { put("kind", "recording"); put("event", event) })
     fun profileActivated(profileId: String?) = emit(buildJsonObject { put("kind", "profileActivated"); put("profileId", profileId?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull) })
-    fun pointPicked(x: Int, y: Int, screen: JsonObject) = emit(buildJsonObject { put("kind", "pointPicked"); put("x", x); put("y", y); put("screen", screen) })
+    fun pointPicked(x: Int, y: Int, screen: JsonObject) {
+        val event = buildJsonObject { put("kind", "pointPicked"); put("x", x); put("y", y); put("screen", screen) }
+        synchronized(this) { keptPoint = if (page == null) event to SystemClock.elapsedRealtime() else null }
+        emit(event)
+    }
+
+    /** Somebody who opens the app later than this is not waiting for the point any more. */
+    private const val KEEP_POINT_MS = 5 * 60_000L
 }

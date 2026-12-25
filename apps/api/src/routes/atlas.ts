@@ -4,7 +4,7 @@ import { z } from "zod";
 import { PLATFORMS, TEMPLATE_CATEGORIES, type TemplateCategory } from "@autoflow/core";
 import type { AppEnv } from "../deps.js";
 import { errors } from "../errors.js";
-import { base62Param, enforce, parseJson, parseParams, parseQuery, requireAdmin, requireAuth } from "../lib/http.js";
+import { auditActor, base62Param, enforce, parseJson, parseParams, parseQuery, requireAdmin, requireAuth } from "../lib/http.js";
 import { REPORT_REASONS } from "../db/atlas.js";
 import * as atlas from "../services/atlas.js";
 import { LocaleSchema } from "./auth.js";
@@ -140,7 +140,7 @@ export function adminAtlasRoutes() {
     const a = requireAdmin(c);
     const { id } = parseParams(c, IdParams);
     const { action } = await parseJson(c, ModerateBody);
-    await atlas.moderate(c.get("deps"), a, id, action);
+    await atlas.moderate(c.get("deps"), auditActor(c, a), id, action);
     return c.json({ ok: true });
   });
 

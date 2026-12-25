@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { STEP_CAPABILITIES, describeStep, describeTrigger, findStep, type Flow, type LintIssue, type Step } from "@autoflow/core";
+import { STEP_CAPABILITIES, describeStep, describeTrigger, findStep, walkSteps, type Flow, type LintIssue, type Step } from "@autoflow/core";
 import { Icon } from "../../components/Icon";
-import { STEP_BY_TYPE, STEP_CATEGORIES, STEP_META, ancestorsOf, childLists, cloneWithNewIds, countNested, insertStep, isContainer, locate, moveStep, removeStep, siblingsAt, updateStep, visibleStepIds, wrapStep, type Location, type Slot, type WrapKind } from "../../lib/steps";
+import { STEP_BY_TYPE, STEP_CATEGORIES, STEP_META, STEP_WORDS, ancestorsOf, childLists, cloneWithNewIds, countNested, insertStep, isContainer, locate, moveStep, removeStep, siblingsAt, updateStep, visibleStepIds, wrapStep, type Location, type Slot, type WrapKind } from "../../lib/steps";
 import { copyStep, readCopiedStep } from "../../lib/stepClipboard";
 import type { PartialMode } from "../../lib/partialRun";
 import { tp, useT } from "../../i18n";
@@ -9,6 +9,7 @@ import { platform } from "../../platform";
 import { useStore } from "../../lib/store";
 import { StepForm } from "./StepForm";
 import { FlowSettings } from "./FlowSettings";
+import { FINDER_FROM, FlowFinder } from "./FlowFinder";
 import { isTypingTarget } from "./Shortcuts";
 import { isImeKey } from "../../lib/ime";
 import { openModalCount } from "../../lib/modalStack";
@@ -70,6 +71,19 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
     setSelected(id);
     const groups = closed.filter((a) => a.type === "group");
     if (groups.length) setSteps(groups.reduce((steps, g) => updateStep(steps, g.id, (x) => ({ ...x, collapsed: undefined }) as Step), flow.steps));
+  };
+
+  /** Folds or opens every container. Groups keep theirs in the flow, the others in this session. */
+  const foldAll = (fold: boolean) => {
+    const ids = new Set<string>();
+    let steps = flow.steps;
+    walkSteps(flow.steps, (s) => {
+      if (!isContainer(s)) return;
+      if (s.type !== "group") ids.add(s.id);
+      else if (!!s.collapsed !== fold) steps = updateStep(steps, s.id, (x) => ({ ...x, collapsed: fold || undefined }) as Step);
+    });
+    setFolded(fold ? ids : new Set());
+    setSteps(steps);
   };
 
   // Deep link: once per flow + step, so later edits (or collapsing it again) do not re-select it.
@@ -158,7 +172,9 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
 
   const add = (type: Step["type"], loc?: Location) => {
     const step = STEP_BY_TYPE[type].create();
-    const where = loc ?? (sel ? afterLoc(flow.steps, sel.id) : { parentId: null, slot: "steps" as Slot, index: flow.steps.length });
+    // After an empty "Repeat" or "If" was added, the next step belongs in it.
+    const empty = sel && isContainer(sel) && childLists(sel).every((l) => !l.length);
+    const where = loc ?? (sel && empty ? { parentId: sel.id, slot: (sel.type === "if" ? "then" : "body") as Slot, index: 0 } : sel ? afterLoc(flow.steps, sel.id) : { parentId: null, slot: "steps" as Slot, index: flow.steps.length });
     setSteps(insertStep(flow.steps, where, step));
     setSelected(step.id);
     focusNext.current = step.id;
@@ -195,6 +211,7 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
       // Nor behind any open dialog, wherever the focus happens to be.
       if (isTypingTarget(el) || el.tagName === "SELECT" || el.closest?.(".modal, .quick-add") || openModalCount() > 0) return;
       const mod = e.ctrlKey || e.metaKey;
+      if (typeof e.key !== "string") return;
       const k = e.key.toLowerCase();
       if (mod && k === "v") {
         // Works without a selection too (appends), so a step copied in another flow can go into an empty one.
@@ -257,7 +274,9 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
     setSelected,
   }), []);
 
-  const filtered = STEP_META.filter((m) => !q || t(`step.${m.type}`).toLowerCase().includes(q.toLowerCase()) || m.type.toLowerCase().includes(q.toLowerCase()));
+  const total = useMemo(() => flow.steps.reduce((n, s) => n + 1 + countNested(s), 0), [flow.steps]);
+  const needle = q.trim().toLowerCase();
+  const filtered = STEP_META.filter((m) => !needle || [t(`step.${m.type}`), t(`step.${m.type}.desc`), m.type, STEP_WORDS[m.type] ?? ""].some((x) => x.toLowerCase().includes(needle)));
 
   return (
     <div className={`editor${selected ? " sheet-open" : ""}`}>
@@ -266,6 +285,7 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
           <Icon name="Search" size={15} />
           <input className="input" placeholder={t("editor.searchSteps")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("editor.searchSteps")} />
         </div>
+        {filtered.length === 0 && <p className="small muted" role="status">{t("common.noResults")}</p>}
         {STEP_CATEGORIES.map((cat) => {
           const items = filtered.filter((m) => m.category === cat);
           if (!items.length) return null;
@@ -301,6 +321,7 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
       </aside>
 
       <div className="canvas-area" ref={canvasRef} onClick={(e) => e.target === e.currentTarget && setSelected(null)}>
+        {total >= FINDER_FROM && <FlowFinder steps={flow.steps} onGo={reveal} onFold={foldAll} />}
         <div className="flow-col">
           <div
             className={`node trigger${selected === "__flow" ? " selected" : ""}`}
@@ -632,6 +653,8 @@ const StepNode = memo(function StepNode({ step, ...p }: NodeProps & { step: Step
   const collapsed = container && (step.type === "group" ? !!step.collapsed : p.folded.has(step.id));
   const title = step.label ?? t(`step.${step.type}`);
   const desc = tp(describeStep(step));
+  // A real error is not hidden behind a remark that comes before it.
+  const first = issues.find((i) => i.severity === "error") ?? issues[0];
   return (
     <div>
       <div
@@ -684,7 +707,7 @@ const StepNode = memo(function StepNode({ step, ...p }: NodeProps & { step: Step
               {cap.support !== "supported" && cap.noteKey !== "cap.sandbox" && <span className={`badge ${cap.support === "unsupported" ? "err" : "warn"}`} style={{ height: 18 }} title={cap.noteKey ? t(cap.noteKey) : undefined}>{t(`cap.${cap.support}`)}</span>}
             </div>
             <div className="desc">{desc}</div>
-            {issues.length > 0 && <div className="small" style={{ color: hasError ? "#f87171" : "#fbbf24", marginTop: 4 }}>{t(issues[0]!.key, issues[0]!.params as Record<string, string | number>)}</div>}
+            {first && <div className={`small ${hasError ? "err-ink" : "warn-ink"}`} style={{ marginTop: 4 }}>{t(first.key, first.params as Record<string, string | number>)}</div>}
           </div>
         </div>
         <div className="tools">

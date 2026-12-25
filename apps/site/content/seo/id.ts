@@ -166,7 +166,7 @@ export const id: SeoContent = {
       title: "Remap tombol keyboard di Windows | AutoFlow",
       description: "Remap tombol apa pun ke tombol lain, teks, aplikasi, tombol media, atau alur. Layer, profil per app, dan cek konflik dengan Keyforge. Gratis untuk pribadi.",
       h1: "Remap tombol apa pun di Windows dengan Keyforge",
-      intro: "Keyforge, alat remap di AutoFlow, mengubah tombol apa pun menjadi tombol lain, potongan teks, peluncur aplikasi, tombol media, atau seluruh alur — dan berganti profil otomatis berdasarkan aplikasi, waktu, atau perangkat.",
+      intro: "Keyforge, alat remap di AutoFlow, mengubah tombol apa pun menjadi tombol lain, potongan teks, peluncur aplikasi, tombol media, atau seluruh alur — dan berganti profil otomatis berdasarkan aplikasi atau waktu.",
       steps: [
         "Buka Keyforge dan buat profil.",
         "Tekan tombol yang ingin diubah dan pilih apa yang harus dilakukannya.",
@@ -377,7 +377,7 @@ export const id: SeoContent = {
         "Jangan mengotomatiskan formulir yang melarangnya, seperti pendaftaran yang dilindungi CAPTCHA.",
       ],
       faq: [
-        { q: "Bisakah membaca nilai dari spreadsheet?", a: "Ekspor sheet sebagai CSV atau teks dan baca dengan langkah file, lalu loop per baris." },
+        { q: "Bisakah membaca nilai dari spreadsheet?", a: "Ya. Buka berkas Excel (.xlsx) atau CSV, atau tempel sel yang disalin, lalu diketik baris demi baris." },
         { q: "Apakah berfungsi di formulir web?", a: "Ya, melalui input keyboard dan mouse biasa di browser mana pun." },
       ],
     },
@@ -780,7 +780,7 @@ export const id: SeoContent = {
       intro: "X-Mouse Button Control adalah alat gratis populer untuk me-remap tombol mouse per aplikasi di Windows. Keyforge di AutoFlow juga me-remap tombol mouse dan keyboard dengan profil per aplikasi, dan tombol apa pun bisa memulai alur lengkap.",
       points: [
         "Tekan tunggal, ganda, dan lama di setiap tombol; roda gulir per arah.",
-        "Profil berganti berdasarkan aplikasi, jam, atau perangkat.",
+        "Profil berganti berdasarkan aplikasi atau jam.",
         "Petakan tombol ke tombol keyboard, teks, aplikasi, tombol media, atau alur.",
         "Cek konflik sebelum Anda menyimpan.",
       ],
@@ -798,7 +798,7 @@ export const id: SeoContent = {
         "Layer mengubah baris utama menjadi panah, angka, atau pintasan.",
         "Ekspansi teks untuk snippet dan tanda tangan.",
         "Tombol mouse dan roda gulir dalam profil yang sama.",
-        "Pergantian profil otomatis berdasarkan aplikasi, waktu, atau perangkat.",
+        "Pergantian profil otomatis berdasarkan aplikasi atau waktu.",
       ],
       faq: [
         { q: "Bisakah saya memakai kedua alat?", a: "Bisa, tetapi hindari memetakan tombol yang sama di keduanya. Keyforge menandai konflik yang bisa dideteksinya." },

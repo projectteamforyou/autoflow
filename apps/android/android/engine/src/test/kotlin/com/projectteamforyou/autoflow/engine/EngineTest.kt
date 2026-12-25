@@ -46,6 +46,35 @@ class EngineTest {
         Outcome(r.start(), backend, events)
     }
 
+    /** A pasted address with a blank at its end is accepted, as `new URL()` and the editor do. */
+    @Test fun anAddressWithABlankAtTheEnd() {
+        assertTrue(isWhatwgUrl("https://example.com "))
+        assertTrue(isWhatwgUrl("\n https://example.com"))
+        assertFalse(isWhatwgUrl("https:// "))
+    }
+
+    /** "Every 250 ms" in an Easy flow is from click to click: what the gesture took comes off the wait after it. */
+    @Test fun easyIntervalIsFromClickToClick() {
+        fun went(mode: String, holdMs: Int, more: String = ""): List<Long> = runBlocking {
+            val clock = VirtualClock(0)
+            val at = ArrayList<Long>()
+            val backend = FakeBackend()
+            backend.failNext = {
+                at.add(clock.now())
+                clock.advance(70L + holdMs)
+                null
+            }
+            val click = """{"id":"c","type":"click","target":{"kind":"point","x":1,"y":1,"space":"screen"},"button":"left","clicks":1,"holdMs":$holdMs,"modifiers":[]}"""
+            val flow = mk("""[{"id":"l","type":"loop","mode":"count","count":3,"body":[$click,{"id":"w","type":"wait","ms":250,"jitterMs":0}]}]""", "\"mode\":\"$mode\"$more")
+            assertEquals(RunStatus.COMPLETED, FlowRun(flow, backend, RunOptions(clock = clock, skipCountdown = true)).start().status)
+            at
+        }
+        assertEquals(listOf(0L, 250L, 500L), went("easy", 0))
+        assertEquals(listOf(0L, 250L, 500L), went("easy", 0, ",\"humanize\":{\"offsetPx\":0,\"delayMs\":0}"))
+        assertEquals(listOf(0L, 1250L, 2500L), went("easy", 1000))
+        assertEquals(listOf(0L, 320L, 640L), went("pro", 0))
+    }
+
     /** A poll interval longer than the timeout must not overshoot it (timeout 1 s, pollMs 60 s → fails at 1 s). */
     @Test fun pollingWaitsNeverOvershootTheirTimeout() {
         val wf = run(mk("""[{"id":"wf","type":"waitFor","condition":{"expr":"false"},"pollMs":60000,"timeoutMs":1000}]"""))

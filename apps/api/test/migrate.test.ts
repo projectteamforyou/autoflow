@@ -76,8 +76,8 @@ describe("migrator", () => {
           await sql`INSERT INTO users (email, email_normalized, password_hash) SELECT 'u' || i, 'u' || i, 'x' FROM generate_series(1, 3) i`;
           await sql`INSERT INTO atlas_templates (id, author_id, name, category, platforms, flow, content_hash, risk_level, risk_score) SELECT 'ABCDEFGHIJ', id, 'n', 'office', '{web}', '{}', 'h', 'low', 1 FROM users LIMIT 1`;
           await sql`INSERT INTO atlas_ratings (template_id, user_id, stars) SELECT 'ABCDEFGHIJ', id, 4 FROM users`;
-          // What the old trigger left behind when votes overlapped.
-          await sql`UPDATE atlas_templates SET rating_sum = 4, rating_count = 1`;
+          // What the old trigger left behind when votes overlapped (until 008).
+          if (all[n - 1]!.version < "008") await sql`UPDATE atlas_templates SET rating_sum = 4, rating_count = 1`;
           expect(await migrate(sql), `from ${all[n - 1]!.version}`).toEqual(all.slice(n).map((m) => m.version));
           expect(await shape(sql)).toEqual(fresh);
           expect([...(await sql`SELECT rating_sum, rating_count FROM atlas_templates`)]).toEqual([{ rating_sum: 12, rating_count: 3 }]);

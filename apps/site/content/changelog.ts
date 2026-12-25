@@ -14,6 +14,27 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.5.4",
+    date: "2026-12-25",
+    platforms: ["windows", "android", "web"],
+    items: [
+      "Schedules are chosen by time and weekday, and the editor shows the next three runs. A run is not repeated after the clock was corrected.",
+      "The app shows itself right away, however long the run history is, and says so when the storage of the device does not answer. It stayed on an empty screen before.",
+      "\"Every 250 ms\" in Easy mode is from click to click on every platform. The time a click itself took came on top: 50 clicks at 100 ms took almost 9 seconds instead of 5.",
+      "The run bar says how far a flow is and about how long it still takes (\"312 of 1,000 · about 4 min left\").",
+      "Picking the place of a new auto clicker moves its point there. A second point used to be added, and the middle of the screen was clicked, too.",
+      "Android: picking a place on the screen lets you go to the app first. Runs that ended while the app was closed are in the history, and so is a run that was cut off by an empty battery (Windows, too).",
+      "Windows: the computer does not fall asleep while a flow runs.",
+      "Pro editor: find a step in a long flow (Ctrl+F), fold or open everything, search steps by other words (\"pause\", \"excel\"). A step added after an empty Repeat goes into it. A breakpoint pauses the practice run without turning on the debugger first.",
+      "An error jump inside a flow that another flow runs stays in that flow. It could make the calling flow skip its own steps.",
+      "Keyforge: a layer can be switched from the mouse wheel and from a held button, double click works beside hold, and the keyboard picture has the arrows, the number pad and the Korean keys.",
+      "Recording: keys of the number pad and the last letter before a stop are recorded as pressed.",
+      "Copilot understands answers of reasoning models, and answers with a sentence or placeholders around them.",
+      "A new flow that was only looked at makes room for the next new one instead of piling up. Runs you stopped yourself no longer lower the success rate. Number fields say which values they take. The password of the account can be changed in Settings.",
+      "Site: release notes, template names and the page for wrong addresses are in your language, and the download says what to do next.",
+    ],
+  },
+  {
     version: "1.5.3",
     date: "2026-12-24",
     platforms: ["windows", "android", "web"],

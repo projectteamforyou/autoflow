@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { create } from "zustand";
 import { sha256Hex } from "@autoflow/core";
 import { Shell } from "../components/Shell";
@@ -112,7 +113,7 @@ export function StudioPage() {
           </div>
           <Seg value={tab} onChange={setTab} options={[{ value: "image", label: t("studio.images"), icon: "Image" }, { value: "text", label: t("studio.plans"), icon: "FileText" }]} />
         </div>
-        {ai.provider === "none" && <div className="callout info small"><Icon name="Info" size={16} /> {t("copilot.setupFirst")}</div>}
+        {ai.provider === "none" && <div className="callout info small"><Icon name="Info" size={16} /> <span className="grow">{t("studio.setupFirst")}</span> <Link className="btn sm" to="/copilot">{t("studio.connect")}</Link></div>}
         {tab === "image" ? (
           <div className="grid cols-2" style={{ alignItems: "start" }}>
             <div className="card stack">

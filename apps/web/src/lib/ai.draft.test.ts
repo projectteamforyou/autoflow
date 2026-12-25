@@ -28,4 +28,14 @@ describe("draftFlow with what local models really answer", () => {
     answer("null");
     expect((await draftFlow("d", "English")).issues).toHaveLength(1);
   });
+
+  test("answers with thoughts, other braces, nulls and ids like \"step 1\"", async () => {
+    const flow = { name: "F", trigger: null, description: null, steps: [{ id: "step 1", type: "setVar", name: "x", value: "1", onError: { strategy: "goto", gotoStepId: "step 2" } }, { id: "step 2", type: "wait", ms: 5 }] };
+    const text = `<think>maybe {"type":"wait"}? or {"steps":[]}</think>\nIt types {{date()}} first:\n${JSON.stringify(flow)}\nReplace {name} with yours.`;
+    answer(text);
+    const d = await draftFlow("d", "English");
+    expect(d.issues).toEqual([]);
+    expect(d.flow!.steps).toHaveLength(2);
+    expect(d.flow!.steps[0]!.onError!.gotoStepId).toBe(d.flow!.steps[1]!.id);
+  });
 });

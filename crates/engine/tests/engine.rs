@@ -4,8 +4,8 @@
 mod common;
 
 use autoflow_engine::{
-    BackendError, ErrorCategory, FlowRun, InputAction, InputBackend, MockBackend, Platform, RealClock, RunControl, RunEvent, RunOptions,
-    RunState, RunStatus, Value,
+    BackendError, Clock, ErrorCategory, FlowRun, InputAction, InputBackend, MockBackend, Platform, RealClock, RunControl, RunEvent,
+    RunOptions, RunState, RunStatus, Value, VirtualClock,
 };
 use common::{approve_risk, mk, mk_with, run, run_with, Ran};
 use serde_json::json;
@@ -890,4 +890,48 @@ fn a_breakpoint_pause_tells_the_backend_like_a_pause() {
     handle.resume();
     assert_eq!(join.join().expect("run thread").status, RunStatus::Completed);
     assert_eq!(*log.lock().unwrap(), ["Shift:Down", "pause", "resume", "Shift:Up"]);
+}
+
+/// "Every 250 ms" in an Easy flow is from click to click: what the click took comes off the wait after it.
+#[test]
+fn the_interval_of_an_easy_flow_is_from_click_to_click() {
+    struct Clicks(Arc<VirtualClock>, Arc<std::sync::Mutex<Vec<u64>>>);
+    impl InputBackend for Clicks {
+        fn platform(&self) -> Platform {
+            Platform::Windows
+        }
+        fn perform(&mut self, a: &InputAction, _: &RunControl) -> Result<Value, BackendError> {
+            let held = if let InputAction::Click { hold_ms, .. } = a { *hold_ms } else { 0 };
+            self.1.lock().unwrap().push(self.0.now());
+            self.0.advance(70 + held);
+            Ok(Value::Null)
+        }
+        fn confirm(&mut self, _: &str, _: &RunControl) -> Result<bool, BackendError> {
+            Ok(true)
+        }
+    }
+    let went_with = |mode: &str, hold_ms: u64, more: serde_json::Value| {
+        let mut c = click("c");
+        c["holdMs"] = json!(hold_ms);
+        let flow = mk_with(
+            json!([{ "id": "l", "type": "loop", "mode": "count", "count": 3, "body": [c, { "id": "w", "type": "wait", "ms": 250, "jitterMs": 0 }] }]),
+            {
+                let mut x = more;
+                x["mode"] = json!(mode);
+                x
+            },
+        );
+        let (clock, at) = (Arc::new(VirtualClock::new(0)), Arc::new(std::sync::Mutex::new(Vec::new())));
+        let opts = RunOptions { clock: Some(clock.clone()), skip_countdown: true, ..RunOptions::default() };
+        let r = FlowRun::new(flow, Box::new(Clicks(clock, at.clone())), opts).start();
+        assert_eq!(r.status, RunStatus::Completed);
+        let at = at.lock().unwrap().clone();
+        at
+    };
+    let went = |mode: &str, hold_ms: u64| went_with(mode, hold_ms, json!({}));
+    // Variation switched on with nothing in it changes nothing.
+    assert_eq!(went_with("easy", 0, json!({ "humanize": { "offsetPx": 0, "delayMs": 0 } })), [0, 250, 500]);
+    assert_eq!(went("easy", 0), [0, 250, 500]);
+    assert_eq!(went("easy", 1000), [0, 1250, 2500]);
+    assert_eq!(went("pro", 0), [0, 320, 640]);
 }

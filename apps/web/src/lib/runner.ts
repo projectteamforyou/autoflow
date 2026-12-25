@@ -12,6 +12,7 @@ import {
   type DisplayInfo,
   type PracticeWorld,
   calledFlows,
+  walkSteps,
   type Flow,
   type Platform,
   type RiskReport,
@@ -30,6 +31,8 @@ import { hasNativeBridge, invoke, onBridgeEvent, platform } from "../platform";
 import { drivesInput, hasStep } from "./triggers";
 import { errorText } from "./errorText";
 import { tryInvoke } from "./native";
+import { awayWindow } from "./awayFailures";
+import { db } from "./db";
 import { requestAccessibility } from "../components/AccessibilityNeeded";
 
 interface Live {
@@ -40,6 +43,9 @@ interface Live {
   shown: ActiveRun;
   /** Latest value of every variable set so far, short enough to show. */
   vars: Map<string, string>;
+  stepTypes?: Map<string, string>;
+  /** First step of the only loop: a new round begins with it. */
+  roundStep?: string;
 }
 
 const live = new Map<string, Live>();
@@ -77,10 +83,20 @@ export async function askScreenChange(rec: ScreenInfo, now: ScreenInfo): Promise
   });
 }
 
-function begin(flow: Flow, where: "canvas" | "native", runId: string, plat: Platform, partial = false): Live {
+function begin(flow: Flow, where: "canvas" | "native", runId: string, plat: Platform, partial = false, adopted = false): Live {
   const record: RunRecord = { id: runId, flowId: flow.id, flowName: flow.name, platform: plat, where, status: "running", actions: 0, iterations: 0, durationMs: 0, startedAt: Date.now(), events: [], ...(partial ? { partial: true } : {}) };
-  const l: Live = { runId, record, shown: { runId, flowId: flow.id, flowName: flow.name, where, state: "preflight", startedAt: Date.now(), actions: 0 }, vars: new Map() };
+  const l: Live = { runId, record, shown: { runId, flowId: flow.id, flowName: flow.name, where, state: "preflight", startedAt: Date.now(), actions: 0 }, vars: new Map(), stepTypes: new Map() };
+  const top = flow.steps.filter((s) => !s.disabled);
+  const loop = top.length === 1 && top[0]!.type === "loop" ? top[0]! : undefined;
+  // Of a run that was going before this page: how many rounds it has done is not known.
+  if (!adopted && loop?.mode === "count" && loop.count && !loop.condition) {
+    l.roundStep = loop.body.find((s) => !s.disabled && !s.onError)?.id;
+    if (l.roundStep) l.shown.rounds = loop.count;
+  }
+  walkSteps(flow.steps, (s) => void l.stepTypes!.set(s.id, s.type));
   live.set(runId, l);
+  // The app may be killed or the battery run empty: a run without an end is then still in the history (`settleUnfinished`).
+  if (where === "native" && !adopted) void useStore.getState().startRun({ ...record, events: [] }).catch((e) => console.warn("run start not saved", e));
   useStore.getState().setActive(l.shown);
   return l;
 }
@@ -114,13 +130,20 @@ function onEvent(l: Live, e: RunEvent): void {
     l.record.dropped = (l.record.dropped ?? 0) + 500; // the Ledger says how much of the log is missing
   }
   if (e.type === "var") l.vars.set(e.name, typeof e.value === "string" ? e.value.slice(0, 200) : (JSON.stringify(e.value) ?? "").slice(0, 200));
+  if (e.type === "stepStart" && e.stepId === l.roundStep) show(l, { round: Math.min((l.shown.round ?? 0) + 1, l.shown.rounds!), roundsSince: l.shown.roundsSince ?? Date.now() });
   if (e.type === "state") show(l, { state: e.state, countdownMs: e.state === "countdown" ? l.shown.countdownMs : undefined });
   else if (e.type === "countdown") show(l, { countdownMs: e.remainingMs });
+  // Paused at a breakpoint: the bar names the step that comes next, not the one before it.
+  else if (e.type === "breakpoint") show(l, { stepId: e.stepId, stepType: l.stepTypes?.get(e.stepId) ?? l.shown.stepType });
   else if (e.type === "stepStart") show(l, { stepId: e.stepId, stepType: e.stepType, actions: l.shown.actions + (["click", "move", "drag", "scroll", "key", "type"].includes(e.stepType) ? 1 : 0) });
 }
 
+/** Runs whose end this page has seen, also while it is still being stored. */
+const ended = new Set<string>();
+
 async function end(l: Live, result: RunResult): Promise<void> {
   live.delete(l.runId);
+  ended.add(l.runId);
   Object.assign(l.record, { status: result.status, reason: result.reason, error: result.error, actions: result.actions, iterations: result.iterations, steps: result.steps, durationMs: result.durationMs, endedAt: Date.now() });
   const st = useStore.getState();
   // The run is over either way: a failed history write (full storage) must not leave the run bar
@@ -242,7 +265,12 @@ function holdEarly(e: Extract<BridgeEvent, { kind: "run" | "runEnded" }>): void 
 
 function dispatchRunEvent(l: Live, e: Extract<BridgeEvent, { kind: "run" | "runEnded" }>): void {
   if (e.kind === "run") {
-    if (e.dropped) l.record.dropped = (l.record.dropped ?? 0) + e.dropped;
+    if (e.dropped) {
+      l.record.dropped = (l.record.dropped ?? 0) + e.dropped;
+      // Starts are missing among them: no count is better than a wrong one.
+      l.roundStep = undefined;
+      show(l, { round: undefined });
+    }
     onEvent(l, e.event);
   } else void end(l, e.result);
 }
@@ -290,11 +318,70 @@ async function adopt(): Promise<void> {
   for (const x of (r.ok && r.value?.runs) || []) {
     const flow = useStore.getState().flows.find((f) => f.id === x.flowId);
     if (!flow || live.has(x.runId)) continue;
-    const l = begin(flow, "native", x.runId, platform);
+    const l = begin(flow, "native", x.runId, platform, false, true);
     l.record.startedAt = x.startedAt;
     show(l, { startedAt: x.startedAt, state: x.paused ? "paused" : "running" });
     claimEarly(l);
+    void db.get<RunRecord>("runs", x.runId).then((was) => was?.partial && (l.record.partial = true), () => undefined);
   }
+  if (r.ok) await settleUnfinished(new Set((r.value?.runs ?? []).map((x) => x.runId)));
+}
+
+/** False when the page was loaded again in the same window of the app. */
+function firstPage(): boolean {
+  try {
+    const again = sessionStorage.getItem("af.page") === "1";
+    sessionStorage.setItem("af.page", "1");
+    return !again;
+  } catch {
+    return true;
+  }
+}
+
+/** Ends of runs this page did not see: from the app's own notes, and the runs that never came to an end. */
+async function settleUnfinished(going: ReadonlySet<string>): Promise<void> {
+  if (!useStore.getState().runsLoaded) await new Promise<void>((done) => { const off = useStore.subscribe((s) => { if (s.runsLoaded) { off(); done(); } }); });
+  const st = useStore.getState();
+  // Windows: the page alone was loaded again, the app went on. A run may have ended in between, nobody knows how.
+  const sameApp = !firstPage();
+  // A few at a time; the ones that are stored are acknowledged with the next question.
+  let known = false; // apps before 1.5.4 and Windows do not know the command
+  let ack: string[] = [];
+  for (let i = 0; i < 20; i++) {
+    const finished = await tryInvoke("runs_finished", ack.length ? { ack } : {});
+    known ||= finished.ok;
+    const list = (finished.ok && finished.value?.runs) || [];
+    ack = [];
+    for (const x of list) {
+      const r = x.result;
+      const was = useStore.getState().runs.find((y) => y.id === x.runId);
+      try {
+        if (!was || was.status === "running")
+          await st.recordRun({ id: x.runId, flowId: x.flowId, flowName: x.flowName, platform, where: "native", status: r.status, reason: r.reason, error: r.error, actions: r.actions, iterations: r.iterations, steps: r.steps, durationMs: r.durationMs, startedAt: x.startedAt, endedAt: x.endedAt, events: x.events.map(shortEvent) });
+        ack.push(x.runId);
+      } catch (e) {
+        console.warn("run history not saved", e);
+      }
+    }
+    if (!ack.length) break;
+  }
+  for (const x of useStore.getState().runs) {
+    if (x.status !== "running" || live.has(x.id) || going.has(x.id) || ended.has(x.id)) continue;
+    // It ended while this page was starting: its end was heard, but not whose it was.
+    const end = early.get(x.id)?.find((e) => e.kind === "runEnded");
+    if (end?.kind === "runEnded") {
+      const r = end.result;
+      early.delete(x.id);
+      await st.recordRun({ ...x, stored: undefined, status: r.status, reason: r.reason, error: r.error, actions: r.actions, iterations: r.iterations, steps: r.steps, durationMs: r.durationMs, endedAt: Date.now() }).catch((e) => console.warn("run history not saved", e));
+      continue;
+    }
+    if (!known && (platform === "android" || sameApp)) {
+      await st.deleteRun(x.id).catch(() => undefined);
+      continue;
+    }
+    await st.recordRun({ ...x, stored: undefined, events: [], status: "failed", reason: "interrupted", endedAt: awayWindow()?.to ?? Date.now(), error: { stepId: "", path: "", message: t("run.interrupted"), category: "environment" } }).catch((e) => console.warn("run history not saved", e));
+  }
+  useStore.setState((s) => ({ runs: [...s.runs].sort((a, b) => b.startedAt - a.startedAt) }));
 }
 
 /** Runs a flow on this device's native executor (Windows / Android app). */

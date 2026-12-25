@@ -126,6 +126,11 @@ const exprs = [
   `num("１２")`,
   `num("0x１")`,
   `num("0b２")`,
+  // "" splits into characters, never into the halves of an emoji
+  `split("a👍b", "")`,
+  `len(split("👍👍", ""))`,
+  `join(split("a👍", ""), "")`,
+  `replace("a👍", "", "-")`,
   // csv(): what spreadsheets copy and save
   `csv(sheet)`,
   `csv(sheet, 1)`,

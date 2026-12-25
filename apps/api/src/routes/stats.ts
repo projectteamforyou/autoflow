@@ -4,10 +4,11 @@
  *   POST /leave          { sid }                    → removes the tab from "online now" (sent on page hide)
  *   POST /event          { surface, event }         → one anonymous funnel step
  *   GET  /               → { visitsTotal, onlineNow, onlineBySurface, downloads, today, updatedAt, windowsVersion }
- *   GET  /download/:p    → counts a download and redirects to the official download page
+ *   GET  /download/:p    → counts a download (not crawlers, prefetches or repeats) and redirects to the installer
  * Nothing personal is stored: no IP, no user id, no user agent — only a random id per tab.
  */
-import { Hono } from "hono";
+import { createHash, randomBytes } from "node:crypto";
+import { Hono, type Context } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../deps.js";
 import { enforce, parseJson, parseParams, parseQuery, requireAdmin } from "../lib/http.js";
@@ -114,6 +115,33 @@ async function count(run: () => Promise<unknown>, waitMs = COUNT_WAIT_MS): Promi
   await within(takeTurn(run), waitMs);
 }
 
+/**
+ * Crawlers, link previews and monitors that name themselves. They follow the download link like any other, and made the
+ * public number larger than the number of downloads. Not here on purpose: curl and wget (people do download with them),
+ * Cubot phones, and the in-app browsers of KakaoTalk, Daum and Facebook, which are real visitors.
+ */
+const BOT_UA = new RegExp(
+  [
+    "(?<!cu)bot(?![a-z])",
+    "crawl|spider|slurp|scrap(?:er|y)|kakaotalk-scrap",
+    "facebookexternalhit|facebookcatalog|meta-external|^whatsapp/|bingpreview|skypeuripreview|embedly|iframely",
+    "mediapartners-google|google-inspectiontool|google-read-aloud|google-safety|googleother|feedfetcher|apis-google",
+    "\\byeti/|daumoa|\\bdaum/\\d|ia_archiver|archive\\.org",
+    "(?:chatgpt|claude|perplexity|mistralai)-user",
+    "headlesschrome|lighthouse|pagespeed|gtmetrix|pingdom|statuscake|site24x7|censys|zgrab|masscan|nmap",
+    "python-requests|python-urllib|aiohttp|go-http-client|libwww-perl",
+  ].join("|"),
+  "i",
+);
+export const isBot = (userAgent: string | undefined): boolean => userAgent !== undefined && BOT_UA.test(userAgent);
+
+/** The browser fetches ahead of a click that may never come (Chromium: Sec-Purpose, older ones and Safari: Purpose). */
+const isPrefetch = (c: Context<AppEnv>): boolean => ["sec-purpose", "purpose", "x-moz"].some((h) => /\bprefetch\b/i.test(c.req.header(h) ?? ""));
+
+/** Repeats are told apart by a hash under a key that exists only in this process: no address is kept, not even in memory. */
+const visitorKey = randomBytes(32);
+const downloadKey = (platform: string, ip: string) => createHash("sha256").update(visitorKey).update(`${platform}\0${ip}`).digest("base64url");
+
 export function statsRoutes() {
   const r = new Hono<AppEnv>();
 
@@ -168,9 +196,11 @@ export function statsRoutes() {
   r.get("/download/:platform", async (c) => {
     const deps = c.get("deps");
     const { platform } = parseParams(c, z.object({ platform: z.enum(["windows", "android"]) }));
-    // Counting is best-effort and rate-limited; the redirect always happens. Hono answers HEAD
-    // with the GET handler, and a HEAD (link checkers, download managers probing) is not a download.
-    const ok = c.req.method !== "HEAD" && (await Promise.resolve(deps.limiters.stats.consume(`dl:${c.get("ipKey")}`)).then((x) => x.allowed).catch(() => false));
+    // Counting is best-effort; the redirect always happens. Hono answers HEAD with the GET handler, and a HEAD (link
+    // checkers, download managers probing) is not a download, nor is a crawler or a prefetch. One person clicking twice,
+    // or a download manager opening several connections, is one download.
+    const counts = c.req.method !== "HEAD" && !isBot(c.req.header("user-agent")) && !isPrefetch(c);
+    const ok = counts && (await Promise.resolve(deps.limiters.download.consume(downloadKey(platform, c.get("ipKey")))).then((x) => x.allowed).catch(() => false));
     if (ok) await count(() => stats.increment(deps.sql, `downloads_${platform}`), DOWNLOAD_WAIT_MS).catch(() => undefined);
     c.header("Cache-Control", "no-store");
     return c.redirect(await downloadTarget(platform, deps.now().getTime()), 302);

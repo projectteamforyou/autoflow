@@ -614,12 +614,16 @@ export class FlowRun {
     }
   }
 
-  private async runTopLevel(steps: Step[]): Promise<void> {
+  /**
+   * The steps of a flow, with the jumps of "on error, go to". `under`: the path of the step that called it; such a jump
+   * stays in the called flow. (It used to leave it: the caller then skipped its own steps up to one of the same id.)
+   */
+  private async runTopLevel(steps: Step[], under?: string): Promise<void> {
     let i = 0;
     let gotos = 0;
     while (i < steps.length) {
       try {
-        await this.runStep(steps[i]!, `${i}`);
+        await this.runStep(steps[i]!, under === undefined ? `${i}` : `${under}.${i}`);
         i++;
       } catch (e) {
         if (e instanceof Interrupt && e.kind === "goto") {
@@ -629,7 +633,7 @@ export class FlowRun {
           i = idx;
           continue;
         }
-        if (e instanceof Interrupt && (e.kind === "break" || e.kind === "continue")) {
+        if (under === undefined && e instanceof Interrupt && (e.kind === "break" || e.kind === "continue")) {
           i++;
           continue;
         }
@@ -788,6 +792,20 @@ export class FlowRun {
     }
   }
 
+  /** When the last click, key or text of an Easy flow began, until the wait after it. */
+  private began: { at: number; held: number } | null = null;
+
+  /**
+   * "Every 250 ms" in an Easy flow is from click to click. What the click itself took (a gesture on Android, the drawn
+   * one on the canvas) is taken off the wait after it, or 50 clicks took nearly twice the time the summary promised.
+   * Not the time a button is held on purpose, and not in Pro flows, where a wait is a step of its own.
+   */
+  private waitAfterInput(ms: number): number {
+    const b = this.began;
+    this.began = null;
+    return b ? Math.max(0, ms - Math.max(0, this.activeNow() - b.at - b.held)) : ms;
+  }
+
   private countAction(): void {
     if (++this.actions > this.flow.limits.maxActions) {
       throw new RunFailure({ message: `maximum number of actions reached (${this.flow.limits.maxActions})`, category: "limit" });
@@ -832,10 +850,13 @@ export class FlowRun {
   }
 
   private async exec(s: Step, path: string): Promise<void> {
+    if (s.type !== "wait") this.began = null;
     if (INPUT_TYPES.has(s.type)) {
       this.countAction();
       await this.checkTakeover();
       if (s.type !== "key") await this.humanDelay();
+      if (this.flow.mode === "easy" && !this.humanize && (s.type === "click" || s.type === "key" || s.type === "type"))
+        this.began = { at: this.activeNow(), held: s.type === "click" ? s.holdMs * s.clicks : 0 };
     }
     switch (s.type) {
       case "click": {
@@ -874,11 +895,15 @@ export class FlowRun {
         }
         return;
       case "type":
-        await this.perform({ type: "type", text: this.text(s.text), perCharDelayMs: s.perCharDelayMs });
+      {
+        const text = this.text(s.text);
+        if (this.began) this.began.held = s.perCharDelayMs * text.length;
+        await this.perform({ type: "type", text, perCharDelayMs: s.perCharDelayMs });
         return;
+      }
       case "wait": {
         const jitter = s.jitterMs > 0 ? Math.floor((this.opts.random ?? Math.random)() * (s.jitterMs + 1)) : 0;
-        await this.sleep(s.ms + jitter);
+        await this.sleep(this.waitAfterInput(s.ms) + jitter);
         return;
       }
       case "waitFor": {
@@ -1001,7 +1026,7 @@ export class FlowRun {
           this.initVars(target, { stepId: s.id, path });
           this.scope = own;
           if (moved) this.lastPointer = undefined;
-          await this.runList(target.steps, `${path}>${s.flowId}`);
+          await this.runTopLevel(target.steps, `${path}>${s.flowId}`);
         } finally {
           this.callDepth--;
           this.scope = caller;

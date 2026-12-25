@@ -166,7 +166,7 @@ export const vi: SeoContent = {
       title: "Phần mềm đổi phím cho Windows | AutoFlow",
       description: "Đổi phím bất kỳ thành phím khác, văn bản, ứng dụng, phím media hoặc luồng. Layer, hồ sơ theo app, kiểm tra xung đột với Keyforge. Miễn phí cho cá nhân.",
       h1: "Đổi chức năng phím bất kỳ trên Windows với Keyforge",
-      intro: "Keyforge, công cụ đổi phím của AutoFlow, biến bất kỳ phím nào thành phím khác, đoạn văn bản, trình mở ứng dụng, phím media hoặc cả một luồng — và tự động chuyển hồ sơ theo ứng dụng, thời gian hoặc thiết bị.",
+      intro: "Keyforge, công cụ đổi phím của AutoFlow, biến bất kỳ phím nào thành phím khác, đoạn văn bản, trình mở ứng dụng, phím media hoặc cả một luồng — và tự động chuyển hồ sơ theo ứng dụng hoặc thời gian.",
       steps: [
         "Mở Keyforge và tạo một hồ sơ.",
         "Nhấn phím bạn muốn đổi và chọn chức năng mới cho nó.",
@@ -377,7 +377,7 @@ export const vi: SeoContent = {
         "Đừng tự động hóa các form cấm điều đó, như đăng ký có CAPTCHA.",
       ],
       faq: [
-        { q: "Có đọc giá trị từ bảng tính được không?", a: "Xuất bảng tính thành CSV hoặc văn bản, đọc bằng bước tệp, rồi lặp qua từng dòng." },
+        { q: "Có đọc giá trị từ bảng tính được không?", a: "Có. Mở tệp Excel (.xlsx) hoặc CSV, hoặc dán các ô đã sao chép, và nó sẽ nhập từng hàng." },
         { q: "Có dùng được với form trên web không?", a: "Có, qua thao tác bàn phím và chuột thông thường trên mọi trình duyệt." },
       ],
     },
@@ -780,7 +780,7 @@ export const vi: SeoContent = {
       intro: "X-Mouse Button Control là công cụ miễn phí phổ biến để đổi nút chuột theo từng ứng dụng trên Windows. Keyforge của AutoFlow cũng đổi nút và phím với hồ sơ theo ứng dụng, và bất kỳ nút nào cũng có thể khởi chạy một luồng đầy đủ.",
       points: [
         "Nhấn đơn, nhấn đúp và nhấn giữ trên mỗi nút; con lăn theo hướng.",
-        "Hồ sơ chuyển theo ứng dụng, giờ trong ngày hoặc thiết bị.",
+        "Hồ sơ chuyển theo ứng dụng hoặc giờ trong ngày.",
         "Gán nút cho phím, văn bản, ứng dụng, phím media hoặc luồng.",
         "Kiểm tra xung đột trước khi lưu.",
       ],
@@ -798,7 +798,7 @@ export const vi: SeoContent = {
         "Layer biến hàng phím cơ sở thành phím mũi tên, số hoặc phím tắt.",
         "Mở rộng văn bản cho đoạn mẫu và chữ ký.",
         "Nút chuột và con lăn trong cùng hồ sơ.",
-        "Tự động chuyển hồ sơ theo ứng dụng, thời gian hoặc thiết bị.",
+        "Tự động chuyển hồ sơ theo ứng dụng hoặc thời gian.",
       ],
       faq: [
         { q: "Có dùng cả hai công cụ được không?", a: "Được, nhưng tránh gán cùng một phím ở cả hai. Keyforge báo các xung đột mà nó phát hiện được." },

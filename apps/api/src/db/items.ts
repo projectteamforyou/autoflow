@@ -134,7 +134,23 @@ export async function changesSince(db: Db, userId: string, since: string, limit:
   return { items: taken.map(mapItem), hasMore: total > taken.length };
 }
 
-export async function listAllItems(db: Db, userId: string): Promise<SyncItem[]> {
-  const rows = await db<ItemRow[]>`SELECT * FROM items WHERE user_id = ${userId} ORDER BY seq ASC`;
+/**
+ * The user's items in key order, tombstones included, starting after `after`: at most `limit`, and no more once
+ * `byteBudget` has been gathered (always at least one). An empty page is the end. By key and not by `seq`, which moves
+ * when an item is saved: a slow export would then meet the same item twice.
+ */
+export async function itemsPage(db: Db, userId: string, after: { kind: ItemKind; id: string } | null, limit: number, byteBudget: number): Promise<SyncItem[]> {
+  const rows = await db<ItemRow[]>`
+    WITH p AS (
+      SELECT kind, item_id, size_bytes FROM items
+      WHERE user_id = ${userId} AND (kind, item_id) > (${after?.kind ?? ""}, ${after?.id ?? ""})
+      ORDER BY kind, item_id LIMIT ${limit}
+    ), w AS (
+      SELECT kind, item_id, sum(size_bytes) OVER (ORDER BY kind, item_id) - size_bytes AS before FROM p
+    )
+    SELECT i.*
+    FROM w JOIN items i ON i.user_id = ${userId} AND i.kind = w.kind AND i.item_id = w.item_id
+    WHERE w.before < ${byteBudget}
+    ORDER BY i.kind, i.item_id`;
   return rows.map(mapItem);
 }

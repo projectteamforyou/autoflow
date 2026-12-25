@@ -27,6 +27,8 @@ function routeBillingReturn() {
   history.replaceState(null, "", `${location.pathname.replace(/billing\/return\/?$/, "")}#/billing/return?${q.toString()}`);
 }
 
+const SLOW_START_MS = 8_000;
+
 async function boot() {
   // Monitor-number overlay windows (desktop Stage panel): render only the number, nothing else.
   const identify = identifyParams(location.hash);
@@ -39,7 +41,14 @@ async function boot() {
   routeBillingReturn();
   // Email links (verify / reset) and server share links arrive on real paths; the router would drop their token.
   const link = takeIncomingLink();
-  await Promise.all([setLocale(initialLocale()), useStore.getState().init()]);
+  // WebViews have been seen whose database never answers: the app waited on an empty screen for ever. Should the answer
+  // come after all, the app starts and takes the place of the message.
+  const slow = setTimeout(() => startProblem(t("app.storageSilent")), SLOW_START_MS);
+  try {
+    await Promise.all([setLocale(initialLocale(shell === "capacitor"), false), useStore.getState().init()]);
+  } finally {
+    clearTimeout(slow);
+  }
   if (link) void import("./lib/links").then((m) => m.handleIncomingLink(link));
   void import("./lib/stats").then((m) => m.startPresence());
   installExternalLinks();
@@ -53,6 +62,7 @@ async function boot() {
   // Android Back (MainActivity): an open dialog closes first, like Esc; otherwise the shell goes back a screen.
   if (shell === "capacitor") {
     const { closeOnBack } = await import("./lib/back");
+    void import("./lib/pickPoint").then((m) => m.announceLatePicks());
     (window as Window & { __afBack?: () => boolean }).__afBack = closeOnBack;
   }
   // Windows app: offer a newer installer once per session (never in the browser; see lib/version.ts).
@@ -68,20 +78,23 @@ async function boot() {
   }
 }
 
-void boot().catch((e) => {
-  console.error(e);
-  // Usually the local database could not be opened (another AutoFlow tab upgrading it, a storage hiccup in the
-  // WebView): a reload often fixes it, so offer one instead of leaving a dead page.
+/** Says on the still empty page what went wrong, with a reload: that often helps (another tab, a storage hiccup in the WebView). */
+function startProblem(error: string) {
   const box = document.createElement("div");
   box.setAttribute("role", "alert");
   box.style.cssText = "padding:24px;font-family:system-ui;color:#fff;display:grid;gap:12px;justify-items:start";
   const msg = document.createElement("p");
   msg.style.margin = "0";
-  msg.textContent = t("app.startFailed", { error: String((e as Error)?.message ?? e) });
+  msg.textContent = t("app.startFailed", { error });
   const again = document.createElement("button");
   again.textContent = t("app.reload");
   again.style.cssText = "font:inherit;padding:8px 16px;border-radius:10px;border:0;background:#7C5CFF;color:#fff;cursor:pointer";
   again.onclick = () => location.reload();
   box.append(msg, again);
   document.getElementById("root")!.replaceChildren(box);
+}
+
+void boot().catch((e) => {
+  console.error(e);
+  startProblem(String((e as Error)?.message ?? e));
 });
