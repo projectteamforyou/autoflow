@@ -1855,5 +1855,115 @@
    "Cari langkah di alur panjang, ciutkan semua",
    "Diperbaiki: klik tambahan di tengah layar, lompatan kesalahan di alur yang dipanggil, bahasa dari setelan sistem"
   ]
+ },
+ "1.5.5": {
+  "en": [
+   "A missed schedule is in the history, with the reason",
+   "Try table flows on a practice form with your columns",
+   "Take back what you published in Atlas, rate templates",
+   "Community flows are reviewed before they are saved",
+   "More room on phones, Settings fits in every language",
+   "A changed table keeps the right form fields; deleted flows stay for 30 days",
+   "Fixed: AI key sent to a changed server address, large numbers cut to their first digits, time left after a pause"
+  ],
+  "ko": [
+   "놓친 예약과 이유가 실행 기록에 남습니다",
+   "표 플로우를 내 열 이름의 양식으로 연습합니다",
+   "Atlas에 올린 템플릿을 내리고, 별점을 줄 수 있습니다",
+   "커뮤니티 플로우는 저장 전에 내용을 확인합니다",
+   "휴대폰 화면이 넓어지고 설정이 화면에 맞습니다",
+   "표를 바꿔도 알맞은 칸에 입력하고, 삭제한 플로우를 30일 동안 되살릴 수 있습니다",
+   "수정: 바꾼 서버 주소로 AI 키가 전송되던 문제, 큰 숫자가 앞자리만 저장되던 문제, 일시정지 후 남은 시간"
+  ],
+  "ja": [
+   "実行できなかった予約と理由が履歴に残ります",
+   "表のフローを自分の列名のフォームで練習できます",
+   "Atlasに公開したテンプレートの取り下げと評価ができます",
+   "コミュニティのフローは保存前に内容を確認します",
+   "スマホの画面が広くなり、設定が収まります",
+   "表を替えても正しい欄に入力し、削除したフローは30日間戻せます",
+   "修正：変更したサーバーへAIキーが送られる問題、大きな数値が先頭の桁だけになる問題、一時停止後の残り時間"
+  ],
+  "zh-CN": [
+   "错过的定时及原因会记入运行记录",
+   "可在带有您列名的表单上练习表格流程",
+   "可撤回在 Atlas 发布的模板，并为模板评分",
+   "社区流程在保存前先供您查看",
+   "手机上空间更大，设置页完整显示",
+   "更换表格后仍填入正确的栏位，已删除的流程可在 30 天内恢复",
+   "修复：AI 密钥被发送到更改后的服务器地址、过大的数字只保留前几位、暂停后的剩余时间"
+  ],
+  "zh-TW": [
+   "錯過的排程及原因會記入執行記錄",
+   "可在帶有您欄名的表單上練習表格流程",
+   "可撤回在 Atlas 發佈的範本，並為範本評分",
+   "社群流程在儲存前先供您檢視",
+   "手機上空間更大，設定頁完整顯示",
+   "更換表格後仍填入正確的欄位，已刪除的流程可在 30 天內復原",
+   "修正：AI 金鑰被傳送到變更後的伺服器位址、過大的數字只保留前幾位、暫停後的剩餘時間"
+  ],
+  "es": [
+   "Una programación perdida queda en el historial, con el motivo",
+   "Prueba los flujos de tabla en un formulario con tus columnas",
+   "Retira lo que publicaste en Atlas y valora plantillas",
+   "Los flujos de la comunidad se revisan antes de guardarlos",
+   "Más espacio en el móvil; Ajustes cabe en la pantalla",
+   "Otra tabla, los mismos campos; lo eliminado se guarda 30 días",
+   "Corregido: clave de IA enviada a una dirección cambiada, números grandes cortados, tiempo restante tras una pausa"
+  ],
+  "fr": [
+   "Une planification manquée figure dans l’historique, avec la raison",
+   "Essayez les flux de tableau sur un formulaire à vos colonnes",
+   "Retirez vos modèles d’Atlas et notez les modèles",
+   "Flux de la communauté vérifiés avant enregistrement",
+   "Plus de place sur mobile, Réglages à la bonne largeur",
+   "Tableau changé, bons champs ; flux supprimés gardés 30 j",
+   "Corrigé : clé IA envoyée à une adresse modifiée, grands nombres réduits aux premiers chiffres, temps restant après pause"
+  ],
+  "de": [
+   "Verpasste Zeitpläne stehen mit Grund im Verlauf",
+   "Tabellen-Flows an einem Formular mit deinen Spalten üben",
+   "Eigene Atlas-Vorlagen zurückziehen, Vorlagen bewerten",
+   "Community-Flows werden vor dem Speichern geprüft",
+   "Mehr Platz am Handy, Einstellungen passen auf den Bildschirm",
+   "Neue Tabelle, richtige Felder; Gelöschtes bleibt 30 Tage",
+   "Behoben: KI-Schlüssel ging an eine geänderte Serveradresse, große Zahlen auf die ersten Ziffern gekürzt, Restzeit nach Pause"
+  ],
+  "pt-BR": [
+   "Um agendamento perdido fica no histórico, com o motivo",
+   "Teste fluxos de tabela em um formulário com suas colunas",
+   "Retire o que publicou no Atlas e avalie modelos",
+   "Fluxos da comunidade são revisados antes de salvar",
+   "Mais espaço no celular; Configurações cabe na tela",
+   "Outra tabela, os campos certos; excluídos ficam 30 dias",
+   "Corrigido: chave de IA enviada a um endereço alterado, números grandes cortados, tempo restante após pausa"
+  ],
+  "ru": [
+   "Пропущенный запуск по расписанию виден в истории с причиной",
+   "Табличные сценарии можно проверить на форме с вашими столбцами",
+   "Свои шаблоны можно снять с Atlas, чужие — оценить",
+   "Сценарии сообщества показываются до сохранения",
+   "Больше места на телефоне, настройки помещаются на экран",
+   "Новая таблица — верные поля; удалённое хранится 30 дней",
+   "Исправлено: ключ ИИ уходил на изменённый адрес, большие числа обрезались, остаток времени после паузы"
+  ],
+  "vi": [
+   "Lịch bị bỏ lỡ có trong lịch sử kèm lý do",
+   "Thử luồng bảng trên biểu mẫu có cột của bạn",
+   "Gỡ mẫu bạn đã đăng trên Atlas và đánh giá mẫu",
+   "Luồng cộng đồng được xem lại trước khi lưu",
+   "Rộng hơn trên điện thoại, Cài đặt vừa màn hình",
+   "Đổi bảng vẫn nhập đúng ô; luồng đã xóa được giữ 30 ngày",
+   "Đã sửa: khóa AI gửi đến địa chỉ máy chủ đã đổi, số lớn bị cắt, thời gian còn lại sau khi tạm dừng"
+  ],
+  "id": [
+   "Jadwal yang terlewat tercatat di riwayat beserta alasannya",
+   "Coba alur tabel di formulir dengan kolom Anda",
+   "Tarik template Anda dari Atlas dan beri nilai template",
+   "Alur komunitas ditinjau sebelum disimpan",
+   "Lebih lega di ponsel, Pengaturan pas di layar",
+   "Tabel diganti, kolom tetap benar; yang dihapus disimpan 30 hari",
+   "Diperbaiki: kunci AI terkirim ke alamat server yang diubah, angka besar terpotong, sisa waktu setelah jeda"
+  ]
  }
 }

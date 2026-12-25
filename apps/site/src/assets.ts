@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import sharp from "sharp";
@@ -136,6 +136,8 @@ export async function copyPublic() {
   for (const f of await readdir(join(PUBLIC, "img"))) {
     if (f.endsWith(".webp")) await copyFile(join(PUBLIC, "img", f), out("img", f));
   }
+  // Pictures of the real app, a pair per language (scripts/app-shots.mjs).
+  await cp(join(PUBLIC, "img", "app"), out("img", "app"), { recursive: true });
   // Phone copies of large illustrations (see IMG_VARIANTS): derived from the committed originals.
   for (const [name, v] of Object.entries(IMG_VARIANTS)) {
     await sharp(join(PUBLIC, "img", `${name}.webp`))

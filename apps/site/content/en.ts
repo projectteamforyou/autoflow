@@ -137,6 +137,7 @@ export const en = {
     slogan: "A new world where what you imagine is what you build — and it runs.",
     inputs: { mouse: "Mouse", keyboard: "Keyboard", both: "Both fully automated" },
     lead: "A macro recorder and auto clicker: do your clicks and keys once, and AutoFlow repeats them on Windows, Android and the web — with a Halt key that always wins.",
+    shots: { kicker: "The real app", h2: "This is the app, not a drawing.", lead: "Pick what to repeat, tap where, press Run. On the PC and the phone it is the same editor.", pc: "AutoFlow on a Windows PC: Easy mode with five click points", phone: "AutoFlow on a phone: the same editor" },
     pillars: {
       kicker: "Two core powers",
       h2: "Automate it. Or just draw it.",

@@ -1,9 +1,8 @@
-AutoFlow 1.5.4
-• Lên lịch theo giờ và thứ, xem trước ba lần chạy tới
-• Ứng dụng mở ngay dù lịch sử dài
-• Chọn vị trí trên màn hình của mọi ứng dụng
-• Nhấp đúng khoảng cách bạn đặt
-• Xem tiến độ và thời gian còn lại
-• Lần chạy kết thúc khi ứng dụng đóng vẫn có trong lịch sử
-• Tìm bước trong luồng dài, thu gọn tất cả
-• Đã sửa: nhấp thừa ở giữa màn hình, bước nhảy khi lỗi trong luồng được gọi, ngôn ngữ đặt trong cài đặt hệ thống
+AutoFlow 1.5.5
+• Lịch bị bỏ lỡ có trong lịch sử kèm lý do
+• Thử luồng bảng trên biểu mẫu có cột của bạn
+• Gỡ mẫu bạn đã đăng trên Atlas và đánh giá mẫu
+• Luồng cộng đồng được xem lại trước khi lưu
+• Rộng hơn trên điện thoại, Cài đặt vừa màn hình
+• Đổi bảng vẫn nhập đúng ô; luồng đã xóa được giữ 30 ngày
+• Đã sửa: khóa AI gửi đến địa chỉ máy chủ đã đổi, số lớn bị cắt, thời gian còn lại sau khi tạm dừng

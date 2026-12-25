@@ -4,13 +4,13 @@
  * server returns whether each one is set and at most its last four characters.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CURRENCIES, formatPrice, fromDecimalAmount, toDecimalAmount, type BillingPeriod, type Currency, type PriceTable } from "@autoflow/core";
+import { CURRENCIES, explainFlow, formatPrice, fromDecimalAmount, toDecimalAmount, type BillingPeriod, type Currency, type Flow, type PriceTable } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
-import { Empty, Field, Group, Seg, Switch, download } from "../components/ui";
+import { Empty, Field, Group, Modal, SafetyBadge, Seg, Switch, download } from "../components/ui";
 import { api, auth, type User } from "../lib/api";
 import { useStore } from "../lib/store";
-import { getLocale, useLocale, useT } from "../i18n";
+import { getLocale, tp, useLocale, useT } from "../i18n";
 import { errorText } from "../lib/errorText";
 import { confirmDialog } from "../lib/dialog";
 import { UsageCard } from "./AdminUsage";
@@ -83,6 +83,7 @@ export function AdminPage() {
             <EntitlementCard />
             <LicenseKeysCard />
             <OrdersCard />
+            <ReportsCard />
             <AuditCard />
           </>
         )}
@@ -527,6 +528,73 @@ function OrdersCard() {
         </div>
       )}
       <MoreButton more={more} />
+    </section>
+  );
+}
+
+interface QueueEntry {
+  template: { id: string; name: string; description: string; author: { name: string | null }; status: string; risk: { level: "low" | "medium" | "high"; score: number } };
+  pendingReports: number;
+  /** Reason → how many said so. */
+  reasons: Record<string, number>;
+}
+
+/** Community templates people have reported, those the reports have taken down, and risky ones that wait to be published. */
+function ReportsCard() {
+  const t = useT();
+  const toast = useStore((s) => s.toast);
+  const [queue, setQueue] = useState<QueueEntry[] | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState("");
+  const [look, setLook] = useState<{ name: string; flow: Flow } | null>(null);
+  const load = useCallback(() => {
+    setError("");
+    api<{ queue: QueueEntry[] }>("/v1/admin/atlas/queue").then((r) => setQueue(r.queue), (e) => setError(errorText(e)));
+  }, []);
+  useEffect(load, [load]);
+  const decide = async (e: QueueEntry, action: "approve" | "remove") => {
+    if (action === "remove" && !(await confirmDialog({ title: t("admin.reports.removeTitle", { name: e.template.name }), body: t("admin.reports.removeBody"), tone: "danger", confirmLabel: t("admin.reports.remove") }))) return;
+    setBusy(e.template.id);
+    try {
+      await api(`/v1/admin/atlas/templates/${e.template.id}/moderate`, { method: "POST", json: { action } });
+      setQueue((q) => q && q.filter((x) => x.template.id !== e.template.id));
+      toast("success", t("admin.reports.done"));
+    } catch (err) {
+      toast("error", errorText(err));
+    } finally {
+      setBusy("");
+    }
+  };
+  const open = async (e: QueueEntry) => {
+    try {
+      const r = await api<{ template: { flow: Flow } }>(`/v1/atlas/templates/${e.template.id}`);
+      setLook({ name: e.template.name, flow: r.template.flow });
+    } catch (err) {
+      toast("error", errorText(err));
+    }
+  };
+  return (
+    <section className="card stack-sm">
+      <h3><Icon name="ShieldAlert" size={16} /> {t("admin.reports")}</h3>
+      {error ? <LoadError text={error} retry={load} /> : !queue ? <p className="muted small">{t("common.loading")}</p> : !queue.length ? <p className="muted small">{t("admin.reports.none")}</p> : queue.map((e) => (
+        <div key={e.template.id} className="row wrap between small" style={{ borderTop: "1px solid var(--af-border)", paddingTop: 8 }}>
+          <div className="grow" style={{ minWidth: 0, flexBasis: 220 }}>
+            <b>{e.template.name}</b> <span className="muted">{e.template.author.name} · {e.template.status}</span> <SafetyBadge level={e.template.risk.level} />
+            {e.template.description && <div>{e.template.description}</div>}
+            <div className="muted">{e.pendingReports ? t("admin.reports.count", { n: e.pendingReports }) : t("admin.reports.waiting")}{Object.entries(e.reasons).map(([r, n]) => ` · ${r} ×${n}`)}</div>
+          </div>
+          <div className="row">
+            <button className="btn sm ghost" onClick={() => void open(e)}>{t("editor.explain")}</button>
+            <button className="btn sm" disabled={!!busy} onClick={() => void decide(e, "approve")}>{t(e.template.status === "published" ? "admin.reports.keep" : "atlas.publish")}</button>
+            <button className="btn sm danger" disabled={!!busy} onClick={() => void decide(e, "remove")}>{t("admin.reports.remove")}</button>
+          </div>
+        </div>
+      ))}
+      {look && (
+        <Modal wide title={look.name} icon="BookOpen" onClose={() => setLook(null)}>
+          <div className="stack-xs small">{explainFlow(look.flow).map((l, i) => <div key={i} style={{ paddingLeft: l.depth * 16 }}>{tp(l.phrase)}</div>)}</div>
+        </Modal>
+      )}
     </section>
   );
 }

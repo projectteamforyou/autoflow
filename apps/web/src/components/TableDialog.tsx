@@ -14,6 +14,15 @@ const SEPARATORS: { value: Separator; key: string }[] = [
   { value: "", key: "table.sep.none" },
 ];
 
+/** Whether `next` is `text` with one character typed or removed. Lengths do not tell: another table can be just as long. */
+function typedInto(text: string, next: string): boolean {
+  let a = 0;
+  while (a < text.length && a < next.length && text[a] === next[a]) a++;
+  let z = 0;
+  while (z < text.length - a && z < next.length - a && text[text.length - 1 - z] === next[next.length - 1 - z]) z++;
+  return text.length - a - z <= 1 && next.length - a - z <= 1;
+}
+
 /**
  * Cells pasted from a spreadsheet or read from a CSV file, shown as the rows and columns they will be: what is a
  * title, which columns are used and what they are called in the steps.
@@ -29,8 +38,8 @@ export function TableDialog({ initial, live: file0, canReadFiles, taken, note, c
   taken: ReadonlySet<string>;
   note: (example: string) => string;
   confirmLabel: string;
-  /** `live`: read this file at every run instead of keeping the rows. */
-  onDone: (rows: string[][], columns: TableColumn[], live?: LiveFile) => void;
+  /** `live`: read this file at every run instead of keeping the rows. `absent`: columns the new table does not have. */
+  onDone: (rows: string[][], columns: TableColumn[], live: LiveFile | undefined, absent: string[]) => void;
   onClose: () => void;
 }) {
   const t = useT();
@@ -42,8 +51,10 @@ export function TableDialog({ initial, live: file0, canReadFiles, taken, note, c
   // What the user set by hand; undefined = as recognised.
   const [sepSet, setSep] = useState<Separator | undefined>(() => (kept ? (single ? "" : "\t") : undefined));
   const [headerSet, setHeader] = useState<boolean | undefined>(kept ? false : undefined);
-  const [names, setNames] = useState<Record<number, string>>(() => Object.fromEntries((initial?.columns ?? []).map((c) => [c.index, c.name])));
-  const [off, setOff] = useState<ReadonlySet<number>>(() => {
+  const [names, setNames] = useState<Record<number, string>>({});
+  const [offSet, setOff] = useState<ReadonlySet<number> | undefined>();
+  /** Columns of the present table that no step uses. */
+  const [unused] = useState<ReadonlySet<number>>(() => {
     const used = new Set(initial?.columns.map((c) => c.index));
     const width = kept ? kept[0]!.length : Math.max(0, ...[...used].map((i) => i + 1));
     return new Set(Array.from({ length: initial ? width : 0 }, (_, i) => i).filter((i) => !used.has(i)));
@@ -57,15 +68,50 @@ export function TableDialog({ initial, live: file0, canReadFiles, taken, note, c
   const shown = useDeferredValue(text);
   const sep = useMemo(() => sepSet ?? guessSeparator(shown), [sepSet, shown]);
   const all = useMemo(() => parseTable(shown, sep), [shown, sep]);
-  const header = headerSet ?? guessHeader(all);
+  const old = initial?.columns ?? [];
+  // Titles this flow knows are titles, also where guessHeader cannot tell (only text below them, a digit in one of them).
+  const header = headerSet ?? (guessHeader(all) || (replaced && all.length > 1 && old.some((c) => all[0]!.includes(c.title ?? c.name))));
   const rows = useMemo(() => (header ? all.slice(1) : all), [all, header]);
   const width = all[0]?.length ?? 0;
   const titles = header ? all[0]! : Array.from({ length: width }, () => "");
-  const suggested = columnNames(titles, taken);
-  const nameOf = (i: number) => names[i] ?? suggested[i]!;
+  // Which column of the present table each one is: the one of the same title, wherever it stands now. What no title
+  // settles (another caption, none, no title row) keeps its place.
+  const claimed = new Map<TableColumn, number>();
+  const free = (i: number) => ![...claimed.values()].includes(i);
+  if (replaced && header) {
+    const norm = (x: string) => x.replace(/\s+/g, " ").trim().slice(0, 120);
+    const pass = (same: (c: TableColumn, x: string) => boolean) =>
+      titles.forEach((title, i) => {
+        const x = norm(title);
+        const c = x && free(i) ? old.find((o) => !claimed.has(o) && same(o, x)) : undefined;
+        if (c) claimed.set(c, i);
+      });
+    pass((c, x) => norm(c.title ?? c.name) === x);
+    pass((c, x) => norm(c.title ?? c.name).toLowerCase() === x.toLowerCase());
+    pass((c, x) => !/^col\d+/.test(c.name) && c.name === columnNames([x])[0]);
+  }
+  const moved: string[] = [];
+  for (const c of old)
+    if (!claimed.has(c) && c.index < titles.length && free(c.index)) {
+      claimed.set(c, c.index);
+      const before = c.title ?? (/^col\d+/.test(c.name) ? "" : c.name);
+      if (replaced && before && titles[c.index]) moved.push(`${before} → ${titles[c.index]}`);
+    }
+  const was = titles.map((_, i) => old.find((c) => claimed.get(c) === i));
+  const suggested = columnNames(titles, new Set([...taken, ...old.map((c) => c.name)]));
+  const nameOf = (i: number) => names[i] ?? was[i]?.name ?? suggested[i]!;
+  // A column the flow does not know may be one the form has no field for: it is typed only when the user says so.
+  const off = offSet ?? (initial && replaced ? new Set(titles.map((_, i) => i).filter((i) => !was[i])) : unused);
   // Rows taken from a flow have no title row any more; its steps still know the titles.
-  const titleOf = (i: number) => titles[i] || initial?.columns.find((c) => c.index === i)?.title || "";
+  const titleOf = (i: number) => titles[i] || was[i]?.title || "";
   const used = titles.map((_, i) => i).filter((i) => !off.has(i));
+  const absent = replaced ? old.filter((c) => !claimed.has(c)) : [];
+  const extra = replaced && initial ? titles.map((_, i) => i).filter((i) => !was[i] && off.has(i)).map((i) => titleOf(i) || t("table.column", { n: i + 1 })) : [];
+  const hints = [
+    absent.length > 0 && t("table.gone", { names: absent.map((c) => c.title ?? c.name).join(", ") }),
+    moved.length > 0 && t("table.moved", { pairs: moved.join(", ") }),
+    extra.length > 0 && t("table.added", { names: extra.join(", ") }),
+  ].filter((x) => x !== false);
   const problem = useMemo(() => tableProblem(rows), [rows]);
 
   const nameError = used.map((i) => {
@@ -83,11 +129,11 @@ export function TableDialog({ initial, live: file0, canReadFiles, taken, note, c
   const sameColumns = live && !!file0 && !text.trim();
   const ready = (!live || (!!path.trim() && !isWorkbookPath)) && shown === text && (sameColumns || (rows.length > 0 && used.length > 0 && !problem && !nameError));
   const done = () => {
-    const columns = sameColumns ? initial!.columns : used.map((i) => ({ name: nameOf(i), index: i, title: titleOf(i) || undefined }));
+    const columns = sameColumns ? old.map((c) => ({ ...c, was: c.name })) : used.map((i) => ({ name: nameOf(i), index: i, title: titleOf(i) || undefined, ...(was[i] ? { was: was[i]!.name } : {}) }));
     // Cells copied from a spreadsheet have tabs, its CSV file something else: that is recognised when the file is read.
     const guess = sameColumns || sep === "\t" ? undefined : guessSeparator(shown);
     const own = sameColumns ? file0!.sep : guess !== undefined && sep !== guess ? sep : undefined;
-    onDone(rows, columns, live ? { path: path.trim().replace(/^"(.*)"$/, "$1"), skip: skipsTitles ? Math.max(1, file0?.skip ?? 1) : 0, ...(own !== undefined ? { sep: own } : {}) } : undefined);
+    onDone(rows, columns, live ? { path: path.trim().replace(/^"(.*)"$/, "$1"), skip: skipsTitles ? Math.max(1, file0?.skip ?? 1) : 0, ...(own !== undefined ? { sep: own } : {}) } : undefined, sameColumns ? [] : absent.map((c) => c.name));
   };
 
   /** Another table: what was set by hand for the old one does not fit it. */
@@ -99,10 +145,8 @@ export function TableDialog({ initial, live: file0, canReadFiles, taken, note, c
     // One column with commas in it (addresses) stays one column.
     setSep(single && !next.includes("\t") ? "" : undefined);
     setHeader(undefined);
-    // The steps already use these names; the same sheet with more rows keeps them.
-    if (initial) return;
     setNames({});
-    setOff(new Set());
+    setOff(undefined);
   };
   const open = async (f: File) => {
     if (f.size > MAX_FILE_BYTES) return setFileError(t("table.tooBig"));
@@ -132,7 +176,7 @@ export function TableDialog({ initial, live: file0, canReadFiles, taken, note, c
         <Field label={t("table.cells")}>
           <textarea className="input mono table-paste" rows={5} value={text} placeholder={"A1\tB1\tC1\nA2\tB2\tC2"} spellCheck={false} wrap="off" onChange={(e) => {
             // A paste over everything is a new table; typing in it is not.
-            if (text === "" || Math.abs(e.target.value.length - text.length) > 1) replace(e.target.value);
+            if (text === "" || !typedInto(text, e.target.value)) replace(e.target.value);
             else setText(e.target.value);
           }} />
         </Field>
@@ -161,7 +205,7 @@ export function TableDialog({ initial, live: file0, canReadFiles, taken, note, c
                   <tr>
                     {titles.slice(0, TABLE_MAX_COLUMNS).map((_, i) => (
                       <th key={i} scope="col" className={off.has(i) ? "off" : undefined}>
-                        <label className="row"><input type="checkbox" checked={!off.has(i)} onChange={() => setOff((cur) => { const next = new Set(cur); if (!next.delete(i)) next.add(i); return next; })} /> <span className="truncate" title={titleOf(i) || undefined}>{titleOf(i) || t("table.column", { n: i + 1 })}</span></label>
+                        <label className="row"><input type="checkbox" checked={!off.has(i)} onChange={() => setOff(() => { const next = new Set(off); if (!next.delete(i)) next.add(i); return next; })} /> <span className="truncate" title={titleOf(i) || undefined}>{titleOf(i) || t("table.column", { n: i + 1 })}</span></label>
                         <input className={`input mono${off.has(i) || isColumnName(nameOf(i)) ? "" : " invalid"}`} value={nameOf(i)} maxLength={48} disabled={off.has(i)} spellCheck={false} autoCapitalize="off" autoComplete="off" aria-label={t("table.varName", { n: i + 1 })} onChange={(e) => setNames({ ...names, [i]: e.target.value.replace(/[\s-]/g, "_") })} />
                       </th>
                     ))}
@@ -175,6 +219,7 @@ export function TableDialog({ initial, live: file0, canReadFiles, taken, note, c
               </table>
             </div>
             <p className="small muted" role="status">{t("table.rows", { n: rows.length })}{rows.length > PREVIEW_ROWS && ` · ${t("table.firstRows", { n: PREVIEW_ROWS })}`}</p>
+            {hints.length > 0 && <div className="callout warn small" role="status"><Icon name="Info" size={16} /> <div className="stack-xs">{hints.map((x) => <div key={x}>{x}</div>)}</div></div>}
             {used.length > 0 && <div className="callout small"><Icon name="Info" size={16} /> {note(`{{${nameOf(used[0]!)}}}`)}</div>}
           </>
         )}

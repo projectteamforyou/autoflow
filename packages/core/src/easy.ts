@@ -37,6 +37,8 @@ export interface EasyModel {
   keys: EasyKeys[];
   text: string;
   intervalMs: number;
+  /** Up to this much longer, by chance, after every action. */
+  jitterMs?: number;
   repeat: EasyRepeat;
   startHotkey?: Hotkey;
   stopHotkey: Hotkey;
@@ -61,19 +63,20 @@ const START_VAR = "__easyStart";
 /** Builds Pro steps from the Easy model. Points are normalized (0..1) so they survive resolution changes. */
 export function easyToSteps(m: EasyModel): Step[] {
   const body: Step[] = [];
+  const jitterMs = m.jitterMs ?? 0;
   if (m.kind === "click" || m.kind === "multiClick") {
     for (const p of m.points) {
       body.push({ id: newId(), type: "click", target: { kind: "point", x: p.x, y: p.y, space: "normalized", ...(p.display !== undefined ? { display: p.display } : {}) }, button: p.button, clicks: p.clicks, holdMs: p.holdMs, modifiers: [] });
-      body.push({ id: newId(), type: "wait", ms: m.intervalMs, jitterMs: 0 });
+      body.push({ id: newId(), type: "wait", ms: m.intervalMs, jitterMs });
     }
   } else if (m.kind === "keys") {
     for (const k of m.keys) {
       body.push({ id: newId(), type: "key", key: k.key, modifiers: k.modifiers, action: "press", repeat: 1 });
-      body.push({ id: newId(), type: "wait", ms: m.intervalMs, jitterMs: 0 });
+      body.push({ id: newId(), type: "wait", ms: m.intervalMs, jitterMs });
     }
   } else {
     body.push({ id: newId(), type: "type", text: m.text, perCharDelayMs: 0 });
-    body.push({ id: newId(), type: "wait", ms: m.intervalMs, jitterMs: 0 });
+    body.push({ id: newId(), type: "wait", ms: m.intervalMs, jitterMs });
   }
   const loopId = newId("easy");
   if (m.repeat.mode === "count") return [{ id: loopId, type: "loop", mode: "count", count: m.repeat.count, body }];
@@ -108,7 +111,7 @@ export function easyLimits(limits: Flow["limits"], m: EasyModel): Flow["limits"]
     const count = m.repeat.count;
     const hold = m.kind === "click" || m.kind === "multiClick" ? m.points.reduce((a, p) => a + p.holdMs, 0) : 0;
     const typing = m.kind === "text" ? m.text.length * TYPE_ALLOWANCE_PER_CHAR_MS : 0;
-    const roundMs = perRound * (interval + ACTION_ALLOWANCE_MS) + hold + typing;
+    const roundMs = perRound * (interval + (m.jitterMs ?? 0) + ACTION_ALLOWANCE_MS) + hold + typing;
     raise("maxDurationMs", (count * roundMs) * 1.25 + 60_000, MAX_LIMIT_DURATION_MS);
     raise("maxActions", count * perRound, MAX_LIMIT_COUNT);
     raise("maxIterations", count, MAX_LIMIT_COUNT);
@@ -191,14 +194,17 @@ export function toEasy(flow: Flow): EasyModel | null {
   const keys: EasyKeys[] = [];
   let text: string | undefined;
   let interval: number | undefined;
+  let jitter = 0;
   let kind: EasyKind | undefined;
 
   for (let i = 0; i < body.length; i += 2) {
     const a = body[i]!;
     const w = body[i + 1]!;
-    if (w.type !== "wait" || w.jitterMs !== 0 || w.onError || a.onError) return null;
-    if (interval === undefined) interval = w.ms;
-    else if (interval !== w.ms) return null;
+    if (w.type !== "wait" || w.onError || a.onError) return null;
+    if (interval === undefined) {
+      interval = w.ms;
+      jitter = w.jitterMs;
+    } else if (interval !== w.ms || jitter !== w.jitterMs) return null;
     if (a.type === "click") {
       if (a.target.kind !== "point" || a.target.space !== "normalized" || (a.target.display !== undefined && typeof a.target.display !== "string") || a.modifiers.length) return null;
       if (a.button !== "left" && a.button !== "right" && a.button !== "middle") return null;
@@ -225,7 +231,7 @@ export function toEasy(flow: Flow): EasyModel | null {
   else if (loop.mode === "forever") repeat = { mode: "untilStopped" };
   else return null;
 
-  return { kind, points, keys, text: text ?? "", intervalMs: interval, repeat, startHotkey: flow.hotkeys.start, stopHotkey: flow.hotkeys.stop };
+  return { kind, points, keys, text: text ?? "", intervalMs: interval, ...(jitter ? { jitterMs: jitter } : {}), repeat, startHotkey: flow.hotkeys.start, stopHotkey: flow.hotkeys.stop };
 }
 
 export function isEasyCompatible(flow: Flow): boolean {

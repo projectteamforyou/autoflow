@@ -132,6 +132,7 @@ export const vi: Content = {
     slogan: "Một thế giới mới: tưởng tượng gì, tạo nấy — và chạy ngay.",
     inputs: { mouse: "Chuột", keyboard: "Bàn phím", both: "Tự động hóa cả hai" },
     lead: "Trình ghi macro và auto clicker: thao tác nhấp và gõ một lần, AutoFlow sẽ lặp lại y hệt trên Windows, Android và web — kèm phím Halt luôn dừng được mọi thứ.",
+    shots: { kicker: "Ứng dụng thật", h2: "Đây là ứng dụng thật, không phải hình vẽ.", lead: "Chọn việc cần lặp, chạm vào vị trí rồi bấm Chạy. Trên máy tính và điện thoại là cùng một trình soạn.", pc: "AutoFlow trên máy tính: chế độ Dễ với năm điểm nhấp", phone: "AutoFlow trên điện thoại: cùng một trình soạn" },
     pillars: {
       kicker: "Hai trụ cột",
       h2: "Tự động hóa. Hoặc chỉ cần vẽ.",

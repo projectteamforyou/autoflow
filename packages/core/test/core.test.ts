@@ -308,6 +308,15 @@ describe("engine", () => {
 });
 
 describe("easy mode round-trip", () => {
+  it("keeps the random extra wait, and only when it is the same everywhere", () => {
+    const m = { ...defaultEasyModel("keys"), keys: [{ key: "A", modifiers: [] }, { key: "B", modifiers: [] }], jitterMs: 300 };
+    const flow = applyEasy(createFlow({ name: "e" }), m);
+    expect(toEasy(flow)).toMatchObject({ intervalMs: m.intervalMs, jitterMs: 300 });
+    expect(toEasy(applyEasy(flow, { ...m, jitterMs: 0 }))).not.toHaveProperty("jitterMs");
+    const loop = flow.steps[0] as { body: { jitterMs?: number }[] };
+    loop.body[1]!.jitterMs = 100;
+    expect(toEasy(flow)).toBeNull();
+  });
   it("is lossless for every repeat mode", () => {
     for (const repeat of [{ mode: "count", count: 7 }, { mode: "duration", ms: 60_000 }, { mode: "untilStopped" }] as const) {
       const m = { ...defaultEasyModel("multiClick"), repeat, points: [{ x: 0.1, y: 0.2, button: "left" as const, clicks: 1 as const, holdMs: 0 }, { x: 0.3, y: 0.4, button: "right" as const, clicks: 2 as const, holdMs: 0 }] };

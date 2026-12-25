@@ -2,7 +2,7 @@
  * Ledger view model: folds a stored run's flat event list into per-step rows (pure, unit-tested).
  * The folding itself is `createTraceRecorder` from @autoflow/core, the same one the debugger uses.
  */
-import { createTraceRecorder, stepTimings, walkSteps, type Flow, type RunEvent, type RunTrace, type TraceSpan } from "@autoflow/core";
+import { createTraceRecorder, stepTimings, walkSteps, type Flow, type RunEvent, type RunTrace, type TraceSpan, describeStep, type Phrase } from "@autoflow/core";
 
 export type SpanStatus = "ok" | "failed" | "timeout" | "interrupted" | "running";
 
@@ -72,6 +72,19 @@ export function foldRun(events: readonly RunEvent[], opts: { maxSpans?: number }
 export function stepLabels(flow: Pick<Flow, "steps"> | undefined): Map<string, string> {
   const out = new Map<string, string>();
   if (flow) walkSteps(flow.steps, (s) => void (s.label && out.set(s.id, s.label)));
+  return out;
+}
+
+const said = new WeakMap<object, Map<string, Phrase>>();
+/** What each step does, as the editor says it ("Click left at 50%, 50%"): "Click" alone did not tell which one it was. */
+export function stepSentences(flow: Pick<Flow, "steps"> | undefined): ReadonlyMap<string, Phrase> {
+  if (!flow) return new Map();
+  let out = said.get(flow);
+  if (!out) {
+    const map = (out = new Map<string, Phrase>());
+    walkSteps(flow.steps, (s) => void map.set(s.id, describeStep(s)));
+    said.set(flow, out);
+  }
   return out;
 }
 

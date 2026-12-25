@@ -48,7 +48,7 @@ function EditorInner() {
   // Why the last save was refused (the schema rejected the flow); the edit stays in memory and the next edit retries.
   const [saveError, setSaveError] = useState<string | null>(null);
   const saveFailing = useRef(false);
-  const [panel, setPanel] = useState<null | "explain" | "versions" | "json" | "icon" | "shortcuts">(null);
+  const [panel, setPanel] = useState<null | "explain" | "versions" | "json" | "icon" | "shortcuts" | "more">(null);
   // True once this session has put a version snapshot of the pre-session steps into the history.
   const sessionSnap = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>();
@@ -326,6 +326,14 @@ function EditorInner() {
   const errors = lint.filter((l) => l.severity === "error").length;
   const warnings = lint.filter((l) => l.severity === "warning").length;
 
+  const extras: { icon: string; label: string; title?: string; run: () => void }[] = [
+    { icon: "BookOpen", label: t("editor.explain"), run: () => setPanel("explain") },
+    { icon: "History", label: t("editor.versions"), run: () => setPanel("versions") },
+    { icon: "FileJson", label: "JSON", run: () => setPanel("json") },
+    { icon: "Share2", label: t("flows.share"), run: () => void shareLink(flow) },
+    { icon: "Download", label: t("flows.export"), run: () => void exportToFile(flow) },
+    { icon: "Keyboard", label: t("shortcuts.title"), title: `${t("shortcuts.title")} (?)`, run: () => setPanel("shortcuts") },
+  ];
   return (
     <Shell
       flush
@@ -337,7 +345,7 @@ function EditorInner() {
             if (!ok) return;
             goBack(navigate, "/flows");
           })} aria-label={t("common.back")}><Icon name="ArrowLeft" size={16} /></button>
-          <button className="tile-icon" style={{ width: 32, height: 32, border: 0, cursor: "pointer", background: `linear-gradient(135deg, ${flow.color}, ${flow.color}99)` }} onClick={() => setPanel("icon")} aria-label={t("editor.icon")}>
+          <button className="tile-icon" style={{ width: 32, height: 32, border: 0, cursor: "pointer", flexShrink: 0, background: `linear-gradient(135deg, ${flow.color}, ${flow.color}99)` }} onClick={() => setPanel("icon")} aria-label={t("editor.icon")}>
             <Icon name={flow.icon} size={16} />
           </button>
           <input className="name" value={flow.name === " " ? "" : flow.name} onChange={(e) => update({ ...flow, name: clip(e.target.value, 120) || " " })} onBlur={() => { if (!flow.name.trim()) update({ ...flow, name: t("flows.new") }); }} aria-label={t("editor.name")} />
@@ -347,6 +355,7 @@ function EditorInner() {
             // Both labels share one grid cell, so "Saved" ↔ "Saving…" never changes the width: on a phone the
             // longer label pushed the mode switch to a new row and back on every edit (the header jumped).
             <span className="small subtle save-state">
+              <Icon name={dirty ? "RotateCcw" : "Check"} size={15} className="phone-only" />
               <span aria-hidden={dirty || undefined} style={dirty ? { visibility: "hidden" } : undefined}>{t("editor.savedShort")}</span>
               <span aria-hidden={!dirty || undefined} style={dirty ? undefined : { visibility: "hidden" }}>{t("editor.saving")}</span>
             </span>
@@ -381,12 +390,11 @@ function EditorInner() {
           <button className="btn sm ghost icon" disabled={!hist.redo} onClick={redo} title={`${t("common.redo")} (Ctrl+Shift+Z)`} aria-label={t("common.redo")}><Icon name="Redo2" size={15} /></button>
           <SafetyBadge flow={flow} library={library} />
           {(errors > 0 || warnings > 0) && <span className={`badge ${errors ? "err" : "warn"}`}><Icon name="Bug" size={13} /> {errors + warnings}</span>}
-          <button className="btn sm ghost icon" onClick={() => setPanel("explain")} title={t("editor.explain")} aria-label={t("editor.explain")}><Icon name="BookOpen" size={15} /></button>
-          <button className="btn sm ghost icon" onClick={() => setPanel("versions")} title={t("editor.versions")} aria-label={t("editor.versions")}><Icon name="History" size={15} /></button>
-          <button className="btn sm ghost icon" onClick={() => setPanel("json")} title="JSON" aria-label="JSON"><Icon name="FileJson" size={15} /></button>
-          <button className="btn sm ghost icon" onClick={() => void shareLink(flow)} title={t("flows.share")} aria-label={t("flows.share")}><Icon name="Share2" size={15} /></button>
-          <button className="btn sm ghost icon" onClick={() => void exportToFile(flow)} title={t("flows.export")} aria-label={t("flows.export")}><Icon name="Download" size={15} /></button>
-          <button className="btn sm ghost icon" onClick={() => setPanel("shortcuts")} title={`${t("shortcuts.title")} (?)`} aria-label={t("shortcuts.title")}><Icon name="Keyboard" size={15} /></button>
+          <div className="wide-only">
+            {extras.map((x) => <button key={x.icon} className="btn sm ghost icon" onClick={x.run} title={x.title ?? x.label} aria-label={x.label}><Icon name={x.icon} size={15} /></button>)}
+          </div>
+          {/* A phone keeps the bar short: they took two more rows above the first thing to do. */}
+          <button className="btn sm ghost icon phone-only" onClick={() => setPanel("more")} title={t("nav.more")} aria-label={t("nav.more")}><Icon name="Menu" size={15} /></button>
           <button className="btn sm" onClick={() => void mayLeave().then((ok) => ok && navigate(`/canvas?flow=${flow.id}`))} title={t("editor.practice")}><Icon name="Target" size={15} /> <span className="lbl">{t("editor.practice")}</span></button>
           <button
             className="btn sm primary"
@@ -400,6 +408,13 @@ function EditorInner() {
       }
     >
       {flow.mode === "easy" && easyOk ? <EasyEditor flow={flow} onChange={update} errors={lint.filter((l) => l.severity === "error")} /> : <ProEditor flow={flow} onChange={update} lint={lint} revealStep={stepParam} onRunPartial={(id, mode) => void runPartial(id, mode)} onShortcuts={() => setPanel("shortcuts")} />}
+      {panel === "more" && (
+        <Modal title={t("nav.more")} icon="Menu" onClose={() => setPanel(null)}>
+          <div className="stack-xs">
+            {[...extras.filter((x) => x.icon !== "Keyboard"), { icon: "Palette", label: t("editor.icon"), run: () => setPanel("icon") }].map((x) => <button key={x.icon} className="nav-link" onClick={() => { setPanel(null); x.run(); }}><Icon name={x.icon} /> {x.label}</button>)}
+          </div>
+        </Modal>
+      )}
       {panel === "explain" && <ExplainPanel flow={flow} onClose={() => setPanel(null)} />}
       {panel === "versions" && <VersionsPanel flow={flow} onRestore={(v) => { sessionSnap.current = false; update({ ...v.flow, id: flow.id, revision: flow.revision, folder: flow.folder, favorite: flow.favorite }, { own: true }); setPanel(null); }} onClose={() => setPanel(null)} />}
       {panel === "json" && <JsonPanel flow={flow} onApply={(f) => { update(f); setPanel(null); }} onClose={() => setPanel(null)} />}

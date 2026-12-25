@@ -255,6 +255,13 @@ ${pillar(h.pillars.gestures, "cursor", gestureMini(h.pillars.gestures.demo), pag
 </div>
 <div class="gesture-steps"><h3 class="h3">${esc(h.pillars.steps.h3)}</h3><ol>${h.pillars.steps.items.map((s, i) => `<li><b aria-hidden="true">${i + 1}</b><span>${esc(s)}</span></li>`)}</ol></div>
 </div></section>
+<section class="section-tight" id="screens"><div class="wrap">
+<div class="section-head"><span class="kicker">${esc(h.shots.kicker)}</span><h2 class="h2${oneLine(ctx)}">${esc(h.shots.h2)}</h2><p class="lead">${esc(h.shots.lead)}</p></div>
+<div class="shots">
+<img class="shot-pc" src="/img/app/${lang}-pc.webp" width="1600" height="1000" alt="${esc(h.shots.pc)}" loading="lazy" decoding="async">
+<img class="shot-phone" src="/img/app/${lang}-phone.webp" width="640" height="1313" alt="${esc(h.shots.phone)}" loading="lazy" decoding="async">
+</div>
+</div></section>
 <section class="wrap" aria-label="${esc(t.nav.changelog)}"><a class="news" href="${pagePath(lang, "changelog")}#${releaseId(latest.version)}"><span class="news-tag">${icon("bell", 16)}${esc(t.nav.changelog)}</span><b class="news-ver">v${esc(latest.version)}</b><time datetime="${latest.date}">${esc(latest.date)}</time><span class="news-text">${esc(h.news)}</span>${icon("arrow", 16)}</a></section>
 <section class="wrap" aria-label="AutoFlow"><div class="stats">${h.stats.map((s) => `<div class="stat"><b>${esc(s.v)}</b><span>${esc(s.l)}</span></div>`)}</div></section>
 <section class="section"><div class="wrap rows">

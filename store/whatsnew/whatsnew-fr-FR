@@ -1,9 +1,8 @@
-AutoFlow 1.5.4
-• Planifiez par heure et jour, avec les trois prochaines exécutions
-• L’app s’ouvre aussitôt, même avec un long historique
-• Choisissez un point dans n’importe quelle app
-• Les clics respectent l’intervalle réglé
-• Progression et temps restant
-• Les exécutions terminées app fermée sont dans l’historique
-• Chercher une étape, tout replier
-• Corrigé : clic en trop au centre, sauts d’erreur dans les flux appelés, langue choisie dans les réglages système
+AutoFlow 1.5.5
+• Une planification manquée figure dans l’historique, avec la raison
+• Essayez les flux de tableau sur un formulaire à vos colonnes
+• Retirez vos modèles d’Atlas et notez les modèles
+• Flux de la communauté vérifiés avant enregistrement
+• Plus de place sur mobile, Réglages à la bonne largeur
+• Tableau changé, bons champs ; flux supprimés gardés 30 j
+• Corrigé : clé IA envoyée à une adresse modifiée, grands nombres réduits aux premiers chiffres, temps restant après pause

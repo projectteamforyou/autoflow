@@ -70,7 +70,15 @@ function DurationCore({
           show={(v) => (v === null ? "" : formatDuration(v, unit))}
           parse={parse}
           onChange={onChange}
-          {...note.props(rest.onBlur)}
+          {...note.props((e) => {
+            const ms = parseDuration(e.currentTarget.value, unit);
+            // Only what was typed: a value from elsewhere (24 hours made in Pro) stays when somebody just passes through.
+            if (ms !== undefined && ms !== value && e.currentTarget.value !== (value === null ? "" : formatDuration(value, unit)) && parse(e.currentTarget.value) === undefined) {
+              const c = Math.max(min, Math.min(max, ms));
+              if (c !== value) onChange(c);
+            }
+            rest.onBlur?.(e);
+          })}
           onKeyDown={(e) => {
             if (e.key === "ArrowUp" || e.key === "ArrowDown") {
               e.preventDefault();

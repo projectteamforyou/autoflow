@@ -8,7 +8,7 @@ import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
 import { Empty, Field, HotkeyInput, Range, Seg, Switch, keyFromEvent } from "../components/ui";
 import { useStore } from "../lib/store";
-import { confirmDialog } from "../lib/dialog";
+import { confirmDialog, promptDialog } from "../lib/dialog";
 import { getLocale, useT } from "../i18n";
 import { hasNativeBridge } from "../platform";
 import { errorText } from "../lib/errorText";
@@ -117,6 +117,17 @@ const KB_PAD: typeof KB_ROWS = [
   ["1", "2", "3"].map((n) => ({ k: `Numpad${n}`, label: n })).concat({ k: "", label: "" }),
   [{ k: "Numpad0", label: "0", w: "w2" }, { k: "NumpadDecimal", label: "." }, { k: "" }],
 ];
+
+/** ";sig1", ";sig2" …: the first that is neither taken nor in the way of another. */
+function freeAbbreviation(p: InputProfile): string {
+  for (let n = p.textExpansions.length + 1; ; n++) {
+    const a = `;${n < 10 ? "sig" : n < 100 ? "sg" : "s"}${n}`;
+    if (!p.textExpansions.some((x) => x.abbreviation && (a.includes(x.abbreviation) || x.abbreviation.includes(a)))) return a;
+  }
+}
+
+/** The first layer of every profile is stored with an English name. */
+const layerName = (l: { id: string; name: string }, t: (k: string) => string): string => (l.id === "base" && l.name === "Base" ? t("keyforge.baseLayer") : l.name);
 
 /** A profile without its save time, as it is stored. */
 function contentOf(p: InputProfile): string {
@@ -291,6 +302,14 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
     setP({ ...pRef.current, layers });
     setLayerId(layers[0]!.id);
   };
+  /** A key that is already mapped leads to its row; another entry for it would only be "mapped twice". */
+  const pickKey = (key: string) => {
+    const known = layer.mappings.find((m) => m.from.kind === "key" && !m.from.modifiers.length && m.from.key.toUpperCase() === key.toUpperCase());
+    if (!known) return addMapping({ kind: "key", key, modifiers: [] });
+    const row = document.getElementById(`map-${known.id}`);
+    row?.scrollIntoView?.({ block: "center" });
+    row?.querySelector("select")?.focus({ preventScroll: true });
+  };
   const addMapping = (from: InputSource) => setLayer([...layer.mappings, { id: newId("m"), from, to: { kind: "key", key: "Escape", modifiers: [] }, repeat: "none", repeatMs: 100, enabled: true }]);
 
   return (
@@ -312,6 +331,11 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
           {conflicts.length > 0 && <span className="badge warn">{t("keyforge.conflictsN", { n: conflicts.length })}</span>}
           {invalid && <span className="badge err" title={invalid}>{t("editor.notSaved", { issue: invalid })}</span>}
           {hasNativeBridge && <button className="btn sm primary" disabled={!!invalid} onClick={() => void applyNow()}><Icon name="Zap" size={15} /> {t("keyforge.apply")}</button>}
+          <button className="btn sm ghost" disabled={!!invalid} title={t("flows.duplicate")} aria-label={t("flows.duplicate")} onClick={async () => {
+            const copy = { ...structuredClone(pRef.current), id: newId("p"), name: t("flow.copyName", { name: p.name }).slice(0, 80), enabled: false };
+            await useStore.getState().saveProfile(copy);
+            navigate(`/keyforge/${copy.id}`);
+          }}><Icon name="Copy" size={15} /></button>
           <button className="btn sm ghost" onClick={async () => { if (await confirmDialog({ title: t("keyforge.deleteTitle"), tone: "danger", confirmLabel: t("common.delete") })) { deletedRef.current = true; await del(p.id); navigate("/keyforge"); } }} title={t("common.delete")} aria-label={t("common.delete")}><Icon name="Trash2" size={15} /></button>
         </div>
       }
@@ -323,8 +347,12 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
             <div className="row">
               <span className="label">{t("keyforge.layer")}</span>
               <select className="select" style={{ width: "auto" }} value={layer.id} onChange={(e) => setLayerId(e.target.value)} aria-label={t("keyforge.layer")}>
-                {p.layers.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                {p.layers.map((l) => <option key={l.id} value={l.id}>{layerName(l, t)}</option>)}
               </select>
+              <button className="btn ghost icon sm" title={t("keyforge.renameLayer")} aria-label={t("keyforge.renameLayer")} onClick={async () => {
+                const name = await promptDialog({ title: t("keyforge.renameLayer"), input: { label: t("editor.name"), value: layerName(layer, t) } });
+                if (name?.trim()) setP({ ...pRef.current, layers: pRef.current.layers.map((l) => (l.id === layer.id ? { ...l, name: name.trim().slice(0, 60) } : l)) });
+              }}><Icon name="Pen" size={14} /></button>
               <button className="btn sm" onClick={() => { const id = newId("l"); setP({ ...p, layers: [...p.layers, { id, name: `${t("keyforge.layer")} ${p.layers.length + 1}`, mappings: [] }] }); setLayerId(id); }} disabled={p.layers.length >= 16} title={t("keyforge.addLayer")} aria-label={t("keyforge.addLayer")}><Icon name="Plus" size={14} /></button>
               {p.layers.length > 1 && <button className="btn ghost icon sm" onClick={() => void removeLayer()} title={t("keyforge.removeLayer")} aria-label={t("keyforge.removeLayer")}><Icon name="Trash2" size={14} /></button>}
             </div>
@@ -352,7 +380,7 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
                   <div key={i} className="kb-row">
                     {row.map((k, j) => (
                       !k.k ? <div key={j} className="kb-key none" /> :
-                      <div key={j} className={`kb-key ${k.w ?? ""}${mappedKeys.has(k.k.toUpperCase()) ? " mapped" : ""}${pressed === k.k.toUpperCase() ? " pressed" : ""}`} onClick={() => addMapping({ kind: "key", key: k.k === "Space" ? "Space" : k.k, modifiers: [] })} style={{ cursor: "pointer" }}>
+                      <div key={j} className={`kb-key ${k.w ?? ""}${mappedKeys.has(k.k.toUpperCase()) ? " mapped" : ""}${pressed === k.k.toUpperCase() ? " pressed" : ""}`} onClick={() => pickKey(k.k!)} style={{ cursor: "pointer" }}>
                         {k.label ?? k.k}
                       </div>
                     ))}
@@ -404,11 +432,11 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
               <div key={x.id} className="row wrap">
                 <input className="input mono" style={{ maxWidth: 160 }} value={x.abbreviation} onChange={(e) => setP({ ...p, textExpansions: p.textExpansions.map((y, j) => (j === i ? { ...y, abbreviation: e.target.value.slice(0, 40) } : y)) })} aria-label={t("keyforge.abbr")} />
                 <Icon name="ChevronRight" size={14} />
-                <input className="input grow" value={x.text} onChange={(e) => setP({ ...p, textExpansions: p.textExpansions.map((y, j) => (j === i ? { ...y, text: e.target.value } : y)) })} aria-label={t("keyforge.expandsTo")} />
+                <textarea className="input grow" style={{ flex: "1 1 200px", minWidth: 0, height: "auto", minHeight: 40, padding: "9px 12px", resize: "vertical" }} rows={Math.min(6, x.text.split("\n").length)} value={x.text} onChange={(e) => setP({ ...p, textExpansions: p.textExpansions.map((y, j) => (j === i ? { ...y, text: e.target.value } : y)) })} aria-label={t("keyforge.expandsTo")}></textarea>
                 <button className="btn ghost icon sm" onClick={() => setP({ ...p, textExpansions: p.textExpansions.filter((_, j) => j !== i) })} aria-label={t("common.remove")}><Icon name="Trash2" size={14} /></button>
               </div>
             ))}
-            <button className="btn sm" onClick={() => setP({ ...p, textExpansions: [...p.textExpansions, { id: newId("x"), abbreviation: `;sig${p.textExpansions.length + 1}`, text: "", apps: [] }] })}><Icon name="Plus" size={14} /> {t("keyforge.addExpansion")}</button>
+            <button className="btn sm" onClick={() => setP({ ...p, textExpansions: [...p.textExpansions, { id: newId("x"), abbreviation: freeAbbreviation(p), text: "", apps: [] }] })}><Icon name="Plus" size={14} /> {t("keyforge.addExpansion")}</button>
           </div>
         )}
 
@@ -422,7 +450,7 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
             {p.rules.map((r, i) => (
               <div key={i} className="row wrap">
                 <span className="badge">{t(`keyforge.rule.${r.kind}`)}</span>
-                {r.kind === "app" && <input className="input mono" value={r.app} onChange={(e) => setP({ ...p, rules: p.rules.map((x, j) => (j === i ? { ...r, app: e.target.value } : x)) })} aria-label={t("keyforge.rule.app")} />}
+                {r.kind === "app" && <input className="input mono" placeholder="chrome.exe" aria-invalid={!r.app.trim() || undefined} value={r.app} onChange={(e) => setP({ ...p, rules: p.rules.map((x, j) => (j === i ? { ...r, app: e.target.value } : x)) })} aria-label={t("keyforge.rule.app")} />}
                 {/* Offered until 1.3.9, but no version can tell devices apart: such a profile never became active. */}
                 {r.kind === "device" && <span className="small grow" style={{ color: "var(--af-danger)" }}>{t("keyforge.rule.deviceOff", { name: r.name })}</span>}
                 {r.kind === "time" && (
@@ -449,7 +477,7 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
 /** What is mapped twice / clashes, in words: the core reports an internal key ("mouse:left:single") or a flow id. */
 function conflictDetail(c: MappingConflict, p: InputProfile, flows: Named[], t: (k: string, p?: Record<string, string | number>) => string): string {
   if (c.kind === "flowHotkey") return flows.find((f) => f.id === c.detail)?.name ?? c.detail;
-  if (c.kind === "reserved") return c.detail;
+  if (c.kind === "reserved" || c.kind === "hidden") return c.detail;
   const m = p.layers.find((l) => l.id === c.layerId)?.mappings.find((x) => x.id === c.mappingIds[0]);
   return m ? sourceLabel(m.from, t) : c.detail.replace(/^text:/, "");
 }
@@ -484,7 +512,7 @@ function MappingTable({ mappings, all, onChange, flows, layers }: { mappings: Ma
         <thead><tr><th>{t("keyforge.from")}</th><th>{t("keyforge.to")}</th><th>{t("keyforge.repeat")}</th><td /></tr></thead>
         <tbody>
           {mappings.map((m) => (
-            <tr key={m.id} style={{ opacity: m.enabled ? 1 : 0.5 }}>
+            <tr key={m.id} id={`map-${m.id}`} style={{ opacity: m.enabled ? 1 : 0.5 }}>
               <td>
                 <span className="keycap">{sourceLabel(m.from, t)}</span>
                 {m.from.kind === "mouse" && (

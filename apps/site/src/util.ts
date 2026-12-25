@@ -25,7 +25,9 @@ export const brk = (s: string) =>
     // Languages written with spaces keep one on narrow screens (where the break is hidden): "플로우,\n그리고" must not read "플로우,그리고".
     // Japanese and Chinese have no spaces between sentences, so they get the bare break.
     .replace(/([^\u3000-\u30ff\u3400-\u9fff\uff00-\uffef])\n/g, '$1<span class="br-sp"> </span><br class="br-pc">')
-    .replace(/\n/g, '<br class="br-pc">');
+    .replace(/\n/g, '<br class="br-pc">')
+    // A line never begins with the middle dot ("매크로 / ·오토 클릭커").
+    .replace(/(\S)·/g, "$1\u2060·");
 
 export function md(s: string): string {
   let out = brk(s);

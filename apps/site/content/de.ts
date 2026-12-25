@@ -132,6 +132,7 @@ export const de: Content = {
     slogan: "Eine neue Welt: Was du dir vorstellst, baust du – und es läuft.",
     inputs: { mouse: "Maus", keyboard: "Tastatur", both: "Beides voll automatisiert" },
     lead: "Makrorekorder und Autoklicker: Mach Klicks und Tasten einmal vor, und AutoFlow wiederholt sie unter Windows, Android und im Web – mit einer Halt-Taste, die immer gewinnt.",
+    shots: { kicker: "Die echte App", h2: "Das ist die App, keine Zeichnung.", lead: "Wähle, was sich wiederholen soll, tippe auf die Stelle und drücke Ausführen. Auf PC und Handy ist es derselbe Editor.", pc: "AutoFlow auf einem PC: Einfach-Modus mit fünf Klickpunkten", phone: "AutoFlow auf einem Handy: derselbe Editor" },
     pillars: {
       kicker: "Zwei Säulen",
       h2: "Automatisieren. Oder einfach zeichnen.",

@@ -105,7 +105,7 @@ export const RESERVED_SHORTCUTS: { platform: "windows" | "android" | "all"; comb
 ];
 
 export interface MappingConflict {
-  kind: "duplicate" | "reserved" | "flowHotkey" | "selfLoop";
+  kind: "duplicate" | "reserved" | "flowHotkey" | "selfLoop" | "hidden";
   layerId?: string;
   mappingIds: string[];
   detail: string;
@@ -145,6 +145,11 @@ export function findConflicts(profile: InputProfile, flowHotkeys: { flowId: stri
     if (prev) out.push({ kind: "duplicate", mappingIds: [prev, t.id], detail: `text:${t.abbreviation}` });
     else abbr.set(t.abbreviation, t.id);
   }
+  // ";a" is replaced as soon as it is typed: ";ab" can never be finished.
+  for (const t of profile.textExpansions) {
+    const first = profile.textExpansions.find((x) => x.id !== t.id && x.abbreviation && x.abbreviation !== t.abbreviation && t.abbreviation.slice(0, -1).includes(x.abbreviation));
+    if (first) out.push({ kind: "hidden", mappingIds: [first.id, t.id], detail: `${first.abbreviation} → ${t.abbreviation}` });
+  }
   return out;
 }
 
@@ -156,9 +161,12 @@ export interface ProfileContext {
   date?: Date;
 }
 
+const appKey = (app: string): string => app.trim().toLowerCase().split(/[\\/]/).pop()!.replace(/\.exe$/, "");
+
 function ruleMatches(r: ProfileRule, ctx: ProfileContext): boolean {
   if (r.kind === "app") {
-    if (!ctx.app || ctx.app.toLowerCase() !== r.app.toLowerCase()) return false;
+    // "chrome", "chrome.exe" and a whole path are the same app, as for gestures.
+    if (!ctx.app || !appKey(r.app) || appKey(ctx.app) !== appKey(r.app)) return false;
     return !r.window || (ctx.window ?? "").toLowerCase().includes(r.window.toLowerCase());
   }
   if (r.kind === "device") return !!ctx.device && ctx.device.toLowerCase().includes(r.name.toLowerCase());

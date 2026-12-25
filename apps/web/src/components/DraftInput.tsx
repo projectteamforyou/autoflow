@@ -125,7 +125,15 @@ export function NumberInput({ value, min, max, integer, onChange, ...rest }: { v
   // Outside its range the stored value stays; without a word it looked as if the field had ignored the person.
   return (
     <>
-      <DraftInput {...rest} type="number" inputMode={integer ? "numeric" : "decimal"} min={min} max={max} value={value} show={(v) => String(v)} parse={parse} onChange={onChange} {...note.props(rest.onBlur)} />
+      <DraftInput {...rest} type="number" inputMode={integer ? "numeric" : "decimal"} min={min} max={max} value={value} show={(v) => String(v)} parse={parse} onChange={onChange} {...note.props((e) => {
+        // Typing "400" passes 4 and 40, which were stored on the way: what counts is the limit nearest to what was typed.
+        const n = Number(e.currentTarget.value);
+        if (e.currentTarget.value !== String(value) && e.currentTarget.value.trim() && Number.isFinite(n) && parse(e.currentTarget.value) === undefined) {
+          const c = Math.max(min ?? -Infinity, Math.min(max ?? Infinity, integer ? Math.round(n) : n));
+          if (c !== value) onChange(c);
+        }
+        rest.onBlur?.(e);
+      })} />
       {note.on && <span className="field-error small" role="alert">{says}</span>}
     </>
   );

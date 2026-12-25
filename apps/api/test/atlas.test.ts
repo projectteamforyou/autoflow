@@ -39,6 +39,14 @@ describe("Atlas publishing", () => {
     expect(dup.json.error.code).toBe("duplicate");
   });
 
+  it("refuses a flow with nothing in it", async () => {
+    const t = makeApp(db);
+    const u = await t.signup({ verified: true });
+    const r = await publish(t, u.token, sampleFlow({ name: "Hollow", steps: [] }));
+    expect(r.status).toBe(422);
+    expect(r.json.error.code).toBe("lint_failed");
+  });
+
   it("rejects schema-invalid flows with issues", async () => {
     const t = makeApp(db);
     const u = await t.signup({ verified: true });

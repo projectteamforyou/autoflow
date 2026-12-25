@@ -7,7 +7,7 @@ import { DraftInput, parseNumberDraft, NumberInput } from "../../components/Draf
 import { parseArgs, showArgs } from "../../lib/launchArgs";
 import { pickOnScreen } from "../../lib/pickPoint";
 import { STEP_BY_TYPE, updateStep, type WrapKind } from "../../lib/steps";
-import { columnsOf, liveFileOf, tableOf, withCsvFile, withPastedTable } from "../../lib/table";
+import { columnsOf, liveFileOf, stillUsed, tableOf, withCsvFile, withPastedTable } from "../../lib/table";
 import { TableDialog } from "../../components/TableDialog";
 import type { PartialMode } from "../../lib/partialRun";
 import { useStore } from "../../lib/store";
@@ -560,9 +560,12 @@ function TableButton({ step, flow, onFlow }: { step: Extract<Step, { type: "forE
           note={(example) => t("table.use", { example })}
           confirmLabel={t("table.insert")}
           onClose={() => setOpen(false)}
-          onDone={(rows, cols, live) => {
+          onDone={(rows, cols, live, absent) => {
             setOpen(false);
-            onFlow(live ? withCsvFile(flow, step.id, live, rows.length, cols) : withPastedTable(flow, step.id, rows, cols));
+            const next = live ? withCsvFile(flow, step.id, live, rows.length, cols, absent) : withPastedTable(flow, step.id, rows, cols, absent);
+            onFlow(next);
+            const left = stillUsed(next, step.id, columns, cols);
+            if (left.length) useStore.getState().toast("warning", t("table.stillUsed", { names: left.map((n) => `{{${n}}}`).join(", ") }));
           }}
         />
       )}

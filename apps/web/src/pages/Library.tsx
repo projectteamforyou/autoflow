@@ -1,7 +1,7 @@
 import { useDeferredValue, useMemo, useRef, useState, type DragEvent, useEffect } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { clip } from "../lib/clip";
-import { decodeShareCode, importFlow, walkSteps, type Flow } from "@autoflow/core";
+import { decodeShareCode, importFlow, newId, walkSteps, type Flow } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
 import { Empty, FlowIcon, Modal, SafetyBadge, Seg, pickFile } from "../components/ui";
@@ -15,6 +15,7 @@ import { blockImeSubmit } from "../lib/ime";
 import { formatRelative, useLocale, useT } from "../i18n";
 import { ImportReview } from "../components/ImportReview";
 import { errorText } from "../lib/errorText";
+import { dropFromTrash, readTrash, type Trashed } from "../lib/trash";
 
 type Sort = "updated" | "name" | "created" | "lastRun";
 
@@ -52,6 +53,8 @@ function haystack(f: Flow): string {
 
 /** Search text of each visit to this page (history entry). */
 const searches = new Map<string, string>();
+/** Its filter and tag, likewise. */
+const filters = new Map<string, { filter: "all" | "favorites" | "easy" | "pro"; tag: string | null }>();
 
 export function Library() {
   const t = useT();
@@ -69,10 +72,11 @@ export function Library() {
   // Back from a flow shows the search that led to it. Kept per history entry, outside the address: writing it there
   // re-rendered the whole page with every key.
   useEffect(() => void searches.set(visit, q), [visit, q]);
-  const [filter, setFilter] = useState<"all" | "favorites" | "easy" | "pro">("all");
+  const [filter, setFilter] = useState<"all" | "favorites" | "easy" | "pro">(() => filters.get(visit)?.filter ?? "all");
   const [view, setView] = useState<"grid" | "list">(() => readPref("af.libView", ["grid", "list"], "grid"));
   const [sort, setSort] = useState<Sort>(() => readPref<Sort>("af.libSort", ["updated", "name", "created", "lastRun"], "updated"));
-  const [tagSet, setTag] = useState<string | null>(null);
+  const [tagSet, setTag] = useState<string | null>(() => filters.get(visit)?.tag ?? null);
+  useEffect(() => void filters.set(visit, { filter, tag: tagSet }), [visit, filter, tagSet]);
   const [pending, setPending] = useState<Awaited<ReturnType<typeof importFlow>> | null>(null);
   // The folder filter lives in the URL (#/flows?folder=Work) so the command palette can link to a folder.
   // No parameter = all flows; an empty value = flows without a folder.
@@ -81,6 +85,7 @@ export function Library() {
   const setFolder = (f: string | null) => setParams(f === null ? {} : { folder: f }, { replace: true });
   /** null = not in selection mode. */
   const [selected, setSelected] = useState<Set<string> | null>(null);
+  const [trash, setTrash] = useState<Trashed[] | null>(null);
   const [moving, setMoving] = useState<Flow[] | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -98,7 +103,7 @@ export function Library() {
   const unfiled = useMemo(() => flows.filter((f) => !f.folder).length, [flows]);
   const lastRun = useMemo(() => {
     const m = new Map<string, number>();
-    for (const r of runs) if ((m.get(r.flowId) ?? 0) < r.startedAt) m.set(r.flowId, r.startedAt);
+    for (const r of runs) if (r.reason !== "missed" && (m.get(r.flowId) ?? 0) < r.startedAt) m.set(r.flowId, r.startedAt);
     return m;
   }, [runs]);
   // Built once per library change, not per keystroke: walking every step of every flow is the costly part.
@@ -141,6 +146,14 @@ export function Library() {
     const file = await pickFile(".json,application/json");
     if (file) await importFile(file);
   };
+
+  // "Import file" of the command palette.
+  const wanted = params.has("import");
+  useEffect(() => {
+    if (!wanted) return;
+    setParams({}, { replace: true });
+    void onImportFile();
+  }, [wanted]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Dropping a .json file anywhere on the page imports it. enter/leave fire for every child element, hence the depth counter.
   const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes("Files");
@@ -191,6 +204,20 @@ export function Library() {
     setSelected((s) => (s ? new Set([...s].filter((id) => !list.some((f) => f.id === id))) : s));
     // Undo re-saves the flows as they were (their version history is gone, as with a single delete).
     toast("info", one ? t("flows.deleted") : t("flows.bulk.deleted", { n: list.length }), { label: t("common.undo"), run: () => void saveMany(list, { snapshot: false }).then((r) => reportFailed(r.failed), (e) => toast("error", errorText(e))) });
+  };
+
+  const openTrash = async () => setTrash(await readTrash());
+  const restore = async (x: Trashed) => {
+    try {
+      // Its id may be taken again (undone, synced back): that one stays as it is, and another version comes back beside it.
+      const there = useStore.getState().flows.find((f) => f.id === x.flow.id);
+      if (!there) await saveFlow(x.flow, { snapshot: false });
+      else if (JSON.stringify(there.steps) !== JSON.stringify(x.flow.steps)) await saveFlow({ ...x.flow, id: newId("f"), copyOf: there.id, revision: 0, trigger: { type: "manual" } }, { snapshot: false, created: true });
+      setTrash(await dropFromTrash([x.flow.id]));
+      toast("success", t("trash.restored", { name: x.flow.name.trim() || t("flows.new") }));
+    } catch (e) {
+      toast("error", errorText(e));
+    }
   };
 
   const rename = async (f: Flow) => {
@@ -285,7 +312,7 @@ export function Library() {
                 <tr key={f.id} className={selected?.has(f.id) ? "selected" : undefined}>
                   {selected && <td style={{ width: 1 }}><input type="checkbox" className="check" checked={selected.has(f.id)} onChange={() => toggle(f.id)} aria-label={t("flows.select.one", { name: f.name })} /></td>}
                   <td>
-                    <button className="row btn ghost" style={{ height: "auto", padding: 0 }} onClick={() => navigate(`/flows/${f.id}`)}>
+                    <button className="row btn ghost" style={{ height: "auto", padding: 0 }} onClick={() => (selected ? toggle(f.id) : navigate(`/flows/${f.id}`))}>
                       <FlowIcon flow={f} size={30} />
                       <span className="truncate" style={{ maxWidth: 320 }}>{f.name.trim() || t("flows.new")}</span>
                     </button>
@@ -340,6 +367,7 @@ export function Library() {
             <Seg value={view} onChange={(v) => { setView(v); writePref("af.libView", v); }} label={t("flows.view")} options={[{ value: "grid", label: "", icon: "LayoutGrid", name: t("flows.view.grid") }, { value: "list", label: "", icon: "ListOrdered", name: t("flows.view.list") }]} />
             <button className="btn sm ghost" aria-pressed={!!selected} onClick={() => setSelected(selected ? null : new Set())} disabled={!flows.length}><Icon name="ListChecks" size={15} /> {t("flows.select")}</button>
             <button className="btn sm ghost" onClick={() => downloadBackup()} disabled={!flows.length}><Icon name="Download" size={15} /> {t("flows.backup")}</button>
+            <button className="btn sm ghost icon" onClick={() => void openTrash()} title={t("trash.title")} aria-label={t("trash.title")}><Icon name="Trash2" size={15} /></button>
           </div>
         </div>
         {(folders.length > 0 || folder !== null) && (
@@ -393,6 +421,19 @@ export function Library() {
             { id: "delete", icon: "Trash2", label: t("common.delete"), danger: true, run: () => void removeMany([menuFlow]) },
           ]}
         />
+      )}
+      {trash && (
+        <Modal title={t("trash.title")} icon="Trash2" onClose={() => setTrash(null)} footer={trash.length ? <button className="btn danger" onClick={async () => { if (await confirmDialog({ title: t("trash.emptyTitle"), tone: "danger", confirmLabel: t("trash.empty") })) setTrash(await dropFromTrash()); }}>{t("trash.empty")}</button> : undefined}>
+          <p className="small muted">{trash.length ? t("trash.body") : t("trash.none")}</p>
+          <div className="stack-xs">
+            {trash.map((x) => (
+              <div key={x.flow.id} className="row between">
+                <div className="grow" style={{ minWidth: 0 }}><b className="truncate" style={{ display: "block" }}>{x.flow.name.trim() || t("flows.new")}</b><span className="small muted">{formatRelative(x.at)}</span></div>
+                <button className="btn sm" onClick={() => void restore(x)}><Icon name="RotateCcw" size={14} /> {t("trash.restore")}</button>
+              </div>
+            ))}
+          </div>
+        </Modal>
       )}
       {moving && <FolderPicker flows={moving} folders={folders} onPick={(name) => void moveTo(moving, name)} onClose={() => setMoving(null)} />}
     </Shell>

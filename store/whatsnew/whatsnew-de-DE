@@ -1,9 +1,8 @@
-AutoFlow 1.5.4
-• Zeitpläne nach Uhrzeit und Wochentag, mit den nächsten drei Läufen
-• Die App öffnet sofort, auch bei langem Verlauf
-• Position in jeder App auf dem Bildschirm wählen
-• Klicks halten den eingestellten Abstand ein
-• Fortschritt und Restzeit eines Laufs
-• Läufe bei geschlossener App stehen im Verlauf
-• Schritte in langen Flows suchen, alles zuklappen
-• Behoben: zusätzlicher Klick in der Bildmitte, Fehlersprünge in aufgerufenen Flows, App-Sprache aus den Systemeinstellungen
+AutoFlow 1.5.5
+• Verpasste Zeitpläne stehen mit Grund im Verlauf
+• Tabellen-Flows an einem Formular mit deinen Spalten üben
+• Eigene Atlas-Vorlagen zurückziehen, Vorlagen bewerten
+• Community-Flows werden vor dem Speichern geprüft
+• Mehr Platz am Handy, Einstellungen passen auf den Bildschirm
+• Neue Tabelle, richtige Felder; Gelöschtes bleibt 30 Tage
+• Behoben: KI-Schlüssel ging an eine geänderte Serveradresse, große Zahlen auf die ersten Ziffern gekürzt, Restzeit nach Pause

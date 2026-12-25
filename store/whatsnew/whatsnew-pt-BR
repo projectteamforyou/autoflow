@@ -1,9 +1,8 @@
-AutoFlow 1.5.4
-• Agende por hora e dia da semana e veja as três próximas execuções
-• O app abre na hora, mesmo com histórico longo
-• Escolha um ponto em qualquer app
-• Os cliques seguem o intervalo definido
-• Progresso e tempo restante
-• Execuções com o app fechado ficam no histórico
-• Busque passos em fluxos longos, recolha tudo
-• Corrigido: clique extra no centro, saltos de erro em fluxos chamados, idioma definido no sistema
+AutoFlow 1.5.5
+• Um agendamento perdido fica no histórico, com o motivo
+• Teste fluxos de tabela em um formulário com suas colunas
+• Retire o que publicou no Atlas e avalie modelos
+• Fluxos da comunidade são revisados antes de salvar
+• Mais espaço no celular; Configurações cabe na tela
+• Outra tabela, os campos certos; excluídos ficam 30 dias
+• Corrigido: chave de IA enviada a um endereço alterado, números grandes cortados, tempo restante após pausa

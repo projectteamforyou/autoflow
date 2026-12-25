@@ -72,6 +72,8 @@ kbd {
 }
 .nav-link:hover { background: var(--af-surface); color: var(--af-text); }
 .nav-link.active { background: var(--af-surface-2); color: var(--af-text); box-shadow: inset 2px 0 0 var(--af-primary); }
+.nav-link .name { flex: none; white-space: nowrap; }
+.nav-link .sub { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--af-subtle); }
 .nav-link .count { margin-left: auto; font-size: 12px; color: var(--af-subtle); }
 .sidebar-foot { margin-top: auto; padding: 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .main { display: flex; flex-direction: column; min-width: 0; height: 100%; overflow: hidden; }
@@ -80,6 +82,8 @@ kbd {
   background: color-mix(in srgb, var(--af-bg) 85%, transparent); backdrop-filter: blur(12px); flex-shrink: 0;
 }
 .topbar .spacer { flex: 1; }
+/* White text on the brand colour itself is just too weak for small letters. */
+:root { --primary-solid: #6b4bf0; }
 :root { --warn-ink: #fbbf24; --err-ink: #f87171; }
 :root[data-theme="light"] { --warn-ink: #9a5b00; --err-ink: #c81e1e; }
 .content { flex: 1; overflow-y: auto; padding: 24px; scroll-behavior: smooth; }
@@ -149,6 +153,7 @@ kbd {
 .btn:active { transform: translateY(1px); }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .btn.primary { background: var(--af-primary-btn); border-color: transparent; color: #fff; box-shadow: 0 6px 18px rgba(124, 92, 255, .35); }
+.btn.primary:focus-visible, .btn.danger:focus-visible, .btn.accent:focus-visible { box-shadow: 0 0 0 2px var(--af-bg), 0 0 0 5px var(--af-primary); }
 .btn.primary:hover { background: var(--af-primary-600); }
 .btn.accent { background: var(--af-accent); border-color: transparent; color: #04241e; }
 .btn.danger { background: var(--af-danger-btn); border-color: transparent; color: #fff; }
@@ -355,7 +360,7 @@ kbd {
 }
 .point-dot {
   position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 12px; color: #fff;
-  background: var(--af-primary); border: 2px solid #fff; box-shadow: 0 4px 12px rgba(0, 0, 0, .4); cursor: grab; touch-action: none;
+  background: var(--primary-solid); border: 2px solid #fff; box-shadow: 0 4px 12px rgba(0, 0, 0, .4); cursor: grab; touch-action: none;
 }
 .point-dot.right { background: #f97316; }
 .point-dot.middle { background: #0ea5e9; }
@@ -421,7 +426,8 @@ kbd {
 .modal { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; background: var(--af-surface); border: 1px solid var(--af-border-strong); border-radius: 20px; padding: 22px; box-shadow: 0 30px 80px rgba(0, 0, 0, .5); display: grid; gap: 16px; animation: pop .18s ease-out; }
 .modal.wide { width: min(860px, 100%); }
 .modal-head { display: flex; align-items: center; gap: 12px; }
-.modal-foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+/* Stays in sight: in a long dialog the button to go on was below the edge. */
+.modal-foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; position: sticky; bottom: -22px; z-index: 2; margin: 0 -22px -22px; padding: 12px 22px 22px; background: var(--af-surface); border-radius: 0 0 20px 20px; }
 @keyframes fadein { from { opacity: 0; } }
 @keyframes pop { from { transform: scale(.97) translateY(6px); opacity: 0; } }
 .toasts { position: fixed; top: calc(12px + var(--af-topbar-bottom, var(--af-inset-top))); right: calc(16px + var(--af-inset-right)); z-index: 90; display: grid; gap: 8px; width: min(380px, calc(100vw - 32px)); }
@@ -664,17 +670,32 @@ button.badge { cursor: pointer; font-family: inherit; max-width: 100%; }
 .lang-compact:hover { background: var(--af-surface); color: var(--af-text); }
 .lang-compact:focus-within { outline: 2px solid var(--af-primary); outline-offset: 1px; }
 .lang-compact select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; padding: 0; }
-.topbar-prefs { display: contents; }
+.topbar-prefs, .wide-only { display: contents; }
+.phone-only { display: none; }
 @media (max-width: 900px) {
   .topbar.dense .topbar-title { flex: 1 1 100%; }
 }
-/* Phones: on pages whose bar is full of their own controls, language and theme (also in Settings and on every other
-   page) leave the bar, and the "get the app" chip moves up beside the title. They used to take a row of their own. */
+/* Phones: language and theme are in the "More" sheet (and in Settings), and the "get the app" chip stands beside the
+   title. The bar took up to four rows, a fifth of the screen. */
 @media (max-width: 640px) {
-  .topbar.dense .topbar-prefs { display: none; }
-  .topbar.dense .topbar-title { flex: 1 1 0; min-width: 0; }
+  .topbar .topbar-prefs { display: none; }
+  .topbar .topbar-title, .topbar.dense .topbar-title { flex: 1 1 0; min-width: 0; }
   .topbar.dense .topbar-title > .editor-bar { min-width: 0; }
-  .topbar.dense .topbar-actions { order: 2; }
+  .topbar .topbar-actions { order: 2; }
+  .wide-only { display: none; }
+  .phone-only { display: inline-flex; }
+  .topbar.dense .topbar-actions .badge .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .topbar.dense .editor-bar { gap: 6px; }
+  .topbar.dense .topbar-actions .btn.sm:not(.icon) { padding-inline: 8px; gap: 5px; }
+  .topbar.dense .topbar-actions .btn.sm.icon { width: 28px; }
+  .topbar.dense .topbar-actions > .row { gap: 3px; }
+  .topbar.dense .editor-bar .tile-icon { display: none; }
+  .topbar.dense .editor-bar .name { min-width: 72px; }
+  .topbar.dense .save-state > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  /* Keys wide enough to see and to tap: the picture scrolls sideways instead of shrinking to 14 px a key. */
+  .kb { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; overscroll-behavior-x: contain; }
+  .kb-block { flex: 0 0 540px; }
+  .kb-block.side { flex: 0 0 140px; }
 }
 
 /* ---------- mouse gestures: trigger editor pad, settings log ---------- */
@@ -740,7 +761,7 @@ button.badge { white-space: normal; height: auto; min-height: 22px; padding-bloc
 /* Days of the week as round buttons (schedule trigger). */
 .weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; max-width: 380px; }
 .weekdays button { min-width: 0; height: 40px; padding: 0; border-radius: 20px; border: 1px solid var(--af-border-strong); background: transparent; color: var(--af-muted); font-weight: 600; font-size: 13px; cursor: pointer; }
-.weekdays button[aria-pressed="true"] { background: var(--af-primary); border-color: var(--af-primary); color: #fff; }
+.weekdays button[aria-pressed="true"] { background: var(--primary-solid); border-color: var(--primary-solid); color: #fff; }
 .btn.ghost[aria-pressed="true"] { color: var(--af-text); background: var(--af-surface-2); }
 /* What a number field accepts, when something else was typed. */
 .field-error, .field .field-error { color: var(--err-ink); display: block; margin-top: 4px; }
@@ -750,3 +771,12 @@ button.badge { white-space: normal; height: auto; min-height: 22px; padding-bloc
 .flow-finder { position: sticky; top: -16px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 560px; margin: 0 auto 14px; padding: 6px 8px; border-radius: 12px; background: var(--af-surface); border: 1px solid var(--af-border); }
 .flow-finder ~ .flow-col .node { scroll-margin-block: 90px 32px; }
 .flow-finder .input-group { flex: 1 1 180px; min-width: 0; }
+/* The form a flow made from a table fills in on the Practice Canvas. */
+.practice-form { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 7; width: min(560px, calc(100% - 24px)); max-height: calc(100% - 24px); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; padding: 14px; border-radius: 14px; background: var(--af-surface); border: 1px solid var(--af-border-strong); box-shadow: var(--af-shadow); font-size: 13px; }
+.practice-form .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 45%), 1fr)); gap: 8px; overflow-y: auto; scrollbar-width: thin; }
+.practice-form .fields > div { min-width: 0; display: grid; gap: 2px; }
+.practice-form .fields small { color: var(--af-muted); }
+.practice-form .fields span { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--af-border-strong); background: var(--af-bg); }
+.practice-form .fields .at span { border-color: var(--af-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--af-primary) 35%, transparent); }
+.practice-form .sent { display: grid; gap: 2px; padding-top: 8px; border-top: 1px solid var(--af-border); font-size: 12px; }
+@media (max-width: 640px) { .practice-form { padding: 8px; gap: 6px; font-size: 11.5px; } .practice-form .fields span { padding: 3px 6px; } .practice-form .sent > div:nth-child(n + 2) { display: none; } }

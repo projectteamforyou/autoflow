@@ -6,6 +6,7 @@
  */
 import { AI_PROVIDERS, chatPath, findProvider, imagesPath, type AiProviderPreset, FUNCTION_NAMES, SCHEMA_VERSION, lintFlow, newId, parseFlow, analyzeRisk, type Flow, type LintIssue, type RiskReport, type ValidationIssue } from "@autoflow/core";
 import { vault } from "./crypto";
+import { db } from "./db";
 import { api } from "./api";
 import { useStore, type AiSettings } from "./store";
 import { t } from "../i18n";
@@ -16,13 +17,56 @@ export const PROVIDER_PRESETS = AI_PROVIDERS;
 
 /** The catalog entry behind the current settings (only when its base URL is unchanged, so the relay path is exact). */
 export function currentPreset(ai: AiSettings): AiProviderPreset | undefined {
+  const url = ai.baseUrl.trim().replace(/\/+$/, "");
   const p = findProvider(ai.presetId);
-  return p && p.baseUrl === ai.baseUrl.replace(/\/+$/, "") ? p : undefined;
+  // Changed and typed back: it is that provider again.
+  return p?.baseUrl === url ? p : AI_PROVIDERS.find((x) => x.baseUrl === url && x.api === ai.provider && !x.local);
 }
 
-/** Vault name of the API key for the selected provider (one key per provider). */
+/**
+ * Vault name of the API key: one per provider of the list, and one per server for any other address. A key saved for
+ * OpenAI was sent along to whatever address was typed in after it.
+ */
 export function keyName(ai: AiSettings): string {
-  return AI_KEY(ai.presetId && ai.presetId !== "custom" ? ai.presetId : ai.provider);
+  const preset = currentPreset(ai);
+  if (preset) return AI_KEY(preset.id);
+  let host = "";
+  try {
+    host = new URL(ai.baseUrl).host.toLowerCase();
+  } catch {
+    /* not an address yet: no key belongs to it */
+  }
+  return AI_KEY(`custom:${host}`);
+}
+
+let moved: Promise<void> | undefined;
+/**
+ * Until 1.5.4 the key of a custom server was stored under the name of the OpenAI or Anthropic one. It goes along to the
+ * server it was used with, once; left behind, it would be sent to OpenAI as soon as somebody picks that.
+ */
+function moveCustomKey(): Promise<void> {
+  return (moved ??= (async () => {
+    if (await db.get<boolean>("kv", "ai:perServer")) return;
+    const { ai } = useStore.getState().settings;
+    if (ai.provider !== "none" && !currentPreset(ai)) {
+      const from = AI_KEY(ai.presetId && ai.presetId !== "custom" ? ai.presetId : ai.provider);
+      const key = await vault.get(from);
+      if (key && !(await vault.get(keyName(ai)))) {
+        await vault.set(keyName(ai), key);
+        await vault.delete(from);
+      }
+    }
+    await db.put("kv", true, "ai:perServer");
+  })().catch((e) => {
+    moved = undefined;
+    throw e;
+  }));
+}
+
+/** The stored key for the server in the settings. */
+export async function storedKey(ai: AiSettings): Promise<string> {
+  await moveCustomKey();
+  return (await vault.get(keyName(ai))) ?? "";
 }
 
 export function isLocalUrl(url: string): boolean {
@@ -97,7 +141,7 @@ async function chat(system: string, user: string, json: boolean): Promise<string
   if (ai.provider === "none") throw new AiError(t("ai.err.off"));
   if (ai.localOnly && !isLocalUrl(ai.baseUrl)) throw new AiError(t("ai.err.localOnly"));
   assertSafeBaseUrl(ai.baseUrl);
-  const key = (await vault.get(keyName(ai))) ?? "";
+  const key = await storedKey(ai);
   if (!key && !isLocalUrl(ai.baseUrl)) throw new AiError(t("ai.err.noKey"));
   const preset = currentPreset(ai);
   const relay = ai.useRelay && !isLocalUrl(ai.baseUrl) && preset && !preset.local ? preset : undefined;
@@ -307,7 +351,7 @@ export async function generateImage(req: ImageRequest): Promise<Blob> {
   if (ai.provider !== "openai" || (preset && !preset.images && !preset.local)) throw new AiError(t("ai.err.noImages"));
   if (ai.localOnly && !isLocalUrl(ai.baseUrl)) throw new AiError(t("ai.err.localOnly"));
   assertSafeBaseUrl(ai.baseUrl);
-  const key = (await vault.get(keyName(ai))) ?? "";
+  const key = await storedKey(ai);
   const body = { model: ai.imageModel, prompt: req.prompt, size: req.size, background: req.background, output_format: req.format, quality: req.quality, n: 1 };
   const data =
     ai.useRelay && !isLocalUrl(ai.baseUrl) && preset

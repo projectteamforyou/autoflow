@@ -33,6 +33,7 @@ import { errorText } from "./errorText";
 import { tryInvoke } from "./native";
 import { awayWindow } from "./awayFailures";
 import { db } from "./db";
+import { historyIncomplete } from "./schedulesSeen";
 import { requestAccessibility } from "../components/AccessibilityNeeded";
 
 interface Live {
@@ -46,6 +47,7 @@ interface Live {
   stepTypes?: Map<string, string>;
   /** First step of the only loop: a new round begins with it. */
   roundStep?: string;
+  pausedAt?: number;
 }
 
 const live = new Map<string, Live>();
@@ -101,6 +103,8 @@ function begin(flow: Flow, where: "canvas" | "native", runId: string, plat: Plat
   return l;
 }
 
+export const liveRuns = () => [...live.values()].map((l) => ({ flowId: l.record.flowId, startedAt: l.record.startedAt }));
+
 /** A run of this flow is under way here or in the native executor. */
 export function isFlowRunning(flowId: string): boolean {
   return [...live.values()].some((l) => l.record.flowId === flowId);
@@ -131,6 +135,14 @@ function onEvent(l: Live, e: RunEvent): void {
   }
   if (e.type === "var") l.vars.set(e.name, typeof e.value === "string" ? e.value.slice(0, 200) : (JSON.stringify(e.value) ?? "").slice(0, 200));
   if (e.type === "stepStart" && e.stepId === l.roundStep) show(l, { round: Math.min((l.shown.round ?? 0) + 1, l.shown.rounds!), roundsSince: l.shown.roundsSince ?? Date.now() });
+  if (e.type === "state") {
+    // The pace is that of the rounds, not of the time somebody had it paused.
+    if (e.state === "paused") l.pausedAt = Date.now();
+    else if (l.pausedAt) {
+      if (l.shown.roundsSince) show(l, { roundsSince: l.shown.roundsSince + (Date.now() - l.pausedAt) });
+      l.pausedAt = undefined;
+    }
+  }
   if (e.type === "state") show(l, { state: e.state, countdownMs: e.state === "countdown" ? l.shown.countdownMs : undefined });
   else if (e.type === "countdown") show(l, { countdownMs: e.remainingMs });
   // Paused at a breakpoint: the bar names the step that comes next, not the one before it.
@@ -155,6 +167,9 @@ async function end(l: Live, result: RunResult): Promise<void> {
     m.track(result.status === "failed" ? "run_failed" : "run_ok");
     m.track("first_run");
   });
+  // The practice page says how it ended; there the notice only covered the button next to it.
+  const seen = l.record.where === "canvas" && location.hash.startsWith("#/canvas");
+  if (seen && result.status !== "failed") return;
   if (result.status === "completed") st.toast("success", t("run.done", { name: l.record.flowName }));
   else if (result.status === "stopped") st.toast("info", t("run.stopped", { name: l.record.flowName }));
   else failureToast(l.record, result);
@@ -183,6 +198,9 @@ function failureToast(record: RunRecord, result: RunResult): void {
           },
         },
   );
+  // It is in the history as well; left open, it lay over the buttons of whatever page came next.
+  const id = useStore.getState().toasts.at(-1)?.id;
+  if (id !== undefined && !a11yOff) setTimeout(() => useStore.getState().dismissToast(id), 15_000);
 }
 
 export interface CanvasRunOptions {
@@ -324,7 +342,11 @@ async function adopt(): Promise<void> {
     claimEarly(l);
     void db.get<RunRecord>("runs", x.runId).then((was) => was?.partial && (l.record.partial = true), () => undefined);
   }
-  if (r.ok) await settleUnfinished(new Set((r.value?.runs ?? []).map((x) => x.runId)));
+  if (r.ok) {
+    await settleUnfinished(new Set((r.value?.runs ?? []).map((x) => x.runId)));
+    // Only now are all runs known that began without this page.
+    void import("./missedRuns").then((m) => m.watchSchedules());
+  }
 }
 
 /** False when the page was loaded again in the same window of the app. */
@@ -347,11 +369,13 @@ async function settleUnfinished(going: ReadonlySet<string>): Promise<void> {
   // A few at a time; the ones that are stored are acknowledged with the next question.
   let known = false; // apps before 1.5.4 and Windows do not know the command
   let ack: string[] = [];
+  let received = 0;
   for (let i = 0; i < 20; i++) {
     const finished = await tryInvoke("runs_finished", ack.length ? { ack } : {});
     known ||= finished.ok;
     const list = (finished.ok && finished.value?.runs) || [];
     ack = [];
+    received += list.length;
     for (const x of list) {
       const r = x.result;
       const was = useStore.getState().runs.find((y) => y.id === x.runId);
@@ -365,6 +389,8 @@ async function settleUnfinished(going: ReadonlySet<string>): Promise<void> {
     }
     if (!ack.length) break;
   }
+  // The app keeps only the newest of them: with many, older runs of a rare schedule may be gone.
+  if (received >= 12) historyIncomplete();
   for (const x of useStore.getState().runs) {
     if (x.status !== "running" || live.has(x.id) || going.has(x.id) || ended.has(x.id)) continue;
     // It ended while this page was starting: its end was heard, but not whose it was.

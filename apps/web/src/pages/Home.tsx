@@ -38,10 +38,10 @@ export function Home() {
   const picks = TEMPLATES.slice(0, 4);
   const hour = new Date().getHours();
   const greet = hour < 5 ? "home.greet.night" : hour < 12 ? "home.greet.morning" : hour < 18 ? "home.greet.afternoon" : "home.greet.evening";
-  const week = runs.filter((r) => r.startedAt > Date.now() - 7 * 86_400_000);
+  const week = runs.filter((r) => r.reason !== "missed" && r.startedAt > Date.now() - 7 * 86_400_000);
   const ok = week.filter((r) => r.status === "completed").length;
   // A run somebody stopped is neither: with it, the first flow anyone tried and stopped was "0 % success".
-  const judged = week.filter((r) => r.status === "completed" || r.status === "failed").length;
+  const judged = week.filter((r) => r.status === "completed" || (r.status === "failed")).length;
 
   return (
     <Shell title={<h2>{t("nav.home")}</h2>}>
@@ -222,7 +222,23 @@ export function FlowCard({ id, actions, select }: { id: string; actions?: ReactN
   const navigate = useNavigate();
   if (!flow) return null;
   return (
-    <div className={`card hover flow-card${select?.checked ? " selected" : ""}`}>
+    <div
+      className={`card hover flow-card${select?.checked ? " selected" : ""}`}
+      style={{ cursor: "pointer" }}
+      // The whole card answers, not only its name or the small box. Keyboards use those.
+      // Capture: while selecting, the name must not open the flow.
+      onClickCapture={(e) => {
+        const on = (e.target as HTMLElement).closest("a, button, input, label");
+        if (select && (!on || on.tagName === "A")) {
+          e.preventDefault();
+          e.stopPropagation();
+          select.onToggle();
+        }
+      }}
+      onClick={(e) => {
+        if (!select && !(e.target as HTMLElement).closest("a, button, input, label") && !window.getSelection()?.toString()) navigate(`/flows/${flow.id}`);
+      }}
+    >
       <div className="row">
         {select && <input type="checkbox" className="check" checked={select.checked} onChange={select.onToggle} aria-label={t("flows.select.one", { name: flow.name })} />}
         <FlowIcon flow={flow} />

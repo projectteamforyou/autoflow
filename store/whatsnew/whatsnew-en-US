@@ -1,9 +1,8 @@
-AutoFlow 1.5.4
-• Schedules by time and weekday, with the next three runs
-• The app opens at once, even with a long history
-• Pick a place on the screen in any app
-• Clicks keep the interval you set
-• See how far a run is and how long it still takes
-• Runs that ended while the app was closed are in the history
-• Find a step in long flows, fold everything
-• Fixed: a second click in the middle of the screen, error jumps in called flows, language set in the system settings
+AutoFlow 1.5.5
+• A missed schedule is in the history, with the reason
+• Try table flows on a practice form with your columns
+• Take back what you published in Atlas, rate templates
+• Community flows are reviewed before they are saved
+• More room on phones, Settings fits in every language
+• A changed table keeps the right form fields; deleted flows stay for 30 days
+• Fixed: AI key sent to a changed server address, large numbers cut to their first digits, time left after a pause
