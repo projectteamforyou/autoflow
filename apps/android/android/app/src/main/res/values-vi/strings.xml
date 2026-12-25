@@ -26,6 +26,7 @@
     <string name="confirm_yes">Có</string>
     <string name="confirm_no">Không</string>
     <string name="halt_button">Dừng mọi luồng (Halt)</string>
+    <string name="pick_point_start">Chọn vị trí</string>
     <string name="pick_point_hint">Chạm vào vị trí cần dùng</string>
     <string name="recording_banner">● Đang ghi — chạm vào đây để kết thúc</string>
     <string name="a11y_disclosure_title">AutoFlow sử dụng Dịch vụ hỗ trợ tiếp cận</string>
@@ -38,4 +39,8 @@
     <string name="a11y_restricted_title">Không bật được AutoFlow?</string>
     <string name="a11y_restricted_body" formatted="true">Nếu công tắc %1$s bị mờ hoặc Android báo “Chế độ cài đặt bị hạn chế”, Android đang chặn vì AutoFlow được cài đặt ngoài Google Play.\n\nĐể cho phép, nhấn “Mở thông tin ứng dụng”, rồi nhấn ⋮ (góc trên bên phải) › “Cho phép chế độ cài đặt bị hạn chế” và xác nhận. Sau đó quay lại AutoFlow và bật lại %1$s.</string>
     <string name="a11y_restricted_open">Mở thông tin ứng dụng</string>
+    <string name="webview_title">AutoFlow cần WebView mới hơn</string>
+    <string name="webview_body">AutoFlow hiển thị bằng Android System WebView, nhưng trên điện thoại này WebView bị thiếu, đã tắt hoặc quá cũ. Hãy cài đặt, bật hoặc cập nhật “Android System WebView” và “Chrome” trong Play Store, rồi chạm vào “Thử lại”.</string>
+    <string name="webview_update">Mở Play Store</string>
+    <string name="webview_retry">Thử lại</string>
 </resources>

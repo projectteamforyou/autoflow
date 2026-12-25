@@ -40,10 +40,12 @@ export function Home() {
   const greet = hour < 5 ? "home.greet.night" : hour < 12 ? "home.greet.morning" : hour < 18 ? "home.greet.afternoon" : "home.greet.evening";
   const week = runs.filter((r) => r.startedAt > Date.now() - 7 * 86_400_000);
   const ok = week.filter((r) => r.status === "completed").length;
+  // A run somebody stopped is neither: with it, the first flow anyone tried and stopped was "0 % success".
+  const judged = week.filter((r) => r.status === "completed" || r.status === "failed").length;
 
   return (
     <Shell title={<h2>{t("nav.home")}</h2>}>
-      <div className="page">
+      <div className="page home">
         <AwayFailures runs={runs} />
         <TrialHero />
         <section className="hero">
@@ -69,7 +71,7 @@ export function Home() {
         <div className="grid cols-4">
           <Stat icon="Workflow" label={t("home.stat.flows")} value={String(flows.length)} />
           <Stat icon="Play" label={t("home.stat.runs7")} value={String(week.length)} />
-          <Stat icon="BadgeCheck" label={t("home.stat.success")} value={week.length ? `${Math.round((ok / week.length) * 100)}%` : "—"} />
+          <Stat icon="BadgeCheck" label={t("home.stat.success")} value={judged ? `${Math.round((ok / judged) * 100)}%` : "—"} />
           <Stat icon="Timer" label={t("home.stat.time")} value={formatDuration(week.reduce((a, r) => a + r.durationMs, 0))} />
         </div>
 

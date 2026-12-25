@@ -125,6 +125,13 @@ describe("a real keyboard (Windows)", () => {
   it("a key whose release was not recorded is not left down", () => {
     expect(run([down(0, "w"), ...repeats(500, 700, "w")]).some((s) => String(s).includes("down"))).toBe(false);
   });
+  it("number pad keys keep their name, and a lone letter stays text where the key may type Hangul", () => {
+    const key = (t: number, kind: "keyDown" | "keyUp", k: string, o: object = {}): RecordedEvent => ({ t, kind, key: k, modifiers: [], ...o });
+    expect(run([key(0, "keyDown", "5", { pad: "Numpad5" }), key(50, "keyUp", "5")])).toEqual(["Numpad5 press"]);
+    expect(run([key(0, "keyDown", "8", { pad: "Numpad8" }), key(900, "keyUp", "8")])).toEqual(["Numpad8 down", 900, "Numpad8 up"]);
+    expect(run([key(0, "keyDown", "y", { cjk: true }), key(50, "keyUp", "y")])).toEqual(['"y"']);
+    expect(run([key(0, "keyDown", "w", { cjk: true }), key(900, "keyUp", "w")])).toEqual(["W down", 900, "W up"]);
+  });
   it("a release that was lost: the next press of the key is a new one, and Shift is not left down", () => {
     const steps = run([down(0, "w"), down(20_000, "e"), up(20_050, "e"), down(60_000, "w"), up(60_050, "w")]);
     expect(steps).toEqual(["W press", 20_000, "E press", 40_000, "W press"]);

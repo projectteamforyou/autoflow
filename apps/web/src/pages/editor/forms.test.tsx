@@ -162,6 +162,37 @@ describe("flow settings", () => {
     expect(new Set(flow.variables.map((v) => v.name)).size).toBe(3);
   });
 
+  test("a schedule is a time and weekdays, stored as a cron line", () => {
+    mountSettings({ trigger: { type: "schedule", cron: "0 9 * * *" } as Flow["trigger"] });
+    const cron = () => (flow.trigger as { cron?: string }).cron;
+    click(button("trigger.schedule.weekdays"));
+    expect(cron()).toBe("0 9 * * 1-5");
+    setValue(input("trigger.schedule.at"), "18:30");
+    expect(cron()).toBe("30 18 * * 1-5");
+    const days = () => [...host.querySelectorAll<HTMLButtonElement>(".weekdays button")];
+    expect(days().filter((d) => d.getAttribute("aria-pressed") === "true")).toHaveLength(5);
+    for (const d of days()) if (d.getAttribute("aria-pressed") === "true") click(d);
+    expect(cron(), "never without a day").toMatch(/^30 18 \* \* [1-5]$/);
+    click(button("cron"));
+    setValue(input("cron"), "*/5 8-18 * * *");
+    expect(button("cron").getAttribute("aria-pressed")).toBe("true");
+    click(button("trigger.schedule.every"));
+    expect(flow.trigger).toMatchObject({ type: "schedule", everyMs: 3_600_000 });
+    expect(cron()).toBeUndefined();
+    click(button("trigger.schedule.time"));
+    expect(flow.trigger).toMatchObject({ cron: "0 9 * * *" });
+    expect(flow.trigger).not.toHaveProperty("everyMs");
+  });
+
+  test("an interval keeps its unit, and a window its dates", () => {
+    mountSettings({ trigger: { type: "schedule", everyMs: 7_200_000, startAt: "2026-06-02T00:00:00.000Z" } as Flow["trigger"] });
+    expect(input("editor.every").value).toBe("2");
+    const unit = field("editor.every").querySelector("select")!;
+    expect(unit.value).toBe("hours");
+    act(() => { unit.value = "days"; unit.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(flow.trigger).toMatchObject({ everyMs: 172_800_000, startAt: "2026-06-02T00:00:00.000Z" });
+  });
+
   test("an active-until before active-from is pointed out", () => {
     mountSettings({ trigger: { type: "schedule", everyMinutes: 60, startAt: "2026-06-02T00:00:00.000Z", endAt: "2026-06-01T00:00:00.000Z" } as Flow["trigger"] });
     expect(host.textContent).toContain("editor.scheduleWindowEmpty");
@@ -215,6 +246,10 @@ describe("easy editor: point board", () => {
     // A drag of the point that ends over the board: the click lands on the board.
     act(() => void document.querySelector(".point-dot")!.dispatchEvent(new MouseEvent("pointerdown", at)));
     act(() => void window.dispatchEvent(new MouseEvent("pointerup", at)));
+    act(() => board.click());
+    expect(dots()).toBe(1);
+    // The point in the middle that nobody chose moves to the first place chosen; the next one is added.
+    act(() => void board.dispatchEvent(new MouseEvent("pointerdown", at)));
     act(() => board.click());
     expect(dots()).toBe(1);
     act(() => void board.dispatchEvent(new MouseEvent("pointerdown", at)));

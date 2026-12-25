@@ -26,6 +26,7 @@
     <string name="confirm_yes">是</string>
     <string name="confirm_no">否</string>
     <string name="halt_button">停止所有流程（Halt）</string>
+    <string name="pick_point_start">選取位置</string>
     <string name="pick_point_hint">輕觸要使用的位置</string>
     <string name="recording_banner">● 錄製中 — 輕觸這裡結束</string>
     <string name="a11y_disclosure_title">AutoFlow 如何使用無障礙服務</string>
@@ -38,4 +39,8 @@
     <string name="a11y_restricted_title">無法開啟 AutoFlow？</string>
     <string name="a11y_restricted_body" formatted="true">如果 %1$s 開關呈灰色，或 Android 顯示「受限制的設定」，這是因為 AutoFlow 不是從 Google Play 安裝的，Android 封鎖了它。\n\n如要允許，請輕觸「開啟應用程式資訊」，再輕觸右上角 ⋮ ›「允許受限制的設定」並確認。之後回到 AutoFlow，再次開啟 %1$s。</string>
     <string name="a11y_restricted_open">開啟應用程式資訊</string>
+    <string name="webview_title">AutoFlow 需要較新版本的 WebView</string>
+    <string name="webview_body">AutoFlow 的畫面由 Android System WebView 顯示，但這支手機上的 WebView 不存在、已停用或版本過舊。請在 Play 商店安裝、啟用或更新「Android System WebView」和「Chrome」，然後輕觸「再試一次」。</string>
+    <string name="webview_update">開啟 Play 商店</string>
+    <string name="webview_retry">再試一次</string>
 </resources>

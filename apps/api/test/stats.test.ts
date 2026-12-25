@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_LIMITS } from "../src/config.js";
+import { MemoryTokenBucket } from "../src/lib/rate-limit.js";
 import { makeApp, useTestDb } from "./helpers.js";
 
 const db = useTestDb();
@@ -73,6 +75,52 @@ describe("public stats", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
     expect((await t.call("GET", "/v1/stats/download/windows")).headers.get("location")).toBe(`${WINDOWS_EXE}?v=10.0.0`);
+  });
+
+  it("counts people, not crawlers and prefetches, and each once per platform in ten minutes", async () => {
+    const t = makeApp(db, { limits: { rate: { download: DEFAULT_LIMITS.rate.download } } });
+    const count = async () => Object.fromEntries((await db.sql<{ key: string; value: string }[]>`SELECT key, value FROM stats_counters WHERE key LIKE 'downloads_%'`).map((r) => [r.key, Number(r.value)]));
+    const before = await count();
+    const chrome = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
+    let ip = 0;
+    const get = async (headers: Record<string, string>, platform = "windows", from = `203.0.113.${++ip}`) => {
+      const r = await t.call("GET", `/v1/stats/download/${platform}`, { ip: from, headers: { "User-Agent": chrome, ...headers } });
+      expect(r.status).toBe(302);
+      expect(r.headers.get("location")).toContain("https://dl.autoflowmacro.com/");
+    };
+    await withFetch(() => Response.json({ version: "1.0.0" }), async () => {
+      for (const ua of [
+        "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+        "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)",
+        "Mozilla/5.0 (compatible; Yeti/1.1; +http://naver.me/spd)",
+        "facebookexternalhit/1.1;kakaotalk-scrap/1.0; +https://devtalk.kakao.com/t/scrap/33984",
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/140.0.0.0 Safari/537.36",
+      ]) await get({ "User-Agent": ua });
+      for (const [h, v] of [["Sec-Purpose", "prefetch"], ["Sec-Purpose", "prefetch;prerender"], ["Purpose", "prefetch"]] as const) await get({ [h]: v });
+      expect(await count()).toEqual(before);
+
+      // Real visitors whose user agent looks like one of the above.
+      await get({ "User-Agent": "Mozilla/5.0 (Linux; Android 14; CUBOT X70) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36" }, "android", "198.51.100.1");
+      await get({ "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-S921N) AppleWebKit/537.36 Chrome/140.0.0.0 Mobile Safari/537.36 KAKAOTALK/11.0.0" }, "windows", "198.51.100.1");
+      // Again from the same address: a second click, a download manager.
+      for (let i = 0; i < 3; i++) await get({}, "windows", "198.51.100.1");
+      await get({}, "windows", "198.51.100.2");
+    });
+    expect(await count()).toEqual({ downloads_android: (before.downloads_android ?? 0) + 1, downloads_windows: (before.downloads_windows ?? 0) + 2 });
+    // Nothing that could be read back as an address.
+    expect([...(t.deps.limiters.download as unknown as { buckets: Map<string, unknown> }).buckets.keys()].every((k) => /^[\w-]{43}$/.test(k))).toBe(true);
+  });
+
+  it("counts the same visitor again after ten minutes, not before", () => {
+    let now = 0;
+    const b = new MemoryTokenBucket(DEFAULT_LIMITS.rate.download, () => now);
+    expect(b.consume("k").allowed).toBe(true);
+    now = 5 * 60_000;
+    expect(b.consume("k").allowed).toBe(false);
+    now = 10 * 60_000 - 1_000;
+    expect(b.consume("k").allowed).toBe(false);
+    now = 10 * 60_000 + 1_000;
+    expect(b.consume("k").allowed).toBe(true);
   });
 
   it("rejects bad input and unknown download targets", async () => {

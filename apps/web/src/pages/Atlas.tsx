@@ -7,6 +7,7 @@ import { Empty, FlowIcon, Modal, SafetyBadge, Seg } from "../components/ui";
 import { forSharing } from "../lib/actions";
 import { goBack } from "../lib/back";
 import { useStore } from "../lib/store";
+import { inLanguage } from "../lib/templateTexts";
 import { api, ApiError, getToken } from "../lib/api";
 import { promptDialog } from "../lib/dialog";
 import { getLocale, tp, useT } from "../i18n";
@@ -234,7 +235,7 @@ function TemplateDetail({ id, onClose }: { id: string; onClose: () => void }) {
       <div className="card" style={{ background: "var(--af-bg-2)" }}>
         <span className="label">{t("editor.explain")}</span>
         <div className="stack-xs small" style={{ marginTop: 8 }}>
-          {explainFlow(tpl.flow).map((l, i) => <div key={i} style={{ paddingLeft: l.depth * 16 }}>{tp(l.phrase)}</div>)}
+          {explainFlow(inLanguage(tpl.flow)).map((l, i) => <div key={i} style={{ paddingLeft: l.depth * 16 }}>{tp(l.phrase)}</div>)}
         </div>
       </div>
     </Modal>

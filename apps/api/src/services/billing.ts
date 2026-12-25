@@ -12,7 +12,8 @@
  *    must all match. The client's own report is never trusted.
  *
  * Settling is idempotent: pending → paid happens once per order under a row lock, and the
- * entitlement is extended in the same transaction while the user's row is locked.
+ * entitlement is extended in the same transaction while the user's row is locked. A payment that arrived but cannot be
+ * applied keeps its order open (`settle_failed`) until it can, or is refunded.
  *
  * License keys (design): a paid order extends the buyer's own entitlement, as before, and in the
  * same transaction issues one license key for that order, recorded as already redeemed by the
@@ -47,8 +48,8 @@ import {
 import { ApiError, errors } from "../errors.js";
 import type { AppDeps, AuthContext } from "../deps.js";
 import * as db from "../db/billing.js";
-import type { LicenseKey, Order } from "../db/billing.js";
-import { findUserByEmail, findUserById, lockUser, updateUsageType, type User } from "../db/users.js";
+import type { AuditActor, LicenseKey, Order } from "../db/billing.js";
+import { findUserByEmail, findUserById, lockUser, lockUserForChange, updateUsageType, type User } from "../db/users.js";
 import type { Db, Tx } from "../db/client.js";
 import { base62Id, sha256Hex } from "../lib/crypto.js";
 import { loadBillingSettings, type BillingSettings } from "./billing-settings.js";
@@ -65,6 +66,14 @@ const PENDING_ORDER_TTL_MS = 72 * 3_600_000;
 /** A PayPal payment under review or an eCheck can take weeks to clear; refunds that failed are retried as long. */
 const CLEARING_WINDOW_MS = 30 * 24 * 3_600_000;
 const RECONCILE_BATCH = 200;
+
+/**
+ * No entitlement ends later than this. A grant "for ever" (9999-12-31) used to be accepted, and adding a paid period to it
+ * gave the year 10000, which PostgreSQL refuses: the payment could never be applied. Input beyond it is refused, and a
+ * date computed from an older row is held to it.
+ */
+export const MAX_VALID_UNTIL = new Date("2100-01-01T00:00:00Z");
+const clampValidUntil = (d: Date) => (d.getTime() < MAX_VALID_UNTIL.getTime() ? d : MAX_VALID_UNTIL);
 
 export function orderDto(o: Order) {
   return {
@@ -195,7 +204,7 @@ export async function redeem(deps: AppDeps, auth: AuthContext, input: { key: str
       if (existing.status === "revoked") throw new ApiError(410, "license_key_revoked", "This license key has been revoked.");
       throw new ApiError(409, "license_key_used", "This license key has already been used.");
     }
-    const validUntil = extendEntitlement((await db.getEntitlement(tx, auth.user.id, PLAN))?.validUntil, now, claimed.period);
+    const validUntil = clampValidUntil(extendEntitlement((await db.getEntitlement(tx, auth.user.id, PLAN))?.validUntil, now, claimed.period));
     await db.upsertEntitlement(tx, auth.user.id, PLAN, validUntil);
     await db.setLicenseKeyValidUntil(tx, claimed.id, validUntil);
     if (auth.user.usageType !== "business") await updateUsageType(tx, auth.user.id, "business");
@@ -343,7 +352,7 @@ export async function cancelOrder(deps: AppDeps, auth: AuthContext, orderId: str
   }
   const existing = await db.getOrder(deps.sql, orderId);
   if (!existing || existing.userId !== auth.user.id) throw errors.notFound("Order");
-  throw errors.conflict(`Only a pending order can be cancelled (this one is ${existing.status})`, { status: existing.status });
+  throw errors.conflict(`This order can no longer be cancelled (it is ${existing.status})`, { status: existing.status });
 }
 
 /* -------------------------------------------------------------- confirmation */
@@ -356,26 +365,47 @@ export interface Settled {
 }
 
 /** pending → paid, extend the entitlement and issue the order's license key, exactly once (see file comment). */
-export async function settle(deps: AppDeps, order: Order, raw: unknown): Promise<Settled> {
+async function settle(deps: AppDeps, order: Order & { userId: string }, raw: unknown): Promise<Settled> {
   return deps.sql.begin(async (tx) => {
-    const userAlive = order.userId ? await lockUser(tx, order.userId) : false;
+    // Deleted since the order was read: do not keep the money. The next look at the order finds no account and refunds it.
+    if (!(await lockUser(tx, order.userId))) throw errors.notFound("Account");
     const now = deps.now();
-    let validUntil: Date | null = null;
-    if (userAlive) validUntil = extendEntitlement((await db.getEntitlement(tx, order.userId!, order.plan))?.validUntil, now, order.period);
+    const validUntil = clampValidUntil(extendEntitlement((await db.getEntitlement(tx, order.userId, order.plan))?.validUntil, now, order.period));
     const paid = await db.markOrderPaid(tx, order.id, now, validUntil, raw);
     if (!paid) return { order: (await db.getOrder(tx, order.id))!, applied: false, licenseKey: null };
-    let licenseKey: string | null = null;
-    if (userAlive && validUntil) {
-      await db.upsertEntitlement(tx, order.userId!, order.plan, validUntil);
-      // Paying for Business means the account is used for work (checkout no longer flips it beforehand).
-      await updateUsageType(tx, order.userId!, "business");
-      // The buyer's license number for this order — already applied to their own account.
-      licenseKey = (await issueKey(tx, { period: order.period, orderId: order.id, redeemedBy: order.userId, redeemedAt: now, validUntil })).key;
-    } else deps.logger.warn("billing.paid_without_account", { orderId: order.id });
-    deps.logger.info("billing.paid", { orderId: order.id, userId: order.userId, provider: order.provider, validUntil: validUntil?.toISOString() });
+    await db.upsertEntitlement(tx, order.userId, order.plan, validUntil);
+    // Paying for Business means the account is used for work (checkout no longer flips it beforehand).
+    await updateUsageType(tx, order.userId, "business");
+    // The buyer's license number for this order — already applied to their own account.
+    const licenseKey = (await issueKey(tx, { period: order.period, orderId: order.id, redeemedBy: order.userId, redeemedAt: now, validUntil })).key;
+    deps.logger.info("billing.paid", { orderId: order.id, userId: order.userId, provider: order.provider, validUntil: validUntil.toISOString() });
     return { order: paid, applied: true, licenseKey };
   });
 }
+
+/** The provider has the money and we could not apply it. To the buyer it is a payment still being processed, which is true. */
+class SettleFailedError extends ApiError {
+  constructor() {
+    super(409, "payment_not_completed", "The payment arrived but could not be applied yet. It is tried again automatically.", { providerStatus: "PAID", contact: BILLING_CONTACT_EMAIL });
+  }
+}
+
+/**
+ * `settle` for a payment the provider reports as completed. Whatever goes wrong, the order is never written off: it is
+ * marked `settle_failed`, which keeps it open and retried without an age limit, and shows it to operators in the order list.
+ */
+async function settlePaid(deps: AppDeps, order: Order & { userId: string }, raw: unknown): Promise<Settled> {
+  try {
+    return await settle(deps, order, raw);
+  } catch (err) {
+    deps.logger.error("billing.settle_failed", { orderId: order.id, provider: order.provider, error: err instanceof Error ? err.message : String(err) });
+    // With the database gone this fails too; the order is then still as it was, and the next sweep starts over.
+    await db.markSettleFailed(deps.sql, order.id).catch((e: unknown) => deps.logger.error("billing.settle_failed_unmarked", { orderId: order.id, error: e instanceof Error ? e.message : String(e) }));
+    throw new SettleFailedError();
+  }
+}
+
+const hasAccount = (order: Order): order is Order & { userId: string } => order.userId !== null;
 
 function notCompleted(status: string | undefined): ApiError {
   return new ApiError(409, "payment_not_completed", "The payment has not been completed yet", { providerStatus: status ?? null });
@@ -406,12 +436,12 @@ async function confirmPortone(deps: AppDeps, s: BillingSettings, order: Order): 
         const refunded = await pay.portoneCancel(deps, s.portone.apiSecret, paymentId, "Amount or currency did not match the order");
         return reject(deps, order, "failed", refunded ? "amount_mismatch_refunded" : "amount_mismatch", p, "payment_mismatch");
       }
-      if (!order.userId) {
+      if (!hasAccount(order)) {
         // The account was deleted before the payment went through: there is nobody to give the license to.
         const refunded = await pay.portoneCancel(deps, s.portone.apiSecret, paymentId, "The account was deleted before the payment completed");
         return reject(deps, order, "failed", refunded ? "account_deleted_refunded" : "account_deleted", p, "payment_failed");
       }
-      return settle(deps, order, p);
+      return settlePaid(deps, order, p);
     }
     case "FAILED":
       return reject(deps, order, "failed", "provider_failed", p, "payment_failed");
@@ -443,7 +473,8 @@ async function confirmPaypal(deps: AppDeps, s: BillingSettings, order: Order): P
   const id = order.providerPaymentId!;
   let ord = await pay.paypalGetOrder(deps, creds, id);
   // PayPal deletes an order the buyer never approved after a few hours. No money moved: it is an
-  // abandoned checkout, not a failed payment.
+  // abandoned checkout, not a failed payment. One we know was paid stays open for an operator to look at.
+  if (!ord && order.failureReason === db.SETTLE_FAILED) throw notCompleted(undefined);
   if (!ord) return reject(deps, order, "cancelled", "provider_expired", null, "payment_failed");
   const unit = ord.purchase_units?.[0];
   // Check what the buyer approved before taking any money.
@@ -466,6 +497,8 @@ async function confirmPaypal(deps: AppDeps, s: BillingSettings, order: Order): P
   const capture = ord.purchase_units?.[0]?.payments?.captures?.find((c) => c.status === "COMPLETED");
   if (!capture) {
     const waiting = ord.purchase_units?.[0]?.payments?.captures?.[0]?.status;
+    // Given back by hand at PayPal (an operator who saw `settle_failed`): there is nothing left to apply.
+    if (waiting === "REFUNDED") return reject(deps, order, "cancelled", "provider_cancelled", ord, "payment_failed");
     if (waiting === "PENDING") await db.markCapturePending(deps.sql, order.id);
     if (waiting === "DECLINED" || waiting === "FAILED") return reject(deps, order, "failed", `paypal_capture_${waiting.toLowerCase()}`, ord, "payment_failed");
     throw notCompleted(waiting ?? ord.status);
@@ -476,11 +509,11 @@ async function confirmPaypal(deps: AppDeps, s: BillingSettings, order: Order): P
     const refunded = capture.id ? await pay.paypalRefundCapture(deps, creds, capture.id, `refund-${order.id}`) : false;
     return reject(deps, order, "failed", refunded ? "capture_amount_mismatch_refunded" : "capture_amount_mismatch", ord, "payment_mismatch");
   }
-  if (!order.userId) {
+  if (!hasAccount(order)) {
     const refunded = capture.id ? await pay.paypalRefundCapture(deps, creds, capture.id, `refund-${order.id}`) : false;
     return reject(deps, order, "failed", refunded ? "account_deleted_refunded" : "account_deleted", ord, "payment_failed");
   }
-  return settle(deps, order, ord);
+  return settlePaid(deps, order, ord);
 }
 
 export async function confirm(deps: AppDeps, auth: AuthContext, input: { provider: PaymentProvider; paymentId: string }) {
@@ -499,7 +532,7 @@ export async function confirm(deps: AppDeps, auth: AuthContext, input: { provide
       licenseKey = settled.licenseKey;
     } catch (err) {
       // A cancelled order the provider has not settled keeps answering as before.
-      if (order.status === "cancelled" && err instanceof ApiError && err.code === "payment_not_completed") {
+      if (order.status === "cancelled" && err instanceof ApiError && err.code === "payment_not_completed" && !(err instanceof SettleFailedError)) {
         throw new ApiError(402, "payment_failed", "The payment failed or was cancelled", { reason: order.failureReason });
       }
       throw err;
@@ -550,7 +583,7 @@ async function reconcileOnce(deps: AppDeps): Promise<ReconcileResult> {
   const since = new Date(now.getTime() - RECONCILE_WINDOW_MS);
   const clearingSince = new Date(now.getTime() - CLEARING_WINDOW_MS);
   const orders = await db.listPendingOrdersToReconcile(deps.sql, since, clearingSince, RECONCILE_BATCH);
-  const refunds = await db.listOrdersAwaitingRefund(deps.sql, clearingSince, RECONCILE_BATCH);
+  const refunds = await db.listOrdersAwaitingRefund(deps.sql, RECONCILE_BATCH);
   const out: ReconcileResult = { checked: 0, settled: 0, rejected: 0, failed: 0, refunded: 0, refundPending: 0 };
   if (!orders.length && !refunds.length) return out;
   const s = await loadBillingSettings(deps);
@@ -580,6 +613,10 @@ async function reconcileOnce(deps: AppDeps): Promise<ReconcileResult> {
       if (settled.applied) out.settled++;
       deps.logger.info("billing.reconciled", { orderId: order.id, provider: order.provider, applied: settled.applied });
     } catch (err) {
+      if (err instanceof SettleFailedError) {
+        out.failed++; // logged where it happened
+        continue;
+      }
       if (err instanceof ApiError && err.code === "payment_not_completed") continue;
       if (err instanceof ApiError && err.code === "billing_disabled") {
         // The provider's secret was removed after checkout; nothing to verify against until it is back.
@@ -599,7 +636,10 @@ async function reconcileOnce(deps: AppDeps): Promise<ReconcileResult> {
   return out;
 }
 
-/** Pending orders older than 72 h (never paid, or paid outside the reconcile window and never confirmed) → cancelled. */
+/**
+ * Pending orders older than 72 h (never paid, or paid outside the reconcile window and never confirmed) → cancelled.
+ * Not those the provider reported as paid and we failed to settle.
+ */
 export async function expirePendingOrders(deps: AppDeps): Promise<number> {
   const expired = await db.expirePendingOrders(deps.sql, new Date(deps.now().getTime() - PENDING_ORDER_TTL_MS), new Date(deps.now().getTime() - CLEARING_WINDOW_MS));
   if (expired) deps.logger.info("billing.orders_expired", { expired });
@@ -625,18 +665,27 @@ export async function adminLookup(deps: AppDeps, email: string) {
   };
 }
 
-/** Grant (extend by months, or set an end date) or revoke a user's Business entitlement. */
-export async function adminSetEntitlement(deps: AppDeps, input: { email: string; action: "grant" | "revoke"; months?: number; until?: string }) {
+/** Grant (extend by months, or set an end date) or revoke a user's Business entitlement; the audit entry commits with it. */
+export async function adminSetEntitlement(deps: AppDeps, actor: AuditActor, input: { email: string; action: "grant" | "revoke"; months?: number; until?: string; note?: string }) {
   const user = await findUserForAdmin(deps, input.email);
   return deps.sql.begin(async (tx) => {
-    await lockUser(tx, user.id);
+    // Also keeps the entry written below from naming an account that is being deleted (see `forgetAddress`).
+    // The weaker lock: the entry refers to the operator, and two operators changing each other would wait for ever.
+    if (!(await lockUserForChange(tx, user.id))) throw errors.notFound("Account");
     const now = deps.now();
     const cur = await db.getEntitlement(tx, user.id, PLAN);
     let validUntil: Date;
     if (input.action === "revoke") validUntil = now;
-    else if (input.until) validUntil = new Date(input.until);
-    else validUntil = addMonths(cur && cur.validUntil > now ? cur.validUntil : now, input.months ?? 1);
+    else if (input.until) validUntil = clampValidUntil(new Date(input.until));
+    else validUntil = clampValidUntil(addMonths(cur && cur.validUntil > now ? cur.validUntil : now, input.months ?? 1));
     const saved = await db.upsertEntitlement(tx, user.id, PLAN, validUntil);
-    return { userId: user.id, email: user.email, previous: cur?.validUntil.toISOString() ?? null, validUntil: saved.validUntil.toISOString() };
+    const result = { userId: user.id, email: user.email, previous: cur?.validUntil.toISOString() ?? null, validUntil: saved.validUntil.toISOString() };
+    await db.insertAudit(tx, {
+      ...actor,
+      action: `billing.entitlement.${input.action}`,
+      target: user.email,
+      details: { userId: user.id, previous: result.previous, validUntil: result.validUntil, months: input.months ?? null, until: input.until ?? null, note: input.note ?? null },
+    });
+    return result;
   });
 }

@@ -2,6 +2,7 @@
 import { Icon } from "./Icon";
 import { Link } from "react-router-dom";
 import { useT } from "../i18n";
+import { sellsLicenses } from "../lib/licenseSales";
 
 export function EditionNote({ compact = false }: { compact?: boolean }) {
   const t = useT();
@@ -11,7 +12,7 @@ export function EditionNote({ compact = false }: { compact?: boolean }) {
         <Icon name="User" size={compact ? 14 : 15} />
         <b className="truncate">{t(compact ? "edition.personal" : "edition.personalLong")}</b>
       </span>
-      <Link className="truncate" to="/business">{t("edition.business")} →</Link>
+      {sellsLicenses && <Link className="truncate" to="/business">{t("edition.business")} →</Link>}
     </div>
   );
 }

@@ -392,6 +392,9 @@ paths:
     get:
       tags: [account]
       summary: Export all account data as JSON (GDPR)
+      description: |
+        Streamed (`Transfer-Encoding: chunked`). One export at a time per account and a few per server; beyond that `429`
+        with `Retry-After`. If it cannot be completed the connection is broken off, so a finished response is complete.
       responses:
         "200":
           description: Export document (served as an attachment)
@@ -565,7 +568,7 @@ paths:
           required: true
           schema: { type: string, enum: [windows, android] }
       responses:
-        "302": { description: Redirect to the versioned download URL (HEAD requests are not counted) }
+        "302": { description: "Redirect to the versioned download URL (HEAD requests, crawlers and prefetches are not counted; one per address and platform in ten minutes)" }
         "404": { $ref: "#/components/responses/Error" }
 
   /v1/sync:
@@ -1113,7 +1116,7 @@ paths:
       - $ref: "#/components/parameters/ShortId"
     post:
       tags: [admin]
-      summary: Approve (publish, dismiss reports) or remove a template
+      summary: Approve (publish, dismiss reports) or remove a template (audited)
       requestBody:
         required: true
         content:
@@ -1396,7 +1399,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "402": { description: "`payment_failed`" }
         "404": { $ref: "#/components/responses/Error" }
-        "409": { description: "`payment_not_completed` (try again later) or `payment_mismatch` (rejected; PortOne payments are refunded)" }
+        "409": { description: "`payment_not_completed` (try again later; `details.providerStatus` is `PAID` when the money arrived and only applying it failed, which is retried automatically) or `payment_mismatch` (rejected; PortOne payments are refunded)" }
         "413": { $ref: "#/components/responses/Error" }
         "415": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/RateLimited" }
@@ -1519,6 +1522,11 @@ paths:
     get:
       tags: [admin]
       summary: Recent orders (operators only)
+      description: |
+        `failureReason` marks payments that need attention. Status `pending`: `settle_failed` (paid at the provider but not
+        applied here; retried hourly, never expires) and `capture_pending` (PayPal is still clearing it). Status `failed`:
+        `amount_mismatch`, `capture_amount_mismatch` and `account_deleted` (refund outstanding, retried; `…_refunded` once done).
+        `buyerEmail` is `deleted-user…` for unpaid orders of deleted accounts.
       parameters:
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
         - { name: offset, in: query, schema: { type: integer, minimum: 0, maximum: 1000000, default: 0 } }
@@ -1565,7 +1573,7 @@ paths:
                 email: { type: string, format: email }
                 action: { type: string, enum: [grant, revoke] }
                 months: { type: integer, minimum: 1, maximum: 120 }
-                until: { type: string, format: date-time }
+                until: { type: string, format: date-time, description: "In the future and not later than 2100-01-01T00:00:00Z" }
                 note: { type: string, maxLength: 300 }
       responses:
         "200":

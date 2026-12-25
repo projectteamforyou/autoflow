@@ -204,6 +204,7 @@ describe("the Ledger's stored runs stay bounded", () => {
   test("a start loads the newest 300 and drops the rest and the expired ones", async () => {
     for (let i = 0; i < 340; i++) await db.put("runs", run(i));
     await useStore.getState().init();
+    await vi.waitFor(() => expect(useStore.getState().runsLoaded).toBe(true));
     expect(useStore.getState().runs.map((r) => r.id)).toEqual(Array.from({ length: 300 }, (_, i) => `r_${i}`));
     await vi.waitFor(async () => expect(await db.all("runs")).toHaveLength(300));
     // Fewer than the limit: only the retention time counts.
@@ -211,6 +212,7 @@ describe("the Ledger's stored runs stay bounded", () => {
     await db.put("runs", run(1));
     await db.put("runs", run(2, Date.now() - 31 * 86_400_000));
     await useStore.getState().init();
+    await vi.waitFor(() => expect(useStore.getState().runsLoaded).toBe(true));
     expect(useStore.getState().runs.map((r) => r.id)).toEqual(["r_1"]);
     await vi.waitFor(async () => expect(await db.all("runs")).toHaveLength(1));
   });

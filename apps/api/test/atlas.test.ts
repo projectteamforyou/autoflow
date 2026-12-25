@@ -212,6 +212,31 @@ describe("Atlas browsing", () => {
 });
 
 describe("Atlas ratings, reports and moderation", () => {
+  it("records every moderation in the admin audit log, together with the change or not at all", async () => {
+    const t = makeApp(db);
+    const author = await t.signup({ verified: true });
+    const op = await t.signup({ email: t.config.adminEmails[0], verified: true });
+    const id = (await t.call("POST", "/v1/atlas/templates", { token: author.token, body: { flow: sampleFlow({ name: "Audited" }), category: "testing" } })).json.template.id as string;
+    await t.call("POST", `/v1/atlas/templates/${id}/reports`, { token: (await t.signup({ verified: true })).token, body: { reason: "spam" } });
+    const moderate = (action: string) => t.call("POST", `/v1/admin/atlas/templates/${id}/moderate`, { token: op.token, body: { action } });
+    expect((await moderate("remove")).status).toBe(200);
+    expect((await moderate("approve")).status).toBe(200);
+    const entries = (await t.call("GET", "/v1/admin/billing/audit", { token: op.token })).json.entries;
+    expect(entries).toHaveLength(2);
+    expect(entries[1]).toMatchObject({ actorEmail: op.email, action: "atlas.template.remove", target: id, ip: "198.51.100.7", details: { previous: "published", status: "removed", reports: 1 } });
+    expect(entries[0]).toMatchObject({ action: "atlas.template.approve", target: id, details: { previous: "removed", status: "published", reports: 0 } });
+
+    expect((await t.call("POST", "/v1/admin/atlas/templates/AAAAAAAAAA/moderate", { token: op.token, body: { action: "remove" } })).status).toBe(404);
+    await db.sql.unsafe("ALTER TABLE admin_audit_log ADD CONSTRAINT refuse CHECK (action <> 'atlas.template.remove') NOT VALID");
+    try {
+      expect((await moderate("remove")).status).toBe(500);
+    } finally {
+      await db.sql.unsafe("ALTER TABLE admin_audit_log DROP CONSTRAINT refuse");
+    }
+    expect((await t.call("GET", `/v1/atlas/templates/${id}`)).json.template.status).toBe("published");
+    expect((await t.call("GET", "/v1/admin/billing/audit", { token: op.token })).json.entries).toHaveLength(2);
+  });
+
   it("rates 1–5, one rating per user, updatable, not on own templates", async () => {
     const t = makeApp(db);
     const author = await t.signup({ verified: true });

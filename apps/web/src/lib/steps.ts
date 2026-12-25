@@ -52,6 +52,23 @@ export const STEP_META: StepMeta[] = [
   { type: "matchScene", category: "vision", icon: "ScanEye", color: "#A855F7", create: () => ({ id: newId(), type: "matchScene", minSimilarity: 0.9, resultVar: "scene" }) },
 ];
 
+/** What else people call a step: words the step search finds it by, besides its name and description. */
+export const STEP_WORDS: Partial<Record<StepType, string>> = {
+  click: "tap press double click right click mouse button 탭 더블클릭 더블 클릭 우클릭 누르기 마우스",
+  move: "mouse cursor hover pointer 마우스 커서 이동",
+  drag: "swipe slide mouse 스와이프 밀기 끌기 마우스",
+  scroll: "wheel mouse 휠 스크롤 마우스",
+  key: "press keyboard hotkey shortcut enter 키보드 단축키 엔터",
+  type: "text write input paste keyboard 글자 입력 문자 타자 키보드",
+  wait: "pause sleep delay timer 멈춤 지연 대기 쉬기 초",
+  waitFor: "until pause sleep delay 기다리기 대기 까지",
+  if: "condition branch else when 조건 만약 분기",
+  loop: "repeat for while each row excel table csv 반복 엑셀 표 행 루프",
+  setVar: "variable calculate count number excel csv 변수 계산 숫자 카운터 엑셀",
+  stop: "end exit finish quit 종료 끝내기 중지",
+  notify: "message alert toast 알림 메시지",
+  runFlow: "macro call sub 매크로 호출 플로우",
+};
 export const STEP_BY_TYPE = Object.fromEntries(STEP_META.map((m) => [m.type, m])) as Record<StepType, StepMeta>;
 export const STEP_CATEGORIES: StepCategory[] = ["input", "timing", "logic", "data", "apps", "system", "vision"];
 

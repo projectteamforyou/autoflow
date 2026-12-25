@@ -26,8 +26,8 @@ use crate::display::{
 use crate::expr::{default_random, interpolate_with, ExprEnv, ExprError, Vars};
 use crate::risk::{analyze_risk, analyze_risk_with_calls, RiskReport};
 use crate::schema::{
-    retry_delay_ms, ClickLook, Condition, DisplayRef, ErrorStrategy, FileOp, Flow, HttpMethod, Humanize, KeyAction, LogLevel, LookMiss,
-    LoopMode, Modifier, MouseButton, Mulberry32, OnMissingDisplay, Platform, Rect, Scene, Space, Step, StepKind, Target, VarType,
+    retry_delay_ms, ClickLook, Condition, DisplayRef, ErrorStrategy, FileOp, Flow, FlowMode, HttpMethod, Humanize, KeyAction, LogLevel,
+    LookMiss, LoopMode, Modifier, MouseButton, Mulberry32, OnMissingDisplay, Platform, Rect, Scene, Space, Step, StepKind, Target, VarType,
     WindowMatch, WindowOp,
 };
 use crate::value::{js_number_to_string, Value};
@@ -960,6 +960,8 @@ pub struct FlowRun {
     shared: Arc<RunShared>,
     vars: Vars,
     actions: u64,
+    /// When the last click, key or text of an Easy flow began and how long it holds on purpose, until the wait after it.
+    began: Option<(u64, u64)>,
     iterations: u64,
     started_at: u64,
     call_depth: u32,
@@ -992,6 +994,7 @@ impl FlowRun {
             shared,
             vars: Vars::new(),
             actions: 0,
+            began: None,
             iterations: 0,
             started_at: 0,
             call_depth: 0,
@@ -1058,7 +1061,7 @@ impl FlowRun {
         }
         self.started_at = self.now();
         self.shared.set_state(RunState::Running);
-        self.run_top_level(&flow.steps)
+        self.run_top_level(&flow.steps, None)
     }
 
     /* ------------------------------------------------------------ internals */
@@ -1455,12 +1458,16 @@ impl FlowRun {
         Ok(())
     }
 
-    fn run_top_level(&mut self, steps: &[Step]) -> Flowing {
+    /// The steps of a flow, with the jumps of "on error, go to". `under`: the path of the step that called it; such a
+    /// jump stays in the called flow (engine.ts `runTopLevel`).
+    fn run_top_level(&mut self, steps: &[Step], under: Option<&str>) -> Flowing {
         let mut i = 0;
         let mut gotos: u64 = 0;
         while i < steps.len() {
-            match self.run_step(&steps[i], &i.to_string()) {
-                Ok(()) | Err(Signal::Break | Signal::Continue) => i += 1,
+            let path = under.map_or_else(|| i.to_string(), |u| format!("{u}.{i}"));
+            match self.run_step(&steps[i], &path) {
+                Ok(()) => i += 1,
+                Err(Signal::Break | Signal::Continue) if under.is_none() => i += 1,
                 Err(Signal::Goto(target)) => {
                     let Some(idx) = steps.iter().position(|s| s.id == target) else {
                         return Err(Signal::Fail(RunError::new(
@@ -1793,6 +1800,9 @@ impl FlowRun {
 
     #[allow(clippy::too_many_lines)]
     fn exec(&mut self, s: &Step, path: &str) -> Flowing {
+        if !matches!(s.kind, StepKind::Wait { .. }) {
+            self.began = None;
+        }
         if matches!(
             s.kind,
             StepKind::Click { .. }
@@ -1806,6 +1816,14 @@ impl FlowRun {
             self.check_takeover()?;
             if !matches!(s.kind, StepKind::Key { .. }) {
                 self.human_delay()?;
+            }
+            if self.flow.mode == FlowMode::Easy && self.humanize.is_none() {
+                self.began = match &s.kind {
+                    StepKind::Click { hold_ms, clicks, .. } => Some(hold_ms.saturating_mul(u64::from(*clicks))),
+                    StepKind::Type { .. } | StepKind::Key { .. } => Some(0),
+                    _ => None,
+                }
+                .map(|held| (self.active_now(), held));
             }
         }
         match &s.kind {
@@ -1856,6 +1874,9 @@ impl FlowRun {
             }
             StepKind::Type { text, per_char_delay_ms } => {
                 let text = self.text(text)?;
+                if let Some((_, held)) = &mut self.began {
+                    *held = per_char_delay_ms.saturating_mul(text.encode_utf16().count() as u64);
+                }
                 self.perform(&InputAction::Type { text, per_char_delay_ms: *per_char_delay_ms })?;
             }
             StepKind::Wait { ms, jitter_ms } => {
@@ -1866,7 +1887,9 @@ impl FlowRun {
                 } else {
                     0
                 };
-                self.sleep(ms + jitter)?;
+                // "Every 250 ms" in an Easy flow is from click to click (`waitAfterInput` in engine.ts).
+                let took = self.began.take().map_or(0, |(at, held)| self.active_now().saturating_sub(at).saturating_sub(held));
+                self.sleep(ms.saturating_sub(took) + jitter)?;
             }
             StepKind::WaitFor { condition, poll_ms, timeout_ms } => {
                 let deadline = self.active_now() + timeout_ms;
@@ -2084,7 +2107,7 @@ impl FlowRun {
                 if moved {
                     self.last_pointer = None;
                 }
-                let r = self.run_list(&target.steps, &format!("{path}>{flow_id}"));
+                let r = self.run_top_level(&target.steps, Some(&format!("{path}>{flow_id}")));
                 self.call_depth -= 1;
                 self.scope = caller;
                 if moved {

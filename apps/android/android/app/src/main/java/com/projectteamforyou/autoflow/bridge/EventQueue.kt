@@ -19,7 +19,6 @@ internal class EventQueue {
         var dropped = 0L
 
         init {
-            fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.content
             val body = if (event.text("kind") == "run") event["event"] as? JsonObject else null
             val type = body?.text("type")
             run = if (body != null) event.text("runId") else null
@@ -29,6 +28,9 @@ internal class EventQueue {
 
         fun toJs() = JSObject(event.toString()).also { if (dropped > 0) it.put("dropped", dropped) }
     }
+
+    /** What to hand to the page, and the run that ended with it ("runEnded" only). */
+    class Out(val js: JSObject, val kind: String?, val endedRun: String?)
 
     private var items = ArrayDeque<Item>()
     val size get() = items.size
@@ -45,9 +47,13 @@ internal class EventQueue {
     }
 
     /** The next [BATCH] events, oldest first. */
-    fun take(): List<JSObject> = List(minOf(BATCH, items.size)) { items.removeFirst().toJs() }
+    fun take(): List<Out> = List(minOf(BATCH, items.size)) {
+        val i = items.removeFirst()
+        Out(i.toJs(), i.event.text("kind"), endedRun(i.event))
+    }
 
-    fun clear() = items.clear()
+    /** Drops everything; returns the runs whose end was still on its way to the page. */
+    fun clear(): List<String> = items.mapNotNull { endedRun(it.event) }.also { items.clear() }
 
     /** Leaves out the oldest step events, but no variable's latest value, and notes how many on the run's next event. */
     private fun thin() {
@@ -71,7 +77,10 @@ internal class EventQueue {
         items = kept
     }
 
+    private fun endedRun(event: JsonObject) = if (event.text("kind") == "runEnded") event.text("runId") else null
+
     companion object {
+        private fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.content
         /** Events for one turn of the main thread. */
         const val BATCH = 60
         /** More waiting than this is a flood; so many of the newest step events stay. */

@@ -12,6 +12,7 @@ import { billingApi, providerForLocale, type BillingConfig } from "../lib/billin
 import { useLocale, useT } from "../i18n";
 import { BillingSection } from "./Billing";
 import { SignInCard } from "./Admin";
+import { sellsLicenses } from "../lib/licenseSales";
 
 export function BusinessPage() {
   const t = useT();
@@ -32,7 +33,7 @@ export function BusinessPage() {
   return (
     <Shell title={<h2>{t("business.title")}</h2>}>
       <div className="page" style={{ maxWidth: 820 }}>
-        <section className="business-hero">
+        {sellsLicenses && <section className="business-hero">
           <span className="badge primary"><Icon name="BadgeCheck" size={13} /> Business</span>
           <h1>{t("business.headline")}</h1>
           <p>{t("business.lead", { month: price("month"), year: price("year") })}</p>
@@ -41,21 +42,21 @@ export function BusinessPage() {
               <li key={k}><Icon name="Check" size={15} /> {t(k)}</li>
             ))}
           </ul>
-        </section>
+        </section>}
 
-        <ol className="business-steps" aria-label={t("business.title")}>
+        {sellsLicenses && <ol className="business-steps" aria-label={t("business.title")}>
           {(["business.step1", "business.step2", "business.step3"] as const).map((k, i) => (
             <li key={k} className={i + 1 < step ? "done" : i + 1 === step ? "current" : ""}>
               <span>{i + 1 < step ? <Icon name="Check" size={14} /> : i + 1}</span> {t(k)}
             </li>
           ))}
-        </ol>
+        </ol>}
 
         {me === undefined ? (
           <p className="muted small">{t("common.loading")}</p>
         ) : me === null ? (
           <>
-            <p className="small muted">{t("business.signinFirst")}</p>
+            <p className="small muted">{t(sellsLicenses ? "business.signinFirst" : "billing.notInApp")}</p>
             <SignInCard onSignedIn={setMe} />
           </>
         ) : (

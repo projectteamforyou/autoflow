@@ -284,6 +284,25 @@ cases.push(
     ),
   },
   {
+    // "On error, go to s3" in a called flow stays in that flow, though the caller has a step s3, too.
+    name: "called-flow-error-jump-stays-inside",
+    library: [
+      flow(
+        [
+          { id: "s1", type: "setVar", name: "x", value: "nope()", onError: { strategy: "goto", gotoStepId: "s3" } },
+          { id: "s2", type: "log", message: "called: skipped" },
+          { id: "s3", type: "log", message: "called: recovered" },
+        ],
+        { id: "f_jump" },
+      ),
+    ],
+    flow: flow([
+      { id: "s1", type: "runFlow", flowId: "f_jump" },
+      { id: "s2", type: "log", message: "caller: important" },
+      { id: "s3", type: "log", message: "caller: end" },
+    ]),
+  },
+  {
     name: "loop-cooldown",
     flow: flow([
       { id: "a", type: "loop", mode: "count", count: 3, cooldownMs: 1000, indexVar: "i", body: [wait("w", 300), { id: "l", type: "log", message: "round {{i}}" }] },

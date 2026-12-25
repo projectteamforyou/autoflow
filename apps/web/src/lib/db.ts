@@ -34,6 +34,8 @@ function open(): Promise<IDBDatabase> {
     req.onerror = () => reject(req.error);
     req.onblocked = () => reject(new Error("database is blocked by another tab"));
   });
+  // The next call tries again instead of failing with the same error until the page is loaded anew.
+  dbp.catch(() => (dbp = null));
   return dbp;
 }
 
@@ -100,7 +102,7 @@ export const db = {
     announce(store, "");
   },
   /** The `limit` records with the highest `index` value, highest first — without reading the others. */
-  async newest<T>(store: StoreName, index: string, limit: number): Promise<T[]> {
+  async newest<T>(store: StoreName, index: string, limit: number, map: (v: T) => T = (v) => v): Promise<T[]> {
     const src = (await tx(store, "readonly")).index(index);
     return new Promise((resolve, reject) => {
       const out: T[] = [];
@@ -109,7 +111,7 @@ export const db = {
       req.onsuccess = () => {
         const c = req.result;
         if (!c || out.length >= limit) return resolve(out);
-        out.push(c.value as T);
+        out.push(map(c.value as T));
         c.continue();
       };
     });

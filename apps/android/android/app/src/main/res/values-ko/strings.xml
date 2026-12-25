@@ -26,6 +26,7 @@
     <string name="confirm_yes">예</string>
     <string name="confirm_no">아니요</string>
     <string name="halt_button">모든 플로우 정지 (Halt)</string>
+    <string name="pick_point_start">위치 선택</string>
     <string name="pick_point_hint">사용할 위치를 탭하세요</string>
     <string name="recording_banner">● 녹화 중 — 끝내려면 여기를 탭하세요</string>
     <string name="a11y_disclosure_title">AutoFlow의 접근성 서비스 사용 안내</string>
@@ -38,4 +39,8 @@
     <string name="a11y_restricted_title">AutoFlow를 켜지 못하셨나요?</string>
     <string name="a11y_restricted_body" formatted="true">%1$s 스위치가 회색으로 비활성화되어 있었거나 “제한된 설정”이라는 안내가 나왔다면, AutoFlow를 Google Play 밖에서 설치해 Android가 막고 있는 것입니다.\n\n허용하려면 “앱 정보 열기”를 누른 뒤 오른쪽 위 ⋮ › “제한된 설정 허용”을 눌러 확인하세요. 그런 다음 AutoFlow로 돌아와 %1$s을(를) 다시 켜 주세요.</string>
     <string name="a11y_restricted_open">앱 정보 열기</string>
+    <string name="webview_title">AutoFlow를 열려면 최신 WebView가 필요합니다</string>
+    <string name="webview_body">AutoFlow 화면은 Android 시스템 WebView로 표시되는데, 이 휴대전화에는 WebView가 없거나 꺼져 있거나 너무 오래되었습니다. Play 스토어에서 ‘Android System WebView’와 ‘Chrome’을 설치하거나 사용 설정하거나 업데이트한 뒤 ‘다시 시도’를 누르세요.</string>
+    <string name="webview_update">Play 스토어 열기</string>
+    <string name="webview_retry">다시 시도</string>
 </resources>

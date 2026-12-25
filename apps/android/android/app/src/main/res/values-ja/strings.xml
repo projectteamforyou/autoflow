@@ -26,6 +26,7 @@
     <string name="confirm_yes">はい</string>
     <string name="confirm_no">いいえ</string>
     <string name="halt_button">すべてのフローを停止（Halt）</string>
+    <string name="pick_point_start">位置を選ぶ</string>
     <string name="pick_point_hint">使用する位置をタップしてください</string>
     <string name="recording_banner">● 記録中 — ここをタップして終了</string>
     <string name="a11y_disclosure_title">AutoFlow によるユーザー補助サービスの使用について</string>
@@ -38,4 +39,8 @@
     <string name="a11y_restricted_title">AutoFlow をオンにできませんでしたか?</string>
     <string name="a11y_restricted_body" formatted="true">%1$s のスイッチがグレー表示だった、または「制限付き設定」と表示された場合は、AutoFlow が Google Play 以外からインストールされたため Android がブロックしています。\n\n許可するには「アプリ情報を開く」をタップし、右上の ⋮ ›「制限付き設定を許可」をタップして確認します。その後 AutoFlow に戻り、もう一度 %1$s をオンにしてください。</string>
     <string name="a11y_restricted_open">アプリ情報を開く</string>
+    <string name="webview_title">AutoFlow には新しい WebView が必要です</string>
+    <string name="webview_body">AutoFlow の画面は Android System WebView で表示されますが、このスマートフォンでは WebView がないか、無効になっているか、古すぎます。Play ストアで「Android System WebView」と「Chrome」をインストール、有効化、または更新してから「再試行」をタップしてください。</string>
+    <string name="webview_update">Play ストアを開く</string>
+    <string name="webview_retry">再試行</string>
 </resources>

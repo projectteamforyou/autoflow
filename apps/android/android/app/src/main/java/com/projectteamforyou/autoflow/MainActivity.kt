@@ -1,15 +1,19 @@
 package com.projectteamforyou.autoflow
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebSettings
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
 import com.getcapacitor.BridgeActivity
+import com.getcapacitor.CapConfig
 import com.getcapacitor.WebViewListener
 import com.projectteamforyou.autoflow.a11y.AccessibilityDisclosure
 import com.projectteamforyou.autoflow.bridge.AutoFlowNativePlugin
@@ -18,13 +22,21 @@ import com.projectteamforyou.autoflow.bridge.AutoFlowNativePlugin
 class MainActivity : BridgeActivity() {
     /** This activity's WebView lost its renderer ([recoverFromRendererCrash]); [releaseWebView] then only destroys it. */
     private var rendererGone = false
+    /** The page is replaced by [showWebViewHelp]. */
+    private var helpShown = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         registerPlugin(AutoFlowNativePlugin::class.java)
         super.onCreate(savedInstanceState)
+        if (bridge == null) {
+            // No WebView at all (BridgeActivity has put up the same layout then), or a too old one ([load]).
+            showWebViewHelp()
+            return
+        }
         hardenWebView()
         handleBack()
         recoverFromRendererCrash()
+        helpWhenPageFails()
         // capacitor.config.json keeps WebView debugging off (it applies to release builds too); debug builds turn it
         // back on so CI can drive the UI over Chrome DevTools (scripts/play/demo-video.mjs). Release builds never do.
         if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
@@ -41,6 +53,58 @@ class MainActivity : BridgeActivity() {
     override fun onStop() {
         onScreen = false
         super.onStop()
+    }
+
+    /**
+     * Checks the WebView's version before Capacitor starts: its own answer to an old one, the error page in the web
+     * assets, went on to the app itself on "Try again", past this check and into the blank screen.
+     */
+    override fun load() {
+        val c = CapConfig.loadDefault(this).also { config = it }
+        if (webViewIsCurrent(c)) return super.load()
+        // Inflated already, and of no use: [onCreate] shows the help in its place.
+        findViewById<WebView>(com.getcapacitor.android.R.id.webview)?.let(::releaseWebView)
+    }
+
+    private fun webViewIsCurrent(config: CapConfig): Boolean {
+        val info = WebView.getCurrentWebViewPackage() ?: return false
+        val major = info.versionName?.let { Regex("\\d+").find(it) }?.value?.toIntOrNull() ?: return false
+        return major >= if (info.packageName == "com.huawei.webview") config.minHuaweiWebViewVersion else config.minWebViewVersion
+    }
+
+    /** What to do about a WebView that is missing, too old or cannot open the page. "Try again" starts over, checks included. */
+    private fun showWebViewHelp() {
+        setContentView(R.layout.no_webview)
+        helpShown = true
+        findViewById<View>(R.id.webview_update).setOnClickListener { openWebViewInStore() }
+        findViewById<View>(R.id.webview_retry).setOnClickListener { recreate() }
+    }
+
+    private fun openWebViewInStore() {
+        // On Android 8 and 9 it is Chrome that shows web content in apps.
+        val current = try {
+            WebView.getCurrentWebViewPackage()?.packageName
+        } catch (_: RuntimeException) {
+            null
+        }
+        val id = current?.takeIf { it.startsWith("com.android.chrome") || it.startsWith("com.google.android.webview") } ?: "com.google.android.webview"
+        for (url in listOf("market://details?id=$id", "https://play.google.com/store/apps/details?id=$id")) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                return
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "could not open $url: ${e.javaClass.simpleName}")
+            }
+        }
+    }
+
+    /** The page did not load (Capacitor then opens server.errorPath): the same help, in the user's language. */
+    private fun helpWhenPageFails() {
+        bridge?.addWebViewListener(object : WebViewListener() {
+            override fun onPageCommitVisible(view: WebView?, url: String?) {
+                if (!helpShown && url != null && url == bridge?.errorUrl) showWebViewHelp()
+            }
+        })
     }
 
     override fun onResume() {
@@ -100,7 +164,7 @@ class MainActivity : BridgeActivity() {
     private fun handleBack() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                val webView = bridge?.webView ?: return leave()
+                val webView = bridge?.webView?.takeIf { !helpShown } ?: return leave()
                 // Main thread only: whichever of the script's answer and the timeout comes first decides, once.
                 var settled = false
                 // A busy or hung page may answer late or never: after BACK_TIMEOUT_MS Back works as if unhandled.
@@ -144,6 +208,8 @@ class MainActivity : BridgeActivity() {
                 Log.w(TAG, "WebView renderer gone (crashed=${detail?.didCrash()}); restarting the screen")
                 (webView?.parent as? ViewGroup)?.removeView(webView)
                 rendererGone = true
+                // Nobody listens any more: a run that ends before the new page is there is kept for it (FinishedRuns).
+                bridge?.reset()
                 val now = SystemClock.elapsedRealtime()
                 val looping = now - lastRendererGone < 60_000
                 lastRendererGone = now

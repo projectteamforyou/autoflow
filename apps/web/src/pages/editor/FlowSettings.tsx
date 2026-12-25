@@ -8,16 +8,15 @@ import { DraftInput, DraftTextarea, parseNumberDraft, NumberInput } from "../../
 import { formatDuration, tp, useT } from "../../i18n";
 import { platform } from "../../platform";
 import { startsHere } from "../../lib/triggers";
-import { isoToLocalInput, localInputToIso } from "../../lib/datetime";
 import { clip } from "../../lib/clip";
 import { PAIR, VarNameInput } from "./fields";
 import { AppInput } from "./NativePickers";
 import { GestureEditor } from "./GestureEditor";
+import { ScheduleEditor } from "./ScheduleEditor";
 import { AccessibilityCallout } from "../../components/AccessibilityNeeded";
 import { useStore } from "../../lib/store";
 import { needsLines, parseLines, showLines, tablesIn } from "../../lib/table";
 import { nextVariableName, parseListInitial, retypeVariable, showListInitial } from "../../lib/variables";
-import { cronProblem } from "../../lib/triggers";
 
 const TRIGGERS: Trigger["type"][] = ["manual", "hotkey", "gesture", "schedule", "appEvent", "deviceEvent", "location", "notification"];
 const DEVICE_EVENTS = ["charging", "batteryLow", "wifiConnected", "wifiDisconnected", "bluetoothConnected", "headsetPlugged", "bootCompleted", "deviceConnected", "deviceDisconnected"] as const;
@@ -26,7 +25,7 @@ function defaultTrigger(type: Trigger["type"]): Trigger {
   switch (type) {
     case "manual": return { type };
     case "hotkey": return { type, hotkey: { key: "F6", modifiers: ["ctrl"] }, scope: "global" };
-    case "schedule": return { type, everyMs: 3_600_000 };
+    case "schedule": return { type, cron: "0 9 * * *" };
     case "appEvent": return { type, event: "launched", app: "notepad.exe" };
     case "deviceEvent": return { type, event: "charging" };
     case "location": return { type, lat: 37.5665, lng: 126.978, radiusM: 300, on: "enter" };
@@ -44,9 +43,6 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
   // Includes the flows this one calls: the same report the pre-run approval shows.
   const risk = analyzeRiskWithCalls(flow, (id) => library.find((f) => f.id === id));
   const setTrigger = (trigger: Trigger) => onChange({ ...flow, trigger });
-  const cronIssue = tr.type === "schedule" && tr.cron ? cronProblem(tr.cron) : null;
-  // An end at or before the start: the schedule can never fire, and nothing else says so.
-  const windowEmpty = tr.type === "schedule" && !!tr.startAt && !!tr.endAt && Date.parse(tr.endAt) <= Date.parse(tr.startAt);
   const setLimits = (patch: Partial<Flow["limits"]>) => onChange({ ...flow, limits: { ...flow.limits, ...patch } });
   const tables = new Map(tablesIn(flow).map((x) => [x.name, x.rows]));
   const setVars = (variables: VariableDef[]) => onChange({ ...flow, variables });
@@ -85,40 +81,7 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
         </div>
       )}
       {tr.type === "gesture" && <GestureEditor flow={flow} trigger={tr} onChange={setTrigger} />}
-      {tr.type === "schedule" && (
-        <>
-          <Field label={t("editor.every")} hint={t("editor.everyHint")}>
-            <div className="input-group">
-              <DraftInput<number | null>
-                className="input"
-                type="number"
-                min={1}
-                max={10080}
-                placeholder="60"
-                value={tr.everyMs ? Math.round(tr.everyMs / 60_000) : null}
-                show={(v) => (v === null ? "" : String(v))}
-                parse={(text) => (text.trim() === "" ? null : parseNumberDraft(text, 1, 10080, true))}
-                onChange={(v) => setTrigger({ ...tr, everyMs: v === null ? undefined : v * 60_000, cron: v === null ? tr.cron : undefined })}
-              />
-              <span className="small muted">{t("common.minutes")}</span>
-            </div>
-          </Field>
-          <Field label="cron" hint={t("editor.cronHint")} error={cronIssue && t("editor.cronInvalid", { issue: cronIssue })}>
-            <input className="input mono" aria-invalid={cronIssue ? true : undefined} value={tr.cron ?? ""} maxLength={120} spellCheck={false} placeholder="0 9 * * 1-5" onChange={(e) => setTrigger({ ...tr, cron: e.target.value || undefined, everyMs: e.target.value ? undefined : tr.everyMs })} />
-          </Field>
-          {/* Optional active window. The picker works in local time; the flow stores UTC instants. */}
-          <div className="grid" style={PAIR}>
-            <Field label={t("editor.startAt")}>
-              <input className="input" type="datetime-local" value={isoToLocalInput(tr.startAt)} max={isoToLocalInput(tr.endAt) || undefined} onChange={(e) => setTrigger({ ...tr, startAt: localInputToIso(e.target.value) })} />
-            </Field>
-            <Field label={t("editor.endAt")}>
-              <input className="input" type="datetime-local" value={isoToLocalInput(tr.endAt)} min={isoToLocalInput(tr.startAt) || undefined} onChange={(e) => setTrigger({ ...tr, endAt: localInputToIso(e.target.value) })} />
-            </Field>
-          </div>
-          {windowEmpty && <div className="callout err small" role="alert"><Icon name="TriangleAlert" size={16} /> {t("editor.scheduleWindowEmpty")}</div>}
-          <p className="hint">{t("editor.scheduleWindowHint")}</p>
-        </>
-      )}
+      {tr.type === "schedule" && <ScheduleEditor trigger={tr} onChange={setTrigger} />}
       {tr.type === "appEvent" && (
         <div className="grid cols-2">
           <select className="select" value={tr.event} onChange={(e) => setTrigger({ ...tr, event: e.target.value as "launched" })}>

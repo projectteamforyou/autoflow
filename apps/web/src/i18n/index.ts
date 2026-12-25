@@ -27,8 +27,23 @@ function stored(): LocaleCode | null {
   }
 }
 
-export function initialLocale(): LocaleCode {
-  return stored() ?? matchLocale(typeof navigator !== "undefined" ? navigator.languages ?? [navigator.language] : []);
+/**
+ * The language to start in. In the Android app a language set for the app in the system settings (or a new language of
+ * the phone) wins over the one the app had: the system's own dialogs switch, and half of the app did not.
+ */
+export function initialLocale(followSystem = false): LocaleCode {
+  const system = matchLocale(typeof navigator !== "undefined" ? navigator.languages ?? [navigator.language] : []);
+  try {
+    const last = localStorage.getItem("af.system");
+    localStorage.setItem("af.system", system);
+    if (followSystem && last && last !== system) {
+      localStorage.removeItem("af.locale");
+      return system;
+    }
+  } catch {
+    /* private mode */
+  }
+  return stored() ?? system;
 }
 
 /**
@@ -36,7 +51,7 @@ export function initialLocale(): LocaleCode {
  * old page asking for a file name a newer deploy replaced) it is tried once more, and otherwise the
  * current language stays and the promise resolves `false` instead of rejecting into nowhere.
  */
-export async function setLocale(code: LocaleCode): Promise<boolean> {
+export async function setLocale(code: LocaleCode, remember = true): Promise<boolean> {
   let next: Dict = base;
   if (code !== "en") {
     const load = loaders[`./locales/${code}.json`];
@@ -59,7 +74,8 @@ export async function setLocale(code: LocaleCode): Promise<boolean> {
   current = code;
   dict = next;
   try {
-    localStorage.setItem("af.locale", code);
+    // Only a choice: a language found out at the first start would look like one for ever.
+    if (remember) localStorage.setItem("af.locale", code);
   } catch {
     /* private mode */
   }
@@ -88,7 +104,28 @@ export function t(key: MessageKey, params?: Record<string, string | number>): st
   return params ? format(template, params) : template;
 }
 
+/** Short names of weekdays (0 = Sunday) in the current language. */
+export function weekdayName(day: number, style: "short" | "long" | "narrow" = "short"): string {
+  // 4 January 1970 was a Sunday.
+  return new Intl.DateTimeFormat(current, { weekday: style, timeZone: "UTC" }).format(new Date(Date.UTC(1970, 0, 4 + day)));
+}
+
+/** The days of a week as calendars here show them. */
+export function weekOrder(): number[] {
+  return ["en", "ko", "ja", "zh-TW", "pt-BR"].includes(current) ? [0, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 0];
+}
+
+/** Core writes times as "30m 5s": in the user's own units. */
+function localTimes(p: Phrase): Phrase {
+  const units: Record<string, string> = { h: "duration.h", m: "duration.m", s: "duration.s" };
+  const params = p.params && Object.fromEntries(Object.entries(p.params).map(([k, v]) => [k, (k === "s" || k === "j" || k === "every") && /^\d+(\.\d+)?(ms|[hms])( \d+[ms])*$/.test(String(v)) ? String(v).replace(/([\d.]+)(ms|[hms])/g, (_, n: string, u: string) => (u === "ms" ? `${n} ms` : t(units[u]!, { n }))) : v]));
+  const nested = p.nested && Object.fromEntries(Object.entries(p.nested).map(([k, v]) => [k, localTimes(v)]));
+  return { ...p, ...(params && { params }), ...(nested && { nested }) };
+}
+
 export function tp(p: Phrase): string {
+  p = localTimes(p);
+  if (p.key === "trigger.daysAt" && p.params?.d) p = { ...p, params: { ...p.params, days: weekOrder().filter((d) => String(p.params!.d).split(",").includes(String(d))).map((d) => weekdayName(d)).join(", ") } };
   return renderPhrase(p, (k) => dict[k] ?? base[k]);
 }
 

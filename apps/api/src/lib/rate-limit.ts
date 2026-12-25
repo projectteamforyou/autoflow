@@ -114,6 +114,8 @@ export interface Limiters {
   relay: RateLimiter;
   install: RateLimiter;
   stats: RateLimiter;
+  /** Which downloads count (see routes/stats). */
+  download: RateLimiter;
   billing: RateLimiter;
   admin: RateLimiter;
 }
@@ -128,6 +130,7 @@ export function createMemoryLimiters(rules: Record<keyof Limiters, RateRule>): L
     relay: new MemoryTokenBucket(rules.relay),
     install: new MemoryTokenBucket(rules.install),
     stats: new MemoryTokenBucket(rules.stats),
+    download: new MemoryTokenBucket(rules.download, Date.now, 20_000),
     billing: new MemoryTokenBucket(rules.billing),
     admin: new MemoryTokenBucket(rules.admin),
   };

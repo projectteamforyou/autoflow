@@ -102,6 +102,22 @@ const KB_ROWS: { k: string; w?: string; label?: string }[][] = [
   [{ k: "Control", w: "w15", label: "Ctrl" }, { k: "Meta", w: "w15", label: "Win" }, { k: "Alt", w: "w15" }, { k: "Space", w: "w6" }, { k: "AltGraph", w: "w15", label: "Alt" }, { k: "ContextMenu", w: "w15", label: "Menu" }, { k: "Control", w: "w15", label: "Ctrl" }],
 ];
 
+/** The block right of the letters and the number pad; the Korean and Japanese keys sit beside the space bar there. */
+const KB_NAV: typeof KB_ROWS = [
+  [{ k: "Insert", label: "Ins" }, { k: "Home" }, { k: "PageUp", label: "PgUp" }],
+  [{ k: "Delete", label: "Del" }, { k: "End" }, { k: "PageDown", label: "PgDn" }],
+  [{ k: "" }, { k: "ArrowUp", label: "↑" }, { k: "" }],
+  [{ k: "ArrowLeft", label: "←" }, { k: "ArrowDown", label: "↓" }, { k: "ArrowRight", label: "→" }],
+  [{ k: "HangulMode", label: "한/영" }, { k: "HanjaMode", label: "한자" }],
+];
+const KB_PAD: typeof KB_ROWS = [
+  [{ k: "NumLock", label: "Num" }, { k: "NumpadDivide", label: "/" }, { k: "NumpadMultiply", label: "*" }, { k: "NumpadSubtract", label: "-" }],
+  ["7", "8", "9"].map((n) => ({ k: `Numpad${n}`, label: n })).concat({ k: "NumpadAdd", label: "+" }),
+  ["4", "5", "6"].map((n) => ({ k: `Numpad${n}`, label: n })).concat({ k: "", label: "" }),
+  ["1", "2", "3"].map((n) => ({ k: `Numpad${n}`, label: n })).concat({ k: "", label: "" }),
+  [{ k: "Numpad0", label: "0", w: "w2" }, { k: "NumpadDecimal", label: "." }, { k: "" }],
+];
+
 /** A profile without its save time, as it is stored. */
 function contentOf(p: InputProfile): string {
   const r = InputProfileSchema.safeParse(p);
@@ -330,13 +346,18 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
                 <span className="small muted">{t("keyforge.tester")}: <b className="mono">{testOut || t("keyforge.pressAny")}</b></span>
               </div>
               <div className="kb" aria-hidden="true">
-                {KB_ROWS.map((row, i) => (
+                {[KB_ROWS, KB_NAV, KB_PAD].map((block, b) => (
+                  <div key={b} className={`kb-block${b ? " side" : ""}`}>
+                {block.map((row, i) => (
                   <div key={i} className="kb-row">
                     {row.map((k, j) => (
+                      !k.k ? <div key={j} className="kb-key none" /> :
                       <div key={j} className={`kb-key ${k.w ?? ""}${mappedKeys.has(k.k.toUpperCase()) ? " mapped" : ""}${pressed === k.k.toUpperCase() ? " pressed" : ""}`} onClick={() => addMapping({ kind: "key", key: k.k === "Space" ? "Space" : k.k, modifiers: [] })} style={{ cursor: "pointer" }}>
                         {k.label ?? k.k}
                       </div>
                     ))}
+                  </div>
+                ))}
                   </div>
                 ))}
               </div>
@@ -507,7 +528,7 @@ function MappingTable({ mappings, all, onChange, flows, layers }: { mappings: Ma
                         {layers.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
                       </select>
                       <select className="select" style={{ width: "auto", height: 30 }} value={m.to.mode} onChange={(e) => upd(m.id, { to: { ...(m.to as Extract<InputOutput, { kind: "layer" }>), mode: e.target.value as "hold" } })} aria-label={t("keyforge.out.layer")}>
-                        <option value="hold">{t("keyforge.hold")}</option>
+                        {(m.from.kind !== "wheel" || m.to.mode === "hold") && <option value="hold">{t("keyforge.hold")}</option>}
                         <option value="toggle">{t("keyforge.toggle")}</option>
                       </select>
                     </>

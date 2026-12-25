@@ -98,7 +98,7 @@ class BridgeTest {
     fun `malformed input is answered, never a crash`() {
         val big = "x".repeat(70_000)
         val values = listOf("null", "1", "-1e308", "true", "\"\"", "\"$big\"", "[]", "[null,1,\"a\"]", "{}", "{\"a\":{\"b\":[1]}}", "\"\\u0000\\ud800\"", "\"../../etc/passwd\"")
-        val keys = listOf("permission", "page", "runId", "reason", "flow", "flows", "library", "inputs", "emergencyStop", "profiles", "enabled", "name", "value", "ref", "dataUrl", "url", "region", "displayId", "base64", "mime", "dryRun", "transient", "approvedRisk")
+        val keys = listOf("permission", "page", "runId", "reason", "flow", "flows", "library", "inputs", "emergencyStop", "profiles", "enabled", "name", "value", "ref", "dataUrl", "url", "region", "displayId", "base64", "mime", "dryRun", "transient", "approvedRisk", "ack")
         for (m in methods) {
             for (v in listOf(null) + values) {
                 // These wait for the user's answer when asked for something valid; nothing here is.

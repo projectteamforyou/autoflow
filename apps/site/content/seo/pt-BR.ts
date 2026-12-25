@@ -166,7 +166,7 @@ export const ptBR: SeoContent = {
       title: "Remapear teclas no Windows: troque qualquer tecla | AutoFlow",
       description: "Remapeie teclas para outra tecla, texto, app, tecla de mídia ou fluxo. Camadas, perfis por app e alerta de conflitos no Keyforge. Grátis para uso pessoal.",
       h1: "Remapeie qualquer tecla no Windows com o Keyforge",
-      intro: "O Keyforge, ferramenta de remapeamento do AutoFlow, transforma qualquer tecla em outra tecla, um trecho de texto, um atalho para abrir apps, uma tecla de mídia ou um fluxo inteiro — e troca de perfil automaticamente por app, horário ou dispositivo.",
+      intro: "O Keyforge, ferramenta de remapeamento do AutoFlow, transforma qualquer tecla em outra tecla, um trecho de texto, um atalho para abrir apps, uma tecla de mídia ou um fluxo inteiro — e troca de perfil automaticamente por app ou horário.",
       steps: [
         "Abra o Keyforge e crie um perfil.",
         "Pressione a tecla que quer mudar e escolha o que ela deve fazer.",
@@ -377,7 +377,7 @@ export const ptBR: SeoContent = {
         "Não automatize formulários que proíbem isso, como cadastros protegidos por CAPTCHA.",
       ],
       faq: [
-        { q: "Ele lê valores de uma planilha?", a: "Exporte a planilha como CSV ou texto, leia com passos de arquivo e percorra as linhas em um loop." },
+        { q: "Ele lê valores de uma planilha?", a: "Sim. Abra um arquivo do Excel (.xlsx) ou CSV, ou cole as células copiadas, e ele digita linha por linha." },
         { q: "Funciona em formulários web?", a: "Sim, pela entrada normal de teclado e mouse em qualquer navegador." },
       ],
     },
@@ -780,7 +780,7 @@ export const ptBR: SeoContent = {
       intro: "O X-Mouse Button Control é uma ferramenta gratuita popular para remapear botões do mouse por aplicativo no Windows. O Keyforge do AutoFlow também remapeia botões e teclas com perfis por app, e qualquer botão pode iniciar um fluxo completo.",
       points: [
         "Clique simples, duplo e longo em cada botão; roda por direção.",
-        "Perfis trocam por app, horário do dia ou dispositivo.",
+        "Perfis trocam por app ou horário do dia.",
         "Mapeie botões para teclas, texto, apps, teclas de mídia ou fluxos.",
         "Verificação de conflitos antes de salvar.",
       ],
@@ -798,7 +798,7 @@ export const ptBR: SeoContent = {
         "Camadas transformam a fileira central em setas, números ou atalhos.",
         "Expansão de texto para trechos e assinaturas.",
         "Botões do mouse e roda nos mesmos perfis.",
-        "Troca automática de perfil por app, horário ou dispositivo.",
+        "Troca automática de perfil por app ou horário.",
       ],
       faq: [
         { q: "Posso usar as duas ferramentas?", a: "Sim, mas evite mapear a mesma tecla nas duas. O Keyforge aponta os conflitos que consegue detectar." },

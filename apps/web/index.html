@@ -12,7 +12,11 @@
     <title>AutoFlow</title>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Shown until the app has drawn itself: on a slow phone that is seconds, and a dark screen looks like a frozen app. -->
+    <div id="root"><div style="position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:22px;background:var(--af-bg,#0B0B1A)">
+      <img src="/favicon.svg" alt="AutoFlow" width="72" height="72" />
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="none" stroke="#7C5CFF" stroke-opacity=".25" stroke-width="3" /><path d="M14 3a11 11 0 0 1 11 11" fill="none" stroke="#7C5CFF" stroke-width="3" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 14 14" to="360 14 14" dur="0.9s" repeatCount="indefinite" /></path></svg>
+    </div></div>
     <noscript>AutoFlow needs JavaScript to run.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>

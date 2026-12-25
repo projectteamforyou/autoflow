@@ -1,0 +1,1859 @@
+{
+ "1.5.3": {
+  "en": [
+   "Open an Excel file (.xlsx) and repeat for each row",
+   "See variables while a flow runs",
+   "A tap waits for a button that appears late",
+   "Recording: shown passwords stay hidden; taps in landscape land right",
+   "“Every day from 9:00” runs at 9:00",
+   "Text goes in at the cursor instead of replacing the field",
+   "Sync stays clean when you change accounts or sign in again",
+   "Fixed: the Back button in the editor and templates, sliders changing while scrolling, backup errors, headset trigger"
+  ],
+  "ko": [
+   "엑셀 파일(.xlsx)을 바로 열어 행마다 반복합니다",
+   "실행 중 변수 값을 볼 수 있습니다",
+   "늦게 뜨는 버튼도 기다렸다가 누릅니다",
+   "녹화: 화면에 표시한 비밀번호도 가려지고, 가로 화면에서 녹화한 위치가 맞습니다",
+   "예약: \"매일 9시부터\"가 정말 9시에 실행됩니다",
+   "글자가 입력란을 덮어쓰지 않고 커서 위치에 들어갑니다",
+   "빠른 반복이 앱을 멈추지 않고, 화면이 꺼져도 플로우가 계속됩니다",
+   "계정을 바꾸거나 다시 로그인해도 동기화가 섞이거나 중복되지 않습니다",
+   "수정: 편집기와 템플릿에서 뒤로 가기, 화면을 넘길 때 바뀌던 슬라이더, 백업 오류 안내, 이어폰 트리거"
+  ],
+  "ja": [
+   "Excelファイル（.xlsx）を開いて行ごとに繰り返せます",
+   "実行中の変数を確認できます",
+   "遅れて表示されるボタンも待ってからタップします",
+   "録画：表示中のパスワードも隠し、横画面の位置も正確に",
+   "「毎日9時から」が9時に実行されます",
+   "文字は欄を上書きせず、カーソル位置に入ります",
+   "高速ループでアプリが固まらず、画面が消えてもフローが続きます",
+   "アカウントの切り替えや再ログイン後も同期が混ざりません",
+   "修正：エディターとテンプレートの「戻る」、スクロール中に動くスライダー、バックアップのエラー表示、ヘッドセットのトリガー"
+  ],
+  "zh-CN": [
+   "直接打开 Excel 文件（.xlsx）并逐行重复",
+   "运行时可查看变量",
+   "按钮出现较慢时会等待后再点击",
+   "录制：显示中的密码也会隐藏，横屏点击位置正确",
+   "“每天 9:00 起”会在 9:00 运行",
+   "文字插入光标处，不再覆盖整个输入框",
+   "快速循环不再让应用卡死，熄屏后流程继续运行",
+   "切换账户或重新登录后，同步不会混乱或重复",
+   "修复：编辑器和模板中的返回键、滚动时滑块被改动、备份错误提示、耳机触发"
+  ],
+  "zh-TW": [
+   "直接開啟 Excel 檔案（.xlsx）並逐列重複",
+   "執行時可檢視變數",
+   "按鈕較慢出現時會等待後再點擊",
+   "錄製：顯示中的密碼也會隱藏，橫向點擊位置正確",
+   "「每天 9:00 起」會在 9:00 執行",
+   "文字插入游標處，不再覆蓋整個輸入框",
+   "快速迴圈不再讓應用程式卡住，螢幕關閉後流程繼續執行",
+   "切換帳戶或重新登入後，同步不會混亂或重複",
+   "修正：編輯器與範本中的返回鍵、捲動時滑桿被改動、備份錯誤提示、耳機觸發"
+  ],
+  "es": [
+   "Abre un archivo de Excel (.xlsx) y repite por cada fila",
+   "Mira las variables durante la ejecución",
+   "Un toque espera al botón que tarda en aparecer",
+   "Grabación: las contraseñas visibles quedan ocultas",
+   "«Cada día desde las 9:00» se ejecuta a las 9:00",
+   "El texto entra en el cursor sin reemplazar el campo",
+   "La sincronización no se mezcla al cambiar de cuenta",
+   "Corregido: botón Atrás en el editor y las plantillas, controles que cambiaban al desplazarse, copias, auriculares"
+  ],
+  "fr": [
+   "Ouvrez un fichier Excel (.xlsx) et répétez pour chaque ligne",
+   "Suivez les variables pendant l’exécution",
+   "Un appui attend un bouton qui tarde à s’afficher",
+   "Enregistrement : les mots de passe affichés restent masqués",
+   "« Chaque jour dès 9:00 » s’exécute à 9:00",
+   "Le texte s’insère au curseur sans remplacer le champ",
+   "La synchro reste propre après un changement de compte",
+   "Corrigé : touche Retour dans l’éditeur et les modèles, curseurs modifiés en défilant, sauvegarde, casque"
+  ],
+  "de": [
+   "Excel-Datei (.xlsx) öffnen und für jede Zeile wiederholen",
+   "Variablen während der Ausführung sehen",
+   "Ein Tippen wartet auf Schaltflächen, die später erscheinen",
+   "Aufnahme: sichtbare Passwörter bleiben verborgen",
+   "„Täglich ab 9:00“ läuft um 9:00",
+   "Text kommt an die Cursorposition, statt das Feld zu ersetzen",
+   "Sync bleibt beim Kontowechsel sauber",
+   "Behoben: Zurück-Taste im Editor und in Vorlagen, Regler beim Scrollen, Backup-Fehler, Headset-Auslöser"
+  ],
+  "pt-BR": [
+   "Abra um arquivo do Excel (.xlsx) e repita para cada linha",
+   "Veja as variáveis durante a execução",
+   "Um toque espera o botão que demora a aparecer",
+   "Gravação: senhas visíveis continuam ocultas",
+   "“Todo dia a partir das 9:00” roda às 9:00",
+   "O texto entra no cursor sem substituir o campo",
+   "A sincronização não se mistura ao trocar de conta",
+   "Corrigido: botão Voltar no editor e nos modelos, controles que mudavam ao rolar, backup, fone de ouvido"
+  ],
+  "ru": [
+   "Откройте файл Excel (.xlsx) и повторите для каждой строки",
+   "Смотрите переменные во время выполнения",
+   "Нажатие ждёт кнопку, которая появляется с задержкой",
+   "Запись: показанные пароли остаются скрытыми",
+   "«Ежедневно с 9:00» запускается в 9:00",
+   "Текст вставляется у курсора и не заменяет поле",
+   "Синхронизация не путается при смене аккаунта",
+   "Исправлено: «Назад» в редакторе и шаблонах, ползунки при прокрутке, ошибки копий, гарнитура"
+  ],
+  "vi": [
+   "Mở tệp Excel (.xlsx) và lặp lại cho từng dòng",
+   "Xem biến khi luồng đang chạy",
+   "Lần chạm chờ nút xuất hiện chậm",
+   "Ghi: mật khẩu đang hiển thị vẫn được ẩn",
+   "“Hằng ngày từ 9:00” chạy lúc 9:00",
+   "Văn bản được chèn tại con trỏ, không thay thế cả ô",
+   "Vòng lặp nhanh không còn làm treo ứng dụng; luồng chạy tiếp khi tắt màn hình",
+   "Đồng bộ không bị lẫn khi đổi tài khoản",
+   "Sửa: nút Quay lại trong trình sửa và mẫu, thanh trượt đổi khi cuộn, lỗi sao lưu, tai nghe"
+  ],
+  "id": [
+   "Buka file Excel (.xlsx) dan ulangi untuk setiap baris",
+   "Lihat variabel saat alur berjalan",
+   "Ketukan menunggu tombol yang terlambat muncul",
+   "Rekaman: kata sandi yang ditampilkan tetap disembunyikan",
+   "“Setiap hari mulai 9.00” berjalan pukul 9.00",
+   "Teks masuk di posisi kursor tanpa mengganti isi kolom",
+   "Sinkronisasi tetap rapi saat berganti akun",
+   "Perbaikan: tombol Kembali di editor dan templat, penggeser berubah saat menggulir, galat cadangan, headset"
+  ]
+ },
+ "1.5.2": {
+  "en": [
+   "Open an Excel file (.xlsx) and repeat for each row",
+   "See variables while a flow runs",
+   "A tap waits for a button that appears late",
+   "Text goes in at the cursor instead of replacing the field",
+   "Fast loops no longer freeze the app, and flows go on with the screen off",
+   "Sync stays clean when you change accounts or sign in again",
+   "Fixed: the Back button in the editor and templates, sliders changing while scrolling, backup errors, headset trigger"
+  ],
+  "ko": [
+   "엑셀 파일(.xlsx)을 바로 열어 행마다 반복합니다",
+   "실행 중 변수 값을 볼 수 있습니다",
+   "늦게 뜨는 버튼도 기다렸다가 누릅니다",
+   "글자가 입력란을 덮어쓰지 않고 커서 위치에 들어갑니다",
+   "빠른 반복이 앱을 멈추지 않고, 화면이 꺼져도 플로우가 계속됩니다",
+   "계정을 바꾸거나 다시 로그인해도 동기화가 섞이거나 중복되지 않습니다",
+   "수정: 편집기와 템플릿에서 뒤로 가기, 화면을 넘길 때 바뀌던 슬라이더, 백업 오류 안내, 이어폰 트리거"
+  ],
+  "ja": [
+   "Excelファイル（.xlsx）を開いて行ごとに繰り返せます",
+   "実行中の変数を確認できます",
+   "遅れて表示されるボタンも待ってからタップします",
+   "文字は欄を上書きせず、カーソル位置に入ります",
+   "高速ループでアプリが固まらず、画面が消えてもフローが続きます",
+   "アカウントの切り替えや再ログイン後も同期が混ざりません",
+   "修正：エディターとテンプレートの「戻る」、スクロール中に動くスライダー、バックアップのエラー表示、ヘッドセットのトリガー"
+  ],
+  "zh-CN": [
+   "直接打开 Excel 文件（.xlsx）并逐行重复",
+   "运行时可查看变量",
+   "按钮出现较慢时会等待后再点击",
+   "文字插入光标处，不再覆盖整个输入框",
+   "快速循环不再让应用卡死，熄屏后流程继续运行",
+   "切换账户或重新登录后，同步不会混乱或重复",
+   "修复：编辑器和模板中的返回键、滚动时滑块被改动、备份错误提示、耳机触发"
+  ],
+  "zh-TW": [
+   "直接開啟 Excel 檔案（.xlsx）並逐列重複",
+   "執行時可檢視變數",
+   "按鈕較慢出現時會等待後再點擊",
+   "文字插入游標處，不再覆蓋整個輸入框",
+   "快速迴圈不再讓應用程式卡住，螢幕關閉後流程繼續執行",
+   "切換帳戶或重新登入後，同步不會混亂或重複",
+   "修正：編輯器與範本中的返回鍵、捲動時滑桿被改動、備份錯誤提示、耳機觸發"
+  ],
+  "es": [
+   "Abre un archivo de Excel (.xlsx) y repite por cada fila",
+   "Mira las variables durante la ejecución",
+   "Un toque espera al botón que tarda en aparecer",
+   "El texto entra en el cursor sin reemplazar el campo",
+   "Los bucles rápidos ya no congelan la app; los flujos siguen con la pantalla apagada",
+   "La sincronización no se mezcla al cambiar de cuenta",
+   "Corregido: botón Atrás en el editor y las plantillas, controles que cambiaban al desplazarse, copias, auriculares"
+  ],
+  "fr": [
+   "Ouvrez un fichier Excel (.xlsx) et répétez pour chaque ligne",
+   "Suivez les variables pendant l’exécution",
+   "Un appui attend un bouton qui tarde à s’afficher",
+   "Le texte s’insère au curseur sans remplacer le champ",
+   "Les boucles rapides ne figent plus l’app ; les flux continuent écran éteint",
+   "La synchro reste propre après un changement de compte",
+   "Corrigé : touche Retour dans l’éditeur et les modèles, curseurs modifiés en défilant, sauvegarde, casque"
+  ],
+  "de": [
+   "Excel-Datei (.xlsx) öffnen und für jede Zeile wiederholen",
+   "Variablen während der Ausführung sehen",
+   "Ein Tippen wartet auf Schaltflächen, die später erscheinen",
+   "Text kommt an die Cursorposition, statt das Feld zu ersetzen",
+   "Schnelle Schleifen frieren die App nicht ein; Flows laufen bei ausgeschaltetem Bildschirm weiter",
+   "Sync bleibt beim Kontowechsel sauber",
+   "Behoben: Zurück-Taste im Editor und in Vorlagen, Regler beim Scrollen, Backup-Fehler, Headset-Auslöser"
+  ],
+  "pt-BR": [
+   "Abra um arquivo do Excel (.xlsx) e repita para cada linha",
+   "Veja as variáveis durante a execução",
+   "Um toque espera o botão que demora a aparecer",
+   "O texto entra no cursor sem substituir o campo",
+   "Loops rápidos não travam mais o app; os fluxos continuam com a tela apagada",
+   "A sincronização não se mistura ao trocar de conta",
+   "Corrigido: botão Voltar no editor e nos modelos, controles que mudavam ao rolar, backup, fone de ouvido"
+  ],
+  "ru": [
+   "Откройте файл Excel (.xlsx) и повторите для каждой строки",
+   "Смотрите переменные во время выполнения",
+   "Нажатие ждёт кнопку, которая появляется с задержкой",
+   "Текст вставляется у курсора и не заменяет поле",
+   "Быстрые циклы не подвешивают приложение; сценарии идут и при выключенном экране",
+   "Синхронизация не путается при смене аккаунта",
+   "Исправлено: «Назад» в редакторе и шаблонах, ползунки при прокрутке, ошибки копий, гарнитура"
+  ],
+  "vi": [
+   "Mở tệp Excel (.xlsx) và lặp lại cho từng dòng",
+   "Xem biến khi luồng đang chạy",
+   "Lần chạm chờ nút xuất hiện chậm",
+   "Văn bản được chèn tại con trỏ, không thay thế cả ô",
+   "Vòng lặp nhanh không còn làm treo ứng dụng; luồng chạy tiếp khi tắt màn hình",
+   "Đồng bộ không bị lẫn khi đổi tài khoản",
+   "Sửa: nút Quay lại trong trình sửa và mẫu, thanh trượt đổi khi cuộn, lỗi sao lưu, tai nghe"
+  ],
+  "id": [
+   "Buka file Excel (.xlsx) dan ulangi untuk setiap baris",
+   "Lihat variabel saat alur berjalan",
+   "Ketukan menunggu tombol yang terlambat muncul",
+   "Teks masuk di posisi kursor tanpa mengganti isi kolom",
+   "Perulangan cepat tidak lagi membekukan aplikasi; alur lanjut saat layar mati",
+   "Sinkronisasi tetap rapi saat berganti akun",
+   "Perbaikan: tombol Kembali di editor dan templat, penggeser berubah saat menggulir, galat cadangan, headset"
+  ]
+ },
+ "1.5.1": {
+  "en": [
+   "Open an Excel file (.xlsx) and repeat for each row",
+   "See variables while a flow runs",
+   "A tap waits for a button that appears late",
+   "Text goes in at the cursor instead of replacing the field",
+   "Fast loops no longer freeze the app, and flows go on with the screen off",
+   "Fixed: the Back button in the editor and templates, sliders changing while scrolling, backup errors, headset trigger"
+  ],
+  "ko": [
+   "엑셀 파일(.xlsx)을 바로 열어 행마다 반복합니다",
+   "실행 중 변수 값을 볼 수 있습니다",
+   "늦게 뜨는 버튼도 기다렸다가 누릅니다",
+   "글자가 입력란을 덮어쓰지 않고 커서 위치에 들어갑니다",
+   "빠른 반복이 앱을 멈추지 않고, 화면이 꺼져도 플로우가 계속됩니다",
+   "수정: 편집기와 템플릿에서 뒤로 가기, 화면을 넘길 때 바뀌던 슬라이더, 백업 오류 안내, 이어폰 트리거"
+  ],
+  "ja": [
+   "Excelファイル（.xlsx）を開いて行ごとに繰り返せます",
+   "実行中の変数を確認できます",
+   "遅れて表示されるボタンも待ってからタップします",
+   "文字は欄を上書きせず、カーソル位置に入ります",
+   "高速ループでアプリが固まらず、画面が消えてもフローが続きます",
+   "修正：エディターとテンプレートの「戻る」、スクロール中に動くスライダー、バックアップのエラー表示、ヘッドセットのトリガー"
+  ],
+  "zh-CN": [
+   "直接打开 Excel 文件（.xlsx）并逐行重复",
+   "运行时可查看变量",
+   "按钮出现较慢时会等待后再点击",
+   "文字插入光标处，不再覆盖整个输入框",
+   "快速循环不再让应用卡死，熄屏后流程继续运行",
+   "修复：编辑器和模板中的返回键、滚动时滑块被改动、备份错误提示、耳机触发"
+  ],
+  "zh-TW": [
+   "直接開啟 Excel 檔案（.xlsx）並逐列重複",
+   "執行時可檢視變數",
+   "按鈕較慢出現時會等待後再點擊",
+   "文字插入游標處，不再覆蓋整個輸入框",
+   "快速迴圈不再讓應用程式卡住，螢幕關閉後流程繼續執行",
+   "修正：編輯器與範本中的返回鍵、捲動時滑桿被改動、備份錯誤提示、耳機觸發"
+  ],
+  "es": [
+   "Abre un archivo de Excel (.xlsx) y repite por cada fila",
+   "Mira las variables durante la ejecución",
+   "Un toque espera al botón que tarda en aparecer",
+   "El texto entra en el cursor sin reemplazar el campo",
+   "Los bucles rápidos ya no congelan la app; los flujos siguen con la pantalla apagada",
+   "Corregido: botón Atrás en el editor y las plantillas, controles que cambiaban al desplazarse, copias, auriculares"
+  ],
+  "fr": [
+   "Ouvrez un fichier Excel (.xlsx) et répétez pour chaque ligne",
+   "Suivez les variables pendant l’exécution",
+   "Un appui attend un bouton qui tarde à s’afficher",
+   "Le texte s’insère au curseur sans remplacer le champ",
+   "Les boucles rapides ne figent plus l’app ; les flux continuent écran éteint",
+   "Corrigé : touche Retour dans l’éditeur et les modèles, curseurs modifiés en défilant, sauvegarde, casque"
+  ],
+  "de": [
+   "Excel-Datei (.xlsx) öffnen und für jede Zeile wiederholen",
+   "Variablen während der Ausführung sehen",
+   "Ein Tippen wartet auf Schaltflächen, die später erscheinen",
+   "Text kommt an die Cursorposition, statt das Feld zu ersetzen",
+   "Schnelle Schleifen frieren die App nicht ein; Flows laufen bei ausgeschaltetem Bildschirm weiter",
+   "Behoben: Zurück-Taste im Editor und in Vorlagen, Regler beim Scrollen, Backup-Fehler, Headset-Auslöser"
+  ],
+  "pt-BR": [
+   "Abra um arquivo do Excel (.xlsx) e repita para cada linha",
+   "Veja as variáveis durante a execução",
+   "Um toque espera o botão que demora a aparecer",
+   "O texto entra no cursor sem substituir o campo",
+   "Loops rápidos não travam mais o app; os fluxos continuam com a tela apagada",
+   "Corrigido: botão Voltar no editor e nos modelos, controles que mudavam ao rolar, backup, fone de ouvido"
+  ],
+  "ru": [
+   "Откройте файл Excel (.xlsx) и повторите для каждой строки",
+   "Смотрите переменные во время выполнения",
+   "Нажатие ждёт кнопку, которая появляется с задержкой",
+   "Текст вставляется у курсора и не заменяет поле",
+   "Быстрые циклы не подвешивают приложение; сценарии идут и при выключенном экране",
+   "Исправлено: «Назад» в редакторе и шаблонах, ползунки при прокрутке, ошибки копий, гарнитура"
+  ],
+  "vi": [
+   "Mở tệp Excel (.xlsx) và lặp lại cho từng dòng",
+   "Xem biến khi luồng đang chạy",
+   "Lần chạm chờ nút xuất hiện chậm",
+   "Văn bản được chèn tại con trỏ, không thay thế cả ô",
+   "Vòng lặp nhanh không còn làm treo ứng dụng; luồng chạy tiếp khi tắt màn hình",
+   "Sửa: nút Quay lại trong trình sửa và mẫu, thanh trượt đổi khi cuộn, lỗi sao lưu, tai nghe"
+  ],
+  "id": [
+   "Buka file Excel (.xlsx) dan ulangi untuk setiap baris",
+   "Lihat variabel saat alur berjalan",
+   "Ketukan menunggu tombol yang terlambat muncul",
+   "Teks masuk di posisi kursor tanpa mengganti isi kolom",
+   "Perulangan cepat tidak lagi membekukan aplikasi; alur lanjut saat layar mati",
+   "Perbaikan: tombol Kembali di editor dan templat, penggeser berubah saat menggulir, galat cadangan, headset"
+  ]
+ },
+ "1.5.0": {
+  "en": [
+   "Open an Excel file (.xlsx) and repeat for each row",
+   "See variables while a flow runs",
+   "A tap waits for a button that appears late",
+   "Text goes in at the cursor instead of replacing the field",
+   "Key profiles keep every edit",
+   "Fixes: swipe recording on the practice screen, backup errors, headset trigger"
+  ],
+  "ko": [
+   "엑셀 파일(.xlsx)을 바로 열어 행마다 반복합니다",
+   "실행 중 변수 값을 볼 수 있습니다",
+   "늦게 뜨는 버튼도 기다렸다가 누릅니다",
+   "글자가 입력란을 덮어쓰지 않고 커서 위치에 들어갑니다",
+   "키 프로필의 편집 내용이 사라지지 않습니다",
+   "수정: 연습 화면 밀기 녹화, 백업 오류 안내, 이어폰 트리거"
+  ],
+  "ja": [
+   "Excelファイル（.xlsx）を開いて行ごとに繰り返せます",
+   "実行中の変数を確認できます",
+   "遅れて表示されるボタンも待ってからタップします",
+   "文字は欄を上書きせず、カーソル位置に入ります",
+   "キープロファイルの編集が失われません",
+   "修正：練習画面のスワイプ記録、バックアップのエラー表示、ヘッドセットのトリガー"
+  ],
+  "zh-CN": [
+   "直接打开 Excel 文件（.xlsx）并逐行重复",
+   "运行时可查看变量",
+   "按钮出现较慢时会等待后再点击",
+   "文字插入光标处，不再覆盖整个输入框",
+   "按键配置的修改不再丢失",
+   "修复：练习画面的滑动录制、备份错误提示、耳机触发"
+  ],
+  "zh-TW": [
+   "直接開啟 Excel 檔案（.xlsx）並逐列重複",
+   "執行時可檢視變數",
+   "按鈕較慢出現時會等待後再點擊",
+   "文字插入游標處，不再覆蓋整個輸入框",
+   "按鍵設定檔的修改不再遺失",
+   "修正：練習畫面的滑動錄製、備份錯誤提示、耳機觸發"
+  ],
+  "es": [
+   "Abre un archivo de Excel (.xlsx) y repite por cada fila",
+   "Mira las variables durante la ejecución",
+   "Un toque espera al botón que tarda en aparecer",
+   "El texto entra en el cursor sin reemplazar el campo",
+   "Los perfiles de teclas conservan cada cambio",
+   "Corregido: deslizar en la pantalla de práctica, errores de copia, auriculares"
+  ],
+  "fr": [
+   "Ouvrez un fichier Excel (.xlsx) et répétez pour chaque ligne",
+   "Suivez les variables pendant l’exécution",
+   "Un appui attend un bouton qui tarde à s’afficher",
+   "Le texte s’insère au curseur sans remplacer le champ",
+   "Les profils de touches gardent chaque modification",
+   "Corrigé : balayages à l’écran d’essai, erreurs de sauvegarde, casque"
+  ],
+  "de": [
+   "Excel-Datei (.xlsx) öffnen und für jede Zeile wiederholen",
+   "Variablen während der Ausführung sehen",
+   "Ein Tippen wartet auf Schaltflächen, die später erscheinen",
+   "Text kommt an die Cursorposition, statt das Feld zu ersetzen",
+   "Tastenprofile behalten jede Änderung",
+   "Behoben: Wischen im Übungsbereich, Backup-Fehler, Headset-Auslöser"
+  ],
+  "pt-BR": [
+   "Abra um arquivo do Excel (.xlsx) e repita para cada linha",
+   "Veja as variáveis durante a execução",
+   "Um toque espera o botão que demora a aparecer",
+   "O texto entra no cursor sem substituir o campo",
+   "Os perfis de teclas mantêm cada alteração",
+   "Corrigido: deslizar na tela de prática, erros de backup, fone de ouvido"
+  ],
+  "ru": [
+   "Откройте файл Excel (.xlsx) и повторите для каждой строки",
+   "Смотрите переменные во время выполнения",
+   "Нажатие ждёт кнопку, которая появляется с задержкой",
+   "Текст вставляется у курсора и не заменяет поле",
+   "Профили клавиш сохраняют каждую правку",
+   "Исправлено: запись смахиваний на экране практики, ошибки копий, гарнитура"
+  ],
+  "vi": [
+   "Mở tệp Excel (.xlsx) và lặp lại cho từng dòng",
+   "Xem biến khi luồng đang chạy",
+   "Lần chạm chờ nút xuất hiện chậm",
+   "Văn bản được chèn tại con trỏ, không thay thế cả ô",
+   "Hồ sơ phím giữ lại mọi thay đổi",
+   "Sửa: ghi thao tác vuốt ở màn hình luyện tập, lỗi sao lưu, tai nghe"
+  ],
+  "id": [
+   "Buka file Excel (.xlsx) dan ulangi untuk setiap baris",
+   "Lihat variabel saat alur berjalan",
+   "Ketukan menunggu tombol yang terlambat muncul",
+   "Teks masuk di posisi kursor tanpa mengganti isi kolom",
+   "Profil tombol menyimpan setiap perubahan",
+   "Perbaikan: rekaman geser di layar latihan, galat cadangan, headset"
+  ]
+ },
+ "1.4.0": {
+  "en": [
+   "Paste a table from Excel or a CSV file: AutoFlow types it row by row",
+   "Tapping Run twice no longer starts a flow twice",
+   "Paused time no longer counts towards the time limit",
+   "Schedules run once when the clocks change",
+   "Backups no longer overwrite newer key profiles",
+   "Asks before a table is shared with a flow"
+  ],
+  "ko": [
+   "엑셀 표나 CSV 파일을 붙여넣으면 행마다 자동으로 입력합니다",
+   "실행을 두 번 눌러도 플로우가 한 번만 시작됩니다",
+   "일시정지한 시간은 제한 시간에 포함되지 않습니다",
+   "서머타임이 바뀌는 날에도 예약이 한 번만 실행됩니다",
+   "백업을 복원해도 최신 키 프로필을 덮어쓰지 않습니다",
+   "표가 든 플로우를 공유하기 전에 확인합니다"
+  ],
+  "ja": [
+   "Excelの表やCSVファイルを貼り付けると、行ごとに自動入力します",
+   "実行を2回押しても、フローは1回だけ始まります",
+   "一時停止した時間は制限時間に含まれません",
+   "時計が切り替わる日も、スケジュールは1回だけ実行されます",
+   "バックアップが新しいキープロファイルを上書きしません",
+   "表を含むフローの共有前に確認します"
+  ],
+  "zh-CN": [
+   "粘贴 Excel 表格或 CSV 文件，逐行自动填写",
+   "连点两次运行也只会启动一次流程",
+   "暂停的时间不再计入时间限制",
+   "时钟调整当天，计划也只运行一次",
+   "恢复备份不再覆盖较新的按键配置",
+   "分享含表格的流程前会先询问"
+  ],
+  "zh-TW": [
+   "貼上 Excel 表格或 CSV 檔案，逐列自動填寫",
+   "連點兩次執行也只會啟動一次流程",
+   "暫停的時間不再計入時間限制",
+   "時鐘調整當天，排程也只執行一次",
+   "還原備份不再覆蓋較新的按鍵設定檔",
+   "分享含表格的流程前會先詢問"
+  ],
+  "es": [
+   "Pega una tabla de Excel o CSV: AutoFlow la escribe fila por fila",
+   "Pulsar Ejecutar dos veces inicia el flujo solo una vez",
+   "El tiempo en pausa ya no cuenta para el límite",
+   "Con el cambio de hora, lo programado se ejecuta una sola vez",
+   "Las copias no sobrescriben perfiles más nuevos",
+   "Pregunta antes de compartir una tabla"
+  ],
+  "fr": [
+   "Collez un tableau Excel ou CSV : AutoFlow le saisit ligne par ligne",
+   "Appuyer deux fois sur Lancer ne démarre qu’un seul flux",
+   "Le temps de pause ne compte plus dans la limite",
+   "Au changement d’heure, les planifications s’exécutent une seule fois",
+   "Les sauvegardes n’écrasent plus les profils plus récents",
+   "Demande avant de partager un tableau"
+  ],
+  "de": [
+   "Tabelle aus Excel oder CSV einfügen: AutoFlow tippt sie Zeile für Zeile",
+   "Zweimal auf Start tippen startet einen Flow nur einmal",
+   "Pausen zählen nicht mehr zum Zeitlimit",
+   "Zeitpläne laufen bei der Zeitumstellung genau einmal",
+   "Backups überschreiben keine neueren Tastenprofile",
+   "Fragt nach, bevor eine Tabelle mit geteilt wird"
+  ],
+  "pt-BR": [
+   "Cole uma tabela do Excel ou CSV: o AutoFlow digita linha por linha",
+   "Tocar duas vezes em Executar inicia o fluxo só uma vez",
+   "O tempo em pausa não conta mais no limite",
+   "Na mudança de horário, agendamentos rodam uma só vez",
+   "Backups não substituem mais perfis mais novos",
+   "Pergunta antes de compartilhar uma tabela"
+  ],
+  "ru": [
+   "Вставьте таблицу Excel или CSV: AutoFlow введёт её по строкам",
+   "Двойное нажатие «Запуск» запускает сценарий один раз",
+   "Время паузы не входит в лимит",
+   "При переводе часов расписание срабатывает один раз",
+   "Резервная копия не затирает новые профили клавиш",
+   "Спрашивает, прежде чем поделиться таблицей"
+  ],
+  "vi": [
+   "Dán bảng Excel hoặc CSV: AutoFlow gõ từng dòng",
+   "Chạm Chạy hai lần chỉ khởi động luồng một lần",
+   "Thời gian tạm dừng không còn tính vào giới hạn",
+   "Lịch chỉ chạy một lần khi đổi giờ",
+   "Bản sao lưu không ghi đè hồ sơ phím mới hơn",
+   "Hỏi trước khi chia sẻ kèm bảng"
+  ],
+  "id": [
+   "Tempel tabel Excel atau CSV: AutoFlow mengetiknya baris demi baris",
+   "Mengetuk Jalankan dua kali hanya memulai alur sekali",
+   "Waktu jeda tidak lagi dihitung ke batas waktu",
+   "Jadwal berjalan sekali saat jam berubah",
+   "Cadangan tidak menimpa profil tombol yang lebih baru",
+   "Bertanya sebelum tabel ikut dibagikan"
+  ]
+ },
+ "1.3.9": {
+  "en": [
+   "Predictive keyboards record exactly what you typed",
+   "Home and Back swipes no longer add a stray tap",
+   "Search and Send are recorded",
+   "Long questions always show Yes and No",
+   "One key can start and stop a flow",
+   "Easier to read in landscape and after a theme change"
+  ],
+  "ko": [
+   "한글·예측 키보드로 입력한 글이 그대로 녹화됩니다",
+   "홈·뒤로 스와이프가 엉뚱한 탭으로 녹화되지 않습니다",
+   "키보드의 검색·전송 키도 녹화됩니다",
+   "질문이 길어도 예/아니요 버튼이 항상 보입니다",
+   "키 하나로 플로우를 시작하고 멈출 수 있습니다",
+   "가로 화면과 테마 변경 후에도 잘 보입니다"
+  ],
+  "ja": [
+   "予測変換で入力した文字をそのまま記録します",
+   "ホームや戻るのスワイプが余分なタップになりません",
+   "検索・送信キーも記録します",
+   "長い質問でも「はい」「いいえ」が必ず表示されます",
+   "1つのキーでフローの開始と停止ができます",
+   "横向きやテーマ変更後も見やすくなりました"
+  ],
+  "zh-CN": [
+   "准确录制输入法输入的文字",
+   "主屏幕和返回滑动不再多录一次点击",
+   "键盘的搜索和发送键也会录制",
+   "问题再长也始终显示“是”和“否”",
+   "一个按键即可启动和停止流程",
+   "横屏和切换主题后更清晰"
+  ],
+  "zh-TW": [
+   "準確錄製輸入法輸入的文字",
+   "主畫面和返回滑動不再多錄一次點擊",
+   "鍵盤的搜尋和傳送鍵也會錄製",
+   "問題再長也一定顯示「是」和「否」",
+   "一個按鍵即可啟動和停止流程",
+   "橫向與切換主題後更清楚"
+  ],
+  "es": [
+   "Los teclados predictivos graban exactamente tu texto",
+   "Los gestos de Inicio y Atrás ya no añaden un toque",
+   "Se graban Buscar y Enviar",
+   "Las preguntas largas siempre muestran Sí y No",
+   "Una sola tecla puede iniciar y detener un flujo",
+   "Se lee mejor en horizontal y al cambiar de tema"
+  ],
+  "fr": [
+   "Les claviers prédictifs enregistrent exactement votre texte",
+   "Les balayages Accueil et Retour n’ajoutent plus d’appui",
+   "Rechercher et Envoyer sont enregistrés",
+   "Les longues questions affichent toujours Oui et Non",
+   "Une seule touche peut lancer et arrêter un flux",
+   "Plus lisible en paysage et après un changement de thème"
+  ],
+  "de": [
+   "Tastaturen mit Vorschlägen: aufgezeichnet wird genau dein Text",
+   "Home- und Zurück-Wischen fügt kein falsches Tippen mehr ein",
+   "Suchen und Senden werden aufgezeichnet",
+   "Lange Fragen zeigen immer Ja und Nein",
+   "Eine Taste kann einen Flow starten und stoppen",
+   "Besser lesbar im Querformat und nach Designwechsel"
+  ],
+  "pt-BR": [
+   "Teclados preditivos gravam exatamente o seu texto",
+   "Os gestos de Início e Voltar não adicionam mais um toque",
+   "Pesquisar e Enviar são gravados",
+   "Perguntas longas sempre mostram Sim e Não",
+   "Uma só tecla pode iniciar e parar um fluxo",
+   "Mais legível na horizontal e após trocar o tema"
+  ],
+  "ru": [
+   "Клавиатуры с подсказками записывают именно ваш текст",
+   "Жесты «Домой» и «Назад» не добавляют лишнее касание",
+   "Записываются клавиши «Поиск» и «Отправить»",
+   "В длинных вопросах всегда видны «Да» и «Нет»",
+   "Одна клавиша запускает и останавливает сценарий",
+   "Лучше видно в альбомном режиме и после смены темы"
+  ],
+  "vi": [
+   "Bàn phím gợi ý ghi đúng nội dung bạn gõ",
+   "Vuốt Home và Quay lại không còn thêm lần chạm thừa",
+   "Ghi cả phím Tìm kiếm và Gửi",
+   "Câu hỏi dài luôn hiện nút Có và Không",
+   "Một phím có thể chạy và dừng luồng",
+   "Dễ đọc hơn khi xoay ngang và sau khi đổi giao diện"
+  ],
+  "id": [
+   "Keyboard prediktif merekam persis teks yang Anda ketik",
+   "Geseran Beranda dan Kembali tidak lagi menambah ketukan",
+   "Tombol Cari dan Kirim ikut direkam",
+   "Pertanyaan panjang selalu menampilkan Ya dan Tidak",
+   "Satu tombol bisa memulai dan menghentikan alur",
+   "Lebih mudah dibaca saat lanskap dan setelah ganti tema"
+  ]
+ },
+ "1.3.8": {
+  "en": [
+   "Quick double taps are recorded whole",
+   "More room for the practice screen on phones",
+   "Editor works better with TalkBack",
+   "A notice when an exported file contains a place",
+   "Clearer, more consistent wording"
+  ],
+  "ko": [
+   "빠른 두 번 탭도 빠짐없이 녹화됩니다",
+   "휴대폰에서 연습 화면이 더 넓게 보입니다",
+   "TalkBack으로 편집기를 쓰기 쉬워졌습니다",
+   "내보낸 파일에 위치가 들어 있으면 알려 줍니다",
+   "문구를 더 알기 쉽게 다듬었습니다"
+  ],
+  "ja": [
+   "素早いダブルタップも漏れなく記録します",
+   "スマホで練習画面が広く表示されます",
+   "TalkBackでエディターが使いやすくなりました",
+   "書き出したファイルに場所が含まれる場合にお知らせします",
+   "文言をわかりやすく整えました"
+  ],
+  "zh-CN": [
+   "完整录制快速双击",
+   "手机上的练习画面更宽敞",
+   "使用 TalkBack 操作编辑器更方便",
+   "导出的文件包含地点时会提醒",
+   "文字更清晰、更统一"
+  ],
+  "zh-TW": [
+   "完整錄製快速點兩下",
+   "手機上的練習畫面更寬敞",
+   "使用 TalkBack 操作編輯器更方便",
+   "匯出的檔案包含地點時會提醒",
+   "文字更清楚、更一致"
+  ],
+  "es": [
+   "Los toques dobles rápidos se graban completos",
+   "Más espacio para la pantalla de práctica en el móvil",
+   "El editor funciona mejor con TalkBack",
+   "Aviso si un archivo exportado contiene un lugar",
+   "Textos más claros y coherentes"
+  ],
+  "fr": [
+   "Les doubles appuis rapides sont enregistrés en entier",
+   "Plus de place pour l’écran d’entraînement sur téléphone",
+   "Éditeur plus facile à utiliser avec TalkBack",
+   "Avertissement si un fichier exporté contient un lieu",
+   "Textes plus clairs et cohérents"
+  ],
+  "de": [
+   "Schnelles Doppeltippen wird vollständig aufgezeichnet",
+   "Mehr Platz für den Übungsbildschirm auf Handys",
+   "Editor besser mit TalkBack nutzbar",
+   "Hinweis, wenn eine exportierte Datei einen Ort enthält",
+   "Klarere, einheitliche Texte"
+  ],
+  "pt-BR": [
+   "Toques duplos rápidos são gravados por inteiro",
+   "Mais espaço para a tela de prática no celular",
+   "Editor funciona melhor com o TalkBack",
+   "Aviso quando um arquivo exportado contém um local",
+   "Textos mais claros e consistentes"
+  ],
+  "ru": [
+   "Быстрые двойные касания записываются полностью",
+   "Больше места для экрана тренировки на телефоне",
+   "Редактором удобнее пользоваться с TalkBack",
+   "Предупреждение, если экспортированный файл содержит место",
+   "Более понятные и единообразные тексты"
+  ],
+  "vi": [
+   "Chạm đúp nhanh được ghi đầy đủ",
+   "Màn hình luyện tập rộng hơn trên điện thoại",
+   "Trình chỉnh sửa hoạt động tốt hơn với TalkBack",
+   "Thông báo khi tệp xuất ra có chứa địa điểm",
+   "Câu chữ rõ ràng, nhất quán hơn"
+  ],
+  "id": [
+   "Ketukan ganda cepat terekam utuh",
+   "Layar latihan lebih lega di ponsel",
+   "Editor lebih mudah dipakai dengan TalkBack",
+   "Pemberitahuan jika file yang diekspor memuat lokasi",
+   "Teks lebih jelas dan konsisten"
+  ]
+ },
+ "1.3.7": {
+  "en": [
+   "Stopping one flow no longer stops all of them",
+   "Image search finds exact matches it used to miss",
+   "Schedules follow your time zone and survive clock changes",
+   "Long recordings save and play to the end",
+   "Copying a file onto itself no longer deletes it",
+   "Sync no longer makes false conflict copies",
+   "Email verification and password reset links work again"
+  ],
+  "ko": [
+   "플로우 하나를 멈춰도 다른 플로우는 계속 실행됩니다",
+   "이미지 찾기가 놓치던 그림을 찾아냅니다",
+   "예약이 시간대 변경과 서머타임에도 제때 실행됩니다",
+   "긴 녹화도 저장되고 끝까지 재생됩니다",
+   "파일을 같은 위치로 복사해도 사라지지 않습니다",
+   "동기화할 때 가짜 충돌 사본이 생기지 않습니다",
+   "이메일 인증·비밀번호 재설정 링크가 다시 작동합니다"
+  ],
+  "ja": [
+   "1つのフローを止めても他のフローは動き続けます",
+   "画像検索の見落としを改善",
+   "タイムゾーンや夏時間が変わっても予約が正しく動きます",
+   "長い記録も保存でき、最後まで再生します",
+   "ファイルを同じ場所にコピーしても消えません",
+   "同期で誤った競合コピーができなくなりました",
+   "メール確認とパスワード再設定のリンクを修復"
+  ],
+  "zh-CN": [
+   "停止一个流程不再停止全部流程",
+   "图像查找能找到以前漏掉的目标",
+   "时区或夏令时变化时，定时仍会准时运行",
+   "长录制可以保存并完整回放",
+   "把文件复制到原位置不再丢失文件",
+   "同步不再产生虚假的冲突副本",
+   "邮箱验证和密码重置链接恢复正常"
+  ],
+  "zh-TW": [
+   "停止一個流程不再停止全部流程",
+   "圖片搜尋能找到以前漏掉的目標",
+   "時區或日光節約時間變更時，排程仍會準時執行",
+   "長錄製可以儲存並完整重播",
+   "把檔案複製到原位置不再遺失檔案",
+   "同步不再產生假的衝突副本",
+   "電子郵件驗證與密碼重設連結恢復正常"
+  ],
+  "es": [
+   "Detener un flujo ya no detiene todos",
+   "La búsqueda de imágenes encuentra lo que antes pasaba por alto",
+   "Los horarios respetan la zona y el cambio de hora",
+   "Las grabaciones largas se guardan y llegan al final",
+   "Copiar un archivo sobre sí mismo ya no lo borra",
+   "La sincronización no crea copias de conflicto falsas",
+   "Vuelven a funcionar los enlaces de verificación y contraseña"
+  ],
+  "fr": [
+   "Arrêter une automatisation n’arrête plus toutes les autres",
+   "La recherche d’image trouve ce qu’elle manquait",
+   "Les horaires suivent le fuseau et le changement d’heure",
+   "Les longs enregistrements vont jusqu’au bout",
+   "Copier un fichier sur lui-même ne l’efface plus",
+   "Plus de fausses copies de conflit à la synchronisation",
+   "Liens d’e-mail et de mot de passe réparés"
+  ],
+  "de": [
+   "Einen Ablauf zu stoppen hält nicht mehr alle an",
+   "Die Bildsuche findet Treffer, die sie bisher übersah",
+   "Zeitpläne folgen Zeitzone und Zeitumstellung",
+   "Lange Aufnahmen werden gespeichert und laufen bis zum Ende",
+   "Eine Datei auf sich selbst zu kopieren löscht sie nicht mehr",
+   "Keine falschen Konfliktkopien beim Synchronisieren",
+   "Links für E-Mail-Bestätigung und Passwort funktionieren wieder"
+  ],
+  "pt-BR": [
+   "Parar um fluxo não para mais todos",
+   "A busca por imagem encontra o que antes escapava",
+   "Agendamentos seguem o fuso e a mudança de horário",
+   "Gravações longas são salvas e vão até o fim",
+   "Copiar um arquivo sobre ele mesmo não o apaga mais",
+   "A sincronização não cria cópias de conflito falsas",
+   "Links de verificação e de senha voltaram a funcionar"
+  ],
+  "ru": [
+   "Остановка одного сценария больше не останавливает все",
+   "Поиск по картинке находит то, что раньше пропускал",
+   "Расписания учитывают часовой пояс и перевод часов",
+   "Длинные записи сохраняются и идут до конца",
+   "Копирование файла в то же место его не удаляет",
+   "Синхронизация не создаёт ложных копий",
+   "Снова работают ссылки для почты и пароля"
+  ],
+  "vi": [
+   "Dừng một luồng không còn dừng tất cả",
+   "Tìm hình ảnh thấy được mục trước đây bỏ sót",
+   "Lịch chạy đúng khi đổi múi giờ hoặc giờ mùa hè",
+   "Bản ghi dài lưu được và phát đến hết",
+   "Sao chép tệp vào chính nó không còn làm mất tệp",
+   "Đồng bộ không tạo bản sao xung đột giả",
+   "Liên kết xác minh email và mật khẩu hoạt động lại"
+  ],
+  "id": [
+   "Menghentikan satu flow tidak lagi menghentikan semuanya",
+   "Pencarian gambar menemukan yang dulu terlewat",
+   "Jadwal mengikuti zona waktu dan perubahan jam",
+   "Rekaman panjang tersimpan dan diputar sampai selesai",
+   "Menyalin file ke lokasi yang sama tidak lagi menghapusnya",
+   "Sinkronisasi tanpa salinan konflik palsu",
+   "Tautan verifikasi email dan kata sandi berfungsi lagi"
+  ]
+ },
+ "1.3.6": {
+  "en": [
+   "A greyed-out Run button now tells you why",
+   "Failed runs offer Details and Turn on Accessibility buttons",
+   "Android 13+: explains how to unlock a greyed-out Accessibility switch (restricted setting)",
+   "Turning on Accessibility brings you back to AutoFlow",
+   "The screen stays on during a run so taps keep working",
+   "Long Easy-mode repeats are no longer cut off at 10 minutes",
+   "Warnings for empty text and missing images"
+  ],
+  "ko": [
+   "실행 버튼이 비활성일 때 이유를 바로 보여줍니다",
+   "실패한 실행에 '자세히'·'접근성 켜기' 버튼이 생겼습니다",
+   "Android 13+에서 접근성 스위치가 회색(제한된 설정)일 때 푸는 방법을 안내합니다",
+   "접근성을 켜면 AutoFlow로 자동으로 돌아옵니다",
+   "실행 중에는 화면이 꺼지지 않아 동작이 멈추지 않습니다",
+   "쉬운 모드 긴 반복이 10분에서 끊기지 않습니다",
+   "빈 텍스트·이미지 누락을 미리 알려줍니다"
+  ],
+  "ja": [
+   "実行ボタンが押せないときに理由を表示",
+   "失敗した実行に「詳細」「ユーザー補助をオン」ボタン",
+   "Android 13 以降：ユーザー補助スイッチがグレー（制限付き設定）のときの解除方法を案内",
+   "ユーザー補助をオンにすると AutoFlow に自動で戻ります",
+   "実行中は画面が消えません",
+   "かんたんモードの長い繰り返しが 10 分で止まらなくなりました",
+   "空のテキストや画像の未設定を事前にお知らせ"
+  ],
+  "zh-CN": [
+   "运行按钮不可用时会说明原因",
+   "失败的运行提供“详情”和“开启无障碍”按钮",
+   "Android 13+：无障碍开关变灰（受限设置）时说明如何解除",
+   "开启无障碍后自动回到 AutoFlow",
+   "运行期间屏幕保持常亮",
+   "简易模式的长时间重复不再在 10 分钟时中断",
+   "提前提醒空文本和缺失的图片"
+  ],
+  "zh-TW": [
+   "執行按鈕無法使用時會說明原因",
+   "失敗的執行提供「詳細資料」與「開啟無障礙」按鈕",
+   "Android 13+：無障礙開關呈灰色（受限設定）時說明如何解除",
+   "開啟無障礙後自動回到 AutoFlow",
+   "執行期間螢幕保持開啟",
+   "簡易模式的長時間重複不再於 10 分鐘時中斷",
+   "事先提醒空白文字與缺少的圖片"
+  ],
+  "es": [
+   "Un botón Ejecutar desactivado ahora explica el motivo",
+   "Las ejecuciones fallidas ofrecen Detalles y Activar accesibilidad",
+   "Android 13+: cómo desbloquear el interruptor de Accesibilidad en gris (ajuste restringido)",
+   "Al activar Accesibilidad vuelves a AutoFlow",
+   "La pantalla sigue encendida durante una ejecución",
+   "Las repeticiones largas del modo Fácil ya no se cortan a los 10 minutos",
+   "Avisos de texto vacío e imágenes que faltan"
+  ],
+  "fr": [
+   "Un bouton Exécuter grisé indique désormais pourquoi",
+   "Les exécutions échouées proposent Détails et Activer l'accessibilité",
+   "Android 13+ : comment débloquer l'interrupteur d'accessibilité grisé (paramètre restreint)",
+   "Activer l'accessibilité vous ramène dans AutoFlow",
+   "L'écran reste allumé pendant une exécution",
+   "Les longues répétitions du mode Facile ne s'arrêtent plus à 10 minutes",
+   "Alertes pour texte vide et images manquantes"
+  ],
+  "de": [
+   "Ein ausgegrauter Ausführen-Knopf sagt jetzt, warum",
+   "Fehlgeschlagene Läufe bieten Details und „Bedienungshilfe einschalten“",
+   "Android 13+: Hilfe, wenn der Bedienungshilfe-Schalter ausgegraut ist (eingeschränkte Einstellung)",
+   "Nach dem Einschalten geht es automatisch zurück zu AutoFlow",
+   "Der Bildschirm bleibt während eines Laufs an",
+   "Lange Wiederholungen im Einfach-Modus enden nicht mehr nach 10 Minuten",
+   "Hinweise bei leerem Text und fehlenden Bildern"
+  ],
+  "pt-BR": [
+   "Um botão Executar desativado agora explica o motivo",
+   "Execuções com falha oferecem Detalhes e Ativar acessibilidade",
+   "Android 13+: como liberar o botão de Acessibilidade acinzentado (configuração restrita)",
+   "Ao ativar a Acessibilidade você volta ao AutoFlow",
+   "A tela fica ligada durante uma execução",
+   "Repetições longas do modo Fácil não param mais em 10 minutos",
+   "Avisos de texto vazio e imagens ausentes"
+  ],
+  "ru": [
+   "Неактивная кнопка «Запустить» теперь объясняет причину",
+   "У неудачных запусков есть кнопки «Подробнее» и «Включить спецвозможности»",
+   "Android 13+: как разблокировать серый переключатель спецвозможностей (ограниченная настройка)",
+   "После включения вы возвращаетесь в AutoFlow",
+   "Экран не гаснет во время запуска",
+   "Длинные повторы в простом режиме больше не обрываются через 10 минут",
+   "Предупреждения о пустом тексте и отсутствующих изображениях"
+  ],
+  "vi": [
+   "Nút Chạy bị mờ giờ cho biết lý do",
+   "Lần chạy lỗi có nút Chi tiết và Bật Hỗ trợ tiếp cận",
+   "Android 13+: hướng dẫn mở khóa công tắc Hỗ trợ tiếp cận bị mờ (cài đặt bị hạn chế)",
+   "Bật Hỗ trợ tiếp cận xong sẽ quay lại AutoFlow",
+   "Màn hình luôn sáng khi đang chạy",
+   "Lặp lại dài ở chế độ Dễ không còn dừng sau 10 phút",
+   "Cảnh báo văn bản trống và thiếu hình ảnh"
+  ],
+  "id": [
+   "Tombol Jalankan yang nonaktif kini menjelaskan alasannya",
+   "Eksekusi gagal menawarkan Detail dan Aktifkan Aksesibilitas",
+   "Android 13+: cara membuka sakelar Aksesibilitas yang abu-abu (setelan terbatas)",
+   "Setelah Aksesibilitas aktif, Anda kembali ke AutoFlow",
+   "Layar tetap menyala selama eksekusi",
+   "Pengulangan panjang mode Mudah tidak lagi terputus di 10 menit",
+   "Peringatan untuk teks kosong dan gambar yang hilang"
+  ]
+ },
+ "1.3.5": {
+  "en": [
+   "The app stays light after a font or theme change: no hidden copy keeps running",
+   "Starts faster and never freezes at launch",
+   "Type times in ms or seconds (also “1.5s” or “1m 30s”)",
+   "Hotkeys can start and pause flows; trigger-started runs appear in history",
+   "Text recognition (OCR) now finds Google Play services",
+   "Back button, backup save/share, schedules and many other reliability fixes"
+  ],
+  "ko": [
+   "화면 글꼴·테마가 바뀐 뒤에도 앱이 숨은 복사본 없이 가볍게 동작합니다",
+   "앱이 더 빨리 켜지고, 시작할 때 멈추지 않습니다",
+   "시간을 ms 또는 초로 입력할 수 있습니다 (1.5초, 1분 30초도 가능)",
+   "단축키로 시작·일시정지, 트리거로 시작한 실행이 기록에 남습니다",
+   "화면 글자 인식(OCR)이 Google Play 서비스를 제대로 찾습니다",
+   "뒤로 버튼, 백업 저장·공유, 예약 중복 실행 등 여러 안정성 개선"
+  ],
+  "ja": [
+   "フォントやテーマを変えた後も、隠れたコピーが残らず軽快に動きます",
+   "起動が速くなり、起動時に止まらなくなりました",
+   "時間をミリ秒または秒で入力できます（「1.5秒」「1分30秒」も可）",
+   "ショートカットで開始・一時停止、トリガーで始まった実行も履歴に残ります",
+   "文字認識（OCR）が Google Play 開発者サービスを正しく検出します",
+   "戻るボタン、バックアップの保存・共有、スケジュールなど安定性を改善"
+  ],
+  "zh-CN": [
+   "更改字体或主题后，应用不再在后台保留隐藏副本，运行更轻快",
+   "启动更快，启动时不再卡住",
+   "时间可按毫秒或秒输入（也支持“1.5秒”“1分30秒”）",
+   "快捷键可开始和暂停流程，触发器启动的运行会记录在历史中",
+   "文字识别（OCR）能正确找到 Google Play 服务",
+   "返回键、备份保存与分享、定时任务等多项稳定性改进"
+  ],
+  "zh-TW": [
+   "變更字型或主題後，應用程式不再於背景保留隱藏副本，執行更輕快",
+   "啟動更快，啟動時不再卡住",
+   "時間可用毫秒或秒輸入（也支援「1.5秒」「1分30秒」）",
+   "快速鍵可開始與暫停流程，觸發器啟動的執行會記錄在歷史中",
+   "文字辨識（OCR）能正確找到 Google Play 服務",
+   "返回鍵、備份儲存與分享、排程等多項穩定性改善"
+  ],
+  "es": [
+   "Tras cambiar la fuente o el tema, ya no queda una copia oculta en ejecución",
+   "Se abre más rápido y ya no se bloquea al iniciar",
+   "Escribe tiempos en ms o en segundos (también «1,5 s» o «1 min 30 s»)",
+   "Los atajos inician y pausan flujos; las ejecuciones por disparador aparecen en el historial",
+   "El reconocimiento de texto (OCR) ya encuentra los servicios de Google Play",
+   "Botón Atrás, guardar y compartir copias, programaciones y más mejoras de estabilidad"
+  ],
+  "fr": [
+   "Après un changement de police ou de thème, plus aucune copie cachée ne tourne",
+   "Démarre plus vite et ne se bloque plus au lancement",
+   "Saisissez les durées en ms ou en secondes (aussi « 1,5 s » ou « 1 min 30 s »)",
+   "Les raccourcis lancent et mettent en pause les flux ; les exécutions déclenchées apparaissent dans l’historique",
+   "La reconnaissance de texte (OCR) trouve désormais les services Google Play"
+  ],
+  "de": [
+   "Nach einer Schrift- oder Designänderung läuft keine versteckte Kopie mehr weiter",
+   "Startet schneller und hängt beim Start nicht mehr",
+   "Zeiten in ms oder Sekunden eingeben (auch „1,5 s“ oder „1 min 30 s“)",
+   "Tastenkürzel starten und pausieren Abläufe; von Auslösern gestartete Läufe stehen im Verlauf",
+   "Texterkennung (OCR) findet die Google Play-Dienste jetzt richtig",
+   "Zurück-Taste, Sicherung speichern/teilen, Zeitpläne und viele weitere Stabilitätsverbesserungen"
+  ],
+  "pt-BR": [
+   "Após mudar a fonte ou o tema, nenhuma cópia oculta continua rodando",
+   "Abre mais rápido e não trava mais ao iniciar",
+   "Digite tempos em ms ou segundos (também “1,5 s” ou “1 min 30 s”)",
+   "Atalhos iniciam e pausam fluxos; execuções por gatilho aparecem no histórico",
+   "O reconhecimento de texto (OCR) agora encontra os serviços do Google Play",
+   "Botão Voltar, salvar e compartilhar backup, agendamentos e outras melhorias de estabilidade"
+  ],
+  "ru": [
+   "После смены шрифта или темы скрытая копия приложения больше не работает в фоне",
+   "Быстрее запускается и больше не зависает при старте",
+   "Время можно вводить в мс или секундах (также «1,5 с» или «1 мин 30 с»)",
+   "Горячие клавиши запускают и приостанавливают сценарии; запуски по триггерам видны в истории",
+   "Распознавание текста (OCR) теперь находит сервисы Google Play",
+   "Кнопка «Назад», сохранение и отправка резервных копий, расписания и другие улучшения стабильности"
+  ],
+  "vi": [
+   "Sau khi đổi phông chữ hoặc giao diện, không còn bản sao ẩn chạy nền",
+   "Mở nhanh hơn và không còn treo khi khởi động",
+   "Nhập thời gian theo ms hoặc giây (cả “1,5 giây” hay “1 phút 30 giây”)",
+   "Phím tắt có thể bắt đầu và tạm dừng luồng; lượt chạy do kích hoạt được ghi vào lịch sử",
+   "Nhận dạng chữ (OCR) đã tìm đúng dịch vụ Google Play",
+   "Nút Quay lại, lưu và chia sẻ bản sao lưu, lịch chạy và nhiều cải thiện ổn định khác"
+  ],
+  "id": [
+   "Setelah mengganti font atau tema, tidak ada lagi salinan tersembunyi yang berjalan",
+   "Lebih cepat dibuka dan tidak lagi macet saat mulai",
+   "Ketik waktu dalam ms atau detik (juga “1,5 dtk” atau “1 mnt 30 dtk”)",
+   "Pintasan dapat memulai dan menjeda alur; jalannya alur dari pemicu tercatat di riwayat",
+   "Pengenalan teks (OCR) kini menemukan layanan Google Play",
+   "Tombol Kembali, simpan dan bagikan cadangan, jadwal, dan banyak perbaikan stabilitas lainnya"
+  ]
+ },
+ "1.3.4": {
+  "en": [
+   "The app stays light after a font or theme change: no hidden copy keeps running",
+   "Starts faster and never freezes at launch",
+   "Type times in ms or seconds (also “1.5s” or “1m 30s”)",
+   "Hotkeys can start and pause flows; trigger-started runs appear in history",
+   "Text recognition (OCR) now finds Google Play services",
+   "Back button, backup save/share, schedules and many other reliability fixes"
+  ],
+  "ko": [
+   "화면 글꼴·테마가 바뀐 뒤에도 앱이 숨은 복사본 없이 가볍게 동작합니다",
+   "앱이 더 빨리 켜지고, 시작할 때 멈추지 않습니다",
+   "시간을 ms 또는 초로 입력할 수 있습니다 (1.5초, 1분 30초도 가능)",
+   "단축키로 시작·일시정지, 트리거로 시작한 실행이 기록에 남습니다",
+   "화면 글자 인식(OCR)이 Google Play 서비스를 제대로 찾습니다",
+   "뒤로 버튼, 백업 저장·공유, 예약 중복 실행 등 여러 안정성 개선"
+  ],
+  "ja": [
+   "フォントやテーマを変えた後も、隠れたコピーが残らず軽快に動きます",
+   "起動が速くなり、起動時に止まらなくなりました",
+   "時間をミリ秒または秒で入力できます（「1.5秒」「1分30秒」も可）",
+   "ショートカットで開始・一時停止、トリガーで始まった実行も履歴に残ります",
+   "文字認識（OCR）が Google Play 開発者サービスを正しく検出します",
+   "戻るボタン、バックアップの保存・共有、スケジュールなど安定性を改善"
+  ],
+  "zh-CN": [
+   "更改字体或主题后，应用不再在后台保留隐藏副本，运行更轻快",
+   "启动更快，启动时不再卡住",
+   "时间可按毫秒或秒输入（也支持“1.5秒”“1分30秒”）",
+   "快捷键可开始和暂停流程，触发器启动的运行会记录在历史中",
+   "文字识别（OCR）能正确找到 Google Play 服务",
+   "返回键、备份保存与分享、定时任务等多项稳定性改进"
+  ],
+  "zh-TW": [
+   "變更字型或主題後，應用程式不再於背景保留隱藏副本，執行更輕快",
+   "啟動更快，啟動時不再卡住",
+   "時間可用毫秒或秒輸入（也支援「1.5秒」「1分30秒」）",
+   "快速鍵可開始與暫停流程，觸發器啟動的執行會記錄在歷史中",
+   "文字辨識（OCR）能正確找到 Google Play 服務",
+   "返回鍵、備份儲存與分享、排程等多項穩定性改善"
+  ],
+  "es": [
+   "Tras cambiar la fuente o el tema, ya no queda una copia oculta en ejecución",
+   "Se abre más rápido y ya no se bloquea al iniciar",
+   "Escribe tiempos en ms o en segundos (también «1,5 s» o «1 min 30 s»)",
+   "Los atajos inician y pausan flujos; las ejecuciones por disparador aparecen en el historial",
+   "El reconocimiento de texto (OCR) ya encuentra los servicios de Google Play",
+   "Botón Atrás, guardar y compartir copias, programaciones y más mejoras de estabilidad"
+  ],
+  "fr": [
+   "Après un changement de police ou de thème, plus aucune copie cachée ne tourne",
+   "Démarre plus vite et ne se bloque plus au lancement",
+   "Saisissez les durées en ms ou en secondes (aussi « 1,5 s » ou « 1 min 30 s »)",
+   "Les raccourcis lancent et mettent en pause les flux ; les exécutions déclenchées apparaissent dans l’historique",
+   "La reconnaissance de texte (OCR) trouve désormais les services Google Play"
+  ],
+  "de": [
+   "Nach einer Schrift- oder Designänderung läuft keine versteckte Kopie mehr weiter",
+   "Startet schneller und hängt beim Start nicht mehr",
+   "Zeiten in ms oder Sekunden eingeben (auch „1,5 s“ oder „1 min 30 s“)",
+   "Tastenkürzel starten und pausieren Abläufe; von Auslösern gestartete Läufe stehen im Verlauf",
+   "Texterkennung (OCR) findet die Google Play-Dienste jetzt richtig",
+   "Zurück-Taste, Sicherung speichern/teilen, Zeitpläne und viele weitere Stabilitätsverbesserungen"
+  ],
+  "pt-BR": [
+   "Após mudar a fonte ou o tema, nenhuma cópia oculta continua rodando",
+   "Abre mais rápido e não trava mais ao iniciar",
+   "Digite tempos em ms ou segundos (também “1,5 s” ou “1 min 30 s”)",
+   "Atalhos iniciam e pausam fluxos; execuções por gatilho aparecem no histórico",
+   "O reconhecimento de texto (OCR) agora encontra os serviços do Google Play",
+   "Botão Voltar, salvar e compartilhar backup, agendamentos e outras melhorias de estabilidade"
+  ],
+  "ru": [
+   "После смены шрифта или темы скрытая копия приложения больше не работает в фоне",
+   "Быстрее запускается и больше не зависает при старте",
+   "Время можно вводить в мс или секундах (также «1,5 с» или «1 мин 30 с»)",
+   "Горячие клавиши запускают и приостанавливают сценарии; запуски по триггерам видны в истории",
+   "Распознавание текста (OCR) теперь находит сервисы Google Play",
+   "Кнопка «Назад», сохранение и отправка резервных копий, расписания и другие улучшения стабильности"
+  ],
+  "vi": [
+   "Sau khi đổi phông chữ hoặc giao diện, không còn bản sao ẩn chạy nền",
+   "Mở nhanh hơn và không còn treo khi khởi động",
+   "Nhập thời gian theo ms hoặc giây (cả “1,5 giây” hay “1 phút 30 giây”)",
+   "Phím tắt có thể bắt đầu và tạm dừng luồng; lượt chạy do kích hoạt được ghi vào lịch sử",
+   "Nhận dạng chữ (OCR) đã tìm đúng dịch vụ Google Play",
+   "Nút Quay lại, lưu và chia sẻ bản sao lưu, lịch chạy và nhiều cải thiện ổn định khác"
+  ],
+  "id": [
+   "Setelah mengganti font atau tema, tidak ada lagi salinan tersembunyi yang berjalan",
+   "Lebih cepat dibuka dan tidak lagi macet saat mulai",
+   "Ketik waktu dalam ms atau detik (juga “1,5 dtk” atau “1 mnt 30 dtk”)",
+   "Pintasan dapat memulai dan menjeda alur; jalannya alur dari pemicu tercatat di riwayat",
+   "Pengenalan teks (OCR) kini menemukan layanan Google Play",
+   "Tombol Kembali, simpan dan bagikan cadangan, jadwal, dan banyak perbaikan stabilitas lainnya"
+  ]
+ },
+ "1.3.3": {
+  "en": [
+   "The app stays light after a font or theme change: no hidden copy keeps running",
+   "Starts faster and never freezes at launch",
+   "Type times in ms or seconds (also “1.5s” or “1m 30s”)",
+   "Hotkeys can start and pause flows; trigger-started runs appear in history",
+   "Text recognition (OCR) now finds Google Play services",
+   "Back button, backup save/share, schedules and many other reliability fixes"
+  ],
+  "ko": [
+   "화면 글꼴·테마가 바뀐 뒤에도 앱이 숨은 복사본 없이 가볍게 동작합니다",
+   "앱이 더 빨리 켜지고, 시작할 때 멈추지 않습니다",
+   "시간을 ms 또는 초로 입력할 수 있습니다 (1.5초, 1분 30초도 가능)",
+   "단축키로 시작·일시정지, 트리거로 시작한 실행이 기록에 남습니다",
+   "화면 글자 인식(OCR)이 Google Play 서비스를 제대로 찾습니다",
+   "뒤로 버튼, 백업 저장·공유, 예약 중복 실행 등 여러 안정성 개선"
+  ],
+  "ja": [
+   "フォントやテーマを変えた後も、隠れたコピーが残らず軽快に動きます",
+   "起動が速くなり、起動時に止まらなくなりました",
+   "時間をミリ秒または秒で入力できます（「1.5秒」「1分30秒」も可）",
+   "ショートカットで開始・一時停止、トリガーで始まった実行も履歴に残ります",
+   "文字認識（OCR）が Google Play 開発者サービスを正しく検出します",
+   "戻るボタン、バックアップの保存・共有、スケジュールなど安定性を改善"
+  ],
+  "zh-CN": [
+   "更改字体或主题后，应用不再在后台保留隐藏副本，运行更轻快",
+   "启动更快，启动时不再卡住",
+   "时间可按毫秒或秒输入（也支持“1.5秒”“1分30秒”）",
+   "快捷键可开始和暂停流程，触发器启动的运行会记录在历史中",
+   "文字识别（OCR）能正确找到 Google Play 服务",
+   "返回键、备份保存与分享、定时任务等多项稳定性改进"
+  ],
+  "zh-TW": [
+   "變更字型或主題後，應用程式不再於背景保留隱藏副本，執行更輕快",
+   "啟動更快，啟動時不再卡住",
+   "時間可用毫秒或秒輸入（也支援「1.5秒」「1分30秒」）",
+   "快速鍵可開始與暫停流程，觸發器啟動的執行會記錄在歷史中",
+   "文字辨識（OCR）能正確找到 Google Play 服務",
+   "返回鍵、備份儲存與分享、排程等多項穩定性改善"
+  ],
+  "es": [
+   "Tras cambiar la fuente o el tema, ya no queda una copia oculta en ejecución",
+   "Se abre más rápido y ya no se bloquea al iniciar",
+   "Escribe tiempos en ms o en segundos (también «1,5 s» o «1 min 30 s»)",
+   "Los atajos inician y pausan flujos; las ejecuciones por disparador aparecen en el historial",
+   "El reconocimiento de texto (OCR) ya encuentra los servicios de Google Play",
+   "Botón Atrás, guardar y compartir copias, programaciones y más mejoras de estabilidad"
+  ],
+  "fr": [
+   "Après un changement de police ou de thème, plus aucune copie cachée ne tourne",
+   "Démarre plus vite et ne se bloque plus au lancement",
+   "Saisissez les durées en ms ou en secondes (aussi « 1,5 s » ou « 1 min 30 s »)",
+   "Les raccourcis lancent et mettent en pause les flux ; les exécutions déclenchées apparaissent dans l’historique",
+   "La reconnaissance de texte (OCR) trouve désormais les services Google Play"
+  ],
+  "de": [
+   "Nach einer Schrift- oder Designänderung läuft keine versteckte Kopie mehr weiter",
+   "Startet schneller und hängt beim Start nicht mehr",
+   "Zeiten in ms oder Sekunden eingeben (auch „1,5 s“ oder „1 min 30 s“)",
+   "Tastenkürzel starten und pausieren Abläufe; von Auslösern gestartete Läufe stehen im Verlauf",
+   "Texterkennung (OCR) findet die Google Play-Dienste jetzt richtig",
+   "Zurück-Taste, Sicherung speichern/teilen, Zeitpläne und viele weitere Stabilitätsverbesserungen"
+  ],
+  "pt-BR": [
+   "Após mudar a fonte ou o tema, nenhuma cópia oculta continua rodando",
+   "Abre mais rápido e não trava mais ao iniciar",
+   "Digite tempos em ms ou segundos (também “1,5 s” ou “1 min 30 s”)",
+   "Atalhos iniciam e pausam fluxos; execuções por gatilho aparecem no histórico",
+   "O reconhecimento de texto (OCR) agora encontra os serviços do Google Play",
+   "Botão Voltar, salvar e compartilhar backup, agendamentos e outras melhorias de estabilidade"
+  ],
+  "ru": [
+   "После смены шрифта или темы скрытая копия приложения больше не работает в фоне",
+   "Быстрее запускается и больше не зависает при старте",
+   "Время можно вводить в мс или секундах (также «1,5 с» или «1 мин 30 с»)",
+   "Горячие клавиши запускают и приостанавливают сценарии; запуски по триггерам видны в истории",
+   "Распознавание текста (OCR) теперь находит сервисы Google Play",
+   "Кнопка «Назад», сохранение и отправка резервных копий, расписания и другие улучшения стабильности"
+  ],
+  "vi": [
+   "Sau khi đổi phông chữ hoặc giao diện, không còn bản sao ẩn chạy nền",
+   "Mở nhanh hơn và không còn treo khi khởi động",
+   "Nhập thời gian theo ms hoặc giây (cả “1,5 giây” hay “1 phút 30 giây”)",
+   "Phím tắt có thể bắt đầu và tạm dừng luồng; lượt chạy do kích hoạt được ghi vào lịch sử",
+   "Nhận dạng chữ (OCR) đã tìm đúng dịch vụ Google Play",
+   "Nút Quay lại, lưu và chia sẻ bản sao lưu, lịch chạy và nhiều cải thiện ổn định khác"
+  ],
+  "id": [
+   "Setelah mengganti font atau tema, tidak ada lagi salinan tersembunyi yang berjalan",
+   "Lebih cepat dibuka dan tidak lagi macet saat mulai",
+   "Ketik waktu dalam ms atau detik (juga “1,5 dtk” atau “1 mnt 30 dtk”)",
+   "Pintasan dapat memulai dan menjeda alur; jalannya alur dari pemicu tercatat di riwayat",
+   "Pengenalan teks (OCR) kini menemukan layanan Google Play",
+   "Tombol Kembali, simpan dan bagikan cadangan, jadwal, dan banyak perbaikan stabilitas lainnya"
+  ]
+ },
+ "1.3.2": {
+  "en": [
+   "Starts faster and never freezes at launch",
+   "Type times in ms or seconds (also “1.5s” or “1m 30s”)",
+   "Hotkeys can start and pause flows; trigger-started runs appear in history",
+   "Text recognition (OCR) now finds Google Play services",
+   "Back button, backup save/share, schedules and many other reliability fixes"
+  ],
+  "ko": [
+   "앱이 더 빨리 켜지고, 시작할 때 멈추지 않습니다",
+   "시간을 ms 또는 초로 입력할 수 있습니다 (1.5초, 1분 30초도 가능)",
+   "단축키로 시작·일시정지, 트리거로 시작한 실행이 기록에 남습니다",
+   "화면 글자 인식(OCR)이 Google Play 서비스를 제대로 찾습니다",
+   "뒤로 버튼, 백업 저장·공유, 예약 중복 실행 등 여러 안정성 개선"
+  ],
+  "ja": [
+   "起動が速くなり、起動時に止まらなくなりました",
+   "時間をミリ秒または秒で入力できます（「1.5秒」「1分30秒」も可）",
+   "ショートカットで開始・一時停止、トリガーで始まった実行も履歴に残ります",
+   "文字認識（OCR）が Google Play 開発者サービスを正しく検出します",
+   "戻るボタン、バックアップの保存・共有、スケジュールなど安定性を改善"
+  ],
+  "zh-CN": [
+   "启动更快，启动时不再卡住",
+   "时间可按毫秒或秒输入（也支持“1.5秒”“1分30秒”）",
+   "快捷键可开始和暂停流程，触发器启动的运行会记录在历史中",
+   "文字识别（OCR）能正确找到 Google Play 服务",
+   "返回键、备份保存与分享、定时任务等多项稳定性改进"
+  ],
+  "zh-TW": [
+   "啟動更快，啟動時不再卡住",
+   "時間可用毫秒或秒輸入（也支援「1.5秒」「1分30秒」）",
+   "快速鍵可開始與暫停流程，觸發器啟動的執行會記錄在歷史中",
+   "文字辨識（OCR）能正確找到 Google Play 服務",
+   "返回鍵、備份儲存與分享、排程等多項穩定性改善"
+  ],
+  "es": [
+   "Se abre más rápido y ya no se bloquea al iniciar",
+   "Escribe tiempos en ms o en segundos (también «1,5 s» o «1 min 30 s»)",
+   "Los atajos inician y pausan flujos; las ejecuciones por disparador aparecen en el historial",
+   "El reconocimiento de texto (OCR) ya encuentra los servicios de Google Play",
+   "Botón Atrás, guardar y compartir copias, programaciones y más mejoras de estabilidad"
+  ],
+  "fr": [
+   "Démarre plus vite et ne se bloque plus au lancement",
+   "Saisissez les durées en ms ou en secondes (aussi « 1,5 s » ou « 1 min 30 s »)",
+   "Les raccourcis lancent et mettent en pause les flux ; les exécutions déclenchées apparaissent dans l’historique",
+   "La reconnaissance de texte (OCR) trouve désormais les services Google Play",
+   "Bouton Retour, sauvegarde et partage, planifications et autres améliorations de stabilité"
+  ],
+  "de": [
+   "Startet schneller und hängt beim Start nicht mehr",
+   "Zeiten in ms oder Sekunden eingeben (auch „1,5 s“ oder „1 min 30 s“)",
+   "Tastenkürzel starten und pausieren Abläufe; von Auslösern gestartete Läufe stehen im Verlauf",
+   "Texterkennung (OCR) findet die Google Play-Dienste jetzt richtig",
+   "Zurück-Taste, Sicherung speichern/teilen, Zeitpläne und viele weitere Stabilitätsverbesserungen"
+  ],
+  "pt-BR": [
+   "Abre mais rápido e não trava mais ao iniciar",
+   "Digite tempos em ms ou segundos (também “1,5 s” ou “1 min 30 s”)",
+   "Atalhos iniciam e pausam fluxos; execuções por gatilho aparecem no histórico",
+   "O reconhecimento de texto (OCR) agora encontra os serviços do Google Play",
+   "Botão Voltar, salvar e compartilhar backup, agendamentos e outras melhorias de estabilidade"
+  ],
+  "ru": [
+   "Быстрее запускается и больше не зависает при старте",
+   "Время можно вводить в мс или секундах (также «1,5 с» или «1 мин 30 с»)",
+   "Горячие клавиши запускают и приостанавливают сценарии; запуски по триггерам видны в истории",
+   "Распознавание текста (OCR) теперь находит сервисы Google Play",
+   "Кнопка «Назад», сохранение и отправка резервных копий, расписания и другие улучшения стабильности"
+  ],
+  "vi": [
+   "Mở nhanh hơn và không còn treo khi khởi động",
+   "Nhập thời gian theo ms hoặc giây (cả “1,5 giây” hay “1 phút 30 giây”)",
+   "Phím tắt có thể bắt đầu và tạm dừng luồng; lượt chạy do kích hoạt được ghi vào lịch sử",
+   "Nhận dạng chữ (OCR) đã tìm đúng dịch vụ Google Play",
+   "Nút Quay lại, lưu và chia sẻ bản sao lưu, lịch chạy và nhiều cải thiện ổn định khác"
+  ],
+  "id": [
+   "Lebih cepat dibuka dan tidak lagi macet saat mulai",
+   "Ketik waktu dalam ms atau detik (juga “1,5 dtk” atau “1 mnt 30 dtk”)",
+   "Pintasan dapat memulai dan menjeda alur; jalannya alur dari pemicu tercatat di riwayat",
+   "Pengenalan teks (OCR) kini menemukan layanan Google Play",
+   "Tombol Kembali, simpan dan bagikan cadangan, jadwal, dan banyak perbaikan stabilitas lainnya"
+  ]
+ },
+ "1.2.3": {
+  "en": [
+   "Schedules shorter than 15 minutes no longer slip later each time you open or edit the app",
+   "“Wi-Fi connected” no longer fires when the app starts on Wi-Fi",
+   "Sync carries on past one item the server refuses; list variables work in loops; runs show from the first step"
+  ],
+  "ko": [
+   "15분보다 짧은 예약이 앱을 열거나 편집할 때마다 뒤로 밀리지 않습니다",
+   "Wi-Fi 연결 상태에서 앱을 켜도 ‘Wi-Fi 연결됨’ 트리거가 실행되지 않습니다",
+   "동기화가 거부된 항목 하나에 멈추지 않고, 목록 변수가 반복에서 제대로 동작하며, 실행 기록이 첫 단계부터 보입니다"
+  ],
+  "ja": [
+   "15 分未満のスケジュールが、アプリを開いたり編集したりするたびに後ろへずれなくなりました",
+   "Wi-Fi 接続中にアプリを起動しても「Wi-Fi 接続」トリガーが動かなくなりました",
+   "同期が拒否された 1 件で止まらず、リスト変数がループで正しく動き、実行が最初のステップから表示されます"
+  ],
+  "zh-CN": [
+   "短于 15 分钟的定时任务不会再因打开或编辑应用而推迟",
+   "在 Wi-Fi 下启动应用不再触发“Wi-Fi 已连接”",
+   "同步不会因服务器拒绝某一项而中断；列表变量可用于循环；运行记录从第一步开始显示"
+  ],
+  "zh-TW": [
+   "短於 15 分鐘的排程不會再因開啟或編輯應用程式而延後",
+   "在 Wi-Fi 下啟動應用程式不再觸發「Wi-Fi 已連線」",
+   "同步不會因伺服器拒絕某一項而中斷；清單變數可用於迴圈；執行紀錄從第一步開始顯示"
+  ],
+  "es": [
+   "Las programaciones de menos de 15 minutos ya no se retrasan al abrir o editar la app",
+   "«Wi-Fi conectado» ya no se activa al iniciar la app con Wi-Fi",
+   "La sincronización sigue aunque el servidor rechace un elemento; las variables de lista funcionan en bucles; las ejecuciones se ven desde el primer paso"
+  ],
+  "fr": [
+   "Les planifications de moins de 15 minutes ne sont plus repoussées à chaque ouverture ou modification de l’app",
+   "« Wi-Fi connecté » ne se déclenche plus au démarrage de l’app en Wi-Fi",
+   "La synchronisation continue malgré un élément refusé ; les variables liste fonctionnent dans les boucles ; les exécutions s’affichent dès la première étape"
+  ],
+  "de": [
+   "Zeitpläne unter 15 Minuten verschieben sich nicht mehr, wenn Sie die App öffnen oder bearbeiten",
+   "„WLAN verbunden“ löst nicht mehr aus, wenn die App im WLAN startet",
+   "Die Synchronisierung läuft trotz eines abgelehnten Eintrags weiter; Listenvariablen funktionieren in Schleifen; Läufe ab dem ersten Schritt sichtbar"
+  ],
+  "pt-BR": [
+   "Agendamentos de menos de 15 minutos não atrasam mais ao abrir ou editar o app",
+   "“Wi-Fi conectado” não dispara mais quando o app inicia no Wi-Fi",
+   "A sincronização continua mesmo se o servidor recusar um item; variáveis de lista funcionam em loops; execuções aparecem desde o primeiro passo"
+  ],
+  "ru": [
+   "Расписания короче 15 минут больше не сдвигаются при открытии или правке приложения",
+   "«Wi-Fi подключён» не срабатывает при запуске приложения в сети Wi-Fi",
+   "Синхронизация не останавливается из-за одного отклонённого элемента; списки работают в циклах; запуск виден с первого шага"
+  ],
+  "vi": [
+   "Lịch dưới 15 phút không còn bị lùi mỗi lần mở hoặc sửa ứng dụng",
+   "“Đã kết nối Wi-Fi” không còn kích hoạt khi mở ứng dụng trong Wi-Fi",
+   "Đồng bộ tiếp tục dù máy chủ từ chối một mục; biến danh sách chạy đúng trong vòng lặp; lần chạy hiện từ bước đầu tiên"
+  ],
+  "id": [
+   "Jadwal di bawah 15 menit tidak lagi mundur setiap kali aplikasi dibuka atau diedit",
+   "“Wi-Fi terhubung” tidak lagi terpicu saat aplikasi dibuka di Wi-Fi",
+   "Sinkronisasi tetap berjalan meski satu item ditolak server; variabel daftar berfungsi di loop; jalannya alur tampil dari langkah pertama"
+  ]
+ },
+ "1.2.2": {
+  "en": [
+   "Scheduled, event and hotkey flows with risky steps (sending data, writing files) now need your approval once: run the flow from the app and approve it, and later automatic runs go ahead",
+   "Editing such a flow, or a flow it runs, asks again",
+   "Until then an automatic run stops and a notification tells you"
+  ],
+  "ko": [
+   "위험 단계(데이터 전송, 파일 쓰기 등)가 있는 예약·이벤트·단축키 플로우는 한 번 승인이 필요합니다: 앱에서 실행해 승인하면 이후 자동 실행이 진행됩니다",
+   "그런 플로우나 그 플로우가 실행하는 플로우를 고치면 다시 묻습니다",
+   "승인 전에는 자동 실행이 멈추고 알림으로 알려 드립니다"
+  ],
+  "ja": [
+   "危険なステップ（データ送信、ファイル書き込みなど）を含むスケジュール・イベント・ホットキーのフローは一度だけ承認が必要です。アプリで実行して承認すると、以降の自動実行が進みます",
+   "そのフローや、そこから実行するフローを編集すると再度確認します",
+   "承認までは自動実行が止まり、通知でお知らせします"
+  ],
+  "zh-CN": [
+   "含有风险步骤（发送数据、写入文件等）的定时、事件和快捷键流程现在需要批准一次：在应用中运行并批准后，之后的自动运行才会继续",
+   "编辑此类流程或其调用的流程后会再次询问",
+   "批准之前，自动运行会停止并通过通知告知您"
+  ],
+  "zh-TW": [
+   "含有風險步驟（傳送資料、寫入檔案等）的排程、事件和快速鍵流程現在需要核准一次：在應用程式中執行並核准後，之後的自動執行才會繼續",
+   "編輯此類流程或其呼叫的流程後會再次詢問",
+   "核准之前，自動執行會停止並以通知告知您"
+  ],
+  "es": [
+   "Los flujos programados, por evento o atajo con pasos de riesgo (envío de datos, escritura de archivos) necesitan tu aprobación una vez: ejecútalo desde la app y apruébalo",
+   "Si editas el flujo o uno que ejecuta, se vuelve a pedir",
+   "Hasta entonces la ejecución automática se detiene y te avisa"
+  ],
+  "fr": [
+   "Les flux planifiés, sur événement ou raccourci avec des étapes à risque (envoi de données, écriture de fichiers) demandent une approbation unique : lancez-le depuis l'app et approuvez",
+   "Modifier ce flux ou un flux qu'il lance la redemande",
+   "D'ici là l'exécution automatique s'arrête et une notification vous prévient"
+  ],
+  "de": [
+   "Geplante, ereignis- oder tastenkürzelgesteuerte Flows mit riskanten Schritten (Daten senden, Dateien schreiben) brauchen einmal Ihre Freigabe: in der App starten und freigeben",
+   "Bearbeiten Sie den Flow oder einen aufgerufenen Flow, wird erneut gefragt",
+   "Bis dahin stoppt der automatische Lauf und eine Benachrichtigung informiert Sie"
+  ],
+  "pt-BR": [
+   "Fluxos agendados, por evento ou atalho com etapas de risco (envio de dados, gravação de arquivos) precisam da sua aprovação uma vez: execute pelo app e aprove",
+   "Editar o fluxo ou um fluxo que ele executa pede de novo",
+   "Até lá a execução automática para e uma notificação avisa"
+  ],
+  "ru": [
+   "Потоки по расписанию, событию или горячей клавише с рискованными шагами (отправка данных, запись файлов) требуют одного подтверждения: запустите поток в приложении и подтвердите",
+   "Изменение потока или вызываемого им потока потребует нового подтверждения",
+   "До этого автоматический запуск останавливается и приходит уведомление"
+  ],
+  "vi": [
+   "Luồng theo lịch, sự kiện hoặc phím tắt có bước rủi ro (gửi dữ liệu, ghi tệp) cần bạn phê duyệt một lần: chạy luồng trong ứng dụng và phê duyệt",
+   "Sửa luồng đó hoặc luồng mà nó gọi sẽ được hỏi lại",
+   "Trước đó lần chạy tự động sẽ dừng và có thông báo"
+  ],
+  "id": [
+   "Alur terjadwal, peristiwa, atau pintasan dengan langkah berisiko (mengirim data, menulis file) perlu persetujuan sekali: jalankan dari aplikasi dan setujui",
+   "Mengedit alur itu atau alur yang dipanggilnya akan meminta lagi",
+   "Sampai saat itu proses otomatis berhenti dan notifikasi memberi tahu"
+  ]
+ },
+ "1.2.1": {
+  "en": [
+   "Flows that run other flows: risky steps in the called flow now ask for approval",
+   "Scheduled flows can run flows that have no trigger of their own",
+   "A step's time limit now stops a long press or swipe in progress",
+   "Run notification shows the first step and the paused state",
+   "Sync keeps restored flows, folders and favourites",
+   "HTTP headers, tags and negative numbers can be typed in the editor",
+   "Hotkeys keep Shift (Ctrl+Shift+K)"
+  ],
+  "ko": [
+   "다른 플로우를 실행하는 플로우: 불러온 플로우의 위험 단계도 승인을 묻습니다",
+   "예약 플로우가 트리거 없는 플로우도 실행할 수 있습니다",
+   "단계 시간 제한이 진행 중인 길게 누르기·스와이프를 멈춥니다",
+   "실행 알림에 첫 단계와 일시정지 상태가 표시됩니다",
+   "동기화가 되돌린 플로우, 폴더, 즐겨찾기를 유지합니다",
+   "에디터에서 HTTP 헤더, 태그, 음수를 입력할 수 있습니다",
+   "단축키에 Shift가 유지됩니다 (Ctrl+Shift+K)"
+  ],
+  "ja": [
+   "他のフローを実行するフロー：呼び出し先の危険なステップも承認を求めます",
+   "スケジュールされたフローがトリガーのないフローも実行できます",
+   "ステップの制限時間が長押しやスワイプを途中で止めます",
+   "実行通知に最初のステップと一時停止が表示されます",
+   "同期が復元したフロー、フォルダ、お気に入りを保持します",
+   "エディタでHTTPヘッダー、タグ、負の数を入力できます",
+   "ホットキーでShiftが保持されます（Ctrl+Shift+K）"
+  ],
+  "zh-CN": [
+   "运行其他流程的流程：被调用流程中的风险步骤现在也会请求批准",
+   "定时流程可以运行没有触发器的流程",
+   "步骤时限现在会中止进行中的长按或滑动",
+   "运行通知会显示第一步和暂停状态",
+   "同步会保留已恢复的流程、文件夹和收藏",
+   "编辑器中可以输入 HTTP 标头、标签和负数",
+   "快捷键保留 Shift（Ctrl+Shift+K）"
+  ],
+  "zh-TW": [
+   "執行其他流程的流程：被呼叫流程中的風險步驟現在也會要求核准",
+   "排程流程可以執行沒有觸發條件的流程",
+   "步驟時限現在會中止進行中的長按或滑動",
+   "執行通知會顯示第一步和暫停狀態",
+   "同步會保留已還原的流程、資料夾和最愛",
+   "編輯器中可以輸入 HTTP 標頭、標籤和負數",
+   "快速鍵保留 Shift（Ctrl+Shift+K）"
+  ],
+  "es": [
+   "Flujos que ejecutan otros flujos: los pasos de riesgo del flujo llamado ahora piden aprobación",
+   "Los flujos programados pueden ejecutar flujos sin activador propio",
+   "El límite de tiempo de un paso detiene una pulsación larga en curso",
+   "La notificación muestra el primer paso y la pausa",
+   "La sincronización conserva flujos restaurados, carpetas y favoritos",
+   "Se pueden escribir cabeceras HTTP, etiquetas y números negativos"
+  ],
+  "fr": [
+   "Flux qui lancent d'autres flux : les étapes à risque du flux appelé demandent une approbation",
+   "Les flux planifiés peuvent lancer des flux sans déclencheur",
+   "La limite de temps d'une étape arrête un appui long en cours",
+   "La notification affiche la première étape et la pause",
+   "La synchronisation conserve flux restaurés, dossiers et favoris",
+   "En-têtes HTTP, étiquettes et nombres négatifs peuvent être saisis"
+  ],
+  "de": [
+   "Flows, die andere Flows starten: riskante Schritte im aufgerufenen Flow fragen nach Freigabe",
+   "Geplante Flows können Flows ohne eigenen Auslöser starten",
+   "Das Zeitlimit eines Schritts stoppt langes Drücken oder Wischen",
+   "Die Benachrichtigung zeigt den ersten Schritt und die Pause",
+   "Sync behält wiederhergestellte Flows, Ordner und Favoriten",
+   "HTTP-Header, Tags und negative Zahlen lassen sich eingeben"
+  ],
+  "pt-BR": [
+   "Fluxos que executam outros fluxos: etapas de risco do fluxo chamado agora pedem aprovação",
+   "Fluxos agendados podem executar fluxos sem gatilho próprio",
+   "O limite de tempo de uma etapa interrompe um toque longo em andamento",
+   "A notificação mostra a primeira etapa e a pausa",
+   "A sincronização mantém fluxos restaurados, pastas e favoritos",
+   "Cabeçalhos HTTP, tags e números negativos podem ser digitados"
+  ],
+  "ru": [
+   "Потоки, запускающие другие потоки: рискованные шаги вызываемого потока требуют подтверждения",
+   "Потоки по расписанию могут запускать потоки без триггера",
+   "Лимит времени шага останавливает долгое нажатие или свайп",
+   "Уведомление показывает первый шаг и паузу",
+   "Синхронизация сохраняет восстановленные потоки, папки и избранное",
+   "Можно вводить заголовки HTTP, теги и отрицательные числа"
+  ],
+  "vi": [
+   "Luồng chạy luồng khác: bước rủi ro trong luồng được gọi giờ cũng yêu cầu phê duyệt",
+   "Luồng theo lịch có thể chạy luồng không có trình kích hoạt",
+   "Giới hạn thời gian của bước dừng thao tác nhấn giữ hoặc vuốt",
+   "Thông báo hiển thị bước đầu tiên và trạng thái tạm dừng",
+   "Đồng bộ giữ lại luồng đã khôi phục, thư mục và mục yêu thích",
+   "Có thể nhập tiêu đề HTTP, thẻ và số âm"
+  ],
+  "id": [
+   "Alur yang menjalankan alur lain: langkah berisiko di alur yang dipanggil kini meminta persetujuan",
+   "Alur terjadwal dapat menjalankan alur tanpa pemicu",
+   "Batas waktu langkah menghentikan tekan lama atau usap",
+   "Notifikasi menampilkan langkah pertama dan status jeda",
+   "Sinkronisasi mempertahankan alur yang dipulihkan, folder, dan favorit",
+   "Header HTTP, tag, dan angka negatif dapat diketik"
+  ]
+ },
+ "1.2.0": {
+  "en": [
+   "Undo/redo in the editor, run from any step or just one step",
+   "Folders, multi-select and bulk actions in the library",
+   "Switch a schedule or hotkey off without losing its setup",
+   "Secrets manager for {{secret:name}}",
+   "Import reference images for Find image in the app",
+   "Run history shows each step's time and lets you run again",
+   "A scheduled flow that fails now tells you with a notification",
+   "Scheduled flows start more reliably while the phone is idle"
+  ],
+  "ko": [
+   "에디터 실행 취소/다시 실행, 원하는 단계부터 또는 한 단계만 실행",
+   "라이브러리 폴더, 다중 선택, 일괄 작업",
+   "예약·단축키를 설정은 그대로 두고 끄기/켜기",
+   "{{secret:name}}용 비밀값 관리",
+   "이미지 찾기용 참조 이미지를 앱에서 가져오기",
+   "실행 기록에 단계별 소요 시간 표시, 다시 실행",
+   "예약 플로우가 실패하면 알림으로 알려 줌",
+   "휴대폰이 대기 상태여도 예약 플로우가 더 안정적으로 시작"
+  ],
+  "ja": [
+   "エディターの元に戻す/やり直し、任意のステップから・1ステップだけ実行",
+   "ライブラリのフォルダー、複数選択、一括操作",
+   "スケジュールやホットキーを設定を残したままオフに",
+   "{{secret:name}} 用のシークレット管理",
+   "画像検索用の参照画像をアプリ内で取り込み",
+   "実行履歴に各ステップの所要時間、再実行",
+   "スケジュール実行が失敗すると通知でお知らせ",
+   "端末がアイドル中でもスケジュールがより確実に開始"
+  ],
+  "zh-CN": [
+   "编辑器支持撤销/重做，可从任意步骤开始或只运行一步",
+   "流程库支持文件夹、多选和批量操作",
+   "可关闭定时或热键而不丢失设置",
+   "{{secret:name}} 密钥管理",
+   "在应用内导入“查找图像”的参考图",
+   "运行记录显示每步耗时，并可再次运行",
+   "定时流程失败时会发通知",
+   "手机空闲时定时流程启动更可靠"
+  ],
+  "zh-TW": [
+   "編輯器支援復原/重做，可從任一步驟開始或只執行一步",
+   "流程庫支援資料夾、多選與批次操作",
+   "可關閉排程或快速鍵而不遺失設定",
+   "{{secret:name}} 密鑰管理",
+   "在應用程式內匯入「尋找圖片」的參考圖",
+   "執行記錄顯示每步耗時，並可再次執行",
+   "排程流程失敗時會發出通知",
+   "手機閒置時排程流程啟動更可靠"
+  ],
+  "es": [
+   "Deshacer/rehacer en el editor; ejecuta desde un paso o solo ese paso",
+   "Carpetas, selección múltiple y acciones en lote",
+   "Desactiva una programación o atajo sin perder su ajuste",
+   "Gestor de secretos para {{secret:name}}",
+   "Importa imágenes de referencia desde la app",
+   "El historial muestra el tiempo de cada paso",
+   "Aviso cuando falla un flujo programado",
+   "Inicio más fiable con el teléfono en reposo"
+  ],
+  "fr": [
+   "Annuler/rétablir dans l’éditeur ; lancer depuis une étape ou une seule",
+   "Dossiers, sélection multiple et actions groupées",
+   "Désactiver une planification ou un raccourci sans perdre le réglage",
+   "Gestionnaire de secrets pour {{secret:name}}",
+   "Import d’images de référence dans l’app",
+   "L’historique affiche la durée de chaque étape",
+   "Notification si un flux planifié échoue",
+   "Démarrage plus fiable téléphone en veille"
+  ],
+  "de": [
+   "Rückgängig/Wiederholen im Editor; ab einem Schritt oder nur einen Schritt ausführen",
+   "Ordner, Mehrfachauswahl und Sammelaktionen",
+   "Zeitplan oder Hotkey abschalten, ohne die Einstellung zu verlieren",
+   "Geheimnis-Verwaltung für {{secret:name}}",
+   "Referenzbilder in der App importieren",
+   "Verlauf zeigt die Dauer jedes Schritts",
+   "Hinweis, wenn ein geplanter Flow fehlschlägt",
+   "Zuverlässigerer Start im Ruhezustand"
+  ],
+  "pt-BR": [
+   "Desfazer/refazer no editor; execute a partir de um passo ou só ele",
+   "Pastas, seleção múltipla e ações em lote",
+   "Desligue um agendamento ou atalho sem perder a configuração",
+   "Gerenciador de segredos para {{secret:name}}",
+   "Importe imagens de referência no app",
+   "O histórico mostra o tempo de cada passo",
+   "Aviso quando um fluxo agendado falha",
+   "Início mais confiável com o telefone ocioso"
+  ],
+  "ru": [
+   "Отмена/повтор в редакторе; запуск с любого шага или только одного",
+   "Папки, множественный выбор и групповые действия",
+   "Отключайте расписание или горячую клавишу, не теряя настройку",
+   "Менеджер секретов для {{secret:name}}",
+   "Импорт опорных изображений в приложении",
+   "История показывает время каждого шага",
+   "Уведомление, если запуск по расписанию не удался",
+   "Надёжнее запуск в режиме ожидания"
+  ],
+  "vi": [
+   "Hoàn tác/làm lại trong trình soạn; chạy từ một bước hoặc chỉ bước đó",
+   "Thư mục, chọn nhiều và thao tác hàng loạt",
+   "Tắt lịch hoặc phím tắt mà không mất thiết lập",
+   "Quản lý bí mật cho {{secret:name}}",
+   "Nhập ảnh tham chiếu ngay trong ứng dụng",
+   "Lịch sử hiển thị thời gian từng bước",
+   "Thông báo khi luồng theo lịch bị lỗi",
+   "Khởi chạy ổn định hơn khi máy đang nghỉ"
+  ],
+  "id": [
+   "Urungkan/ulangi di editor; jalankan dari satu langkah atau hanya langkah itu",
+   "Folder, pilih banyak, dan aksi massal",
+   "Matikan jadwal atau hotkey tanpa kehilangan pengaturannya",
+   "Pengelola rahasia untuk {{secret:name}}",
+   "Impor gambar referensi di aplikasi",
+   "Riwayat menampilkan waktu tiap langkah",
+   "Notifikasi saat alur terjadwal gagal",
+   "Mulai lebih andal saat ponsel diam"
+  ]
+ },
+ "1.1.3": {
+  "en": [
+   "Android can now read the screen: pixel checks, waiting for a colour, scene matching, finding a reference image and on-screen text (OCR), after you grant screen-capture consent",
+   "Stop also cancels a long press or drag in progress",
+   "OCR runs on-device via Google Play services (Latin, Korean, Japanese, Chinese)",
+   "The Accessibility service is explained in the app, in 12 languages, before Settings opens"
+  ],
+  "ko": [
+   "화면 읽기 지원: 픽셀 검사·색 대기·장면 매칭·참조 이미지 찾기·화면 글자 인식(OCR)이 화면 캡처 동의 후 동작합니다",
+   "정지 시 진행 중인 길게 누르기·드래그도 함께 취소됩니다",
+   "OCR은 Google Play 서비스로 기기 안에서 처리됩니다(라틴·한국어·일본어·중국어)",
+   "접근성 서비스 설명을 설정 열기 전에 앱 안에서 12개 언어로 보여줍니다"
+  ],
+  "ja": [
+   "画面読み取りに対応：画面キャプチャの同意後、ピクセル判定・色の待機・シーン一致・参照画像の検索・画面文字認識(OCR)が使えます",
+   "停止時に進行中の長押し・ドラッグも取り消されます",
+   "OCRはGoogle Playサービスで端末内処理（ラテン文字・韓国語・日本語・中国語）",
+   "ユーザー補助サービスの説明を設定を開く前にアプリ内で12言語で表示"
+  ],
+  "zh-CN": [
+   "支持读取屏幕：授予屏幕录制同意后，可进行像素检查、等待颜色、场景匹配、查找参考图片和屏幕文字识别(OCR)",
+   "停止时同时取消进行中的长按或拖动",
+   "OCR 通过 Google Play 服务在设备上完成（拉丁文、韩文、日文、中文）",
+   "打开设置前在应用内用 12 种语言说明无障碍服务"
+  ],
+  "zh-TW": [
+   "支援讀取畫面：授予螢幕擷取同意後，可進行像素檢查、等待顏色、場景比對、尋找參考圖片與畫面文字辨識(OCR)",
+   "停止時同時取消進行中的長按或拖曳",
+   "OCR 透過 Google Play 服務在裝置上完成（拉丁文、韓文、日文、中文）",
+   "開啟設定前在應用程式內以 12 種語言說明無障礙服務"
+  ],
+  "es": [
+   "Android ya lee la pantalla: comprobación de píxeles, espera de color, coincidencia de escena, búsqueda de imagen de referencia y texto en pantalla (OCR), tras dar el consentimiento de captura",
+   "Detener también cancela una pulsación larga o un arrastre en curso",
+   "El OCR se ejecuta en el dispositivo con los servicios de Google Play (latín, coreano, japonés, chino)",
+   "El servicio de accesibilidad se explica en la app, en 12 idiomas, antes de abrir Ajustes"
+  ],
+  "fr": [
+   "Android lit désormais l'écran : vérification de pixels, attente d'une couleur, correspondance de scène, recherche d'image de référence et texte à l'écran (OCR), après votre consentement à la capture",
+   "Arrêter annule aussi un appui long ou un glissement en cours",
+   "L'OCR s'exécute sur l'appareil via les services Google Play (latin, coréen, japonais, chinois)",
+   "Le service d'accessibilité est expliqué dans l'app, en 12 langues, avant d'ouvrir les Paramètres"
+  ],
+  "de": [
+   "Android liest jetzt den Bildschirm: Pixelprüfung, Warten auf eine Farbe, Szenenabgleich, Suche nach einem Referenzbild und Bildschirmtext (OCR), nach Ihrer Zustimmung zur Bildschirmaufnahme",
+   "Stopp bricht auch ein laufendes langes Drücken oder Ziehen ab",
+   "OCR läuft auf dem Gerät über Google Play-Dienste (Latein, Koreanisch, Japanisch, Chinesisch)",
+   "Der Bedienungshilfen-Dienst wird in der App in 12 Sprachen erklärt, bevor die Einstellungen geöffnet werden"
+  ],
+  "pt-BR": [
+   "O Android agora lê a tela: verificação de pixels, espera por uma cor, correspondência de cena, busca de imagem de referência e texto na tela (OCR), após o consentimento de captura",
+   "Parar também cancela um toque longo ou arrasto em andamento",
+   "O OCR roda no aparelho via Google Play Services (latino, coreano, japonês, chinês)",
+   "O serviço de acessibilidade é explicado no app, em 12 idiomas, antes de abrir as Configurações"
+  ],
+  "ru": [
+   "Android теперь читает экран: проверка пикселей, ожидание цвета, сопоставление сцены, поиск эталонного изображения и текст на экране (OCR) — после согласия на захват экрана",
+   "Стоп также отменяет текущее долгое нажатие или перетаскивание",
+   "OCR работает на устройстве через сервисы Google Play (латиница, корейский, японский, китайский)",
+   "Служба специальных возможностей объясняется в приложении на 12 языках до открытия настроек"
+  ],
+  "vi": [
+   "Android giờ đọc được màn hình: kiểm tra điểm ảnh, chờ màu, khớp cảnh, tìm ảnh tham chiếu và nhận dạng chữ trên màn hình (OCR), sau khi bạn đồng ý ghi màn hình",
+   "Dừng cũng hủy thao tác nhấn giữ hoặc kéo đang diễn ra",
+   "OCR chạy trên thiết bị qua dịch vụ Google Play (Latinh, Hàn, Nhật, Trung)",
+   "Dịch vụ Trợ năng được giải thích trong ứng dụng bằng 12 ngôn ngữ trước khi mở Cài đặt"
+  ],
+  "id": [
+   "Android kini membaca layar: pemeriksaan piksel, menunggu warna, pencocokan adegan, mencari gambar referensi, dan teks di layar (OCR), setelah Anda menyetujui tangkapan layar",
+   "Berhenti juga membatalkan tekan lama atau seret yang sedang berjalan",
+   "OCR berjalan di perangkat lewat layanan Google Play (Latin, Korea, Jepang, Mandarin)",
+   "Layanan Aksesibilitas dijelaskan di dalam aplikasi, dalam 12 bahasa, sebelum Setelan dibuka"
+  ]
+ },
+ "1.5.4": {
+  "en": [
+   "Schedules by time and weekday, with the next three runs",
+   "The app opens at once, even with a long history",
+   "Pick a place on the screen in any app",
+   "Clicks keep the interval you set",
+   "See how far a run is and how long it still takes",
+   "Runs that ended while the app was closed are in the history",
+   "Find a step in long flows, fold everything",
+   "Fixed: a second click in the middle of the screen, error jumps in called flows, language set in the system settings"
+  ],
+  "ko": [
+   "시각과 요일로 예약하고, 다음 실행 3번을 미리 봅니다",
+   "실행 기록이 많아도 앱이 바로 열립니다",
+   "다른 앱 화면에서도 누를 위치를 고를 수 있습니다",
+   "설정한 간격 그대로 클릭합니다",
+   "어디까지 실행했고 얼마나 남았는지 보입니다",
+   "앱이 닫혀 있을 때 끝난 실행도 기록에 남습니다",
+   "긴 플로우에서 단계 찾기, 모두 접기",
+   "수정: 화면 한가운데를 한 번 더 누르던 문제, 호출한 플로우의 오류 점프, 시스템 설정에서 정한 앱 언어"
+  ],
+  "ja": [
+   "時刻と曜日で予約し、次の3回の実行を確認できます",
+   "履歴が多くてもアプリがすぐに開きます",
+   "ほかのアプリの画面でも位置を選べます",
+   "設定した間隔どおりにクリックします",
+   "実行の進み具合と残り時間を表示します",
+   "アプリを閉じている間に終わった実行も履歴に残ります",
+   "長いフローでステップを検索、すべて折りたたみ",
+   "修正：画面中央の余分なクリック、呼び出したフローのエラージャンプ、システム設定のアプリ言語"
+  ],
+  "zh-CN": [
+   "按时间和星期定时，并预览接下来的三次运行",
+   "历史记录再多，应用也能立即打开",
+   "可以在任何应用的屏幕上选取位置",
+   "点击严格按照设定的间隔",
+   "显示运行进度和剩余时间",
+   "应用关闭时结束的运行也会记入历史",
+   "在长流程中查找步骤，全部折叠",
+   "修复：屏幕中央多点一次、被调用流程中的错误跳转、系统设置中的应用语言"
+  ],
+  "zh-TW": [
+   "依時間和星期排程，並預覽接下來的三次執行",
+   "歷史記錄再多，App 也能立即開啟",
+   "可以在任何 App 的畫面上選取位置",
+   "點擊完全依照設定的間隔",
+   "顯示執行進度和剩餘時間",
+   "App 關閉時結束的執行也會留在記錄中",
+   "在長流程中尋找步驟，全部摺疊",
+   "修正：畫面中央多點一次、被呼叫流程中的錯誤跳轉、系統設定中的 App 語言"
+  ],
+  "es": [
+   "Programa por hora y día, con las tres próximas ejecuciones",
+   "La app se abre al instante, aunque haya mucho historial",
+   "Elige un punto en cualquier app",
+   "Los clics respetan el intervalo elegido",
+   "Progreso y tiempo restante",
+   "Las ejecuciones con la app cerrada quedan en el historial",
+   "Buscar pasos en flujos largos, plegar todo",
+   "Corregido: clic de más en el centro, saltos de error en flujos llamados, idioma elegido en los ajustes del sistema"
+  ],
+  "fr": [
+   "Planifiez par heure et jour, avec les trois prochaines exécutions",
+   "L’app s’ouvre aussitôt, même avec un long historique",
+   "Choisissez un point dans n’importe quelle app",
+   "Les clics respectent l’intervalle réglé",
+   "Progression et temps restant",
+   "Les exécutions terminées app fermée sont dans l’historique",
+   "Chercher une étape, tout replier",
+   "Corrigé : clic en trop au centre, sauts d’erreur dans les flux appelés, langue choisie dans les réglages système"
+  ],
+  "de": [
+   "Zeitpläne nach Uhrzeit und Wochentag, mit den nächsten drei Läufen",
+   "Die App öffnet sofort, auch bei langem Verlauf",
+   "Position in jeder App auf dem Bildschirm wählen",
+   "Klicks halten den eingestellten Abstand ein",
+   "Fortschritt und Restzeit eines Laufs",
+   "Läufe bei geschlossener App stehen im Verlauf",
+   "Schritte in langen Flows suchen, alles zuklappen",
+   "Behoben: zusätzlicher Klick in der Bildmitte, Fehlersprünge in aufgerufenen Flows, App-Sprache aus den Systemeinstellungen"
+  ],
+  "pt-BR": [
+   "Agende por hora e dia da semana e veja as três próximas execuções",
+   "O app abre na hora, mesmo com histórico longo",
+   "Escolha um ponto em qualquer app",
+   "Os cliques seguem o intervalo definido",
+   "Progresso e tempo restante",
+   "Execuções com o app fechado ficam no histórico",
+   "Busque passos em fluxos longos, recolha tudo",
+   "Corrigido: clique extra no centro, saltos de erro em fluxos chamados, idioma definido no sistema"
+  ],
+  "ru": [
+   "Расписание по времени и дням недели, видны три следующих запуска",
+   "Приложение открывается сразу даже с длинной историей",
+   "Точку можно выбрать в любом приложении",
+   "Клики точно держат заданный интервал",
+   "Видно, сколько сделано и сколько осталось",
+   "Запуски при закрытом приложении попадают в историю",
+   "Поиск шага в длинном сценарии, «Свернуть всё»",
+   "Исправлено: лишний клик в центре, переходы при ошибке во вложенных сценариях, язык из настроек системы"
+  ],
+  "vi": [
+   "Lên lịch theo giờ và thứ, xem trước ba lần chạy tới",
+   "Ứng dụng mở ngay dù lịch sử dài",
+   "Chọn vị trí trên màn hình của mọi ứng dụng",
+   "Nhấp đúng khoảng cách bạn đặt",
+   "Xem tiến độ và thời gian còn lại",
+   "Lần chạy kết thúc khi ứng dụng đóng vẫn có trong lịch sử",
+   "Tìm bước trong luồng dài, thu gọn tất cả",
+   "Đã sửa: nhấp thừa ở giữa màn hình, bước nhảy khi lỗi trong luồng được gọi, ngôn ngữ đặt trong cài đặt hệ thống"
+  ],
+  "id": [
+   "Jadwal menurut jam dan hari, dengan tiga jalan berikutnya",
+   "Aplikasi langsung terbuka meski riwayatnya panjang",
+   "Pilih posisi di layar aplikasi apa pun",
+   "Klik mengikuti jeda yang Anda atur",
+   "Lihat kemajuan dan sisa waktu",
+   "Jalan yang selesai saat aplikasi tertutup masuk riwayat",
+   "Cari langkah di alur panjang, ciutkan semua",
+   "Diperbaiki: klik tambahan di tengah layar, lompatan kesalahan di alur yang dipanggil, bahasa dari setelan sistem"
+  ]
+ }
+}

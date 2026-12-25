@@ -46,6 +46,7 @@ object RunManager {
         @Volatile var stepLabel: String? = null
         var job: Job? = null
         val startedAt: Long = System.currentTimeMillis()
+        internal val events = EventTail()
     }
 
     private val runs = ConcurrentHashMap<String, Active>()
@@ -133,7 +134,10 @@ object RunManager {
                 runs.remove(run.id)
                 updateWakeLock(app)
             }
-            BridgeEvents.runEnded(run.id, result.toJson())
+            val source = if (req.origin == "manual") "manual" else triggerSource(req.origin)
+            FinishedRuns.ended(app, FinishedRuns.Finished(run.id, req.flow.id, req.flow.name, source, result, a.events.list())) {
+                BridgeEvents.runEnded(run.id, result.toJson())
+            }
             Log.i(TAG, "run ${run.id} (${req.origin}) ended: ${result.status.json}")
             RunService.update(app)
             AutoFlowAccessibilityService.instance?.onRunsChanged()
@@ -204,7 +208,9 @@ object RunManager {
             }
             else -> Unit
         }
-        BridgeEvents.run(a.run.id, e.toJson())
+        val json = e.toJson()
+        a.events.add(json)
+        BridgeEvents.run(a.run.id, json)
     }
 
     /** Runs that are under way, for a page that was loaded after they started. */

@@ -35,6 +35,8 @@ export interface Limits {
   atlas: { reportHideThreshold: number; maxPerAuthor: number; maxFlowBytes: number; requireVerifiedEmail: boolean };
   shares: { maxFlowBytes: number; maxExpiryDays: number; anonymousExpiryDays: number; maxPerOwner: number };
   relay: { maxBodyBytes: number; maxResponseBytes: number; timeoutMs: number };
+  /** Data exports under way per server; one is broken off when its client takes nothing for `idleMs`, or after `maxMs`. */
+  export: { maxConcurrent: number; idleMs: number; maxMs: number };
   session: { ttlMs: number; touchIntervalMs: number };
   tokens: { resetTtlMs: number; verifyTtlMs: number };
   rate: {
@@ -46,6 +48,7 @@ export interface Limits {
     relay: RateRule;
     install: RateRule;
     stats: RateRule;
+    download: RateRule;
     billing: RateRule;
     admin: RateRule;
   };
@@ -88,6 +91,7 @@ export const DEFAULT_LIMITS: Limits = {
   atlas: { reportHideThreshold: 3, maxPerAuthor: 100, maxFlowBytes: 512 * 1024, requireVerifiedEmail: true },
   shares: { maxFlowBytes: 256 * 1024, maxExpiryDays: 365, anonymousExpiryDays: 30, maxPerOwner: 500 },
   relay: { maxBodyBytes: 256 * 1024, maxResponseBytes: 16 * 1024 * 1024, timeoutMs: 120_000 },
+  export: { maxConcurrent: 4, idleMs: 60_000, maxMs: 30 * 60_000 },
   session: { ttlMs: 30 * 86_400_000, touchIntervalMs: 5 * 60_000 },
   tokens: { resetTtlMs: 60 * 60_000, verifyTtlMs: 7 * 86_400_000 },
   rate: {
@@ -100,6 +104,8 @@ export const DEFAULT_LIMITS: Limits = {
     relay: { capacity: 30, refillPerMinute: 30 },
     install: { capacity: 60, refillPerMinute: 30 },
     stats: { capacity: 120, refillPerMinute: 90 },
+    // Not a refusal: a download is counted once per address and platform in ten minutes (the redirect always happens).
+    download: { capacity: 1, refillPerMinute: 0.1 },
     billing: { capacity: 20, refillPerMinute: 10 },
     admin: { capacity: 60, refillPerMinute: 30 },
   },

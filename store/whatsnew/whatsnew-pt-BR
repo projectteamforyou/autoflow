@@ -1,9 +1,9 @@
-AutoFlow 1.5.3
-• Abra um arquivo do Excel (.xlsx) e repita para cada linha
-• Veja as variáveis durante a execução
-• Um toque espera o botão que demora a aparecer
-• Gravação: senhas visíveis continuam ocultas
-• “Todo dia a partir das 9:00” roda às 9:00
-• O texto entra no cursor sem substituir o campo
-• A sincronização não se mistura ao trocar de conta
-• Corrigido: botão Voltar no editor e nos modelos, controles que mudavam ao rolar, backup, fone de ouvido
+AutoFlow 1.5.4
+• Agende por hora e dia da semana e veja as três próximas execuções
+• O app abre na hora, mesmo com histórico longo
+• Escolha um ponto em qualquer app
+• Os cliques seguem o intervalo definido
+• Progresso e tempo restante
+• Execuções com o app fechado ficam no histórico
+• Busque passos em fluxos longos, recolha tudo
+• Corrigido: clique extra no centro, saltos de erro em fluxos chamados, idioma definido no sistema

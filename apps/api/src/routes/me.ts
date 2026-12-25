@@ -9,6 +9,7 @@ import { safeEqual, sha256Hex } from "../lib/crypto.js";
 import * as users from "../db/users.js";
 import { toPublicUser } from "../services/auth.js";
 import * as account from "../services/account.js";
+import { exportData } from "../services/export.js";
 import { LocaleSchema } from "./auth.js";
 
 const PatchBody = z
@@ -49,9 +50,14 @@ export function meRoutes() {
     const a = requireAuth(c);
     const deps = c.get("deps");
     await enforce(deps.limiters.authAccount, `export:${a.user.id}`);
-    const data = await account.exportData(deps, a);
+    c.header("Content-Type", "application/json");
     c.header("Content-Disposition", `attachment; filename="autoflow-export-${deps.now().toISOString().slice(0, 10)}.json"`);
-    return c.json(data);
+    // Hono answers HEAD with this handler and drops the body: nobody would ever read the stream to its end.
+    if (c.req.method === "HEAD") return c.body(null);
+    const body = await exportData(deps, a, c.req.raw.signal);
+    // Said explicitly: otherwise the Node adapter reads the first pieces itself, and takes an error there for the end.
+    c.header("Transfer-Encoding", "chunked");
+    return c.body(body);
   });
 
   r.delete("/", async (c) => {

@@ -6,7 +6,7 @@ import { TrialAfterRun } from "../components/TrialBanner";
 import { Icon } from "../components/Icon";
 import { Group, Modal, Seg, Switch } from "../components/ui";
 import { EventRow } from "../components/EventRow";
-import { useStore } from "../lib/store";
+import { runEvents, useStore } from "../lib/store";
 import { justStarted, liveEvents, runInCanvas, stepRun, stopRun } from "../lib/runner";
 import { practiceWorld, renderPractice, usePracticeCount } from "../lib/displays";
 import { collectInputs } from "../lib/actions";
@@ -67,7 +67,14 @@ export function CanvasPage() {
   const [notif, setNotif] = useState<{ title: string; body: string } | null>(null);
   const [events, setEvents] = useState<RunEvent[]>([]);
   const [hits, setHits] = useState<Record<number, number>>({});
-  const [debug, setDebug] = useState(false);
+  // A breakpoint somebody set means they want to stop there: without the debugger the run went straight past it.
+  const [debugChoice, setDebug] = useState<{ flow: string; on: boolean } | null>(null);
+  const hasBreakpoint = useMemo(() => {
+    let found = false;
+    if (flow) walkSteps(flow.steps, (s) => void (found ||= !!s.breakpoint && !s.disabled));
+    return found;
+  }, [flow]);
+  const debug = debugChoice?.flow === flowId ? debugChoice.on : hasBreakpoint;
   const [options, setOptions] = useState(false);
   const [recording, setRecording] = useState(false);
   const recEvents = useRef<RecordedEvent[]>([]);
@@ -183,7 +190,12 @@ export function CanvasPage() {
   const runs = useStore((s) => s.runs);
   useEffect(() => {
     // after a run ends, show its events from the ledger record; another flow starts with an empty log
-    if (!myActive) setEvents(runs[0]?.where === "canvas" && runs[0].flowId === flowId ? runs[0].events : []);
+    if (myActive) return;
+    const last = runs[0]?.where === "canvas" && runs[0].flowId === flowId ? runs[0] : undefined;
+    if (!last?.stored) return setEvents(last?.events ?? []);
+    let on = true;
+    void runEvents(last).catch(() => []).then((e) => on && setEvents(e));
+    return () => void (on = false);
   }, [myActive, runs, flowId]);
 
   useEffect(() => {
@@ -204,6 +216,7 @@ export function CanvasPage() {
   };
   const startRecording = () => {
     recEvents.current = [];
+    setEvents([]); // the run before has nothing to do with it
     recordingRef.current = true;
     setRecording(true);
     setTyped("");
@@ -214,7 +227,7 @@ export function CanvasPage() {
     if (!leaving) setRecording(false);
     const steps = eventsToSteps(recEvents.current, { doubleClickMs: DOUBLE_CLICK_MS, ...(world ? { displays: world.displays } : { screen: { width: W, height: H } }) });
     if (!steps.length) return leaving ? undefined : useStore.getState().toast("info", t("canvas.recordEmpty"));
-    const f = createFlow({ name: t("canvas.recordedName", { date: new Date().toLocaleString() }), id: newId("f"), mode: "pro", icon: "sparkles", color: "#EF4444", limits: { maxDurationMs: recordingRunLimit(recEvents.current, useStore.getState().settings.maxDurationMs) }, steps: [{ id: newId(), type: "group", name: t("canvas.recording"), body: steps }], ...(world ? {} : { screen: { width: W, height: H, scale: 1 } }) });
+    const f = createFlow({ name: t("canvas.recordedName", { date: new Date().toLocaleString() }), id: newId("f"), mode: "pro", icon: "sparkles", color: "#EF4444", limits: { maxDurationMs: recordingRunLimit(recEvents.current, useStore.getState().settings.maxDurationMs) }, steps: [{ id: newId(), type: "group", name: t("canvas.recordedActions"), body: steps }], ...(world ? {} : { screen: { width: W, height: H, scale: 1 } }) });
     try {
       const saved = await save(f, { snapshot: false, created: true });
       if (leaving) useStore.getState().toast("success", t("canvas.recordingSaved", { name: saved.name }));
@@ -284,6 +297,14 @@ export function CanvasPage() {
     return v;
   }, [shownEvents]);
   const t0 = shownEvents[0]?.at ?? 0;
+  // The newest event stays in view, until somebody scrolls up to read.
+  const log = useRef<HTMLElement>(null);
+  const follow = useRef(true);
+  const lastTop = useRef(0);
+  useEffect(() => void (follow.current = true), [activeRunId]);
+  useEffect(() => {
+    if (follow.current && log.current) log.current.scrollTop = log.current.scrollHeight;
+  });
 
   // Last run on this canvas ended: point browser users at the real apps.
   const lastState = [...events].reverse().find((e) => e.type === "state");
@@ -291,7 +312,7 @@ export function CanvasPage() {
 
   const monitorSeg = <Seg value={String(monitors)} onChange={(v) => void updateSettings({ practiceDisplays: Number(v) })} label={t("canvas.monitors")} options={["1", "2", "3", "4"].map((v) => ({ value: v, label: v === "1" ? t("canvas.oneScreen") : t("stage.nMonitors", { n: v }) }))} />;
   const speedSeg = <Seg value={String(speed)} onChange={(v) => void updateSettings({ canvasSpeed: Number(v) })} label={t("canvas.speed")} options={["0.5", "1", "2", "4"].map((v) => ({ value: v, label: `${v}×` }))} />;
-  const debugSwitch = <Switch checked={debug} onChange={setDebug} label={t("canvas.debug")} />;
+  const debugSwitch = <Switch checked={debug} onChange={(on) => setDebug({ flow: flowId, on })} label={t("canvas.debug")} />;
 
   return (
     <Shell
@@ -387,10 +408,16 @@ export function CanvasPage() {
               </div>
             )}
             {myActive?.state === "countdown" && <div className="countdown">{Math.ceil((myActive.countdownMs ?? 0) / 1000)}</div>}
-            <div className="typed" aria-live="polite">{typed || <span style={{ opacity: 0.5 }}>{recording ? t("canvas.recordHint") : t("canvas.typedHint")}</span>}</div>
+            <div className="typed" aria-live="polite" ref={(el) => void (el && (el.scrollTop = el.scrollHeight))}>{typed || <span style={{ opacity: 0.5 }}>{recording ? t("canvas.recordHint") : t("canvas.typedHint")}</span>}</div>
           </div>
         </div>
-        <aside className="event-log" aria-label={t("canvas.events")}>
+        <aside className="event-log" aria-label={t("canvas.events")} ref={log} onScroll={(e) => {
+          // Only a move upwards is somebody reading: how far the end is says nothing while new events pour in.
+          const el = e.currentTarget;
+          if (el.scrollHeight - el.scrollTop - el.clientHeight < 40) follow.current = true;
+          else if (el.scrollTop < lastTop.current) follow.current = false;
+          lastTop.current = el.scrollTop;
+        }}>
           <div className="row between" style={{ marginBottom: 6 }}>
             <b>{t("canvas.events")}</b>
             <span className="small subtle">{shownEvents.length}</span>

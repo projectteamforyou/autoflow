@@ -3491,6 +3491,85 @@
     }
   },
   {
+    "name": "called-flow-error-jump-stays-inside",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "library": [
+      {
+        "schemaVersion": "1.0",
+        "id": "f_jump",
+        "name": "conformance",
+        "createdAt": "2026-10-19T00:00:00.000Z",
+        "updatedAt": "2026-10-19T00:00:00.000Z",
+        "steps": [
+          {
+            "id": "s1",
+            "type": "setVar",
+            "name": "x",
+            "value": "nope()",
+            "onError": {
+              "strategy": "goto",
+              "gotoStepId": "s3"
+            }
+          },
+          {
+            "id": "s2",
+            "type": "log",
+            "message": "called: skipped"
+          },
+          {
+            "id": "s3",
+            "type": "log",
+            "message": "called: recovered"
+          }
+        ]
+      }
+    ],
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "s1",
+          "type": "runFlow",
+          "flowId": "f_jump"
+        },
+        {
+          "id": "s2",
+          "type": "log",
+          "message": "caller: important"
+        },
+        {
+          "id": "s3",
+          "type": "log",
+          "message": "caller: end"
+        }
+      ]
+    },
+    "expect": {
+      "status": "completed",
+      "error": null,
+      "durationMs": 0,
+      "actions": 0,
+      "iterations": 0,
+      "steps": 5,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [
+        "step failed, jumping to s3: unknown function \"nope\"",
+        "called: recovered",
+        "caller: important",
+        "caller: end"
+      ],
+      "targets": [],
+      "typed": []
+    }
+  },
+  {
     "name": "loop-cooldown",
     "random": 0,
     "failFirst": null,

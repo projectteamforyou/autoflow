@@ -353,7 +353,7 @@ function TypeFields({ step, set, flow, onFlow }: { step: Step; set: (p: Record<s
         </>
       );
     case "openUrl":
-      return <UrlField mailto value={step.url} onChange={(url) => set({ url })} />;
+      return <UrlField mailto value={step.url} onChange={(url) => set({ url: url.trim() })} />;
     case "window":
       return (
         <>
@@ -390,7 +390,7 @@ function TypeFields({ step, set, flow, onFlow }: { step: Step; set: (p: Record<s
           <Group label={t("editor.method")}>
             <Seg value={step.method} onChange={(method) => set({ method })} options={(["GET", "POST", "PUT", "PATCH", "DELETE"] as const).map((m) => ({ value: m, label: m }))} />
           </Group>
-          <UrlField value={step.url} onChange={(url) => set({ url })} />
+          <UrlField value={step.url} onChange={(url) => set({ url: url.trim() })} />
           <HeadersField value={step.headers} onChange={(headers) => set({ headers })} />
           {step.method !== "GET" && <Field label={t("editor.body")}><textarea className="textarea mono" rows={4} value={step.body ?? ""} maxLength={100_000} onChange={(e) => set({ body: e.target.value || undefined })} /></Field>}
           <VarField label={t("editor.resultVar")} value={step.resultVar} onChange={(resultVar) => set({ resultVar })} />

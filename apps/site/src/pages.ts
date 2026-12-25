@@ -7,6 +7,9 @@ import { shareBar, type Ctx } from "./layout.js";
 import { crumbsFor } from "./seo.js";
 import { usageCopy } from "./usage.js";
 import { esc, html, md, brk } from "./util.js";
+import { readFileSync } from "node:fs";
+import { appTemplate, appText } from "./app-text.js";
+import { afterCopy } from "./after.js";
 
 export interface PageOut {
   title: string;
@@ -151,12 +154,12 @@ function easyMini(t: Content) {
 </div>`;
 }
 
-function atlasMini(t: Content) {
+function atlasMini(lang: Ctx["lang"]) {
   const pick = ["auto-clicker", "scroll-reader", "android-swipe-feed", "countdown-timer"].map((id) => TEMPLATES.find((x) => x.id === id)!);
   return html`<div class="mini" aria-hidden="true">${pick.map((tpl) => {
-    const tr = t.templates[tpl.id as keyof Content["templates"]];
+    const tr = appTemplate(lang, tpl.id);
     const risk = analyzeRisk(tpl.flow).level;
-    return `<div class="mini-tpl"><span class="sw ${swClass(tpl.flow.color ?? "#7C5CFF")}">${icon(tplIcon(tpl), 18)}</span><div><b>${esc(tr.n)}</b><small>${esc(t.labels.categories[tpl.category])}</small></div><span class="chip ok">${esc(t.labels.risk[risk])}</span></div>`;
+    return `<div class="mini-tpl"><span class="sw ${swClass(tpl.flow.color ?? "#7C5CFF")}">${icon(tplIcon(tpl), 18)}</span><div><b>${esc(tr.n)}</b><small>${esc(appText(lang, `atlas.cat.${tpl.category}`))}</small></div><span class="chip ok">${esc(appText(lang, `safety.${risk}`))}</span></div>`;
   })}</div>`;
 }
 
@@ -216,7 +219,7 @@ function home(ctx: Ctx): PageOut {
     modes: `<div class="frame ui">${easyMini(t)}</div>`,
     canvas: `<div class="frame">${img("practice-canvas")}</div>`,
     keyforge: `<div class="frame">${img("keyforge")}</div>`,
-    atlas: `<div class="frame ui">${atlasMini(t)}</div>`,
+    atlas: `<div class="frame ui">${atlasMini(lang)}</div>`,
     android: `<div class="frame square">${img("android-automation")}</div>`,
     copilot: `<div class="frame ui">${copilotMini(t)}</div>`,
     safety: `<div class="frame square">${img("safety-shield")}</div>`,
@@ -236,7 +239,7 @@ function home(ctx: Ctx): PageOut {
 <div class="hero-art">${img("hero-universe", true, "100vw")}</div>
 <div class="wrap">
 <a class="eyebrow" href="${pagePath(lang, "changelog")}#${releaseId(latest.version)}"><b>${esc(h.newTag)}</b><span>${esc(h.eyebrow)}</span>${icon("arrow", 14)}</a>
-<h1 class="display"><span class="line">${esc(h.h1a)}</span> <span class="line grad">${esc(h.h1b)}</span></h1>
+<h1 class="display"><span class="line">${esc(h.h1a)}</span><span class="line grad">${esc(h.h1b)}</span></h1>
 <p class="hero-slogan">${esc(h.slogan)}</p>
 <p class="lead">${brk(h.lead)}</p>
 <p class="hero-inputs"><span class="hi-chip">${icon("cursor", 16)}${esc(h.inputs.mouse)}</span><span class="hi-plus" aria-hidden="true">+</span><span class="hi-chip">${icon("keyboard", 16)}${esc(h.inputs.keyboard)}</span><span class="hi-both">${icon("check", 14)}${esc(h.inputs.both)}</span></p>
@@ -342,23 +345,23 @@ ${shareSection(ctx, k.seo.title)}`;
 }
 
 function atlas(ctx: Ctx): PageOut {
-  const { t } = ctx;
+  const { t, lang } = ctx;
   const a = t.atlas;
   const cats = [...new Set(TEMPLATES.map((x) => x.category))];
   const card = (tpl: Template) => {
-    const tr = t.templates[tpl.id as keyof Content["templates"]];
+    const tr = appTemplate(lang, tpl.id);
     const risk = analyzeRisk(tpl.flow).level;
     return html`<article class="card tpl" id="tpl-${tpl.id}">
 <div class="tpl-head"><span class="sw ${swClass(tpl.flow.color ?? "#7C5CFF")}">${icon(tplIcon(tpl), 20)}</span><h3>${esc(tr.n)}</h3></div>
 <p>${esc(tr.d)}</p>
-<div class="badges">${tpl.platforms.map((p) => `<span class="badge">${p === "windows" ? brand("windows", 11) : p === "android" ? brand("android", 12) : icon("browser", 12)}${esc(t.labels.platforms[p])}</span>`)}<span class="badge">${esc(t.labels.difficulty[tpl.difficulty])}</span><span class="badge ${risk}">${icon("shield", 12)}${esc(t.labels.risk[risk])}</span></div>
+<div class="badges">${tpl.platforms.map((p) => `<span class="badge">${p === "windows" ? brand("windows", 11) : p === "android" ? brand("android", 12) : icon("browser", 12)}${esc(t.labels.platforms[p])}</span>`)}<span class="badge">${esc(t.labels.difficulty[tpl.difficulty])}</span><span class="badge ${risk}">${icon("shield", 12)}${esc(appText(lang, `safety.${risk}`))}</span></div>
 <a class="text-link" href="${LINKS.atlas(tpl.id)}">${esc(t.labels.openInApp)}${icon("arrow", 16)}</a>
 </article>`;
   };
-  const nav = `<nav class="cat-nav" aria-label="${esc(t.nav.atlas)}">${cats.map((c) => `<a href="#${c}">${esc(t.labels.categories[c])}<span>${TEMPLATES.filter((x) => x.category === c).length}</span></a>`).join("")}</nav>`;
-  const main = html`${pageHero(ctx, "atlas", a.h1, a.lead, `<p class="muted mt-l">${TEMPLATES.length} ${esc(a.count)} · ${esc(a.verified)} ${CHANGELOG[0]!.date}</p>${nav}`)}
+  const nav = `<nav class="cat-nav" aria-label="${esc(t.nav.atlas)}">${cats.map((c) => `<a href="#${c}">${esc(appText(lang, `atlas.cat.${c}`))}<span>${TEMPLATES.filter((x) => x.category === c).length}</span></a>`).join("")}</nav>`;
+  const main = html`${pageHero(ctx, "atlas", a.h1, a.lead, `<p class="muted mt-l">${TEMPLATES.length} ${esc(a.count)} · ${esc(a.verified)} ${TEMPLATES[0]!.verifiedAt.slice(0, 10)}</p>${nav}`)}
 <section class="section-tight"><div class="wrap groups">
-${cats.map((c) => `<div class="cat" id="${c}"><h2 class="group-title">${esc(t.labels.categories[c])}</h2><div class="grid">${TEMPLATES.filter((x) => x.category === c).map(card).join("")}</div></div>`)}
+${cats.map((c) => `<div class="cat" id="${c}"><h2 class="group-title">${esc(appText(lang, `atlas.cat.${c}`))}</h2><div class="grid">${TEMPLATES.filter((x) => x.category === c).map(card).join("")}</div></div>`)}
 <div class="note">${icon("shield", 18)}<span>${md(a.community)}</span></div>
 </div></section>
 ${shareSection(ctx, a.seo.title)}`;
@@ -385,14 +388,6 @@ function download(ctx: Ctx): PageOut {
   const d = t.download;
   const u = usageCopy(ctx.lang);
   const main = html`${pageHero(ctx, "download", d.h1, d.lead, editionLine(ctx))}
-<section class="section-tight usage"><div class="wrap">
-<h2 class="h2">${esc(u.q)}</h2>
-<p class="lead">${esc(u.lead)}</p>
-<div class="usage-grid">
-<a class="card usage-card" href="#downloads"><span class="tile">${icon("devices", 20)}</span><div class="usage-copy"><b>${esc(u.personal.title)}</b><p>${esc(u.personal.desc)}</p></div></a>
-<a class="card usage-card" href="${LINKS.app}#/business"><span class="tile">${icon("layers", 20)}</span><div class="usage-copy"><b>${esc(u.business.title)}</b><p>${esc(u.business.desc)}</p></div></a>
-</div>
-</div></section>
 <section class="section-tight" id="downloads"><div class="wrap">
 <div class="grid-3">
 <article class="card feature card-glow"><span class="tile">${brand("windows", 18)}</span><h2 class="h2">${esc(d.windows.h2)}</h2><p>${esc(d.windows.p)}</p><p class="muted">${esc(d.windows.meta)}<span class="dl-ver" data-version hidden> · ${esc(d.latest)} <b></b></span></p><div class="cta-row">${dlLink(LINKS.windows, `${icon("download", 18)}<span>${esc(t.cta.windows)}</span>`, "btn btn-primary", "windows")}</div></article>
@@ -400,6 +395,14 @@ function download(ctx: Ctx): PageOut {
 <article class="card feature"><span class="tile">${icon("browser", 20)}</span><h2 class="h2">${esc(d.web.h2)}</h2><p>${esc(d.web.p)}</p><p class="muted">${esc(d.web.meta)}</p><div class="cta-row"><a class="btn btn-secondary" href="${LINKS.app}">${icon("arrow", 18)}<span>${esc(t.cta.web)}</span></a></div></article>
 </div>
 <div class="note mt-l">${icon("shield", 18)}<span>${md(d.verify)} <a href="${pagePath(ctx.lang, "changelog")}">${esc(d.releases)}</a></span></div>
+</div></section>
+<section class="section-tight usage"><div class="wrap">
+<h2 class="h2">${esc(u.q)}</h2>
+<p class="lead">${esc(u.lead)}</p>
+<div class="usage-grid">
+<a class="card usage-card" href="#downloads"><span class="tile">${icon("devices", 20)}</span><div class="usage-copy"><b>${esc(u.personal.title)}</b><p>${esc(u.personal.desc)}</p></div></a>
+<a class="card usage-card" href="${LINKS.app}#/business"><span class="tile">${icon("layers", 20)}</span><div class="usage-copy"><b>${esc(u.business.title)}</b><p>${esc(u.business.desc)}</p></div></a>
+</div>
 </div></section>
 ${shareSection(ctx, d.seo.title)}`;
   return { title: d.seo.title, description: d.seo.description, og: { kicker: t.nav.download, headline: d.h1, sub: d.lead }, main };
@@ -456,13 +459,17 @@ ${secs.map(([k, s]) => `<section id="${k}" aria-labelledby="${k}-h"><h2 id="${k}
   return { title: doc.seo.title, description: doc.seo.description, og: { kicker: t.footer.legal, headline: doc.h1, sub: t.legalUi.effective }, main };
 }
 
+const NOTES = JSON.parse(readFileSync(new URL("../content/notes.json", import.meta.url), "utf8")) as Record<string, Record<string, string[]> | undefined>;
+const notes = (version: string, lang: string): string[] | undefined => (lang === "en" ? undefined : NOTES[version]?.[lang]);
+
 function changelog(ctx: Ctx): PageOut {
   const { t, lang } = ctx;
   const c = t.changelog;
-  // Release notes are English in every locale: mark them so screen readers and translators switch language.
+  // The complete notes are English in every locale: mark them so screen readers and translators switch language.
+  // Above them stands the short version in the reader's own language (store/whatsnew, scripts/tools/site-notes.mjs).
   const notesLang = lang === "en" ? "" : ' lang="en"';
   const entries = CHANGELOG.map(
-    (e, i) => html`<article class="card release" id="${releaseId(e.version)}${CHANGELOG.findIndex((x) => x.version === e.version) < i ? `-${e.platforms.join("-")}` : ""}"><div class="release-head"><h2 class="h2">${esc(e.version)}</h2><time datetime="${e.date}">${esc(e.date)}</time><span class="release-plat">${e.platforms.map((p) => `<span class="chip">${esc(t.labels.platforms[p])}</span>`).join(" ")}</span></div><div${notesLang}>${list(e.items)}</div></article>`,
+    (e, i) => html`<article class="card release" id="${releaseId(e.version)}${CHANGELOG.findIndex((x) => x.version === e.version) < i ? `-${e.platforms.join("-")}` : ""}"><div class="release-head"><h2 class="h2">${esc(e.version)}</h2><time datetime="${e.date}">${esc(e.date)}</time><span class="release-plat">${e.platforms.map((p) => `<span class="chip">${esc(t.labels.platforms[p])}</span>`).join(" ")}</span></div>${notes(e.version, lang) ? `${list(notes(e.version, lang)!)}<details><summary>${esc(afterCopy(lang).allNotes)}</summary><div${notesLang}>${list(e.items)}</div></details>` : `<div${notesLang}>${list(e.items)}</div>`}</article>`,
   );
   const main = html`${pageHero(ctx, "changelog", c.h1, c.lead, `<div class="cta-row">${dlLink(LINKS.windows, `${brand("windows", 18)}<span>${esc(t.cta.windows)}</span>`, "btn btn-primary", "windows")}${dlLink(LINKS.android, `${brand("android", 18)}<span>${esc(t.cta.android)}</span>`, "btn btn-secondary", "android")}</div>`)}
 <section class="section-tight"><div class="wrap releases">${entries.join("")}</div></section>
@@ -471,12 +478,12 @@ ${shareSection(ctx, c.seo.title)}`;
 }
 
 export function notFound(ctx: Ctx): PageOut {
-  const { t } = ctx;
+  const { t, lang } = ctx;
   const n = t.notFound;
   const main = html`<section class="hero"><div class="wrap">
 <h1 class="display"><span class="grad">404</span></h1>
 <h2 class="h2">${esc(n.h1)}</h2><p class="lead">${esc(n.lead)}</p>
-<div class="cta-row"><a class="btn btn-primary" href="/">${icon("arrow", 18)}<span>${esc(n.back)}</span></a><a class="btn btn-secondary" href="${pagePath("en", "download")}">${icon("download", 18)}<span>${esc(t.nav.download)}</span></a><a class="btn btn-secondary" href="${pagePath("en", "faq")}">${icon("browser", 18)}<span>${esc(t.nav.faq)}</span></a></div>
+<div class="cta-row"><a class="btn btn-primary" href="${pagePath(lang, "home")}">${icon("arrow", 18)}<span>${esc(n.back)}</span></a><a class="btn btn-secondary" href="${pagePath(lang, "download")}">${icon("download", 18)}<span>${esc(t.nav.download)}</span></a><a class="btn btn-secondary" href="${pagePath(lang, "faq")}">${icon("browser", 18)}<span>${esc(t.nav.faq)}</span></a></div>
 <div class="foot-langs nf-langs">${LOCALES.map((x) => `<a href="${pagePath(x.code, "home")}" hreflang="${x.hreflang}" lang="${x.code}">${esc(x.name)}</a>`).join("")}</div>
 <div class="hero-visual"></div>
 </div></section>`;

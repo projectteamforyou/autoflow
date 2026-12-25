@@ -9,6 +9,7 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { NOTES, currentNotes } from './site-notes.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const listingDir = join(root, 'store/listing');
@@ -90,6 +91,12 @@ const knownWn = new Set(Object.keys(LOCALES).map((l) => `whatsnew-${l}`));
 for (const f of existsSync(whatsnewDir) ? readdirSync(whatsnewDir) : []) {
   if (!knownWn.has(f)) console.warn(`warning: unexpected whatsnew file ${f}`);
 }
+
+// The site shows the same notes, in the reader's language.
+const siteNotes = JSON.parse(readFileSync(NOTES, 'utf8'));
+for (const [version, langs] of Object.entries(currentNotes()))
+  for (const [lang, items] of Object.entries(langs))
+    if (JSON.stringify(siteNotes[version]?.[lang]) !== JSON.stringify(items)) problems.push(`site notes ${version} (${lang}) differ from store/whatsnew: run node scripts/tools/site-notes.mjs`);
 
 console.table(rows);
 for (const p of problems) console.error(`problem: ${p}`);

@@ -15,6 +15,9 @@ export const SCHEMA_VERSION = "1.0" as const;
 export const PLATFORMS = ["windows", "android", "web"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
+/** A UTC time. "2026-01-01T09:00Z" is one for zod, but not for the engines of the apps: stored with its seconds. */
+const datetime = z.string().datetime().transform((s) => s.replace(/(T\d\d:\d\d)Z$/, "$1:00Z"));
+
 const id = z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/, "id must be [A-Za-z0-9_-]");
 const varName = z.string().min(1).max(48).regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "invalid variable name");
 const expr = z.string().max(2000);
@@ -637,8 +640,8 @@ export const Trigger = z.discriminatedUnion("type", [
     cron: z.string().max(120).optional(),
     /** Alternative: fixed interval. */
     everyMs: z.number().int().min(60_000).optional(),
-    startAt: z.string().datetime().optional(),
-    endAt: z.string().datetime().optional(),
+    startAt: datetime.optional(),
+    endAt: datetime.optional(),
   }),
   z.object({ type: z.literal("appEvent"), event: z.enum(["launched", "closed", "focused"]), app: z.string().max(260) }),
   z.object({ type: z.literal("deviceEvent"), event: z.enum(["charging", "batteryLow", "wifiConnected", "wifiDisconnected", "bluetoothConnected", "headsetPlugged", "bootCompleted", "deviceConnected", "deviceDisconnected"]) }),
@@ -766,8 +769,8 @@ export const FlowSchema = z.object({
   folder: z.string().max(120).optional(),
   /** Kept next to the flow with this id (sync conflict, restore): its trigger starts switched off on every device. */
   copyOf: id.optional(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
+  createdAt: datetime,
+  updatedAt: datetime,
   /** Monotonic edit counter; used for sync conflict detection. */
   revision: z.number().int().min(0).default(0),
 });

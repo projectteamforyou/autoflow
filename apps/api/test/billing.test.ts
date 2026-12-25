@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BILLING_CONTACT_EMAIL, BUSINESS_PRICES, LICENSE_KEY_PATTERN, generateLicenseKey } from "@autoflow/core";
 import { SecretBox } from "../src/lib/secrets.js";
 import { MAX_PENDING_ORDERS, expirePendingOrders, reconcilePendingOrders } from "../src/services/billing.js";
+import { createLogger } from "../src/logger.js";
 import { b64, makeApp, useTestDb, type AppOptions, type TestApp } from "./helpers.js";
 
 const db = useTestDb();
@@ -302,6 +303,8 @@ describe("PortOne checkout and verification", () => {
     const st = await t.call("GET", "/v1/billing/status", { token: biz.token });
     expect(st.json).toMatchObject({ status: "business_required", entitlement: null });
     expect(st.json.orders[0].status).toBe("failed");
+    // The provider's payload is part of the record (a retried PayPal refund reads the capture id from it).
+    expect((await db.sql`SELECT raw, buyer_email FROM orders WHERE id = ${co.json.order.id}`)[0]).toMatchObject({ raw: { status: "PAID", amount: { total: 100 } }, buyer_email: biz.email });
     // Retrying does not flip a failed order to paid.
     expect((await t.call("POST", "/v1/billing/confirm", { token: biz.token, body: { provider: "portone", paymentId: co.json.portone.paymentId } })).json.error.code).toBe("payment_failed");
   });
@@ -501,6 +504,11 @@ describe("PayPal checkout and capture", () => {
     // The keys are part of the account export, without the secret part.
     const exported = await t.call("GET", "/v1/me/export", { token: biz.token });
     expect(exported.json.billing.licenseKeys).toEqual([expect.objectContaining({ source: "purchase", period: "month" })]);
+    // An order that could not be applied and was given back by hand at PayPal is over.
+    await db.sql`UPDATE orders SET status = 'pending', failure_reason = 'settle_failed', paid_at = NULL WHERE id = ${orderId}`;
+    capture = "REFUNDED";
+    await reconcilePendingOrders(t.deps);
+    expect((await db.sql`SELECT status, failure_reason FROM orders WHERE id = ${orderId}`)[0]).toEqual({ status: "cancelled", failure_reason: "provider_cancelled" });
   });
 });
 
@@ -526,6 +534,8 @@ describe("payments nobody can use", () => {
     const order = async () => (await db.sql`SELECT status, failure_reason FROM orders WHERE id = ${co.json.order.id}`)[0];
     await reconcilePendingOrders(t.deps);
     expect(await order()).toMatchObject({ status: "failed", failure_reason: "account_deleted" });
+    // However old the order is: the money is not ours.
+    await db.sql`UPDATE orders SET created_at = ${new Date(AFTER_CUTOFF.getTime() - 60 * 24 * 3_600_000)} WHERE id = ${co.json.order.id}`;
     await reconcilePendingOrders(t.deps);
     expect(await order()).toMatchObject({ status: "failed", failure_reason: "account_deleted_refunded" });
     await reconcilePendingOrders(t.deps);
@@ -540,6 +550,119 @@ describe("payments nobody can use", () => {
     const all = await Promise.all(Array.from({ length: 15 }, () => t.call("POST", "/v1/billing/checkout", { token: biz.token, body: { provider: "portone", period: "month" } })));
     expect(all.filter((r) => r.status === 201)).toHaveLength(MAX_PENDING_ORDERS);
     await db.sql`UPDATE orders SET status = 'failed', failure_reason = 'provider_failed' WHERE status = 'pending'`;
+  });
+});
+
+describe("payments that cannot be applied", () => {
+  const closeAll = () => db.sql`UPDATE orders SET status = 'failed', failure_reason = 'provider_failed' WHERE status IN ('pending', 'cancelled')`;
+  const lines: { level: string; msg: string; orderId?: string }[] = [];
+  const logger = createLogger("info", {}, (l) => void lines.push(JSON.parse(l)));
+
+  it("refuses a grant beyond 2100 and applies a payment to an entitlement that already ends in 9999", async () => {
+    await closeAll();
+    const t = app({ now: () => AFTER_CUTOFF, fetch: providerMock({ "GET api.portone.io/payments/*": (url) => portonePaid(decodeURIComponent(url.pathname.split("/").pop()!), 9_900) }) });
+    const op = await operator(t);
+    await configure(t, op.token, { portone: true });
+    const biz = await businessUser(t);
+    const grant = (body: object) => t.call("POST", "/v1/admin/billing/entitlements", { token: op.token, body: { email: biz.email, action: "grant", ...body } });
+    const refused = await grant({ until: "9999-12-31T23:59:59Z" });
+    expect(refused.status).toBe(400);
+    expect(refused.json.error.details[0].path).toBe("until");
+    expect((await grant({ until: "2100-01-01T00:00:00Z" })).json.entitlement.validUntil).toBe("2100-01-01T00:00:00.000Z");
+    expect((await grant({ months: 120 })).json.entitlement.validUntil).toBe("2100-01-01T00:00:00.000Z");
+
+    // Accepted by earlier versions. Every way of adding a period must cope with it.
+    const forever = () => db.sql`UPDATE entitlements SET valid_until = '9999-12-31T23:59:59Z' WHERE user_id = ${biz.user.id}`;
+    await forever();
+    const { paymentId } = (await t.call("POST", "/v1/billing/checkout", { token: biz.token, body: { provider: "portone", period: "month" } })).json.portone;
+    const paid = await t.call("POST", "/v1/billing/confirm", { token: biz.token, body: { provider: "portone", paymentId } });
+    expect(paid.status, paid.text).toBe(200);
+    expect(paid.json).toMatchObject({ licenseKey: expect.stringMatching(LICENSE_KEY_PATTERN), order: { status: "paid", validUntil: "2100-01-01T00:00:00.000Z" } });
+    await forever();
+    expect((await grant({ months: 1 })).json.entitlement.validUntil).toBe("2100-01-01T00:00:00.000Z");
+    await forever();
+    const key = (await t.call("POST", "/v1/admin/billing/license-keys", { token: op.token, body: { period: "year", count: 1 } })).json.keys[0].key;
+    expect((await t.call("POST", "/v1/billing/redeem", { token: biz.token, body: { key } })).json.redeemed.validUntil).toBe("2100-01-01T00:00:00.000Z");
+  });
+
+  it("keeps a paid order open until it can be settled, however long that takes, and shows it to operators", async () => {
+    await closeAll();
+    const c = clock(AFTER_CUTOFF);
+    const t = app({ now: c.now, logger, fetch: providerMock({ "GET api.portone.io/payments/*": (url) => portonePaid(decodeURIComponent(url.pathname.split("/").pop()!), 9_900) }) });
+    const op = await operator(t);
+    await configure(t, op.token, { portone: true });
+    const biz = await businessUser(t);
+    const co = (await t.call("POST", "/v1/billing/checkout", { token: biz.token, body: { provider: "portone", period: "month" } })).json;
+    await db.sql`UPDATE orders SET created_at = ${c.t} WHERE id = ${co.order.id}`;
+    await db.sql.unsafe(`CREATE FUNCTION refuse_key() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'no more keys'; END $$;
+      CREATE TRIGGER refuse_key BEFORE INSERT ON license_keys FOR EACH ROW EXECUTE FUNCTION refuse_key()`);
+    const listed = async () => (await t.call("GET", "/v1/admin/billing/orders?status=pending", { token: op.token })).json.orders;
+    try {
+      // The buyer gave up in the app, but the payment window had completed.
+      expect((await t.call("POST", `/v1/billing/orders/${co.order.id}/cancel`, { token: biz.token })).status).toBe(200);
+      const r = await t.call("POST", "/v1/billing/confirm", { token: biz.token, body: { provider: "portone", paymentId: co.portone.paymentId } });
+      expect(r.status).toBe(409);
+      expect(r.json.error).toMatchObject({ code: "payment_not_completed", details: { providerStatus: "PAID", contact: BILLING_CONTACT_EMAIL } });
+      expect(r.text).not.toContain("no more keys");
+      expect(lines.filter((l) => l.level === "error")).toEqual([expect.objectContaining({ msg: "billing.settle_failed", orderId: co.order.id })]);
+      expect((await t.call("POST", `/v1/billing/orders/${co.order.id}/cancel`, { token: biz.token })).status).toBe(409);
+      for (const days of [1, 4, 90]) {
+        c.t = new Date(AFTER_CUTOFF.getTime() + days * 24 * 3_600_000);
+        expect(await reconcilePendingOrders(t.deps)).toMatchObject({ checked: 1, settled: 0, failed: 1 });
+        expect(await expirePendingOrders(t.deps)).toBe(0);
+        expect(await db.sql`SELECT status, failure_reason FROM orders WHERE id = ${co.order.id}`).toEqual([{ status: "pending", failure_reason: "settle_failed" }]);
+      }
+      c.t = new Date(AFTER_CUTOFF.getTime() + 5 * 24 * 3_600_000); // sessions end after 30 days
+      expect(await listed()).toEqual([expect.objectContaining({ id: co.order.id, status: "pending", failureReason: "settle_failed" })]);
+    } finally {
+      await db.sql.unsafe("DROP TRIGGER refuse_key ON license_keys; DROP FUNCTION refuse_key()");
+    }
+    expect(await reconcilePendingOrders(t.deps)).toMatchObject({ checked: 1, settled: 1, failed: 0 });
+    expect(await listed()).toEqual([]);
+    expect((await db.sql`SELECT status, failure_reason FROM orders WHERE id = ${co.order.id}`)[0]).toEqual({ status: "paid", failure_reason: null });
+    expect((await t.call("GET", "/v1/billing/status", { token: biz.token })).json.licenseKeys).toHaveLength(1);
+  });
+
+  it("refunds a payment whose account is deleted while it is being confirmed", async () => {
+    await closeAll();
+    let refunds = 0;
+    let drop: (() => Promise<unknown>) | null = null;
+    const t = app({
+      now: () => AFTER_CUTOFF,
+      fetch: providerMock({
+        "GET api.portone.io/payments/*": async (url) => {
+          await drop?.();
+          drop = null;
+          return portonePaid(decodeURIComponent(url.pathname.split("/").pop()!), 9_900);
+        },
+        "POST api.portone.io/payments/*": () => (refunds++, Response.json({ cancellation: { status: "SUCCEEDED" } })),
+      }),
+    });
+    const op = await operator(t);
+    await configure(t, op.token, { portone: true });
+    const biz = await businessUser(t);
+    const co = (await t.call("POST", "/v1/billing/checkout", { token: biz.token, body: { provider: "portone", period: "month" } })).json;
+    await db.sql`UPDATE orders SET created_at = ${AFTER_CUTOFF} WHERE id = ${co.order.id}`;
+    drop = () => t.call("DELETE", "/v1/me", { token: biz.token, body: { password: biz.password } });
+    await reconcilePendingOrders(t.deps);
+    await reconcilePendingOrders(t.deps);
+    expect((await db.sql`SELECT status, failure_reason FROM orders WHERE id = ${co.order.id}`)[0]).toEqual({ status: "failed", failure_reason: "account_deleted_refunded" });
+    expect(refunds).toBe(1);
+  });
+});
+
+describe("the audit entry of an entitlement", () => {
+  it("commits with the change or not at all", async () => {
+    const t = app();
+    const op = await operator(t);
+    const biz = await businessUser(t);
+    await db.sql.unsafe("ALTER TABLE admin_audit_log ADD CONSTRAINT refuse CHECK (action <> 'billing.entitlement.grant') NOT VALID");
+    try {
+      expect((await t.call("POST", "/v1/admin/billing/entitlements", { token: op.token, body: { email: biz.email, action: "grant", months: 1 } })).status).toBe(500);
+    } finally {
+      await db.sql.unsafe("ALTER TABLE admin_audit_log DROP CONSTRAINT refuse");
+    }
+    expect(await db.sql`SELECT 1 FROM entitlements WHERE user_id = ${biz.user.id}`).toHaveLength(0);
   });
 });
 

@@ -136,6 +136,10 @@ mod imp {
         }
     }
 
+    /// Keeps the computer from falling asleep under a run.
+    pub fn keep_awake() -> Option<win::power::KeepAwake> {
+        win::power::KeepAwake::new()
+    }
     /// Secret lookup for `{{secret:name}}`.
     pub fn secret_get(name: &str) -> Option<String> {
         win::credentials::get(name)
@@ -336,6 +340,16 @@ mod imp {
     fn with_secrets<T>(f: impl FnOnce(&mut HashMap<String, String>) -> T) -> T {
         let mut g = SECRETS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         f(g.get_or_insert_with(HashMap::new))
+    }
+    /// Nothing to keep awake here.
+    pub struct KeepAwake;
+    impl KeepAwake {
+        /// Does nothing.
+        pub fn set(&self, _awake: bool) {}
+    }
+    /// Never holds anything.
+    pub fn keep_awake() -> Option<KeepAwake> {
+        None
     }
     /// In-memory secret (development builds only).
     pub fn secret_get(name: &str) -> Option<String> {

@@ -288,6 +288,36 @@ function AutostartRow() {
   );
 }
 
+function ChangePassword({ email, onDone }: { email: string; onDone: () => void }) {
+  const t = useT();
+  const toast = useStore((s) => s.toast);
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    setBusy(true);
+    try {
+      await auth.changePassword(current, next);
+      toast("success", t("account.passwordChanged"));
+      onDone();
+    } catch (e) {
+      // The general text speaks of an email, which nobody typed here.
+      toast("error", e instanceof ApiError && e.code === "invalid_credentials" ? t("account.currentWrong") : errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="stack-sm" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+      {/* For password managers: which account this is about. */}
+      <input type="email" autoComplete="username" value={email} readOnly hidden />
+      <Field label={t("account.currentPassword")}><input className="input" type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} /></Field>
+      <Field label={t("account.newPassword")} hint={t("account.passwordHint")}><input className="input" type="password" autoComplete="new-password" required minLength={10} maxLength={256} value={next} onChange={(e) => setNext(e.target.value)} /></Field>
+      <div className="row end"><button className="btn primary" disabled={busy}>{busy ? t("common.loading") : t("account.changePassword")}</button></div>
+    </form>
+  );
+}
+
 function AccountSection() {
   const t = useT();
   const sync = useStore((s) => s.settings.sync);
@@ -310,6 +340,7 @@ function AccountSection() {
   const [offline, setOffline] = useState(false);
   const [resetBusy, setResetBusy] = useState(false);
   const [resendBusy, setResendBusy] = useState(false);
+  const [changing, setChanging] = useState(false);
   const [online, setOnline] = useState(0);
   useEffect(() => {
     const again = () => setOnline((n) => n + 1);
@@ -474,6 +505,7 @@ function AccountSection() {
             <button className="btn sm ghost" onClick={async () => {
               try { download(`autoflow-account-export-${Date.now().toString(36)}.json`, JSON.stringify(await auth.exportData(), null, 2)); } catch (e) { toast("error", errorText(e)); }
             }}><Icon name="Download" size={14} /> {t("account.export")}</button>
+            <button className="btn sm ghost" aria-expanded={changing} onClick={() => setChanging(!changing)}><Icon name="KeyRound" size={14} /> {t("account.changePassword")}</button>
             <button className="btn sm ghost" style={{ color: "var(--af-danger)" }} onClick={async () => {
               const pw = await promptDialog({ title: t("account.deleteTitle"), body: t("account.deleteBody"), tone: "danger", input: { label: t("account.password"), type: "password" }, confirmLabel: t("account.delete") });
               if (!pw) return;
@@ -481,6 +513,7 @@ function AccountSection() {
             }}><Icon name="Trash2" size={14} /> {t("account.delete")}</button>
             {user.isAdmin && <Link className="btn sm ghost" to="/admin"><Icon name="Shield" size={14} /> {t("admin.open")}</Link>}
           </div>
+          {changing && <ChangePassword email={user.email} onDone={() => setChanging(false)} />}
         </>
       ) : (
         <form className="stack-sm" onSubmit={(e) => { e.preventDefault(); void submit(); }}>

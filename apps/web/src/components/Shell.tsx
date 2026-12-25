@@ -11,7 +11,7 @@ import { cancelPageDialogs, useDialogs, OTHER } from "../lib/dialog";
 import { openModalCount, popModal, pushModal } from "../lib/modalStack";
 import { blockImeSubmit, isImeKey } from "../lib/ime";
 import { haltAll, liveCounters, liveVars, pauseRun, resumeRun, stopRun } from "../lib/runner";
-import { setLocale, useLocale, useT } from "../i18n";
+import { formatDuration, formatNumber, setLocale, useLocale, useT } from "../i18n";
 import { downloadBackup, startFlow } from "../lib/actions";
 import { platform, shell } from "../platform";
 import { hasWindowPrefs, setWindowPrefs, useWindowPrefs } from "../lib/windowPrefs";
@@ -100,7 +100,7 @@ export function Shell({ children, flush, title, actions, dense }: { children: Re
   const openMore = useCallback(() => setMore(true), []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      if ((e.ctrlKey || e.metaKey) && e.key?.toLowerCase() === "k") {
         e.preventDefault();
         // Not on top of an open dialog: running a command from there would leave the dialog behind on another page.
         const free = openModalCount() === 0;
@@ -307,6 +307,10 @@ export function PulseBar() {
   const stepName = active.stepId ? [active.stepType ? t(`step.${active.stepType}`) : "", steps.get(active.stepId) ?? ""].filter(Boolean).join(" · ") : "";
   // Loop rounds come from the engine in this page (canvas runs); native runs do not report them.
   const round = liveCounters(active.runId)?.iterations ?? 0;
+  // "312 of 1,000 · about 4 min left", from the pace so far. A pause stretches the estimate, so none is given then.
+  const done = active.round && active.rounds ? active.round : 0;
+  const pace = done > 2 ? (Date.now() - active.roundsSince!) / (done - 1) : 0;
+  const left = pace && !paused ? pace * (active.rounds! - done + 1) : 0;
   const vars = liveVars(active.runId);
   const pauseKey = flow?.hotkeys.pause ? hotkeyToString(flow.hotkeys.pause) : undefined;
   const stopKey = flow ? hotkeyToString(flow.hotkeys.stop) : undefined;
@@ -322,7 +326,7 @@ export function PulseBar() {
         <div className="small muted truncate">
           {counting ? t("pulse.countdown", { s: Math.ceil((active.countdownMs ?? 0) / 1000) }) : t(`pulse.state.${active.state}`)}
           {stepName && !counting ? ` · ${stepName}` : ""}
-          {round > 0 ? ` · ${t("pulse.round", { n: round })}` : ""} · {active.where === "canvas" ? t("pulse.canvas") : t("pulse.native")} · {t("pulse.actions", { n: active.actions })}
+          {done ? ` · ${t("pulse.progress", { n: formatNumber(done), total: formatNumber(active.rounds!) })}${left >= 5000 ? ` · ${t("pulse.left", { time: formatDuration(left < 60_000 ? Math.ceil(left / 5000) * 5000 : Math.round(left / 60_000) * 60_000) })}` : ""}` : round > 0 ? ` · ${t("pulse.round", { n: round })}` : ""} · {active.where === "canvas" ? t("pulse.canvas") : t("pulse.native")} · {t("pulse.actions", { n: active.actions })}
         </div>
       </div>
       {showVars && (

@@ -386,4 +386,30 @@ class ServiceTest {
             assertFalse(w in windows())
         }
     }
+
+    @Test
+    fun `turning the service off while a question is open fails the step instead of answering no`() {
+        val ended = java.util.concurrent.ConcurrentHashMap<String, String>()
+        val unsubscribe = com.projectteamforyou.autoflow.bridge.BridgeEvents.subscribe { e -> if ("runEnded" in e["kind"].toString()) ended["end"] = e["result"].toString() }
+        val asks = """{"id":"q","type":"confirm","message":"Send it?","resultVar":"yes"},{"id":"after","type":"setVar","name":"went","value":"'on'"}"""
+        fun no(v: View): Button? = if (v is Button && v.text == service.getString(R.string.confirm_no)) v else (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { no(g.getChildAt(it)) } }
+        try {
+            start("answered", asks)
+            assertTrue(idleUntil { windows().any { no(it) != null } })
+            windows().firstNotNullOf { no(it) }.performClick()
+            assertTrue(idleUntil { ended.isNotEmpty() })
+            assertTrue("a real no stays a no: $ended", "\"yes\":false" in ended["end"]!! && "\"went\":\"on\"" in ended["end"]!!)
+            ended.clear()
+
+            start("asks", asks)
+            assertTrue(idleUntil { windows().any { no(it) != null } })
+            service.onUnbind(null)
+            assertTrue(idleUntil { ended.isNotEmpty() })
+            val result = Json.parseToJsonElement(ended["end"]!!).toString()
+            assertTrue(result, "\"status\":\"failed\"" in result && "\"category\":\"permission\"" in result)
+            assertFalse("the run did not go on: $result", "went" in result)
+        } finally {
+            unsubscribe()
+        }
+    }
 }

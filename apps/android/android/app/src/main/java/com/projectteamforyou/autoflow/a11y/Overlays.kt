@@ -21,12 +21,21 @@ import android.widget.ScrollView
 import android.widget.TextView
 import com.projectteamforyou.autoflow.MainActivity
 import com.projectteamforyou.autoflow.R
+import com.projectteamforyou.autoflow.bridge.BridgeEvents
+import com.projectteamforyou.autoflow.engine.BackendException
+import com.projectteamforyou.autoflow.engine.ErrorCategory
 import com.projectteamforyou.autoflow.run.RunManager
+import com.projectteamforyou.autoflow.system.DeviceState
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlin.math.abs
 
 /**
@@ -83,11 +92,13 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
         recorder.stopOverlay()
         picker?.let { remove(it) }
         picker = null
-        pendingPick?.cancel()
+        pendingPick?.completeExceptionally(service.turnedOff())
         pendingPick = null
         confirmView?.let { remove(it) }
         confirmView = null
-        pendingConfirm?.complete(false) // the service is going away: the confirm step gets "no" instead of hanging
+        // The service is going away: the step fails like a gesture then does. "No" would be an answer the user never
+        // gave, and the run would go on down that branch.
+        pendingConfirm?.completeExceptionally(service.turnedOff())
         pendingConfirm = null
     }
 
@@ -139,35 +150,45 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
             y = (service.resources.displayMetrics.heightPixels * 0.35f).toInt()
         }
         // Tap = Halt (stop every run). Drag = move the button out of the way.
-        var downX = 0f
-        var downY = 0f
-        var startX = 0
-        var startY = 0
-        var moved = false
+        val drag = Drag(v, p, towardsLeft = true)
         var own = false
         v.setOnTouchListener { _, e ->
-            when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    downX = e.rawX; downY = e.rawY; startX = p.x; startY = p.y; moved = false
-                    own = isOwnTouch(e)
-                }
-                MotionEvent.ACTION_MOVE -> if (!own) {
-                    val dx = e.rawX - downX
-                    val dy = e.rawY - downY
-                    if (moved || dx * dx + dy * dy > dp(8) * dp(8)) {
-                        moved = true
-                        p.x = (startX - dx).toInt()
-                        p.y = (startY + dy).toInt()
-                        update(v, p)
-                    }
-                }
-                MotionEvent.ACTION_UP -> if (!moved && !own) RunManager.haltAll("halt button")
-            }
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) own = isOwnTouch(e)
+            if (!own) drag.onTouch(e)
+            if (e.actionMasked == MotionEvent.ACTION_UP && !drag.moved && !own) RunManager.haltAll("halt button")
             true
         }
         if (add(v, p)) {
             halt = v
             haltParams = p
+        }
+    }
+
+    /** Moves a floating window with the finger, once it went further than a tap does. [towardsLeft]: x counts from the right edge. */
+    private inner class Drag(private val v: View, private val p: WindowManager.LayoutParams, private val towardsLeft: Boolean) {
+        private var downX = 0f
+        private var downY = 0f
+        private var startX = 0
+        private var startY = 0
+        var moved = false
+            private set
+
+        fun onTouch(e: MotionEvent) {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = e.rawX; downY = e.rawY; startX = p.x; startY = p.y; moved = false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = e.rawX - downX
+                    val dy = e.rawY - downY
+                    if (moved || dx * dx + dy * dy > dp(8) * dp(8)) {
+                        moved = true
+                        p.x = (if (towardsLeft) startX - dx else startX + dx).toInt()
+                        p.y = (startY + dy).toInt()
+                        update(v, p)
+                    }
+                }
+            }
         }
     }
 
@@ -248,6 +269,8 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
         var view: View? = null
         try {
           withContext(Dispatchers.Main) {
+            // Turned off on the way here: [removeAll] has run already, and nobody would answer for this question.
+            if (AutoFlowAccessibilityService.instance !== service) throw service.turnedOff()
             val card = LinearLayout(service).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(20), dp(18), dp(20), dp(12))
@@ -285,8 +308,9 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
                 pendingConfirm = answer
                 raiseHalt()
             } else {
-                // The window could not be shown: answer "no" instead of waiting for a dialog nobody can see.
-                answer.complete(false)
+                // Android refuses the window (the service is being turned off): fails instead of waiting for a dialog
+                // nobody can see, or taking that for a "no".
+                answer.completeExceptionally(BackendException("the question could not be shown on the screen", ErrorCategory.PERMISSION))
             }
           }
           return answer.await()
@@ -301,68 +325,138 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
 
     /* -------------------------------------------------------- point picker */
 
+    /** The window of the pick under way: first the small bar, then the crosshair. Main thread only, like [pendingPick]. */
     private var picker: View? = null
     private var pendingPick: CompletableDeferred<Pair<Int, Int>>? = null
 
-    /** Full-screen crosshair; resolves with the touched point in physical px, or throws when cancelled. */
-    @SuppressLint("ClickableViewAccessibility")
-    suspend fun pickPoint(): Pair<Int, Int> {
+    /**
+     * `pick_point`: lets the user pick a point in any app and answers `{ x, y, screen }`. In the service's own scope: the
+     * app is in the background meanwhile, where Android may destroy its activity. The point is therefore also sent as an
+     * event, before the app comes back to the front. Call on the main thread: the bar is up when this returns, or the
+     * result is no longer active.
+     */
+    fun startPick(): Deferred<JsonObject> {
+        if (AutoFlowAccessibilityService.instance !== service) throw service.turnedOff()
+        return service.scope.async {
+            val (x, y) = pickPoint()
+            val screen = DeviceState.screen(service).toJson()
+            BridgeEvents.pointPicked(x, y, screen)
+            openApp()
+            buildJsonObject { put("x", x); put("y", y); put("screen", screen) }
+        }
+    }
+
+    /**
+     * A small bar that lets touches through to the app below until "Pick a point" is tapped, then a full-screen
+     * crosshair. Resolves with the touched point in physical px. Throws when cancelled (also by a newer pick) and when
+     * the service is turned off.
+     */
+    private suspend fun pickPoint(): Pair<Int, Int> {
         val result = CompletableDeferred<Pair<Int, Int>>()
-        var mine: View? = null // see [confirm]
         try {
-          withContext(Dispatchers.Main) {
-            pendingPick?.cancel()
-            picker?.let { remove(it) }
-            pendingPick = result
-            val v = object : FrameLayout(service) {
-                var px = -1f
-                var py = -1f
-                val line = Paint().apply { color = primary; strokeWidth = dp(2).toFloat() }
-                init {
-                    setWillNotDraw(false)
-                    setBackgroundColor(Color.parseColor("#33000000"))
-                }
-                override fun onDraw(c: Canvas) {
-                    if (px >= 0) {
-                        c.drawLine(px, 0f, px, height.toFloat(), line)
-                        c.drawLine(0f, py, width.toFloat(), py, line)
-                    }
-                }
+            withContext(Dispatchers.Main.immediate) {
+                pendingPick?.cancel()
+                pendingPick = result
+                showPickBar(result)
             }
-            v.addView(TextView(service).apply {
-                text = service.getString(R.string.pick_point_hint)
-                setTextColor(Color.WHITE)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-                setPadding(dp(16), dp(10), dp(16), dp(10))
-                background = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(bg) }
-            }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(64) })
-            v.addView(Button(service).apply {
-                text = service.getString(R.string.action_cancel)
-                setOnClickListener { result.cancel() }
-            }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(64) })
-            v.setOnTouchListener { _, e ->
-                v.px = e.x
-                v.py = e.y
-                v.invalidate()
-                if (e.actionMasked == MotionEvent.ACTION_UP) result.complete(e.rawX.toInt() to e.rawY.toInt())
-                true
-            }
-            mine = v
-            val shown = add(v, params(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
-                if (android.os.Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            })
-            if (shown) picker = v else result.cancel() // no crosshair on screen: cancelled rather than waiting forever
-          }
-          return result.await()
+            return result.await()
         } finally {
-            // Only this call's crosshair: a newer pick (which cancelled this one) has put up its own, and removing
-            // that one would leave the newer call waiting for a touch on a crosshair that is no longer there.
-            withContext(Dispatchers.Main + kotlinx.coroutines.NonCancellable) {
-                mine?.let { remove(it) }
-                if (picker === mine) picker = null
-                if (pendingPick === result) pendingPick = null
+            withContext(Dispatchers.Main.immediate + NonCancellable) {
+                // Not when a newer pick cancelled this one: the window on screen is that one's.
+                if (pendingPick === result) {
+                    remove(picker)
+                    picker = null
+                    pendingPick = null
+                }
             }
         }
+    }
+
+    /** Shows [v] in place of the window the pick had; no window on screen: cancelled rather than waiting forever. */
+    private fun showPicker(result: CompletableDeferred<Pair<Int, Int>>, v: View, p: WindowManager.LayoutParams) {
+        remove(picker)
+        picker = v
+        if (!add(v, p)) {
+            picker = null
+            result.cancel()
+        }
+    }
+
+    private fun pickCancelButton(result: CompletableDeferred<Pair<Int, Int>>) = Button(service).apply {
+        text = service.getString(R.string.action_cancel)
+        // The user may be in another app by now; AutoFlow is where the pick began.
+        setOnClickListener { if (result.isActive) { result.cancel(); openApp() } }
+    }
+
+    private fun showPickBar(result: CompletableDeferred<Pair<Int, Int>>) {
+        val p = params(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            y = dp(64)
+        }
+        val bar = object : LinearLayout(service) {
+            val drag = Drag(this, p, towardsLeft = false)
+
+            // Dragged from anywhere, its buttons too: they get a touch only as long as it is a tap.
+            override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
+                drag.onTouch(e)
+                return drag.moved
+            }
+
+            @SuppressLint("ClickableViewAccessibility")
+            override fun onTouchEvent(e: MotionEvent): Boolean {
+                if (e.actionMasked != MotionEvent.ACTION_DOWN) drag.onTouch(e)
+                return true
+            }
+        }
+        bar.apply {
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            gravity = Gravity.CENTER_VERTICAL
+            background = GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(bg); setStroke(dp(1), primary) }
+            elevation = dp(8).toFloat()
+            addView(Button(service).apply {
+                text = service.getString(R.string.pick_point_start)
+                setOnClickListener { if (result.isActive) showCrosshair(result) }
+            })
+            addView(pickCancelButton(result))
+        }
+        showPicker(result, bar, p)
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun showCrosshair(result: CompletableDeferred<Pair<Int, Int>>) {
+        val v = object : FrameLayout(service) {
+            var px = -1f
+            var py = -1f
+            val line = Paint().apply { color = primary; strokeWidth = dp(2).toFloat() }
+            init {
+                setWillNotDraw(false)
+                setBackgroundColor(Color.parseColor("#33000000"))
+            }
+            override fun onDraw(c: Canvas) {
+                if (px >= 0) {
+                    c.drawLine(px, 0f, px, height.toFloat(), line)
+                    c.drawLine(0f, py, width.toFloat(), py, line)
+                }
+            }
+        }
+        v.addView(TextView(service).apply {
+            text = service.getString(R.string.pick_point_hint)
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            background = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(bg) }
+        }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(64) })
+        v.addView(pickCancelButton(result), FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(64) })
+        v.setOnTouchListener { _, e ->
+            v.px = e.x
+            v.py = e.y
+            v.invalidate()
+            if (e.actionMasked == MotionEvent.ACTION_UP) result.complete(e.rawX.toInt() to e.rawY.toInt())
+            true
+        }
+        showPicker(result, v, params(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
+            if (android.os.Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        })
     }
 
     /** Brings the AutoFlow app to the front (after picking/recording, the web UI continues there). */

@@ -1,9 +1,9 @@
-AutoFlow 1.5.3
-• Excel-Datei (.xlsx) öffnen und für jede Zeile wiederholen
-• Variablen während der Ausführung sehen
-• Ein Tippen wartet auf Schaltflächen, die später erscheinen
-• Aufnahme: sichtbare Passwörter bleiben verborgen
-• „Täglich ab 9:00“ läuft um 9:00
-• Text kommt an die Cursorposition, statt das Feld zu ersetzen
-• Sync bleibt beim Kontowechsel sauber
-• Behoben: Zurück-Taste im Editor und in Vorlagen, Regler beim Scrollen, Backup-Fehler, Headset-Auslöser
+AutoFlow 1.5.4
+• Zeitpläne nach Uhrzeit und Wochentag, mit den nächsten drei Läufen
+• Die App öffnet sofort, auch bei langem Verlauf
+• Position in jeder App auf dem Bildschirm wählen
+• Klicks halten den eingestellten Abstand ein
+• Fortschritt und Restzeit eines Laufs
+• Läufe bei geschlossener App stehen im Verlauf
+• Schritte in langen Flows suchen, alles zuklappen
+• Behoben: zusätzlicher Klick in der Bildmitte, Fehlersprünge in aufgerufenen Flows, App-Sprache aus den Systemeinstellungen

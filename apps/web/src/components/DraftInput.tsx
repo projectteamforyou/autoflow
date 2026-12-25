@@ -5,6 +5,7 @@
  * the parsed value up on every change, and only replace the draft when the value changes from outside.
  */
 import { useEffect, useRef, useState } from "react";
+import { formatNumber, useT } from "../i18n";
 
 const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
@@ -64,6 +65,27 @@ export function DraftTextarea<T>({ value, show, parse, onChange, ...rest }: { va
   );
 }
 
+/** Whether the field holds something it cannot take. The word about it stays a moment after the field is left. */
+export function useRefused(refused: (text: string) => boolean) {
+  const [on, setOn] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return {
+    on,
+    props: (onBlur?: React.FocusEventHandler<HTMLInputElement>) => ({
+      "aria-invalid": on || undefined,
+      onInput: (e: React.FormEvent<HTMLInputElement>) => {
+        clearTimeout(timer.current);
+        setOn(e.currentTarget.value.trim() !== "" && refused(e.currentTarget.value));
+      },
+      onBlur: (e: React.FocusEvent<HTMLInputElement>) => {
+        onBlur?.(e);
+        if (on) timer.current = setTimeout(() => setOn(false), 5000);
+      },
+    }),
+  };
+}
+
 /** A number that may be mid-typing ("-", "1.", ""): `undefined` until it is a finite number, then clamped (and rounded for whole-number fields). */
 export function parseNumberDraft(text: string, min: number, max: number, whole: boolean): number | undefined {
   const n = Number(text);
@@ -97,5 +119,14 @@ export function NumberInput({ value, min, max, integer, onChange, ...rest }: { v
     if ((min !== undefined && n < min) || (max !== undefined && n > max)) return undefined;
     return n;
   };
-  return <DraftInput {...rest} type="number" inputMode={integer ? "numeric" : "decimal"} min={min} max={max} value={value} show={(v) => String(v)} parse={parse} onChange={onChange} />;
+  const t = useT();
+  const note = useRefused((text) => parse(text) === undefined);
+  const says = min !== undefined && max !== undefined ? t("field.range", { min: formatNumber(min), max: formatNumber(max) }) : min !== undefined ? t("field.min", { min: formatNumber(min) }) : t("field.number");
+  // Outside its range the stored value stays; without a word it looked as if the field had ignored the person.
+  return (
+    <>
+      <DraftInput {...rest} type="number" inputMode={integer ? "numeric" : "decimal"} min={min} max={max} value={value} show={(v) => String(v)} parse={parse} onChange={onChange} {...note.props(rest.onBlur)} />
+      {note.on && <span className="field-error small" role="alert">{says}</span>}
+    </>
+  );
 }

@@ -117,6 +117,8 @@ export interface RunRecord {
   startedAt: number;
   endedAt?: number;
   events: RunEvent[];
+  /** In memory only: the events were left in the database (`runEvents` reads them). */
+  stored?: true;
   /** Oldest events that were cut because the log is capped (live buffer and storage). */
   dropped?: number;
   /** "Run from here" / "Run only this step": a test run of part of the flow (badge in the Ledger). */
@@ -135,6 +137,10 @@ export interface ActiveRun {
   countdownMs?: number;
   startedAt: number;
   actions: number;
+  /** Flows that are one counted loop: the round that is running, of how many, and since when rounds are counted. */
+  round?: number;
+  rounds?: number;
+  roundsSince?: number;
 }
 
 export interface Toast {
@@ -179,6 +185,8 @@ interface State {
   unreadable: UnreadableFlow[];
   profiles: InputProfile[];
   runs: RunRecord[];
+  /** False until the run history was read (it is not waited for at start-up). */
+  runsLoaded: boolean;
   settings: Settings;
   active: ActiveRun | null;
   toasts: Toast[];
@@ -212,6 +220,8 @@ interface State {
   saveProfile(p: InputProfile): Promise<void>;
   deleteProfile(id: string, opts?: { remote?: boolean }): Promise<void>;
   recordRun(r: RunRecord): Promise<void>;
+  /** Notes that a run has begun, so that one cut off by a crash or an empty battery is still in the history. */
+  startRun(r: RunRecord): Promise<void>;
   deleteRun(id: string): Promise<void>;
   clearRuns(): Promise<void>;
   setActive(a: ActiveRun | null | ((prev: ActiveRun | null) => ActiveRun | null)): void;
@@ -238,6 +248,18 @@ const MAX_RUNS = 300;
 const MAX_RUN_EVENTS = 2000;
 let toastSeq = 0;
 let stopTabs: (() => void) | null = null;
+/** Counts up when the history is read or emptied: a read that is no longer the latest is dropped. */
+let runsRead = 0;
+
+/**
+ * The run without its events. 300 runs of 2,000 events each were read before the first screen was drawn, and stayed in
+ * memory: seconds of a blank start on a phone, and enough for Android to close the page.
+ */
+const light = (r: RunRecord): RunRecord => (r.events.length ? { ...r, events: [], stored: true } : r);
+
+export async function runEvents(r: RunRecord): Promise<RunEvent[]> {
+  return r.stored ? ((await db.get<RunRecord>("runs", r.id))?.events ?? []) : r.events;
+}
 
 export const useStore = create<State>((set, get) => ({
   ready: false,
@@ -245,6 +267,7 @@ export const useStore = create<State>((set, get) => ({
   unreadable: [],
   profiles: [],
   runs: [],
+  runsLoaded: false,
   settings: DEFAULT_SETTINGS,
   active: null,
   toasts: [],
@@ -254,7 +277,7 @@ export const useStore = create<State>((set, get) => ({
   gestureLog: [],
 
   async init() {
-    const [rawFlows, rawProfiles, runs, storedSettings] = await Promise.all([db.all<unknown>("flows"), db.all<unknown>("profiles"), db.newest<RunRecord>("runs", "startedAt", MAX_RUNS), kv.get<Partial<Settings>>("settings")]);
+    const [rawFlows, rawProfiles, storedSettings] = await Promise.all([db.all<unknown>("flows"), db.all<unknown>("profiles"), kv.get<Partial<Settings>>("settings")]);
     const flows: Flow[] = [];
     // A stored flow that no longer validates is never dropped silently: it stays in IndexedDB and is
     // reported (toast with "Export" at start-up), so the user can get the raw JSON out.
@@ -288,12 +311,6 @@ export const useStore = create<State>((set, get) => ({
     const known = new Set([...flows.map((f) => f.id), ...unreadable.map((u) => u.id)]);
     settings.pausedTriggers = (Array.isArray(settings.pausedTriggers) ? settings.pausedTriggers : []).filter((id) => known.has(id));
     settings.gestures = normalizeGestureSettings(storedSettings?.gestures);
-    const cutoff = Date.now() - settings.ledgerRetentionDays * 86_400_000;
-    const kept = runs.filter((r) => r.startedAt >= cutoff);
-    // Runs past the retention time or the Ledger's limit are dropped in the background. (A schedule that fires
-    // every minute stored tens of thousands of them, and every start read them all with their whole event log.)
-    const oldest = kept.length === MAX_RUNS ? Math.max(cutoff, kept[kept.length - 1]!.startedAt) : cutoff;
-    void db.deleteBelow("runs", "startedAt", oldest).catch((e: unknown) => console.warn("AutoFlow: old runs could not be removed", e));
     // An editor edit flushed while the page was closing (lib/pendingEdit.ts): saved before anything is shown,
     // so an editor opened right away starts from it (it does not re-read a flow that changes under it).
     const pending = takePendingEdit((id) => flows.find((f) => f.id === id));
@@ -323,7 +340,8 @@ export const useStore = create<State>((set, get) => ({
       }
     }
     profiles.sort((a, b) => b.priority - a.priority);
-    set({ flows: sortFlows(flows), unreadable, profiles, runs: kept, settings, ready: true });
+    set({ flows: sortFlows(flows), unreadable, profiles, settings, runs: [], runsLoaded: false, ready: true });
+    void loadRuns(settings.ledgerRetentionDays);
     stopTabs?.();
     stopTabs = listenToTabs((changes) => void applyTabChanges(changes).catch((e: unknown) => console.warn("AutoFlow: another tab's change could not be read", e)));
   },
@@ -398,7 +416,8 @@ export const useStore = create<State>((set, get) => ({
   async installTemplate(templateId) {
     const tpl = TEMPLATES.find((t) => t.id === templateId);
     if (!tpl) return undefined;
-    const flow = await inLanguage(instantiateTemplate(tpl, newId("f")));
+    const { inLanguage } = await import("./templateTexts");
+    const flow = inLanguage(instantiateTemplate(tpl, newId("f")));
     // Use the localized template name/description for the user's copy.
     const { t } = await import("../i18n");
     const name = t(`tpl.${tpl.id}.name`);
@@ -422,11 +441,15 @@ export const useStore = create<State>((set, get) => ({
     if (opts?.remote !== false) void import("./sync").then((m) => m.deleteRemote("profile", id));
   },
 
+  async startRun(r) {
+    await db.put("runs", r);
+  },
+
   async recordRun(r) {
     const cut = Math.max(0, r.events.length - MAX_RUN_EVENTS);
     const trimmed: RunRecord = cut ? { ...r, events: r.events.slice(-MAX_RUN_EVENTS), dropped: (r.dropped ?? 0) + cut } : r;
     await db.put("runs", trimmed);
-    const runs = [trimmed, ...get().runs.filter((x) => x.id !== r.id)];
+    const runs = [trimmed, ...get().runs.filter((x) => x.id !== r.id).map(light)];
     set({ runs: runs.slice(0, MAX_RUNS) });
     for (const old of runs.slice(MAX_RUNS)) await db.delete("runs", old.id).catch(() => undefined); // tried again at the next start
   },
@@ -438,7 +461,8 @@ export const useStore = create<State>((set, get) => ({
 
   async clearRuns() {
     await db.clear("runs");
-    set({ runs: [] });
+    runsRead++;
+    set({ runs: [], runsLoaded: true });
   },
 
   setActive(a) {
@@ -542,11 +566,34 @@ export const useStore = create<State>((set, get) => ({
     // Native keystore secrets live outside IndexedDB: remove them first, while the names are still known.
     await deleteAllSecrets().catch(() => undefined);
     await db.clearAll();
+    runsRead++;
     // The copied step lives in localStorage, outside IndexedDB.
     clearCopiedStep();
-    set({ flows: [], unreadable: [], profiles: [], runs: [], settings: DEFAULT_SETTINGS, triggerFailures: {} });
+    set({ flows: [], unreadable: [], profiles: [], runs: [], runsLoaded: true, settings: DEFAULT_SETTINGS, triggerFailures: {} });
   },
 }));
+
+/** The run history, read after the first screen is there. */
+async function loadRuns(retentionDays: number): Promise<void> {
+  const seq = ++runsRead;
+  const cutoff = Date.now() - retentionDays * 86_400_000;
+  const stored = await db.newest<RunRecord>("runs", "startedAt", MAX_RUNS, light).catch((e: unknown) => {
+    console.warn("AutoFlow: the run history could not be read", e);
+    return null;
+  });
+  if (seq !== runsRead) return;
+  if (!stored) return useStore.setState({ runsLoaded: true });
+  const kept = stored.filter((r) => r.startedAt >= cutoff);
+  // Runs that ended while the history was read are in memory already.
+  useStore.setState((st) => {
+    const here = new Set(st.runs.map((r) => r.id));
+    return { runs: [...st.runs, ...kept.filter((r) => !here.has(r.id))].sort((a, b) => b.startedAt - a.startedAt).slice(0, MAX_RUNS), runsLoaded: true };
+  });
+  // Runs past the retention time or the Ledger's limit are dropped in the background. (A schedule that fires
+  // every minute stored tens of thousands of them, and every start read them all with their whole event log.)
+  const oldest = kept.length === MAX_RUNS ? Math.max(cutoff, kept[kept.length - 1]!.startedAt) : cutoff;
+  await db.deleteBelow("runs", "startedAt", oldest).catch((e: unknown) => console.warn("AutoFlow: old runs could not be removed", e));
+}
 
 /** Reads again what another tab wrote (lib/tabs.ts). Only the memory of this tab changes; nothing is written back. */
 async function applyTabChanges(changes: TabChange[]): Promise<void> {
@@ -565,7 +612,7 @@ async function applyTabChanges(changes: TabChange[]): Promise<void> {
   };
   const flows = await read<Flow>("flows", (v) => { const p = parseFlow(v); return p.ok ? p.flow : null; });
   const profiles = await read<InputProfile>("profiles", (v) => { const p = InputProfileSchema.safeParse(v); return p.success ? p.data : null; });
-  const runs = await read<RunRecord>("runs", (v) => v as RunRecord);
+  const runs = await read<RunRecord>("runs", (v) => light(v as RunRecord));
   const settings = of("kv").includes("settings") ? await kv.get<Partial<Settings>>("settings") : undefined;
   // Merged into the state of this moment: this tab may have saved something while the records were read.
   const merge = <T extends { id: string }>(current: T[], r: { all: boolean; values: Map<string, T | null> }): T[] | null =>
@@ -648,13 +695,4 @@ export function remapRunFlow(steps: Step[], idMap: ReadonlyMap<string, string>):
     return n;
   });
   return changed ? out : steps;
-}
-
-/** What a template writes and shows (notifications, questions, its signature) in the user's language, too. */
-async function inLanguage(flow: Flow): Promise<Flow> {
-  const { TEMPLATE_TEXTS } = await import("./templateTexts");
-  const { t } = await import("../i18n");
-  const walk = (v: unknown): unknown =>
-    typeof v === "string" ? (Object.hasOwn(TEMPLATE_TEXTS, v) ? t(TEMPLATE_TEXTS[v]!) : v) : Array.isArray(v) ? v.map(walk) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)])) : v;
-  return { ...flow, steps: walk(flow.steps) as Flow["steps"], variables: walk(flow.variables) as Flow["variables"] };
 }

@@ -29,6 +29,7 @@ pub mod keyforge;
 pub mod keymap;
 pub mod ocr;
 pub mod picker;
+pub mod power;
 pub mod process;
 pub mod recorder;
 pub mod screen;

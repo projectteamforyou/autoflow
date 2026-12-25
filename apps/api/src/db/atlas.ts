@@ -170,13 +170,6 @@ export async function listAuthorTemplates(db: Db, authorId: string): Promise<Atl
   return rows.map(mapTemplate);
 }
 
-export async function listAuthorTemplatesWithFlow(db: Db, authorId: string): Promise<AtlasTemplateWithFlow[]> {
-  const rows = await db<TemplateRow[]>`
-    SELECT t.*, u.display_name AS author_name FROM atlas_templates t JOIN users u ON u.id = t.author_id
-    WHERE t.author_id = ${authorId} ORDER BY t.created_at DESC`;
-  return rows.map((r) => ({ ...mapTemplate(r), flow: r.flow as Flow }));
-}
-
 /**
  * Author's delete. A template removed by a moderator keeps its row ("removed"): its
  * UNIQUE (author_id, content_hash) entry is what stops the author republishing the same content. One hidden after
@@ -190,6 +183,12 @@ export async function deleteTemplate(db: Db, id: string, authorId: string): Prom
     SELECT EXISTS (SELECT 1 FROM del UNION ALL SELECT 1 FROM upd) AS deleted FROM own`;
   if (!rows[0]) return "not_found";
   return rows[0].deleted ? "deleted" : "removed";
+}
+
+/** The status of a template, held until the transaction ends; null when there is no such template. */
+export async function lockTemplateStatus(db: Db, id: string): Promise<TemplateStatus | null> {
+  const rows = await db<{ status: TemplateStatus }[]>`SELECT status FROM atlas_templates WHERE id = ${id} FOR UPDATE`;
+  return rows[0]?.status ?? null;
 }
 
 /** `from` limits the change to a template still in that status (an automatic step must not undo a moderator's). */
@@ -242,8 +241,10 @@ export async function countPendingReports(db: Db, templateId: string): Promise<n
   return r!.n;
 }
 
-export async function resolveReports(db: Db, templateId: string, status: "dismissed" | "actioned"): Promise<void> {
-  await db`UPDATE atlas_reports SET status = ${status}, resolved_at = now() WHERE template_id = ${templateId} AND status = 'pending'`;
+/** Closes the open reports of a template and says how many there were. */
+export async function resolveReports(db: Db, templateId: string, status: "dismissed" | "actioned"): Promise<number> {
+  const r = await db`UPDATE atlas_reports SET status = ${status}, resolved_at = now() WHERE template_id = ${templateId} AND status = 'pending'`;
+  return r.count;
 }
 
 export interface ModerationEntry {

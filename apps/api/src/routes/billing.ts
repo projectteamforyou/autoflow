@@ -4,7 +4,7 @@ import { z } from "zod";
 import { BILLING_PERIODS, CURRENCIES, PAYMENT_PROVIDERS } from "@autoflow/core";
 import type { AppEnv, AuthContext } from "../deps.js";
 import { ApiError } from "../errors.js";
-import { enforce, parseJson, parseParams, parseQuery, requireAuth, requireOperator, uuidParam } from "../lib/http.js";
+import { auditActor, enforce, parseJson, parseParams, parseQuery, requireAuth, requireOperator, uuidParam } from "../lib/http.js";
 import * as billing from "../services/billing.js";
 import { EncryptionUnavailableError, adminSettingsView, loadBillingSettings, saveBillingSettings } from "../services/billing-settings.js";
 import { insertAudit, listAudit, listLicenseKeys, listOrders } from "../db/billing.js";
@@ -36,7 +36,8 @@ const EntitlementBody = z
     note: z.string().trim().max(300).optional(),
   })
   .refine((v) => v.action === "revoke" || v.months !== undefined || v.until !== undefined, { message: "grant needs months or until" })
-  .refine((v) => !v.until || Date.parse(v.until) > Date.now(), { message: "until must be in the future", path: ["until"] });
+  .refine((v) => !v.until || Date.parse(v.until) > Date.now(), { message: "until must be in the future", path: ["until"] })
+  .refine((v) => !v.until || Date.parse(v.until) <= billing.MAX_VALID_UNTIL.getTime(), { message: "until must not be later than 2100-01-01", path: ["until"] });
 
 export function billingRoutes() {
   const r = new Hono<AppEnv>();
@@ -93,7 +94,7 @@ export function billingRoutes() {
 }
 
 async function audit(c: Context<AppEnv>, a: AuthContext, action: string, target: string | null, details: Record<string, unknown>) {
-  await insertAudit(c.get("deps").sql, { actorId: a.user.id, actorEmail: a.user.email, action, target, details, ip: c.get("clientIp") });
+  await insertAudit(c.get("deps").sql, { ...auditActor(c, a), action, target, details });
 }
 
 /** Operators (ADMIN_EMAILS, verified) only; every change lands in admin_audit_log. */
@@ -139,9 +140,7 @@ export function adminBillingRoutes() {
   r.post("/entitlements", async (c) => {
     const a = requireOperator(c);
     const body = await parseJson(c, EntitlementBody);
-    const result = await billing.adminSetEntitlement(c.get("deps"), body);
-    await audit(c, a, `billing.entitlement.${body.action}`, result.email, { userId: result.userId, previous: result.previous, validUntil: result.validUntil, months: body.months ?? null, until: body.until ?? null, note: body.note ?? null });
-    return c.json({ entitlement: result });
+    return c.json({ entitlement: await billing.adminSetEntitlement(c.get("deps"), auditActor(c, a), body) });
   });
 
   r.post("/license-keys", async (c) => {

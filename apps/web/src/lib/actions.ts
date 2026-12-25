@@ -309,8 +309,12 @@ export async function saveImportedFlow(flow: Flow): Promise<Flow> {
 const FLOW_KINDS = new Set(["click", "multiClick", "keys", "text", "record", "pro"]);
 
 /** What the user's settings say about every new flow. */
-function newFlow(name: string): Flow {
-  const s = useStore.getState().settings;
+function newFlow(wanted: string): Flow {
+  const { settings: s, flows } = useStore.getState();
+  // "Auto clicker 2": cards of one name could not be told apart.
+  const taken = new Set(flows.map((f) => f.name));
+  let name = wanted;
+  for (let n = 2; taken.has(name); n++) name = `${wanted} ${n}`;
   return createFlow({ name, id: newId("f"), limits: { countdownMs: s.countdownMs, maxDurationMs: s.maxDurationMs }, hotkeys: { stop: s.haltHotkey } });
 }
 

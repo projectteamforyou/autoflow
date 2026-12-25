@@ -4,7 +4,7 @@
  * A flow is "armed" when the native side has something to watch for it: a non-manual trigger or a
  * start hotkey. Pausing keeps the flow untouched and only leaves it out of `triggers_sync`.
  */
-import { TRIGGER_CAPABILITIES, childLists, hotkeyToString, type Flow, type Hotkey, type Platform, type Step } from "@autoflow/core";
+import { TRIGGER_CAPABILITIES, childLists, hotkeyToString, parseCron, type Flow, type Hotkey, type Platform, type Step } from "@autoflow/core";
 
 /** Every new flow gets this stop hotkey, so sharing it is by design and never a conflict. */
 export const DEFAULT_STOP_HOTKEY: Hotkey = { key: "Escape", modifiers: ["ctrl", "alt"] };
@@ -123,10 +123,6 @@ export function hotkeyConflicts(flows: Flow[], opts: { paused?: readonly string[
   return out;
 }
 
-const CRON_MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-const CRON_DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
-const CRON_MACROS: Record<string, string> = { "@hourly": "0 * * * *", "@daily": "0 0 * * *", "@midnight": "0 0 * * *", "@weekly": "0 0 * * 0", "@monthly": "0 0 1 * *", "@yearly": "0 0 1 1 *", "@annually": "0 0 1 1 *" };
-
 /**
  * Why the native schedulers would refuse this cron expression (same grammar as crates/engine schedule.rs
  * and the Android engine's Cron.kt: 5 fields, `*`/`?`, lists, ranges, steps, JAN–DEC / SUN–SAT, weekday
@@ -136,32 +132,10 @@ const CRON_MACROS: Record<string, string> = { "@hourly": "0 * * * *", "@daily": 
  * no schedules; the desktop app only reported it after the next trigger sync).
  */
 export function cronProblem(expr: string): string | null {
-  const trimmed = expr.trim();
-  const src = CRON_MACROS[trimmed.toLowerCase()] ?? trimmed;
-  const fields = src.split(/\s+/).filter(Boolean);
-  if (fields.length !== 5) return `5 fields needed, got ${fields.length}`;
-  const spec: Array<[number, number, string[], number]> = [[0, 59, [], 0], [0, 23, [], 0], [1, 31, [], 0], [1, 12, CRON_MONTHS, 1], [0, 7, CRON_DAYS, 0]];
-  for (let i = 0; i < 5; i++) {
-    const [min, max, names, base] = spec[i]!;
-    const value = (v: string): number | null => (/^\+?\d+$/.test(v) ? Number(v) : names.indexOf(v.toLowerCase()) >= 0 ? names.indexOf(v.toLowerCase()) + base : null);
-    for (const part of fields[i]!.split(",")) {
-      if (!part) return `empty item in "${fields[i]}"`;
-      const [range, step, extra] = part.split("/");
-      if (extra !== undefined || (step !== undefined && (!/^\+?\d+$/.test(step) || Number(step) === 0 || Number(step) > 0xffffffff))) return `invalid step in "${part}"`;
-      let lo: number | null, hi: number | null;
-      if (range === "*" || range === "?") [lo, hi] = [min, max];
-      else if (range!.includes("-")) {
-        const [a, b, more] = range!.split("-");
-        if (more !== undefined) return `invalid range "${part}"`;
-        [lo, hi] = [value(a!), value(b!)];
-      } else {
-        lo = value(range!);
-        hi = lo === null ? null : step !== undefined ? max : lo;
-      }
-      if (lo === null || hi === null) return `invalid value in "${part}"`;
-      if (lo < min || hi > max || lo > hi) return `"${part}" is outside ${min}-${max}`;
-    }
+  try {
+    parseCron(expr);
+    return null;
+  } catch (e) {
+    return (e as Error).message;
   }
-  return null;
 }
-

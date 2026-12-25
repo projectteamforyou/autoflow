@@ -63,6 +63,10 @@ export async function invoke<C extends BridgeCommand>(cmd: C, args: BridgeArgs<C
   throw new BridgeUnavailableError(cmd);
 }
 
+/** The latest picked point: Android sends one that was kept for this page as soon as anybody listens, before `announceLatePicks` does. */
+let lastPick: Extract<BridgeEvent, { kind: "pointPicked" }> | undefined;
+export const pickBefore = () => lastPick;
+
 type Listener = (e: BridgeEvent) => void;
 const listeners = new Set<Listener>();
 let attached = false;
@@ -72,6 +76,7 @@ async function attach(): Promise<void> {
   attached = true;
   const dispatch = (payload: unknown) => {
     const e = (payload && typeof payload === "object" && "payload" in (payload as Record<string, unknown>) ? (payload as { payload: unknown }).payload : payload) as BridgeEvent;
+    if (e.kind === "pointPicked") lastPick = e;
     for (const l of listeners) l(e);
   };
   if (shell === "tauri") {

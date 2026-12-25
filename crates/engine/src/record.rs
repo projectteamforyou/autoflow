@@ -59,6 +59,12 @@ pub enum RecordedEvent {
         /// A dead key: an accent that goes on the next letter.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         dead: Option<bool>,
+        /// Name of the number pad key, which types the same as one of the top row.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pad: Option<String>,
+        /// The window has a Korean, Japanese or Chinese keyboard: a letter key may type another script later.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cjk: Option<bool>,
     },
     KeyUp {
         t: u64,
@@ -86,9 +92,16 @@ impl RecordedEvent {
     #[must_use]
     pub fn masked(self) -> Self {
         match self {
-            RecordedEvent::KeyDown { t, key, modifiers, sensitive: Some(true), .. } => {
-                RecordedEvent::KeyDown { t, key: mask_key(key), modifiers, sensitive: Some(true), ime: None, dead: None }
-            }
+            RecordedEvent::KeyDown { t, key, modifiers, sensitive: Some(true), .. } => RecordedEvent::KeyDown {
+                t,
+                key: mask_key(key),
+                modifiers,
+                sensitive: Some(true),
+                ime: None,
+                dead: None,
+                pad: None,
+                cjk: None,
+            },
             RecordedEvent::KeyUp { t, key, modifiers, sensitive: Some(true) } => {
                 RecordedEvent::KeyUp { t, key: mask_key(key), modifiers, sensitive: Some(true) }
             }
@@ -118,6 +131,8 @@ mod tests {
             sensitive: Some(true),
             ime: None,
             dead: None,
+            pad: None,
+            cjk: None,
         }
         .masked();
         assert_eq!(

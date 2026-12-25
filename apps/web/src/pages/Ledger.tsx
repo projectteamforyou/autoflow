@@ -6,7 +6,7 @@ import { Icon } from "../components/Icon";
 import { Empty, Seg, download } from "../components/ui";
 import { RunStatus } from "./Home";
 import { EventRow } from "../components/EventRow";
-import { useStore, type RunRecord } from "../lib/store";
+import { runEvents, useStore, type RunRecord } from "../lib/store";
 import { confirmDialog } from "../lib/dialog";
 import { startFlow } from "../lib/actions";
 import { eventLine, foldRun, runLogText, spanStatus, stepLabels, type FoldedRun } from "../lib/runTrace";
@@ -21,7 +21,7 @@ export function LedgerPage() {
   const navigate = useNavigate();
   const runs = useStore((s) => s.runs);
   const flows = useStore((s) => s.flows);
-  const ready = useStore((s) => s.ready);
+  const ready = useStore((s) => s.runsLoaded);
   const clear = useStore((s) => s.clearRuns);
   const deleteRun = useStore((s) => s.deleteRun);
   const toast = useStore((s) => s.toast);
@@ -49,7 +49,7 @@ export function LedgerPage() {
     navigate("/ledger", { replace: true });
   }, [ready, id, run, navigate, toast, t]);
 
-  if (run) return <RunDetail run={run} flow={flows.find((f) => f.id === run.flowId)} />;
+  if (run) return <RunPage key={run.id} run={run} flow={flows.find((f) => f.id === run.flowId)} />;
 
   return (
     <Shell title={<h2>{t("nav.ledger")}</h2>} actions={runs.length ? <button className="btn sm ghost" onClick={async () => (await confirmDialog({ title: t("ledger.clearTitle"), body: t("ledger.clearBody"), tone: "danger", confirmLabel: t("ledger.clear") })) && clear()}><Icon name="Trash2" size={15} /> {t("ledger.clear")}</button> : null}>
@@ -70,7 +70,7 @@ export function LedgerPage() {
           </div>
         </div>
         {list.length === 0 ? (
-          <div className="card"><Empty icon="History" title={runs.length ? t("common.noResults") : t("ledger.empty")} body={runs.length ? undefined : t("ledger.emptyBody")} /></div>
+          <div className="card"><Empty icon="History" title={!ready ? t("common.loading") : runs.length ? t("common.noResults") : t("ledger.empty")} body={runs.length || !ready ? undefined : t("ledger.emptyBody")} /></div>
         ) : (
           <div className="card" style={{ padding: 0, overflowX: "auto" }}>
             <table className="table">
@@ -120,6 +120,24 @@ export function LedgerPage() {
       </div>
     </Shell>
   );
+}
+
+/** The history in memory has no events: they are read when a run is opened. */
+function RunPage({ run, flow }: { run: RunRecord; flow?: Flow }) {
+  const [full, setFull] = useState<RunRecord | null>(run.stored ? null : run);
+  useEffect(() => {
+    let on = true;
+    if (!run.stored) setFull(run);
+    else
+      void runEvents(run)
+        .catch(() => [])
+        .then((events) => {
+          const { stored: _s, ...rest } = run;
+          if (on) setFull({ ...rest, events });
+        });
+    return () => void (on = false);
+  }, [run]);
+  return full ? <RunDetail run={full} flow={flow} /> : <Shell title={<h1 className="truncate">{run.flowName}</h1>}><div className="page" aria-busy="true" /></Shell>;
 }
 
 function RunDetail({ run, flow }: { run: RunRecord; flow?: Flow }) {

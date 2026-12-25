@@ -574,10 +574,10 @@ fn utf16(s: &str) -> Vec<u16> {
     s.encode_utf16().collect()
 }
 
-/// `String.prototype.split(sep)` with a string separator (code-unit split for "").
+/// `split(s, sep)` of expr.ts: "" splits into characters, whole ones and not the halves of an emoji.
 fn js_split(s: &str, sep: &str) -> Vec<String> {
     if sep.is_empty() {
-        return utf16(s).iter().map(|u| String::from_utf16_lossy(&[*u])).collect();
+        return s.chars().map(String::from).collect();
     }
     s.split(sep).map(str::to_owned).collect()
 }

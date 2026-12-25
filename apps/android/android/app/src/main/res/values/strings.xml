@@ -30,6 +30,7 @@
     <string name="confirm_yes">Yes</string>
     <string name="confirm_no">No</string>
     <string name="halt_button">Stop all flows (Halt)</string>
+    <string name="pick_point_start">Pick a point</string>
     <string name="pick_point_hint">Tap the point to use</string>
     <string name="recording_banner">● Recording — tap here to finish</string>
     <string name="a11y_disclosure_title">AutoFlow uses the Accessibility Service</string>
@@ -42,4 +43,8 @@
     <string name="a11y_restricted_title">Couldn\'t turn on AutoFlow?</string>
     <string name="a11y_restricted_body" formatted="true">If the %1$s switch was greyed out or Android said “Restricted setting”, Android is blocking it because AutoFlow was installed from outside Google Play.\n\nTo allow it, tap “Open App info”, then ⋮ (top right) › “Allow restricted settings” and confirm. Then come back to AutoFlow and turn on %1$s again.</string>
     <string name="a11y_restricted_open">Open App info</string>
+    <string name="webview_title">AutoFlow needs a newer WebView</string>
+    <string name="webview_body">AutoFlow is shown by Android System WebView, which is missing, turned off or too old on this phone. Install, turn on or update “Android System WebView” and “Chrome” in the Play Store, then tap “Try again”.</string>
+    <string name="webview_update">Open Play Store</string>
+    <string name="webview_retry">Try again</string>
 </resources>
