@@ -59,7 +59,7 @@ export const id: SeoContent = {
       intro: "Auto clicker mengulang klik mouse atau ketukan layar untuk Anda. Di AutoFlow Anda cukup menjawab empat pertanyaan — apa, di mana, seberapa cepat, dan seberapa sering — dan clicker siap, dengan hotkey untuk memulai dan Halt untuk menghentikannya seketika.",
       steps: [
         "Buka Mode Mudah dan pilih “Klik” (ketuk di Android).",
-        "Tambahkan satu atau beberapa titik di peta layar, lalu pilih tombol serta klik tunggal, klik ganda, atau tahan. Di mode Pro, Anda juga bisa memakai posisi kursor saat ini atau titik acak dalam suatu area.",
+        "Tambahkan satu atau beberapa titik di peta layar, lalu pilih tombol serta klik tunggal, klik ganda, atau tahan. Di PC, Anda juga bisa memilih “Di posisi mouse”: klik mengikuti kursor, dan F6 untuk mulai dan berhenti. Mode Pro menambahkan titik acak dalam suatu area.",
         "Atur kecepatan (mulai 10 ms) dan seberapa sering: jumlah klik, durasi, atau sampai Anda menghentikannya.",
         "Pasang hotkey mulai/berhenti, uji coba di Practice Canvas, lalu jalankan sungguhan.",
       ],
@@ -237,7 +237,7 @@ export const id: SeoContent = {
         "Instal AutoFlow untuk Android dan izinkan layanan Aksesibilitasnya saat diminta.",
         "Buat alur dengan langkah Ketuk atau Tekan lama dan pilih titik di layar.",
         "Atur interval dan berapa kali diulang.",
-        "Mulai; tombol berhenti melayang tetap di atas selama alur berjalan.",
+        "Tekan Jalankan, buka aplikasi yang diinginkan, lalu ketuk Mulai di bilah mengambang. Tombol berhenti tetap di atas selama alur berjalan.",
       ],
       tips: [
         "Gunakan beberapa titik ketuk untuk menekan tombol-tombol secara berurutan.",

@@ -79,6 +79,7 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
     @SuppressLint("ClickableViewAccessibility")
     fun start() {
         stopOverlay()
+        overlays.cancelStart()
         synchronized(events) { events.clear() }
         t0 = SystemClock.uptimeMillis()
         active = true

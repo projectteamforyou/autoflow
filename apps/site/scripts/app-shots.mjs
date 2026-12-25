@@ -36,7 +36,7 @@ const idb = (p, fn, arg) =>
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 for (const lang of process.argv.length > 2 ? process.argv.slice(2) : LANGS) {
   for (const [name, viewport, scale, width] of [["pc", { width: 1280, height: 800 }, 1.5, 1600], ["phone", { width: 390, height: 800 }, 2, 640]]) {
-    const c = await browser.newContext({ viewport, deviceScaleFactor: scale, locale: lang, colorScheme: "light", reducedMotion: "reduce" });
+    const c = await browser.newContext({ viewport, deviceScaleFactor: scale, locale: lang, colorScheme: "light", reducedMotion: "reduce", hasTouch: name === "phone", isMobile: name === "phone" });
     // Neither statistics nor updates: nothing leaves this computer.
     await c.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, (r) => r.abort());
     const p = await c.newPage();

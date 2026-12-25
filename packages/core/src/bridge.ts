@@ -100,12 +100,12 @@ export interface BridgeCommands {
   permissions_status: [Record<string, never>, PermissionStatus[]];
   permission_request: [{ permission: NativePermission; /** Only what can be asked in a dialog; never opens Settings (Android, since 1.5.3). */ quiet?: boolean }, PermissionStatus];
   /** Starts a run in the native executor; events arrive as BridgeEvent{kind:"run"}. */
-  run_start: [{ flow: Flow; inputs?: Record<string, unknown>; approvedRisk: boolean; approvedScreenChange: boolean; dryRun?: boolean; /** A temporary variant of a saved flow ("run from here"): the executor must not keep it for triggers or remember its approval. */ transient?: boolean; /** Flows this one reaches through "run flow" (the executor only knows flows with triggers otherwise). */ library?: Flow[] }, { runId: string }];
+  run_start: [{ flow: Flow; inputs?: Record<string, unknown>; approvedRisk: boolean; approvedScreenChange: boolean; dryRun?: boolean; /** A temporary variant of a saved flow ("run from here"): the executor must not keep it for triggers or remember its approval. */ transient?: boolean; /** Android: a flow that taps waits at a small bar over the other apps until "Start" is tapped there; the answer says `waiting`. */ bar?: boolean; /** Flows this one reaches through "run flow" (the executor only knows flows with triggers otherwise). */ library?: Flow[] }, { runId: string; waiting?: boolean }];
   run_pause: [{ runId: string }, void];
   run_resume: [{ runId: string }, void];
   run_stop: [{ runId: string; reason?: string }, void];
   /** Runs under way now: the page may have been loaded again since they started (since 1.5.1). */
-  runs_active: [Record<string, never>, { runs: { runId: string; flowId: string; startedAt: number; paused: boolean }[] }];
+  runs_active: [Record<string, never>, { runs: { runId: string; flowId: string; startedAt: number; paused: boolean; /** Android: still at the start bar. */ waiting?: boolean }[] }];
   /**
    * Android: runs that ended while no page was there to hear of it (a schedule after a restart), newest last. `ack`
    * drops the ones the page has stored (since 1.5.4).

@@ -26,6 +26,9 @@
     <string name="confirm_yes">Có</string>
     <string name="confirm_no">Không</string>
     <string name="halt_button">Dừng mọi luồng (Halt)</string>
+    <string name="start_bar_hint">Mở ứng dụng, rồi chạm Bắt đầu</string>
+    <string name="start_bar_start">▶ Bắt đầu</string>
+    <string name="run_done" formatted="true">%1$s đã xong</string>
     <string name="pick_point_start">Chọn vị trí</string>
     <string name="pick_point_hint">Chạm vào vị trí cần dùng</string>
     <string name="recording_banner">● Đang ghi — chạm vào đây để kết thúc</string>

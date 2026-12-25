@@ -25,6 +25,7 @@ import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
 import com.projectteamforyou.autoflow.a11y.AccessibilityDisclosure
 import com.projectteamforyou.autoflow.a11y.AutoFlowAccessibilityService
+import com.projectteamforyou.autoflow.a11y.ProtectedScreens
 import com.projectteamforyou.autoflow.engine.RunState
 import com.projectteamforyou.autoflow.engine.BackendException
 import com.projectteamforyou.autoflow.engine.FlowParseException
@@ -100,17 +101,41 @@ class AutoFlowNativePlugin : Plugin() {
     private var lastFlush = 0L
     private val flushTask = Runnable { flushEvents() }
 
+    /**
+     * Moves the app out of the way. What was in front before shows then, usually the app a flow is for. Right after the
+     * accessibility service was switched on that is Android's Settings, where nothing may be tapped: Home instead.
+     */
+    private val leave: () -> Unit = {
+        activity?.moveTaskToBack(true)
+        mainHandler.postDelayed({ homeFromSettings(LEFT_CHECKS) }, LEFT_MS)
+    }
+
+    /** Looks a few times: how soon the screen behind shows depends on the phone and its animations. */
+    private fun homeFromSettings(left: Int) {
+        val svc = AutoFlowAccessibilityService.instance ?: return
+        val front = svc.frontPackage()
+        if (front in ProtectedScreens.PACKAGES) {
+            Log.i(TAG, "home instead of $front")
+            svc.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
+        } else if (left > 1) {
+            mainHandler.postDelayed({ homeFromSettings(left - 1) }, LEFT_MS)
+        }
+    }
+
     override fun load() {
         // Never blocks: the stored triggers are restored on the trigger thread (usually already by AutoFlowApp).
         TriggerEngine.initAsync(context)
         unsubscribe = BridgeEvents.attachPage(this) { event ->
             enqueueEvent(event, urgent = (event["kind"] as? JsonPrimitive)?.content != "run")
         }
+        RunManager.leaveApp = leave
         snapshotPermissions(emit = false)
         snapshotTriggerAccess()
     }
 
     override fun handleOnDestroy() {
+        // Not the one of the activity that took this one's place.
+        if (RunManager.leaveApp === leave) RunManager.leaveApp = null
         unsubscribe?.invoke()
         unsubscribe = null
         val unseen = synchronized(outbox) {
@@ -343,13 +368,16 @@ class AutoFlowNativePlugin : Plugin() {
         val flow = FlowParser.parse(a["flow"] ?: throw IllegalArgumentException("flow is required"))
         (a["library"] as? JsonArray)?.let { lib -> RunManager.rememberFlows(lib.mapNotNull { runCatching { FlowParser.parse(it) }.getOrNull() }) }
         val inputs = (a["inputs"] as? JsonObject)?.mapValues { (_, v) -> Value.fromJson(v) } ?: emptyMap()
-        val request = RunManager.StartRequest(flow, inputs, a.bool("approvedRisk"), a.bool("approvedScreenChange"), a.bool("dryRun"), transient = a.bool("transient"))
+        val request = RunManager.StartRequest(flow, inputs, a.bool("approvedRisk"), a.bool("approvedScreenChange"), a.bool("dryRun"), transient = a.bool("transient"), bar = a.bool("bar"))
         // One at a time, like the triggers: a second tap on Run started the same macro twice, both tapping at once.
         val runId = synchronized(RunManager) {
             check(!flow.limits.preventOverlap || request.dryRun || !RunManager.isRunning(flow.id)) { "“${flow.name}” is already running" }
             RunManager.start(context, request)
         }
-        buildJsonObject { put("runId", runId) }
+        val waiting = RunManager.isWaiting(runId)
+        // Out of the way, so that the user can open the app the flow is for.
+        if (waiting) mainHandler.postDelayed(leave, BAR_FIRST_MS)
+        buildJsonObject { put("runId", runId); if (waiting) put("waiting", true) }
     }
 
     @PluginMethod
@@ -379,6 +407,7 @@ class AutoFlowNativePlugin : Plugin() {
                 put("flowId", a.flow.id)
                 put("startedAt", a.startedAt)
                 put("paused", a.state == RunState.PAUSED)
+                put("waiting", a.waiting)
             }
         }
         ok(call, buildJsonObject { put("runs", JsonArray(list)) })
@@ -449,7 +478,7 @@ class AutoFlowNativePlugin : Plugin() {
                 // arrives as an event only (BridgeEvents.pointPicked).
                 val pick = svc.overlays.startPick()
                 // Out of the way, so the user can open the app the point is in. Not when nothing could be shown.
-                if (pick.isActive) activity?.moveTaskToBack(true)
+                if (pick.isActive) leave()
                 ok(call, pick.await())
             } catch (e: CancellationException) {
                 fail(call, "point picking was cancelled", "user")
@@ -641,6 +670,11 @@ class AutoFlowNativePlugin : Plugin() {
 }
 
 private const val TAG = "AutoFlowPlugin"
+/** The start bar is seen before the app moves away behind it. */
+private const val BAR_FIRST_MS = 250L
+/** Between two looks at what is in front now, and how many. */
+private const val LEFT_MS = 300L
+private const val LEFT_CHECKS = 5
 /** Longest wait before queued run events reach the WebView. */
 private const val EVENT_FLUSH_MS = 50L
 

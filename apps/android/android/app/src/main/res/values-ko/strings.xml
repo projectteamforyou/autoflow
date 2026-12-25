@@ -26,6 +26,9 @@
     <string name="confirm_yes">예</string>
     <string name="confirm_no">아니요</string>
     <string name="halt_button">모든 플로우 정지 (Halt)</string>
+    <string name="start_bar_hint">앱을 연 뒤 시작을 누르세요</string>
+    <string name="start_bar_start">▶ 시작</string>
+    <string name="run_done" formatted="true">%1$s 완료</string>
     <string name="pick_point_start">위치 선택</string>
     <string name="pick_point_hint">사용할 위치를 탭하세요</string>
     <string name="recording_banner">● 녹화 중 — 끝내려면 여기를 탭하세요</string>

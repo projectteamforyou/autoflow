@@ -26,6 +26,9 @@
     <string name="confirm_yes">Sim</string>
     <string name="confirm_no">Não</string>
     <string name="halt_button">Parar todos os fluxos (Halt)</string>
+    <string name="start_bar_hint">Abra o app e toque em Iniciar</string>
+    <string name="start_bar_start">▶ Iniciar</string>
+    <string name="run_done" formatted="true">%1$s: concluído</string>
     <string name="pick_point_start">Escolher um ponto</string>
     <string name="pick_point_hint">Toque no ponto que deseja usar</string>
     <string name="recording_banner">● Gravando — toque aqui para terminar</string>

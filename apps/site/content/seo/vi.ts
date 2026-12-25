@@ -59,7 +59,7 @@ export const vi: SeoContent = {
       intro: "Auto click lặp lại cú click chuột hoặc chạm màn hình thay bạn. Trong AutoFlow, bạn trả lời bốn câu hỏi — làm gì, ở đâu, nhanh cỡ nào và bao nhiêu lần — là xong, có phím tắt để bắt đầu và Halt để dừng tức thì.",
       steps: [
         "Mở Chế độ Dễ và chọn “Nhấp chuột” (chạm trên Android).",
-        "Thêm một hoặc nhiều điểm trên bản đồ màn hình, rồi chọn nút chuột và click đơn, click đúp hoặc giữ. Chế độ Chuyên nghiệp còn cho phép dùng vị trí con trỏ hiện tại hoặc điểm ngẫu nhiên trong một vùng.",
+        "Thêm một hoặc nhiều điểm trên bản đồ màn hình, rồi chọn nút chuột và click đơn, click đúp hoặc giữ. Trên máy tính, bạn còn có thể chọn “Tại vị trí chuột”: nhấp ngay tại con trỏ và đi theo nó, F6 để chạy và dừng. Chế độ Chuyên nghiệp có thêm điểm ngẫu nhiên trong một vùng.",
         "Đặt tốc độ (từ 10 ms) và số lần: số cú click, khoảng thời gian, hoặc đến khi bạn dừng.",
         "Gán phím tắt bắt đầu/dừng, chạy thử trên Practice Canvas, rồi chạy thật.",
       ],
@@ -237,7 +237,7 @@ export const vi: SeoContent = {
         "Cài AutoFlow cho Android và cho phép dịch vụ Hỗ trợ tiếp cận khi được hỏi.",
         "Tạo luồng với bước Chạm hoặc Nhấn giữ và chọn các điểm trên màn hình.",
         "Đặt khoảng cách và số lần lặp.",
-        "Bắt đầu; nút dừng nổi luôn nằm trên cùng trong khi chạy.",
+        "Bấm Chạy, mở ứng dụng bạn muốn rồi chạm Bắt đầu trên thanh nổi. Nút dừng luôn nằm trên cùng trong khi chạy.",
       ],
       tips: [
         "Dùng nhiều điểm chạm để lần lượt nhấn các nút theo thứ tự.",

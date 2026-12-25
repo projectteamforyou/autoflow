@@ -1,8 +1,9 @@
-AutoFlow 1.5.5
-• Une planification manquée figure dans l’historique, avec la raison
-• Essayez les flux de tableau sur un formulaire à vos colonnes
-• Retirez vos modèles d’Atlas et notez les modèles
-• Flux de la communauté vérifiés avant enregistrement
-• Plus de place sur mobile, Réglages à la bonne largeur
-• Tableau changé, bons champs ; flux supprimés gardés 30 j
-• Corrigé : clé IA envoyée à une adresse modifiée, grands nombres réduits aux premiers chiffres, temps restant après pause
+AutoFlow 1.5.6
+• Android : ouvrez l’app et touchez ▶ Démarrer sur la barre
+• Android : accessibilité activée, vous continuez directement avec votre flux
+• L’accueil mobile commence par vos flux
+• Les flux de tableau affichent leurs colonnes
+• La première touche choisie remplace celle proposée
+• Windows : clic là où est la souris, F6 pour lancer et arrêter
+• Tableau changé, bons champs
+• Planifications manquées dans l’historique

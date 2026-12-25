@@ -207,6 +207,7 @@ kbd {
 .empty { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 48px 16px; color: var(--af-muted); }
 .empty .tile-icon { width: 56px; height: 56px; border-radius: 16px; background: var(--af-surface-2); color: var(--af-muted); }
 .callout { display: flex; gap: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--af-border); background: var(--af-surface-2); }
+.callout > svg { flex-shrink: 0; }
 .callout.warn { border-color: rgba(245, 158, 11, .35); background: rgba(245, 158, 11, .08); }
 .callout.err { border-color: rgba(239, 68, 68, .35); background: rgba(239, 68, 68, .08); }
 .callout.info { border-color: rgba(124, 92, 255, .35); background: rgba(124, 92, 255, .08); }
@@ -675,6 +676,20 @@ button.badge { cursor: pointer; font-family: inherit; max-width: 100%; }
 @media (max-width: 900px) {
   .topbar.dense .topbar-title { flex: 1 1 100%; }
 }
+/* Wherever the bar at the bottom is shown, its "More" sheet has language and theme. */
+@media (min-width: 641px) and (max-width: 900px) {
+  .topbar .topbar-prefs { display: none; }
+  .topbar:not(.dense) .topbar-title { flex: 1 1 auto; }
+  .topbar:not(.dense) .topbar-actions { flex: 0 1 auto; margin-left: auto; }
+  /* The editor in one row: held sideways, a phone lost half its height to three. */
+  .topbar.dense .topbar-title { flex: 1 1 260px; min-width: 0; }
+  .topbar.dense .topbar-title > .editor-bar { min-width: 0; }
+  .topbar.dense .topbar-actions { flex: 0 1 auto; margin-left: auto; }
+  .topbar .wide-only { display: none; }
+  .topbar .phone-only { display: inline-flex; }
+  .topbar.dense .topbar-actions .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .topbar.dense .save-state > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+}
 /* Phones: language and theme are in the "More" sheet (and in Settings), and the "get the app" chip stands beside the
    title. The bar took up to four rows, a fifth of the screen. */
 @media (max-width: 640px) {
@@ -682,7 +697,19 @@ button.badge { cursor: pointer; font-family: inherit; max-width: 100%; }
   .topbar .topbar-title, .topbar.dense .topbar-title { flex: 1 1 0; min-width: 0; }
   .topbar.dense .topbar-title > .editor-bar { min-width: 0; }
   .topbar .topbar-actions { order: 2; }
-  .wide-only { display: none; }
+  .wide-only, .wide-text { display: none; }
+  /* One row that is pushed sideways: as four rows the tools stood between a phone and its first flow. */
+  .row.wrap.lib-tools { flex-wrap: nowrap; overflow-x: auto; min-width: 0; max-width: calc(100vw - 32px); scrollbar-width: none; overscroll-behavior-x: contain; }
+  .lib-tools::-webkit-scrollbar { display: none; }
+  .lib-tools > * { flex: none; }
+  .lib-tools .seg { flex-wrap: nowrap; }
+  /* Three short tiles in a row: as cards they filled the first screen, and where to click was below it. */
+  .easy-wrap .choice-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .easy-wrap .choice { padding: 10px 3px; justify-items: center; text-align: center; min-width: 0; }
+  .easy-wrap .choice b { font-size: 13.5px; }
+  .easy-wrap .what-hint { display: none; }
+  .easy-wrap .choice small { display: none; }
+  .easy-wrap .btn.pick { order: -1; }
   .phone-only { display: inline-flex; }
   .topbar.dense .topbar-actions .badge .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .topbar.dense .editor-bar { gap: 6px; }
@@ -765,8 +792,26 @@ button.badge { white-space: normal; height: auto; min-height: 22px; padding-bloc
 .btn.ghost[aria-pressed="true"] { color: var(--af-text); background: var(--af-surface-2); }
 /* What a number field accepts, when something else was typed. */
 .field-error, .field .field-error { color: var(--err-ink); display: block; margin-top: 4px; }
+/* Somebody who has flows comes back for them: on phones and tablets they began up to three screens down. */
+@media (max-width: 900px) {
+  .page.home.used > .callout { order: -4; }
+  .page.home.used > .own { order: -2; }
+  .page.home.used > .own.favorites { order: -3; }
+}
 /* On a phone what one can make comes first; where to get the app comes after it. */
-@media (max-width: 640px) { .page.home > .hero, .page.home > .callout { order: -1; } }
+@media (max-width: 640px) {
+  .page.home > .hero, .page.home > .callout { order: -1; }
+  .page.home.used > .own:not(.favorites) .grid > :nth-child(n + 4) { display: none; }
+  .page.home.used .hero > p { display: none; }
+  .page.home.used .hero h1 { font-size: 22px; }
+  .page.home.used .quick { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .page.home.used .quick button { padding: 10px; gap: 8px; }
+  .page.home.used .quick small { display: none !important; }
+  .page.home > .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .page.home > .stats .card { padding: 12px; }
+  .page.home > .stats .tile-icon { display: none; }
+  .page.home > .stats .card > div { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+}
 /* Stays in view above a long flow. */
 .flow-finder { position: sticky; top: -16px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 560px; margin: 0 auto 14px; padding: 6px 8px; border-radius: 12px; background: var(--af-surface); border: 1px solid var(--af-border); }
 .flow-finder ~ .flow-col .node { scroll-margin-block: 90px 32px; }

@@ -1,8 +1,9 @@
-AutoFlow 1.5.5
-• Um agendamento perdido fica no histórico, com o motivo
-• Teste fluxos de tabela em um formulário com suas colunas
-• Retire o que publicou no Atlas e avalie modelos
-• Fluxos da comunidade são revisados antes de salvar
-• Mais espaço no celular; Configurações cabe na tela
-• Outra tabela, os campos certos; excluídos ficam 30 dias
-• Corrigido: chave de IA enviada a um endereço alterado, números grandes cortados, tempo restante após pausa
+AutoFlow 1.5.6
+• Android: abra o app e toque em ▶ Iniciar na barra flutuante
+• Android: ative a acessibilidade, volte e siga com seu fluxo
+• O início no celular começa pelos seus fluxos
+• Fluxos de tabela mostram suas colunas
+• A primeira tecla escolhida substitui a sugerida
+• Windows: clique onde o mouse estiver; F6 inicia e para
+• Outra tabela, os campos certos
+• Agendamentos perdidos ficam no histórico

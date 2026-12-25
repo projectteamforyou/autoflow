@@ -358,7 +358,7 @@ export function PulseBar() {
       <div className="grow" style={{ minWidth: 0 }}>
         <div className="row" style={{ gap: 8 }}>
           <span className="truncate" style={{ fontWeight: 650 }}>{active.flowName}</span>
-          <time className="small mono muted" title={t("stage.hud.elapsed")}>{clock(Date.now() - active.startedAt)}</time>
+          <time className="small mono muted" title={t("stage.hud.elapsed")}>{active.state === "waiting" ? "" : clock(Date.now() - active.startedAt)}</time>
         </div>
         <div className="small muted truncate">
           {counting ? t("pulse.countdown", { s: Math.ceil((active.countdownMs ?? 0) / 1000) }) : t(`pulse.state.${active.state}`)}
@@ -387,7 +387,7 @@ export function PulseBar() {
           <Icon name="Pen" size={16} />
         </button>
       )}
-      <button className="btn sm" onClick={() => (paused ? resumeRun(active.runId) : pauseRun(active.runId))} disabled={counting} title={pauseKey}>
+      <button className="btn sm" onClick={() => (paused ? resumeRun(active.runId) : pauseRun(active.runId))} disabled={counting || active.state === "waiting"} title={pauseKey}>
         <Icon name={paused ? "Play" : "Pause"} size={15} />
         {paused ? t("pulse.resume") : t("pulse.pause")}
         {pauseKey && <kbd className="pulse-key">{pauseKey}</kbd>}

@@ -13,6 +13,9 @@ export function markFresh(f: Flow): void {
   fresh.set(f.id, content(f));
 }
 
+/** Made on the start page and not changed yet. */
+export const isFresh = (id: string): boolean => fresh.has(id);
+
 /** The user changed it: it is theirs from this moment, whether or not the change is stored yet. */
 export function touched(id: string): void {
   fresh.delete(id);

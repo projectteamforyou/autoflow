@@ -6,12 +6,14 @@ import { useNavigate, useParams } from "react-router-dom";
 import { InputProfileSchema, createProfile, findConflicts, hotkeyToString, newId, sourceKey, stableStringify, type InputOutput, type InputProfile, type InputSource, type Mapping, type MappingConflict, type ProfileRule } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
-import { Empty, Field, HotkeyInput, Range, Seg, Switch, keyFromEvent } from "../components/ui";
+import { Empty, Field, HotkeyInput, Range, Seg, Switch, download, keyFromEvent, pickFile } from "../components/ui";
 import { useStore } from "../lib/store";
 import { confirmDialog, promptDialog } from "../lib/dialog";
 import { getLocale, useT } from "../i18n";
 import { hasNativeBridge } from "../platform";
 import { errorText } from "../lib/errorText";
+
+const PROFILE_FORMAT = "autoflow.profile";
 
 export function KeyforgePage() {
   const t = useT();
@@ -28,6 +30,29 @@ export function KeyforgePage() {
     navigate(`/keyforge/${p.id}`);
   };
 
+  const open = async () => {
+    const file = await pickFile(".json,application/json");
+    if (!file) return;
+    const { toast } = useStore.getState();
+    try {
+      if (file.size > 2_000_000) return toast("error", t("import.tooLarge"));
+      const data = JSON.parse(await file.text()) as { format?: unknown; profile?: unknown };
+      const r = InputProfileSchema.safeParse(data?.format === PROFILE_FORMAT ? data.profile : data);
+      if (!r.success) return toast("error", t("keyforge.importBad"));
+      const now = new Date().toISOString();
+      // Off at first: it can start apps and type texts, and it would remap keys the moment it is here.
+      // Entries of their own (two of one id would be edited together), and none that leads to a layer it does not have.
+      const layerIds = new Set(r.data.layers.map((l) => l.id));
+      const layers = r.data.layers.map((l) => ({ ...l, mappings: l.mappings.filter((m) => m.to.kind !== "layer" || layerIds.has(m.to.layerId)).map((m) => ({ ...m, id: newId("m") })) }));
+      const p = { ...r.data, layers, textExpansions: r.data.textExpansions.map((x) => ({ ...x, id: newId("x") })), id: newId("p"), enabled: false, createdAt: now, updatedAt: now };
+      await save(p);
+      toast("info", t("keyforge.imported", { name: p.name }));
+      navigate(`/keyforge/${p.id}`);
+    } catch (e) {
+      toast("error", e instanceof SyntaxError ? t("keyforge.importBad") : errorText(e));
+    }
+  };
+
   const apply = async () => {
     try {
       const { profiles, flows } = useStore.getState();
@@ -42,7 +67,7 @@ export function KeyforgePage() {
   if (profile) return <ProfileEditor key={profile.id} profile={profile} onApply={apply} />;
 
   return (
-    <Shell title={<h2>{t("nav.keyforge")}</h2>} actions={<div className="row">{hasNativeBridge && profiles.length > 0 && <button className="btn sm" onClick={apply}><Icon name="Zap" size={15} /> {t("keyforge.apply")}</button>}<button className="btn sm primary" onClick={create}><Icon name="Plus" size={15} /> {t("keyforge.create")}</button></div>}>
+    <Shell title={<h2>{t("nav.keyforge")}</h2>} actions={<div className="row">{hasNativeBridge && profiles.length > 0 && <button className="btn sm" onClick={apply}><Icon name="Zap" size={15} /> {t("keyforge.apply")}</button>}<button className="btn sm" onClick={() => void open()}><Icon name="Upload" size={15} /> {t("keyforge.import")}</button><button className="btn sm primary" onClick={create}><Icon name="Plus" size={15} /> {t("keyforge.create")}</button></div>}>
       <div className="page">
         <div className="page-head">
           <div>
@@ -331,6 +356,7 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
           {conflicts.length > 0 && <span className="badge warn">{t("keyforge.conflictsN", { n: conflicts.length })}</span>}
           {invalid && <span className="badge err" title={invalid}>{t("editor.notSaved", { issue: invalid })}</span>}
           {hasNativeBridge && <button className="btn sm primary" disabled={!!invalid} onClick={() => void applyNow()}><Icon name="Zap" size={15} /> {t("keyforge.apply")}</button>}
+          <button className="btn sm ghost" disabled={!!invalid} title={t("flows.export")} aria-label={t("flows.export")} onClick={() => download(`${p.name.replace(/[^\p{L}\p{N}_-]+/gu, "-").slice(0, 60) || "keyforge"}.json`, JSON.stringify({ format: PROFILE_FORMAT, version: 1, profile: pRef.current }, null, 2))}><Icon name="Download" size={15} /></button>
           <button className="btn sm ghost" disabled={!!invalid} title={t("flows.duplicate")} aria-label={t("flows.duplicate")} onClick={async () => {
             const copy = { ...structuredClone(pRef.current), id: newId("p"), name: t("flow.copyName", { name: p.name }).slice(0, 80), enabled: false };
             await useStore.getState().saveProfile(copy);

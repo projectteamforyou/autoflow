@@ -122,7 +122,8 @@ class RunService : Service() {
                 first != null -> context.getString(R.string.run_notification_one, first.flow.name)
                 else -> context.getString(R.string.app_name)
             }
-            val text = when (first?.state) {
+            val waiting = runs.isNotEmpty() && runs.all { it.waiting }
+            val text = if (waiting) context.getString(R.string.start_bar_hint) else when (first?.state) {
                 RunState.COUNTDOWN -> context.getString(R.string.run_state_countdown, ((first.countdownMs + 999) / 1000).toInt())
                 RunState.PAUSED -> context.getString(R.string.run_state_paused)
                 // The step in progress (its type, e.g. "tap" or "waitFor"); the Stop action is right below.
@@ -139,11 +140,11 @@ class RunService : Service() {
                 .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
                 .setContentIntent(Intents.openApp(context))
                 .addAction(0, context.getString(R.string.action_stop), action(context, ACTION_STOP_ALL, 1))
-                .addAction(
+                .apply { if (!waiting) addAction(
                     0,
                     context.getString(if (paused) R.string.action_resume else R.string.action_pause),
                     action(context, if (paused) ACTION_RESUME_ALL else ACTION_PAUSE_ALL, 2),
-                )
+                ) }
                 .build()
         }
     }

@@ -59,7 +59,7 @@ export const de: SeoContent = {
       intro: "Ein Autoklicker wiederholt einen Mausklick oder ein Antippen für Sie. In AutoFlow beantworten Sie vier Fragen – was, wo, wie schnell und wie oft – und schon klickt AutoFlow automatisch, mit einem Hotkey zum Starten und Halt zum sofortigen Stoppen.",
       steps: [
         "Öffnen Sie den Einfachen Modus und wählen Sie „Klicks“ (unter Android: Antippen).",
-        "Setzen Sie einen oder mehrere Punkte auf der Bildschirmkarte und wählen Sie Taste sowie Einzelklick, Doppelklick oder Halten. Im Pro-Modus gehen auch die aktuelle Cursorposition oder zufällige Punkte in einem Bereich.",
+        "Setzen Sie einen oder mehrere Punkte auf der Bildschirmkarte und wählen Sie Taste sowie Einzelklick, Doppelklick oder Halten. Am PC gibt es auch „Wo die Maus ist“: Geklickt wird am Cursor, auch wenn er sich bewegt, und F6 startet und stoppt. Im Pro-Modus gehen auch zufällige Punkte in einem Bereich.",
         "Legen Sie das Tempo (ab 10 ms) und die Häufigkeit fest: eine Anzahl Klicks, eine Dauer oder bis Sie stoppen.",
         "Weisen Sie einen Start-/Stopp-Hotkey zu, proben Sie auf Practice Canvas und starten Sie dann richtig.",
       ],
@@ -237,7 +237,7 @@ export const de: SeoContent = {
         "Installieren Sie AutoFlow für Android und erlauben Sie den Bedienungshilfen-Dienst, wenn Sie gefragt werden.",
         "Erstellen Sie einen Flow mit Schritten für Antippen oder langes Drücken und wählen Sie die Punkte auf dem Bildschirm.",
         "Legen Sie Intervall und Anzahl der Wiederholungen fest.",
-        "Starten Sie; die schwebende Stopp-Schaltfläche bleibt während des Laufs im Vordergrund.",
+        "Tippen Sie auf Ausführen, öffnen Sie die gewünschte App und tippen Sie auf der schwebenden Leiste auf Start. Eine Stopp-Schaltfläche bleibt während des Laufs im Vordergrund.",
       ],
       tips: [
         "Nutzen Sie mehrere Tippunkte, um Schaltflächen der Reihe nach anzutippen.",

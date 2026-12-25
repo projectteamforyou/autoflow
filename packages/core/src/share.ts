@@ -166,7 +166,9 @@ export async function importFlow(text: string): Promise<ImportResult> {
   if (env.format === "autoflow.backup") return problem(IMPORT_PROBLEMS.backup);
   const raw = env.format === "autoflow.flow" ? env.flow : data;
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return problem(IMPORT_PROBLEMS.notFlow);
-  const parsed = parseFlow(raw);
+  // Written by hand, a file has no dates; that is no reason to refuse it.
+  const now = new Date().toISOString();
+  const parsed = parseFlow({ createdAt: now, updatedAt: now, ...raw });
   if (!parsed.ok) return usesUnknownTypes(raw) ? problem(IMPORT_PROBLEMS.newer) : { ok: false, issues: parsed.issues };
   const flow = sanitizeForSharing(parsed.flow);
   const hashMatches = env.hash ? (await flowContentHash(flow)) === env.hash : undefined;

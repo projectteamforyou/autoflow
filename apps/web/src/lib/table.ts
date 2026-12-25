@@ -112,6 +112,16 @@ export function columnsOf(step: ForEach): TableColumn[] {
   });
 }
 
+/** What a step made here stands for: the columns a loop goes over, or the place of the one a step names. */
+export function tableStep(s: Step): { columns: string[] } | { column: number } | null {
+  if (s.type === "forEach") {
+    const columns = columnsOf(s).map((c) => c.title ?? c.name);
+    return columns.length ? { columns } : null;
+  }
+  const m = s.type === "setVar" ? /^split\(\w+, "\\t"\)\[(\d+)\]$/.exec(s.value) : null;
+  return m && { column: Number(m[1]) + 1 };
+}
+
 /** The step's name, where the variable's says less. */
 const titled = (c: TableColumn) => (c.title && c.title !== c.name ? { label: c.title.replace(/\s+/g, " ").slice(0, 120) } : {});
 

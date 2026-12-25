@@ -4,6 +4,7 @@
 import type { Condition, DisplayRef, Flow, Hotkey, Step, Target } from "./schema.js";
 import { walkSteps, childLists } from "./schema.js";
 import { checkExpr, referencedVars, scanPlaceholders } from "./expr.js";
+import { parseCron } from "./schedule.js";
 
 export type LintSeverity = "error" | "warning" | "info";
 
@@ -162,6 +163,13 @@ export function lintFlow(flow: Flow, opts: { knownFlowIds?: string[] } = {}): Li
   for (const h of hotkeys) if (h && !isSafeGlobalHotkey(h)) out.push({ severity: "error", key: "lint.hotkeyNoModifier", params: { hotkey: [...h.modifiers, h.key].join("+") } });
   for (const h of hotkeys) if (h && !isKnownKey(h.key)) out.push({ severity: "warning", key: "lint.unknownKey", params: { key: h.key } });
   if (flow.trigger.type === "schedule" && !flow.trigger.cron && !flow.trigger.everyMs) out.push({ severity: "error", key: "lint.scheduleEmpty" });
+  if (flow.trigger.type === "schedule" && flow.trigger.cron) {
+    try {
+      parseCron(flow.trigger.cron);
+    } catch (e) {
+      out.push({ severity: "warning", key: "lint.cronInvalid", params: { issue: e instanceof Error ? e.message : String(e) } });
+    }
+  }
   // These start nothing by themselves (the flow still runs by hand): a time window that is never open, no app to watch.
   if (flow.trigger.type === "schedule" && flow.trigger.startAt && flow.trigger.endAt && Date.parse(flow.trigger.endAt) <= Date.parse(flow.trigger.startAt)) out.push({ severity: "warning", key: "lint.scheduleWindow" });
   if ((flow.trigger.type === "appEvent" || flow.trigger.type === "notification" || (flow.trigger.type === "hotkey" && flow.trigger.scope === "app")) && !flow.trigger.app?.trim()) out.push({ severity: "warning", key: "lint.triggerNoApp" });

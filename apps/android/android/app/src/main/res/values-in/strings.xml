@@ -26,6 +26,9 @@
     <string name="confirm_yes">Ya</string>
     <string name="confirm_no">Tidak</string>
     <string name="halt_button">Hentikan semua alur (Halt)</string>
+    <string name="start_bar_hint">Buka aplikasi, lalu ketuk Mulai</string>
+    <string name="start_bar_start">▶ Mulai</string>
+    <string name="run_done" formatted="true">%1$s selesai</string>
     <string name="pick_point_start">Pilih titik</string>
     <string name="pick_point_hint">Ketuk titik yang ingin digunakan</string>
     <string name="recording_banner">● Merekam — ketuk di sini untuk selesai</string>

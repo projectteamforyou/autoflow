@@ -59,7 +59,7 @@ export const ptBR: SeoContent = {
       intro: "Um auto clicker repete um clique do mouse ou um toque na tela por você. No AutoFlow você responde quatro perguntas — o quê, onde, com que velocidade e quantas vezes — e o clique automático está pronto, com um atalho para iniciar e o Halt para parar na hora.",
       steps: [
         "Abra o Modo fácil e escolha “Cliques” (toques no Android).",
-        "Adicione um ou mais pontos no mapa da tela e escolha o botão e se o clique é simples, duplo ou segurado. No modo Pro, dá para usar também a posição atual do cursor ou pontos aleatórios em uma área.",
+        "Adicione um ou mais pontos no mapa da tela e escolha o botão e se o clique é simples, duplo ou segurado. No PC, dá para escolher também “Onde o mouse estiver”: ele clica no cursor e o acompanha, e F6 inicia e para. O modo Pro acrescenta pontos aleatórios em uma área.",
         "Defina a velocidade (a partir de 10 ms) e a frequência: uma quantidade de cliques, uma duração ou até você parar.",
         "Defina um atalho para iniciar/parar, ensaie no Practice Canvas e depois rode para valer.",
       ],
@@ -237,7 +237,7 @@ export const ptBR: SeoContent = {
         "Instale o AutoFlow para Android e permita o serviço de Acessibilidade quando for solicitado.",
         "Crie um fluxo com passos de Toque ou Toque longo e escolha os pontos na tela.",
         "Defina o intervalo e quantas vezes repetir.",
-        "Inicie; o botão flutuante de parada fica por cima enquanto ele roda.",
+        "Toque em Executar, abra o app desejado e toque em Iniciar na barra flutuante. Um botão de parada fica por cima enquanto ele roda.",
       ],
       tips: [
         "Use vários pontos de toque para percorrer botões em ordem.",

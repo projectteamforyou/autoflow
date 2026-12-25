@@ -34,7 +34,7 @@ import { tryInvoke } from "./native";
 import { awayWindow } from "./awayFailures";
 import { db } from "./db";
 import { historyIncomplete } from "./schedulesSeen";
-import { requestAccessibility } from "../components/AccessibilityNeeded";
+import { requestAccessibility, runWhenAccessible } from "../components/AccessibilityNeeded";
 
 interface Live {
   runId: string;
@@ -107,7 +107,8 @@ export const liveRuns = () => [...live.values()].map((l) => ({ flowId: l.record.
 
 /** A run of this flow is under way here or in the native executor. */
 export function isFlowRunning(flowId: string): boolean {
-  return [...live.values()].some((l) => l.record.flowId === flowId);
+  // One that still waits at the bar over the other apps has not begun: Run again takes its place.
+  return [...live.values()].some((l) => l.record.flowId === flowId && l.shown.state !== "waiting");
 }
 
 function show(l: Live, patch: Partial<ActiveRun>): void {
@@ -135,6 +136,11 @@ function onEvent(l: Live, e: RunEvent): void {
   }
   if (e.type === "var") l.vars.set(e.name, typeof e.value === "string" ? e.value.slice(0, 200) : (JSON.stringify(e.value) ?? "").slice(0, 200));
   if (e.type === "stepStart" && e.stepId === l.roundStep) show(l, { round: Math.min((l.shown.round ?? 0) + 1, l.shown.rounds!), roundsSince: l.shown.roundsSince ?? Date.now() });
+  // The bar over the other apps was tapped: the run begins now, not when Run was pressed.
+  if (l.shown.state === "waiting") {
+    l.record.startedAt = Date.now();
+    show(l, { state: "preflight", startedAt: l.record.startedAt });
+  }
   if (e.type === "state") {
     // The pace is that of the rounds, not of the time somebody had it paused.
     if (e.state === "paused") l.pausedAt = Date.now();
@@ -162,6 +168,11 @@ async function end(l: Live, result: RunResult): Promise<void> {
   // stuck on "running" and every later run refused as "already running".
   // A schedule may have started this run during a longer one: that one gets the bar (and its Stop button) back.
   st.setActive((a) => (a && a.runId === l.runId ? ([...live.values()].at(-1)?.shown ?? null) : a));
+  // Cancelled at the bar over the other apps, or replaced by another Run: nothing has happened.
+  if (l.shown.state === "waiting" && result.status === "stopped") {
+    await db.delete("runs", l.runId).catch(() => undefined);
+    return useStore.setState((s) => ({ runs: s.runs.filter((r) => r.id !== l.runId) }));
+  }
   await st.recordRun(l.record).catch((e) => console.warn("run history not saved", e));
   void import("./stats").then((m) => {
     m.track(result.status === "failed" ? "run_failed" : "run_ok");
@@ -338,7 +349,7 @@ async function adopt(): Promise<void> {
     if (!flow || live.has(x.runId)) continue;
     const l = begin(flow, "native", x.runId, platform, false, true);
     l.record.startedAt = x.startedAt;
-    show(l, { startedAt: x.startedAt, state: x.paused ? "paused" : "running" });
+    show(l, { startedAt: x.startedAt, state: x.waiting ? "waiting" : x.paused ? "paused" : "running" });
     claimEarly(l);
     void db.get<RunRecord>("runs", x.runId).then((was) => was?.partial && (l.record.partial = true), () => undefined);
   }
@@ -425,7 +436,10 @@ export async function runNative(flow: Flow, inputs?: Record<string, unknown>, op
   const called = calledFlows([flow], (id) => library.find((f) => f.id === id));
   if (platform === "android" && useStore.getState().accessibilityOn === false && drivesInput([flow, ...called])) {
     const turnOn = await confirmDialog({ title: t("run.a11y.title"), body: t("run.a11y.body"), tone: "warning", confirmLabel: t("triggers.a11y.turnOn") });
-    if (turnOn) void requestAccessibility();
+    if (turnOn) {
+      if (!opts.transient) runWhenAccessible(flow.id);
+      void requestAccessibility();
+    }
     return null;
   }
   // Android 13+: a notification step fails until this was allowed. Asked right here, once per run that needs it.
@@ -459,8 +473,10 @@ export async function runNative(flow: Flow, inputs?: Record<string, unknown>, op
   // `transient` (run from here / only this step): the temporary flow keeps the real flow's id, so the executor
   // must not store it as the copy that hotkeys and schedules start, nor remember its approval.
   // The executor only knows flows with triggers: the flows this one calls travel with it (`called`, above).
-  const { runId } = await invoke("run_start", { flow, inputs, approvedRisk, approvedScreenChange, ...(opts.transient ? { transient: true } : {}), ...(called.length ? { library: called } : {}) });
-  claimEarly(begin(flow, "native", runId, platform, opts.transient));
+  const { runId, waiting } = await invoke("run_start", { flow, inputs, approvedRisk, approvedScreenChange, ...(platform === "android" ? { bar: true } : {}), ...(opts.transient ? { transient: true } : {}), ...(called.length ? { library: called } : {}) });
+  const l = begin(flow, "native", runId, platform, opts.transient);
+  if (waiting) show(l, { state: "waiting" });
+  claimEarly(l);
   return runId;
 }
 

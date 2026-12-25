@@ -59,7 +59,7 @@ export const fr: SeoContent = {
       intro: "Un auto clicker répète un clic de souris ou un tap à l’écran à votre place. Dans AutoFlow, vous répondez à quatre questions — quoi, où, à quelle vitesse et combien de fois — et le clic automatique est prêt, avec un raccourci pour le lancer et Halt pour l’arrêter instantanément.",
       steps: [
         "Ouvrez le Mode facile et choisissez « Clics » (taps sur Android).",
-        "Ajoutez un ou plusieurs points sur le plan de l’écran, puis choisissez le bouton et le clic simple, double ou maintenu. En mode Pro, vous pouvez aussi utiliser la position actuelle du curseur ou des points aléatoires dans une zone.",
+        "Ajoutez un ou plusieurs points sur le plan de l’écran, puis choisissez le bouton et le clic simple, double ou maintenu. Sur un PC, vous pouvez aussi choisir « Là où est la souris » : il clique au curseur et le suit, et F6 le lance et l’arrête. Le mode Pro ajoute des points aléatoires dans une zone.",
         "Réglez la vitesse (dès 10 ms) et la fréquence : un nombre de clics, une durée, ou jusqu’à ce que vous l’arrêtiez.",
         "Attribuez un raccourci de démarrage/arrêt, répétez sur Practice Canvas, puis lancez-le pour de vrai.",
       ],
@@ -237,7 +237,7 @@ export const fr: SeoContent = {
         "Installez AutoFlow pour Android et autorisez son service d’accessibilité quand c’est demandé.",
         "Créez un flux avec des étapes Tap ou Appui long et choisissez les points à l’écran.",
         "Réglez l’intervalle et le nombre de répétitions.",
-        "Lancez-le ; le bouton d’arrêt flottant reste au premier plan pendant l’exécution.",
+        "Appuyez sur Exécuter, ouvrez l’app voulue et touchez Démarrer sur la barre flottante. Un bouton d’arrêt reste au premier plan pendant l’exécution.",
       ],
       tips: [
         "Utilisez plusieurs points de tap pour parcourir des boutons dans l’ordre.",
