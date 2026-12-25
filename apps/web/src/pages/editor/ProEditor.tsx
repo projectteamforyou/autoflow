@@ -14,6 +14,7 @@ import { isTypingTarget } from "./Shortcuts";
 import { isImeKey } from "../../lib/ime";
 import { openModalCount } from "../../lib/modalStack";
 import { useBackCloses } from "../../lib/back";
+import { tableStep } from "../../lib/table";
 
 const DND_NEW = "application/x-autoflow-new";
 const UNDO_TOAST_MS = 8000;
@@ -657,7 +658,9 @@ const StepNode = memo(function StepNode({ step, ...p }: NodeProps & { step: Step
   const container = isContainer(step);
   const collapsed = container && (step.type === "group" ? !!step.collapsed : p.folded.has(step.id));
   const title = step.label ?? t(`step.${step.type}`);
-  const desc = tp(describeStep(step));
+  // `split(row, "\t")[2]` told nobody that it is the third column of their table.
+  const cell = tableStep(step);
+  const desc = !cell ? tp(describeStep(step)) : "columns" in cell ? t("editor.table.columns", { names: cell.columns.join(", ") }) : `${step.type === "setVar" && !step.label ? `${step.name} · ` : ""}${t("table.column", { n: cell.column })}`;
   // A real error is not hidden behind a remark that comes before it.
   const first = issues.find((i) => i.severity === "error") ?? issues[0];
   return (

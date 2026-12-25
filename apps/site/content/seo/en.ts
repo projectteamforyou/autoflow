@@ -59,7 +59,7 @@ export const en: SeoContent = {
       intro: "An auto clicker repeats a mouse click or screen tap for you. In AutoFlow you answer four questions — what, where, how fast and how often — and the clicker is ready, with a hotkey to start it and Halt to stop it instantly.",
       steps: [
         "Open Easy mode and choose “Clicks” (taps on Android).",
-        "Add one or more points on the screen map, then pick the button and single click, double click or hold. In Pro mode you can also use the current cursor position or random points in a region.",
+        "Add one or more points on the screen map, then pick the button and single click, double click or hold. On a PC you can also choose “Where the mouse is”: it clicks at the cursor and follows it, started and stopped with F6. Pro mode adds random points in a region.",
         "Set the speed (from 10 ms) and how often: a number of clicks, a duration, or until you stop it.",
         "Assign a start/stop hotkey, rehearse on Practice Canvas, then run it for real.",
       ],
@@ -237,7 +237,7 @@ export const en: SeoContent = {
         "Install AutoFlow for Android and allow its Accessibility service when asked.",
         "Create a flow with Tap or Long press steps and pick the points on screen.",
         "Set the interval and how many times to repeat.",
-        "Start it; the floating stop button stays on top while it runs.",
+        "Press Run, open the app you want and tap Start on the floating bar. A stop button stays on top while it runs.",
       ],
       tips: [
         "Use several tap points to cycle through buttons in order.",

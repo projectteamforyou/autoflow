@@ -26,6 +26,9 @@
     <string name="confirm_yes">是</string>
     <string name="confirm_no">否</string>
     <string name="halt_button">停止所有流程（Halt）</string>
+    <string name="start_bar_hint">打开应用，然后点按开始</string>
+    <string name="start_bar_start">▶ 开始</string>
+    <string name="run_done" formatted="true">%1$s 已完成</string>
     <string name="pick_point_start">选取位置</string>
     <string name="pick_point_hint">点按要使用的位置</string>
     <string name="recording_banner">● 正在录制 — 点按此处结束</string>

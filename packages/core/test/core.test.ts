@@ -308,6 +308,18 @@ describe("engine", () => {
 });
 
 describe("easy mode round-trip", () => {
+  it("clicks where the pointer is, and reads that back", async () => {
+    const m = { ...defaultEasyModel("click"), atCursor: true, points: [{ x: 0.1, y: 0.2, button: "right" as const, clicks: 2 as const, holdMs: 0 }], repeat: { mode: "count" as const, count: 3 } };
+    const flow = applyEasy(createFlow({ name: "e" }), m);
+    expect((flow.steps[0] as { body: Step[] }).body[0]).toMatchObject({ type: "click", target: { kind: "current" }, button: "right", clicks: 2 });
+    expect(toEasy(flow)).toMatchObject({ kind: "click", atCursor: true, points: [{ button: "right", clicks: 2 }] });
+    expect(toEasy(applyEasy(flow, { ...m, atCursor: false }))).not.toHaveProperty("atCursor");
+    const backend = new SandboxBackend();
+    backend.pointer = { x: 321, y: 123 };
+    const r = await new FlowRun(flow, backend, { skipCountdown: true, clock: createVirtualClock() }).start();
+    expect(r.status).toBe("completed");
+    expect(backend.effects.filter((e) => e.action.type === "click").map((e) => e.points?.[0])).toEqual([{ x: 321, y: 123 }, { x: 321, y: 123 }, { x: 321, y: 123 }]);
+  });
   it("keeps the random extra wait, and only when it is the same everywhere", () => {
     const m = { ...defaultEasyModel("keys"), keys: [{ key: "A", modifiers: [] }, { key: "B", modifiers: [] }], jitterMs: 300 };
     const flow = applyEasy(createFlow({ name: "e" }), m);

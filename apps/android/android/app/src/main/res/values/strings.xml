@@ -30,6 +30,9 @@
     <string name="confirm_yes">Yes</string>
     <string name="confirm_no">No</string>
     <string name="halt_button">Stop all flows (Halt)</string>
+    <string name="start_bar_hint">Open your app, then tap Start</string>
+    <string name="start_bar_start">▶ Start</string>
+    <string name="run_done" formatted="true">%1$s finished</string>
     <string name="pick_point_start">Pick a point</string>
     <string name="pick_point_hint">Tap the point to use</string>
     <string name="recording_banner">● Recording — tap here to finish</string>

@@ -1965,5 +1965,127 @@
    "Tabel diganti, kolom tetap benar; yang dihapus disimpan 30 hari",
    "Diperbaiki: kunci AI terkirim ke alamat server yang diubah, angka besar terpotong, sisa waktu setelah jeda"
   ]
+ },
+ "1.5.6": {
+  "en": [
+   "Android: open any app and tap ▶ Start on the floating bar",
+   "Android: after switching on accessibility, go straight on to run your flow",
+   "Home on phones begins with your flows",
+   "Table flows show their columns by name",
+   "The first key you choose replaces the suggested one",
+   "Windows: click where the mouse is, start and stop with F6",
+   "A changed table keeps the right form fields",
+   "Missed schedules are in the history"
+  ],
+  "ko": [
+   "Android: 원하는 앱을 연 뒤 떠 있는 ▶ 시작을 눌러 실행합니다",
+   "Android: 접근성을 켜고 돌아오면 바로 이어서 실행합니다",
+   "휴대폰 홈이 내 플로우부터 시작합니다",
+   "표 플로우에 열 이름이 보입니다",
+   "처음 고른 키가 기본값을 대신합니다",
+   "Windows: 마우스가 있는 곳을 클릭, F6 하나로 시작·중지",
+   "표를 바꿔도 알맞은 칸에 입력합니다",
+   "놓친 예약이 실행 기록에 남습니다"
+  ],
+  "ja": [
+   "Android：アプリを開いて、浮いている▶ 開始をタップ",
+   "Android：ユーザー補助をオンにして戻ると、そのまま実行へ進めます",
+   "スマホのホームは自分のフローから始まります",
+   "表のフローに列名を表示",
+   "最初に選んだキーが初期値と入れ替わります",
+   "Windows：マウスの位置をクリック、F6で開始と停止",
+   "表を替えても正しい欄に入力します",
+   "実行できなかった予約が履歴に残ります"
+  ],
+  "zh-CN": [
+   "Android：打开任意应用，点按悬浮的 ▶ 开始",
+   "Android：打开无障碍后返回，即可继续运行流程",
+   "手机主页从您的流程开始",
+   "表格流程显示列名",
+   "首次选择的按键会取代默认按键",
+   "Windows：在鼠标所在处点击，用 F6 启动和停止",
+   "更换表格后仍填入正确的栏位",
+   "错过的定时会记入运行记录"
+  ],
+  "zh-TW": [
+   "Android：開啟任一應用程式，點按懸浮的 ▶ 開始",
+   "Android：開啟無障礙後返回，即可繼續執行流程",
+   "手機首頁從您的流程開始",
+   "表格流程顯示欄名",
+   "首次選擇的按鍵會取代預設按鍵",
+   "Windows：在滑鼠所在處點擊，用 F6 啟動和停止",
+   "更換表格後仍填入正確的欄位",
+   "錯過的排程會記入執行記錄"
+  ],
+  "es": [
+   "Android: abre la app y toca ▶ Iniciar en la barra flotante",
+   "Android: activa la accesibilidad, vuelve y sigue con tu flujo",
+   "El inicio en el móvil empieza por tus flujos",
+   "Los flujos de tabla muestran sus columnas",
+   "La primera tecla elegida sustituye a la sugerida",
+   "Windows: clic donde esté el ratón; F6 inicia y detiene",
+   "Otra tabla, los campos correctos",
+   "Las programaciones perdidas quedan en el historial"
+  ],
+  "fr": [
+   "Android : ouvrez l’app et touchez ▶ Démarrer sur la barre",
+   "Android : accessibilité activée, vous continuez directement avec votre flux",
+   "L’accueil mobile commence par vos flux",
+   "Les flux de tableau affichent leurs colonnes",
+   "La première touche choisie remplace celle proposée",
+   "Windows : clic là où est la souris, F6 pour lancer et arrêter",
+   "Tableau changé, bons champs",
+   "Planifications manquées dans l’historique"
+  ],
+  "de": [
+   "Android: App öffnen und auf der Leiste ▶ Start tippen",
+   "Android: Bedienungshilfe an, zurück, und der Flow kann gleich laufen",
+   "Start am Handy beginnt mit deinen Flows",
+   "Tabellen-Flows zeigen ihre Spalten",
+   "Die erste gewählte Taste ersetzt die Vorgabe",
+   "Windows: Klick dort, wo die Maus ist; F6 startet und stoppt",
+   "Neue Tabelle, richtige Felder",
+   "Verpasste Zeitpläne stehen im Verlauf"
+  ],
+  "pt-BR": [
+   "Android: abra o app e toque em ▶ Iniciar na barra flutuante",
+   "Android: ative a acessibilidade, volte e siga com seu fluxo",
+   "O início no celular começa pelos seus fluxos",
+   "Fluxos de tabela mostram suas colunas",
+   "A primeira tecla escolhida substitui a sugerida",
+   "Windows: clique onde o mouse estiver; F6 inicia e para",
+   "Outra tabela, os campos certos",
+   "Agendamentos perdidos ficam no histórico"
+  ],
+  "ru": [
+   "Android: откройте приложение и нажмите ▶ Старт на панели",
+   "Android: включили спец. возможности — вернитесь и сразу запускайте",
+   "Главная на телефоне начинается с ваших сценариев",
+   "Табличные сценарии показывают столбцы",
+   "Первая выбранная клавиша заменяет предложенную",
+   "Windows: клик там, где указатель; F6 — старт и стоп",
+   "Новая таблица — верные поля",
+   "Пропущенные запуски видны в истории"
+  ],
+  "vi": [
+   "Android: mở ứng dụng và chạm ▶ Bắt đầu trên thanh nổi",
+   "Android: bật trợ năng, quay lại và chạy tiếp luồng ngay",
+   "Trang chủ trên điện thoại bắt đầu bằng luồng của bạn",
+   "Luồng bảng hiển thị tên cột",
+   "Phím chọn đầu tiên thay cho phím gợi ý",
+   "Windows: nhấp tại vị trí chuột, F6 để chạy và dừng",
+   "Đổi bảng vẫn nhập đúng ô",
+   "Lịch bị bỏ lỡ có trong lịch sử"
+  ],
+  "id": [
+   "Android: buka aplikasi, ketuk ▶ Mulai di bilah mengambang",
+   "Android: nyalakan aksesibilitas, kembali, lalu langsung jalankan alur",
+   "Beranda ponsel dimulai dari alur Anda",
+   "Alur tabel menampilkan nama kolom",
+   "Tombol pertama yang dipilih menggantikan saran",
+   "Windows: klik di posisi mouse, F6 untuk mulai dan berhenti",
+   "Tabel diganti, isian tetap benar",
+   "Jadwal terlewat tercatat di riwayat"
+  ]
  }
 }

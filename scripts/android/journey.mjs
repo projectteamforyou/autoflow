@@ -15,9 +15,11 @@
 //   4. Accessibility round trip: Agree → Android Settings → Back without the switch → the app is in front (with the
 //      "Restricted setting" hint where Android may block the switch); Agree again → the service is turned on → the
 //      app comes back to the front by itself, still with ONE WebView. The hint never shows at launch.
-//   5. activity recreation (font size change, which AutoFlow does not handle in configChanges) — twice: after each,
+//   5. a run over another app: Run → AutoFlow steps aside and the start bar shows → "Start" → the flow taps (the Halt
+//      button is there) → Halt → the run is in the history as stopped; a second run is cancelled at the bar
+//   6. activity recreation (font size change, which AutoFlow does not handle in configChanges) — twice: after each,
 //      exactly ONE WebView page may exist (a second one = the destroyed activity's WebView still running the app)
-//   6. the app still responds: Library again, the flow is still there
+//   7. the app still responds: Library again, the flow is still there
 // Fails on: any step timing out, an uncaught JS error / console.error in the app page (DevTools), or in logcat a
 // crash/ANR of the app, a "Handler on a dead thread" warning in the app, or an app console error (journey-lib.mjs).
 //
@@ -328,6 +330,7 @@ async function assertOnePage(when, settle = 20_000) {
 }
 
 async function setupDevice() {
+  await adb(["logcat", "-G", "16M"], { allowFail: true }); // lines are counted later on: none may roll over
   await adb(["wait-for-device"], { timeout: 180_000 });
   await waitFor("sys.boot_completed", async () => (await sh("getprop sys.boot_completed", { allowFail: true })).trim() === "1", { timeout: 300_000, interval: 2000 });
   await waitFor("package manager", async () => (await sh("pm path android", { allowFail: true })).includes("package:"), { timeout: 120_000, interval: 2000 });
@@ -434,6 +437,74 @@ async function accessibilityRoundTrip(ui) {
   await setService(false);
 }
 
+/** The latest line of the app's log that matches, after [since] ones were there already. */
+async function logged(re, since = 0) {
+  const all = [...(await adb(["logcat", "-d", "-v", "brief"], { allowFail: true, timeout: 60_000 })).matchAll(new RegExp(re, "g"))];
+  return all.length > since ? all.at(-1) : null;
+}
+
+/** Run, from the flow's card in the Library, with the service on: no uiautomator in here (it disconnects the service). */
+async function runOverAnotherApp(ui) {
+  await setService(true);
+  await waitFor("the page to know that the service is on", async () => ui.cdp.eval(() => !document.querySelector(".modal")), { timeout: 5000 });
+  await sleep(1500);
+  const front = async () => {
+    await sh(`am start -n ${PKG}/.MainActivity`);
+    await waitFor("the app in front", async () => (await inFront()) === PKG, { timeout: 15_000 });
+    await sleep(1000);
+  };
+  const ended = async (n) => (await adb(["logcat", "-d", "-v", "brief"], { allowFail: true })).match(/\(manual\) ended: stopped/g)?.length >= n;
+  const press = async (nth) => {
+    await ui.tap("Library (Flows) tab", NAV(S["nav.flows"]));
+    // On this small screen the card can end below the bottom bar.
+    await ui.waitFind("the flow's card", { sel: ".flow-card", text: S["new.name.click"], exact: false });
+    await ui.cdp.eval(() => document.querySelector(".flow-card button.primary").scrollIntoView({ block: "center" }));
+    await sleep(600);
+    await ui.tap("Run on the flow's card", { sel: ".flow-card button.primary", text: S["flows.run"], exact: false });
+    const bar = await waitFor("the start bar", () => logged("start bar at (\\d+),(\\d+) cancel (\\d+),(\\d+)", nth), { timeout: 15_000 });
+    // Not Android's Settings either, which lie behind the app after the service was switched on: nothing may be tapped there.
+    await waitFor("AutoFlow and Settings out of the way", async () => ![PKG, "com.android.settings"].includes(await inFront()), { timeout: 10_000 });
+    await sleep(1000);
+    return { x: +bar[1], y: +bar[2], cancel: { x: +bar[3], y: +bar[4] } };
+  };
+  const at = await press(0);
+  await shot("start-bar");
+  if (await logged("halt button at")) fail("the Halt button shows before the run was started");
+  await sh(`input tap ${at.x} ${at.y}`);
+  const halt = await waitFor("the Halt button once it runs", () => logged("halt button at (\\d+),(\\d+)"), { timeout: 10_000 });
+  await sleep(4000);
+  await shot("running-over-another-app");
+  if ((await inFront()) === PKG) fail("AutoFlow came to the front during the run");
+  await sh(`input tap ${halt[1]} ${halt[2]}`);
+  await waitFor("the run stopped by Halt", () => logged("run \\S+ \\(manual\\) ended: stopped"), { timeout: 10_000 });
+  await front();
+  // Its taps are in the history: it did not only wait.
+  const runs = await waitFor("the run in the history", () => ui.cdp.eval(() => new Promise((done) => {
+    const o = indexedDB.open("autoflow");
+    o.onsuccess = () => {
+      const g = o.result.transaction("runs").objectStore("runs").getAll();
+      g.onsuccess = () => { o.result.close(); done(g.result.filter((r) => r.status === "stopped").map((r) => ({ actions: r.actions }))); };
+    };
+  })).then((r) => r.length && r), { timeout: 15_000 });
+  if (!(runs[0].actions > 0)) fail(`the run tapped nothing: ${JSON.stringify(runs)}`);
+  report.notes.push(`run over another app: ${runs[0].actions} taps in about 4 s`);
+  await press(1);
+  await front();
+  await ui.tap("Stop in the app", { sel: ".pulse button", text: S["pulse.stop"], exact: false });
+  await waitFor("the waiting run stopped from the app", () => ended(2), { timeout: 10_000 });
+  // Run pressed again while the first one still waits: the new one takes its place; then ✕ on the bar.
+  await press(2);
+  await front();
+  const again = await press(3);
+  await waitFor("the first of the two replaced", () => ended(3), { timeout: 10_000 });
+  await sh(`input tap ${again.cancel.x} ${again.cancel.y}`);
+  await waitFor("the run cancelled at the bar", () => ended(4), { timeout: 10_000 });
+  await front();
+  await waitFor("no run bar in the app", () => ui.cdp.eval(() => !document.querySelector(".pulse")), { timeout: 10_000 });
+  await shot("after-cancelled-run");
+  await setService(false);
+}
+
 /* ================================================================== the journey */
 
 /** A main-navigation entry: the phone bottom bar, or the sidebar on a wide screen (only visible ones match). */
@@ -499,6 +570,8 @@ async function journey() {
   });
 
   await step("Accessibility: Settings and back", () => accessibilityRoundTrip(ui));
+
+  await step("run over another app", () => runOverAnotherApp(ui));
 
   await step("activity recreation ×2 → one WebView", async () => {
     await recreate(ui, "1.3", "recreation 1");

@@ -14,6 +14,7 @@ import com.projectteamforyou.autoflow.engine.FlowRun
 import com.projectteamforyou.autoflow.engine.RunError
 import com.projectteamforyou.autoflow.engine.RunEvent
 import com.projectteamforyou.autoflow.engine.RunOptions
+import com.projectteamforyou.autoflow.engine.RunResult
 import com.projectteamforyou.autoflow.engine.RunState
 import com.projectteamforyou.autoflow.engine.Step
 import com.projectteamforyou.autoflow.engine.walkSteps
@@ -25,7 +26,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -35,6 +38,8 @@ import java.util.concurrent.ConcurrentHashMap
  */
 object RunManager {
     private const val TAG = "AutoFlowRuns"
+    /** Until the app below is in front again and takes touches. */
+    private const val LEAVE_MS = 900L
     private const val WAKE_LOCK_MAX_MS = 30 * 60_000L
     /** Steps performed through the accessibility service. */
     private val INPUT_STEPS = setOf("click", "drag", "scroll", "key", "type", "androidGlobal")
@@ -44,6 +49,8 @@ object RunManager {
         @Volatile var state: RunState = RunState.IDLE
         @Volatile var countdownMs: Long = 0
         @Volatile var stepLabel: String? = null
+        /** The start bar is on the screen: nothing has begun yet. */
+        @Volatile var waiting = false
         var job: Job? = null
         val startedAt: Long = System.currentTimeMillis()
         internal val events = EventTail()
@@ -64,9 +71,16 @@ object RunManager {
     fun active(): Collection<Active> = runs.values
     fun hasActiveRuns() = runs.isNotEmpty()
     fun isActiveRun(runId: String) = runs.containsKey(runId)
-    fun isRunning(flowId: String) = runs.values.any { it.flow.id == flowId }
+    /** One that still waits at the start bar has not begun: Run again, or a trigger, takes its place ([start]). */
+    fun isRunning(flowId: String) = runs.values.any { it.flow.id == flowId && !it.waiting }
+    /** Runs that have begun; one that waits at the start bar can be cancelled there and needs no Halt button. */
+    fun hasStartedRuns() = runs.values.any { !it.waiting }
+    fun isWaiting(runId: String) = runs[runId]?.waiting == true
     /** A run that is not paused needs the screen on (the Halt overlay keeps it from timing out). */
-    fun keepsScreenOn() = runs.values.any { it.state != RunState.PAUSED }
+    fun keepsScreenOn() = runs.values.any { it.state != RunState.PAUSED && !it.waiting }
+
+    /** Moves the app out of the way; set by the page's plugin. */
+    @Volatile var leaveApp: (() -> Unit)? = null
 
     class StartRequest(
         val flow: Flow,
@@ -81,11 +95,17 @@ object RunManager {
          * must not replace the library copy that triggers start, nor have its approval remembered for the real flow.
          */
         val transient: Boolean = false,
+        /**
+         * Started with Run in the app: a flow that taps waits at a small bar over the other apps until "Start" is tapped
+         * there. The app itself was in front, and after the countdown the flow tapped on AutoFlow.
+         */
+        val bar: Boolean = false,
     )
 
     /** Starts a run and returns its id; events arrive on [BridgeEvents]. */
     fun start(context: Context, req: StartRequest): String {
         val app = context.applicationContext
+        if (!req.dryRun) runs.values.filter { it.waiting && it.flow.id == req.flow.id }.forEach { it.run.stop("replaced") }
         val backend: Backend = if (req.dryRun) DryRunBackend(app) else AndroidBackend(app)
         val secrets = SecretStore.get(app)
         // The library this run resolves "run flow" against; a transient variant sees itself but does not replace the
@@ -102,6 +122,8 @@ object RunManager {
         val hash = Approvals.stepsHash(req.flow, resolve)
         val remember = req.origin == "manual" && req.approvedRisk && !req.dryRun && !req.transient
         var active: Active? = null
+        val inputs = drivesInput(req.flow, resolve)
+        val bar = req.bar && !req.dryRun && inputs && !opensAnApp(req.flow) && AutoFlowAccessibilityService.instance != null
         val run = FlowRun(
             req.flow, backend,
             RunOptions(
@@ -112,12 +134,15 @@ object RunManager {
                     if (remember && hash != null) ApprovalStore.remember(app, req.flow.id, hash)
                     req.approvedRisk
                 },
-                confirmScreenChange = { _, _ -> req.approvedScreenChange },
+                // The bar may be tapped over an app that turned the screen; that alone is no other screen.
+                confirmScreenChange = { was, now -> req.approvedScreenChange || (bar && was.width == now.height && was.height == now.width && was.scale == now.scale) },
                 resolveFlow = resolve,
                 onEvent = { e -> active?.let { onEvent(app, it, e) } },
+                skipCountdown = bar,
             ),
         )
-        val a = Active(req.flow, run, req.origin, drivesInput(req.flow, resolve))
+        val a = Active(req.flow, run, req.origin, inputs)
+        a.waiting = bar
         active = a
         runs[run.id] = a
         // A trigger-started run: the web app learns its id before any of its events (it buffers early ones anyway).
@@ -129,6 +154,7 @@ object RunManager {
         updateWakeLock(app)
         a.job = scope.launch {
             val result = try {
+                if (bar) awaitStart(app, a)
                 run.start()
             } finally {
                 runs.remove(run.id)
@@ -141,6 +167,8 @@ object RunManager {
             Log.i(TAG, "run ${run.id} (${req.origin}) ended: ${result.status.json}")
             RunService.update(app)
             AutoFlowAccessibilityService.instance?.onRunsChanged()
+            if (bar) sayEnd(app, req.flow, result)
+            if (bar && result.status == RunStatus.FAILED) Notifications.postRunFailed(app, req.flow.id, req.flow.name, result.error?.message ?: result.reason)
             // Trigger-started runs have nobody watching: every way such a run does not happen (device locked, screen
             // capture not enabled, risk or a changed screen not approved, a failing step) ends as FAILED with a message.
             if (req.origin != "manual" && result.status == RunStatus.FAILED) {
@@ -149,6 +177,79 @@ object RunManager {
         }
         AutoFlowAccessibilityService.instance?.onRunsChanged()
         return run.id
+    }
+
+    /** Holds a run at the start bar until "Start" is tapped. Cancelled there, or stopped from elsewhere: it ends as stopped. */
+    private suspend fun awaitStart(app: Context, a: Active) {
+        val overlays = AutoFlowAccessibilityService.instance?.overlays
+        val go = try {
+            overlays?.awaitStart(a.flow.name) { a.run.stopRequested }
+        } catch (e: Exception) {
+            Log.w(TAG, "start bar: ${e.javaClass.simpleName}")
+            null
+        }
+        when (go) {
+            false -> a.run.stop("user")
+            // No bar on the screen: the countdown it stands for, so that the app can still be changed.
+            null -> {
+                a.waiting = false
+                AutoFlowAccessibilityService.instance?.onRunsChanged()
+                var left = a.flow.limits.countdownMs
+                while (left > 0 && !a.run.stopRequested) {
+                    delay(minOf(left, 200L))
+                    left -= 200L
+                }
+            }
+            true -> {
+                // Tapped while AutoFlow is still in front.
+                if (AutoFlowAccessibilityService.instance?.frontPackage() == app.packageName) {
+                    withContext(Dispatchers.Main) { leaveApp?.invoke() }
+                    delay(LEAVE_MS)
+                }
+            }
+        }
+        a.waiting = false
+        AutoFlowAccessibilityService.instance?.onRunsChanged()
+        updateWakeLock(app)
+        RunService.update(app)
+    }
+
+    /** The run ended over another app, where nothing else says so. */
+    private suspend fun sayEnd(app: Context, flow: Flow, result: RunResult) {
+        val text = when (result.status) {
+            RunStatus.COMPLETED -> app.getString(R.string.run_done, flow.name)
+            RunStatus.FAILED -> app.getString(R.string.run_failed_title, flow.name) + "\n" + (result.error?.message ?: "")
+            else -> return
+        }
+        withContext(Dispatchers.Main) {
+            try {
+                android.widget.Toast.makeText(app, text.trim(), android.widget.Toast.LENGTH_LONG).show()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    /** The flow goes to its app by itself before it touches anything. */
+    private fun opensAnApp(flow: Flow): Boolean = firstMove(flow.steps) == true
+
+    /** True: an app is opened first; false: something is touched first, or it cannot be told; null: neither happens in [steps]. */
+    private fun firstMove(steps: List<Step>): Boolean? {
+        for (s in steps) {
+            if (s.meta.disabled) continue
+            when (s) {
+                is Step.Group -> firstMove(s.body)?.let { return it }
+                is Step.Loop -> firstMove(s.body)?.let { return it }
+                is Step.ForEach -> firstMove(s.body)?.let { return it }
+                is Step.RunFlow -> return false
+                else -> when {
+                    s.type == "launchApp" -> return true
+                    s.type in INPUT_STEPS -> return false
+                    // Which branch is taken shows only during the run.
+                    s.children().any { firstMove(it) != null } -> return false
+                }
+            }
+        }
+        return null
     }
 
     /**
@@ -241,7 +342,7 @@ object RunManager {
      * and each of its taps looks at the screen in front again anyway.
      */
     fun failAll(message: String) {
-        val hit = runs.values.filter { it.state != RunState.PAUSED && it.drivesInput }
+        val hit = runs.values.filter { it.state != RunState.PAUSED && it.drivesInput && !it.waiting }
         if (hit.isEmpty()) return
         hit.forEach { it.run.fail(RunError(message = message, category = ErrorCategory.PERMISSION)) }
         AutoFlowAccessibilityService.instance?.cancelGestures()
@@ -269,7 +370,7 @@ object RunManager {
 
     @Synchronized
     private fun updateWakeLock(context: Context) {
-        val active = runs.values.filter { it.state != RunState.PAUSED }
+        val active = runs.values.filter { it.state != RunState.PAUSED && !it.waiting }
         try {
             if (active.isEmpty()) {
                 wakeLock?.takeIf { it.isHeld }?.release()

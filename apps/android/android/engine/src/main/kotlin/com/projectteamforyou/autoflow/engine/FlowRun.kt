@@ -128,6 +128,9 @@ class FlowRun(
         }
     }
 
+    /** Whether [stop] was called, also before the run was started. */
+    val stopRequested: Boolean get() = signal.aborted
+
     fun stop(reason: String = "user") {
         synchronized(lock) {
             if (currentState.terminal) return

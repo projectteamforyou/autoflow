@@ -1,8 +1,9 @@
-AutoFlow 1.5.5
-• A missed schedule is in the history, with the reason
-• Try table flows on a practice form with your columns
-• Take back what you published in Atlas, rate templates
-• Community flows are reviewed before they are saved
-• More room on phones, Settings fits in every language
-• A changed table keeps the right form fields; deleted flows stay for 30 days
-• Fixed: AI key sent to a changed server address, large numbers cut to their first digits, time left after a pause
+AutoFlow 1.5.6
+• Android: open any app and tap ▶ Start on the floating bar
+• Android: after switching on accessibility, go straight on to run your flow
+• Home on phones begins with your flows
+• Table flows show their columns by name
+• The first key you choose replaces the suggested one
+• Windows: click where the mouse is, start and stop with F6
+• A changed table keeps the right form fields
+• Missed schedules are in the history

@@ -33,6 +33,8 @@ export type EasyRepeat = { mode: "count"; count: number } | { mode: "duration"; 
 
 export interface EasyModel {
   kind: EasyKind;
+  /** Clicks wherever the pointer is; only the button, clicks and hold of the first point count. */
+  atCursor?: boolean;
   points: EasyPoint[];
   keys: EasyKeys[];
   text: string;
@@ -65,8 +67,8 @@ export function easyToSteps(m: EasyModel): Step[] {
   const body: Step[] = [];
   const jitterMs = m.jitterMs ?? 0;
   if (m.kind === "click" || m.kind === "multiClick") {
-    for (const p of m.points) {
-      body.push({ id: newId(), type: "click", target: { kind: "point", x: p.x, y: p.y, space: "normalized", ...(p.display !== undefined ? { display: p.display } : {}) }, button: p.button, clicks: p.clicks, holdMs: p.holdMs, modifiers: [] });
+    for (const p of m.atCursor ? m.points.slice(0, 1) : m.points) {
+      body.push({ id: newId(), type: "click", target: m.atCursor ? { kind: "current" } : { kind: "point", x: p.x, y: p.y, space: "normalized", ...(p.display !== undefined ? { display: p.display } : {}) }, button: p.button, clicks: p.clicks, holdMs: p.holdMs, modifiers: [] });
       body.push({ id: newId(), type: "wait", ms: m.intervalMs, jitterMs });
     }
   } else if (m.kind === "keys") {
@@ -102,7 +104,7 @@ const TYPE_ALLOWANCE_PER_CHAR_MS = 20;
  */
 export function easyLimits(limits: Flow["limits"], m: EasyModel): Flow["limits"] {
   const out = { ...limits };
-  const perRound = Math.max(1, m.kind === "keys" ? m.keys.length : m.kind === "text" ? 1 : m.points.length);
+  const perRound = Math.max(1, m.kind === "keys" ? m.keys.length : m.kind === "text" || m.atCursor ? 1 : m.points.length);
   const interval = Math.max(0, m.intervalMs);
   const raise = (k: "maxDurationMs" | "maxActions" | "maxIterations", v: number, cap: number) => {
     if (Number.isFinite(v)) out[k] = Math.max(out[k], Math.min(cap, Math.ceil(v)));
@@ -172,7 +174,7 @@ export function toEasy(flow: Flow): EasyModel | null {
   // Easy mode rebuilds the steps from its model on every edit, so anything the model cannot hold would be
   // dropped without a word: a disabled step, a label, a time limit, an error policy or a breakpoint keeps
   // the flow in Pro mode instead.
-  const extra = (s: Step): boolean => !!s.disabled || s.label !== undefined || s.stepTimeoutMs !== undefined || s.onError !== undefined || !!s.breakpoint;
+  const extra = (s: Step): boolean => !!s.disabled || s.label !== undefined || s.stepTimeoutMs !== undefined || s.onError !== undefined || !!s.breakpoint || (s.type === "click" && s.look !== undefined);
   if (flow.steps.some((s) => extra(s) || (s.type === "loop" && s.body.some(extra)))) return null;
   let steps = flow.steps.filter((s) => !s.disabled);
   let durationMs: number | undefined;
@@ -195,6 +197,7 @@ export function toEasy(flow: Flow): EasyModel | null {
   let text: string | undefined;
   let interval: number | undefined;
   let jitter = 0;
+  let atCursor = false;
   let kind: EasyKind | undefined;
 
   for (let i = 0; i < body.length; i += 2) {
@@ -206,12 +209,21 @@ export function toEasy(flow: Flow): EasyModel | null {
       jitter = w.jitterMs;
     } else if (interval !== w.ms || jitter !== w.jitterMs) return null;
     if (a.type === "click") {
-      if (a.target.kind !== "point" || a.target.space !== "normalized" || (a.target.display !== undefined && typeof a.target.display !== "string") || a.modifiers.length) return null;
+      if (a.modifiers.length) return null;
       if (a.button !== "left" && a.button !== "right" && a.button !== "middle") return null;
       if (a.clicks !== 1 && a.clicks !== 2) return null;
       if (kind && kind !== "click" && kind !== "multiClick") return null;
       kind = "click";
-      points.push({ x: a.target.x, y: a.target.y, button: a.button, clicks: a.clicks, holdMs: a.holdMs, ...(a.target.display !== undefined ? { display: a.target.display } : {}) });
+      const how = { button: a.button, clicks: a.clicks as 1 | 2, holdMs: a.holdMs };
+      if (a.target.kind === "current") {
+        // At one place, however often: more of them would only be "click twice".
+        if (body.length !== 2) return null;
+        atCursor = true;
+        points.push({ x: 0.5, y: 0.5, ...how });
+        continue;
+      }
+      if (a.target.kind !== "point" || a.target.space !== "normalized" || (a.target.display !== undefined && typeof a.target.display !== "string")) return null;
+      points.push({ x: a.target.x, y: a.target.y, ...how, ...(a.target.display !== undefined ? { display: a.target.display } : {}) });
     } else if (a.type === "key") {
       if (a.action !== "press" || a.repeat !== 1 || (kind && kind !== "keys")) return null;
       kind = "keys";
@@ -231,7 +243,7 @@ export function toEasy(flow: Flow): EasyModel | null {
   else if (loop.mode === "forever") repeat = { mode: "untilStopped" };
   else return null;
 
-  return { kind, points, keys, text: text ?? "", intervalMs: interval, ...(jitter ? { jitterMs: jitter } : {}), repeat, startHotkey: flow.hotkeys.start, stopHotkey: flow.hotkeys.stop };
+  return { kind, ...(atCursor ? { atCursor } : {}), points, keys, text: text ?? "", intervalMs: interval, ...(jitter ? { jitterMs: jitter } : {}), repeat, startHotkey: flow.hotkeys.start, stopHotkey: flow.hotkeys.stop };
 }
 
 export function isEasyCompatible(flow: Flow): boolean {

@@ -1,6 +1,6 @@
 import { DurationInput, durationText } from "../../components/DurationInput";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { INTERVAL_PRESETS, applyEasy, easyLimits, hotkeyToString, toEasy, type EasyModel, type EasyPoint, type Flow, type LintIssue } from "@autoflow/core";
+import { INTERVAL_PRESETS, applyEasy, defaultEasyModel, easyLimits, hotkeyToString, toEasy, type EasyModel, type EasyPoint, type Flow, type LintIssue } from "@autoflow/core";
 import { Icon } from "../../components/Icon";
 import { Field, Group, HotkeyInput, Seg, keyFromEvent, pressableKeys } from "../../components/ui";
 import { formatDuration, useT } from "../../i18n";
@@ -9,6 +9,7 @@ import { NumberInput } from "../../components/DraftInput";
 import { AccessibilityCallout } from "../../components/AccessibilityNeeded";
 import { pickOnScreen } from "../../lib/pickPoint";
 import { useStore } from "../../lib/store";
+import { isFresh } from "../../lib/freshFlow";
 
 /** Lint findings about the flow's own hotkeys: shown next to the hotkey fields. */
 const HOTKEY_ISSUES = new Set(["lint.hotkeyNoModifier", "lint.noStopHotkey"]);
@@ -24,7 +25,10 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
   const model = useMemo(() => toEasy(flow), [flow]);
   // The flow holds one kind only. What was set up for the others stays here while the editor is open, so a look at
   // "Keys" and back does not cost the points.
-  const kept = useRef<Partial<Pick<EasyModel, "points" | "keys" | "text">>>({});
+  const kept = useRef<Partial<Pick<EasyModel, "points" | "atCursor" | "keys" | "text">>>({});
+  const places = useRef<EasyPoint[] | null>(null);
+  // Space is only a suggestion in a new flow: the first key chosen takes its place, as the first point does.
+  const suggested = useRef(isFresh(flow.id));
   const keptRepeat = useRef<Partial<Record<EasyModel["repeat"]["mode"], EasyModel["repeat"]>>>({});
   const [custom, setCustom] = useState(false);
   if (!model) return null;
@@ -34,8 +38,8 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
 
   const est = (() => {
     // From click to click (engine.ts waitAfterInput); a button held on purpose comes on top.
-    const held = kindUi === "click" ? model.points.reduce((a, p) => a + p.holdMs * p.clicks, 0) : 0;
-    const per = (model.kind === "keys" ? model.keys.length : model.kind === "text" ? 1 : model.points.length) * (model.intervalMs + (model.jitterMs ?? 0) / 2) + held;
+    const held = kindUi === "click" ? model.points.slice(0, model.atCursor ? 1 : undefined).reduce((a, p) => a + p.holdMs * p.clicks, 0) : 0;
+    const per = (model.kind === "keys" ? model.keys.length : model.kind === "text" || model.atCursor ? 1 : model.points.length) * (model.intervalMs + (model.jitterMs ?? 0) / 2) + held;
     if (model.repeat.mode === "count") return t("easy.about", { time: formatDuration(per * model.repeat.count) });
     if (model.repeat.mode === "duration") return formatDuration(model.repeat.ms);
     return t("easy.untilStopped");
@@ -47,7 +51,7 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
       <section className="card pad-lg stack">
         <div>
           <h2>{t("easy.what")}</h2>
-          <p className="muted small">{t("easy.whatHint")}</p>
+          <p className="muted small what-hint">{t("easy.whatHint")}</p>
         </div>
         <div className="choice-grid">
           {(["click", "keys", "text"] as const).map((k) => (
@@ -57,15 +61,16 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
               aria-pressed={kindUi === k}
               onClick={() => {
                 if (kindUi === k) return;
-                if (kindUi === "click") kept.current.points = model.points;
+                if (kindUi === "click") kept.current = { ...kept.current, points: model.points, atCursor: model.atCursor };
                 else if (kindUi === "keys") kept.current.keys = model.keys;
                 else kept.current.text = model.text;
                 const points = k === "click" ? kept.current.points ?? model.points : model.points;
                 const keys = k === "keys" ? kept.current.keys ?? model.keys : model.keys;
                 set({
-                  kind: k === "click" && points.length > 1 ? "multiClick" : k,
+                  atCursor: k === "click" && kept.current.atCursor,
+                  kind: k === "click" && points.length > 1 && !kept.current.atCursor ? "multiClick" : k,
                   points: k === "click" && !points.length ? [{ x: 0.5, y: 0.5, button: "left", clicks: 1, holdMs: 0 }] : points,
-                  keys: k === "keys" && !keys.length ? [{ key: "Space", modifiers: [] }] : keys,
+                  keys: k === "keys" && !keys.length ? ((suggested.current = true), [{ key: "Space", modifiers: [] }]) : keys,
                   text: k === "text" ? kept.current.text ?? model.text : model.text,
                 });
               }}
@@ -78,8 +83,8 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
         </div>
       </section>
 
-      {kindUi === "click" && <PointsSection model={model} set={set} />}
-      {kindUi === "keys" && <KeysSection model={model} set={set} />}
+      {kindUi === "click" && <PointsSection model={model} set={set} places={places} />}
+      {kindUi === "keys" && <KeysSection model={model} set={set} suggested={suggested} />}
       {kindUi === "text" && (
         <section className="card pad-lg stack">
           <h2>{t("easy.textTitle")}</h2>
@@ -153,8 +158,9 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
       </section>
 
       <section className="card pad-lg stack">
-        <h2>{t(platform === "android" ? "easy.stopping" : "easy.hotkeys")}</h2>
+        <h2>{t(platform === "android" ? "easy.startStop" : "easy.hotkeys")}</h2>
         {/* A phone has no Ctrl+Alt+Esc: what stops a flow there is the button that floats over every app. */}
+        {platform === "android" && <p className="row small" style={{ alignItems: "flex-start" }}><Icon name="Play" size={16} /> <span>{t("easy.startBar")}</span></p>}
         {platform === "android" && <p className="row small" style={{ alignItems: "flex-start" }}><Icon name="OctagonX" size={16} /> <span>{t("easy.stopFloating")}</span></p>}
         {/* Keys of a flow made on a PC can still be seen and taken off. */}
         {(platform !== "android" || model.startHotkey || hotkeyErrors.length > 0) && <div className="grid cols-2">
@@ -176,12 +182,12 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
         <h2>{t("easy.summary")}</h2>
         <div className="summary-line">
           <Icon name="Zap" size={16} />
-          {kindUi === "click" ? t("easy.sum.click", { n: model.points.length }) : kindUi === "keys" ? t("easy.sum.keys", { keys: model.keys.map((k) => hotkeyToString(k)).join(" → ") }) : t("easy.sum.text")}
+          {kindUi === "click" && model.atCursor ? t("easy.sum.cursor") : kindUi === "click" ? t("easy.sum.click", { n: model.points.length }) : kindUi === "keys" ? t("easy.sum.keys", { keys: model.keys.map((k) => hotkeyToString(k)).join(" → ") }) : t("easy.sum.text")}
           <span className="badge">{t("easy.sum.every", { ms: model.intervalMs >= 1000 ? durationText(model.intervalMs, "s", t) : `${model.intervalMs} ms` })}</span>
-          {model.points.length > 1 && kindUi === "click" && <span className="badge">{t("easy.sum.round", { n: model.points.length, time: durationText(model.points.length * model.intervalMs, "s", t) })}</span>}
+          {model.points.length > 1 && kindUi === "click" && !model.atCursor && <span className="badge">{t("easy.sum.round", { n: model.points.length, time: durationText(model.points.length * model.intervalMs, "s", t) })}</span>}
           <span className="badge">{est}</span>
           <span className="badge err"><Icon name="OctagonX" size={12} /> {platform === "android" ? t("easy.stopButton") : hotkeyToString(model.stopHotkey)}</span>
-          <span className="badge">{t("easy.sum.countdown", { s: Math.round(flow.limits.countdownMs / 1000) })}</span>
+          {platform !== "android" && <span className="badge">{t("easy.sum.countdown", { s: Math.round(flow.limits.countdownMs / 1000) })}</span>}
         </div>
       </section>
     </div>
@@ -200,14 +206,26 @@ function LintCallout({ issues }: { issues: LintIssue[] }) {
   );
 }
 
-function PointsSection({ model, set }: { model: EasyModel; set: (p: Partial<EasyModel>) => void }) {
+/** No pointer to follow: a phone, also in its browser. */
+const touchOnly = (): boolean => platform === "android" || (platform !== "windows" && typeof matchMedia === "function" && matchMedia("(hover: none) and (pointer: coarse)").matches);
+
+function PointsSection({ model, set, places }: { model: EasyModel; set: (p: Partial<EasyModel>) => void; /** The places, while "where the mouse is" is chosen: that keeps only one entry. */ places: { current: EasyPoint[] | null } }) {
   const t = useT();
   const board = useRef<HTMLDivElement>(null);
   const pressedBoard = useRef(false);
   const [selected, setSelected] = useState(0);
   const [drag, setDrag] = useState<number | null>(null);
   const pts = model.points;
-  const sel = pts[selected];
+  const at = model.atCursor ? 0 : selected;
+  const sel = pts[at];
+  const follow = (atCursor: boolean) => {
+    if (!!model.atCursor === atCursor) return;
+    if (atCursor) places.current = pts;
+    // Without any, the point nobody chose: the first place chosen takes its seat.
+    const back = places.current ?? defaultEasyModel("click").points;
+    setSelected(0);
+    set(atCursor ? { atCursor, kind: "click", points: pts.slice(0, 1) } : { atCursor, points: back, kind: back.length > 1 ? "multiClick" : "click" });
+  };
   // A real run clicks the real screen, and a new clicker's point is the middle of it — often this very board in the
   // AutoFlow window. Each of those clicks used to add a point (up to 20) to the flow while it ran.
   const nativeRun = useStore((s) => s.active?.where === "native");
@@ -249,16 +267,17 @@ function PointsSection({ model, set }: { model: EasyModel; set: (p: Partial<Easy
       <div className="row between wrap">
         <div>
           <h2>{t("easy.where")}</h2>
-          <p className="muted small">{t("easy.whereHint")}</p>
+          {!model.atCursor && <p className="muted small">{t("easy.whereHint")}</p>}
         </div>
+        {!model.atCursor && <div className="row wrap">
         {/* The board takes a click; a keyboard gets a point here and moves it with the arrows. */}
         <button
           className="btn sm"
           disabled={pts.length >= 20 || nativeRun}
           onClick={() => {
             // Beside the others: 20 places in rows of five.
-            const x = 0.1 + 0.2 * (pts.length % 5);
-            const y = 0.15 + 0.2 * Math.floor(pts.length / 5);
+            const places = Array.from({ length: 20 }, (_, i) => ({ x: 0.1 + 0.2 * (i % 5), y: 0.15 + 0.2 * Math.floor(i / 5) }));
+            const { x, y } = places.find((q) => pts.every((p) => Math.hypot(p.x - q.x, p.y - q.y) > 0.05)) ?? places[0]!;
             set({ points: [...pts, { x: +x.toFixed(4), y: +y.toFixed(4), button: "left", clicks: 1, holdMs: 0 }], kind: "multiClick" });
             setSelected(pts.length);
             setTimeout(() => board.current?.querySelectorAll<HTMLElement>(".point-dot")[pts.length]?.focus());
@@ -267,12 +286,26 @@ function PointsSection({ model, set }: { model: EasyModel; set: (p: Partial<Easy
           <Icon name="Plus" size={14} /> {t("easy.addPoint")}
         </button>
         {hasNativeBridge && (
-          <button className="btn" onClick={() => void pick()} disabled={pts.length >= 20}>
+          <button className={`btn pick${platform === "android" ? " accent" : ""}`} onClick={() => void pick()} disabled={pts.length >= 20}>
             <Icon name="Target" size={16} /> {t("easy.pickOnScreen")}
           </button>
         )}
+        </div>}
       </div>
-      <div
+      {/* A phone has no pointer; a flow made on a PC still says what it does. */}
+      {(!touchOnly() || model.atCursor) && (
+        <Seg value={model.atCursor ? "cursor" : "places"} onChange={(v) => follow(v === "cursor")} label={t("easy.where")} options={[{ value: "places", label: t("easy.places"), icon: "Target" }, { value: "cursor", label: t("easy.cursor"), icon: "MousePointer2" }]} />
+      )}
+      {model.atCursor && (
+        <div className="callout info small">
+          <Icon name="MousePointer2" size={16} />
+          <div className="stack-xs">
+            <div>{t(platform === "android" ? "cap.current.android" : "easy.cursorHint")}</div>
+            {platform === "windows" && !model.startHotkey && <div><button className="btn sm" onClick={() => set({ startHotkey: { key: "F6", modifiers: [] }, stopHotkey: { key: "F6", modifiers: [] } })}><Icon name="Keyboard" size={14} /> {t("easy.oneKey", { key: "F6" })}</button></div>}
+          </div>
+        </div>
+      )}
+      {!model.atCursor && <div
         ref={board}
         className="point-board"
         // A click, not a press: a finger that scrolls the page over the board must not add a point.
@@ -315,18 +348,20 @@ function PointsSection({ model, set }: { model: EasyModel; set: (p: Partial<Easy
             {i + 1}
           </div>
         ))}
-      </div>
+      </div>}
       {sel && (
         <div className="row wrap">
-          <span className="badge primary">{t("easy.pointN", { n: selected + 1 })}</span>
-          <span className="small muted">{t("editor.button")}</span>
-          <Seg value={sel.button} label={t("editor.button")} onChange={(b) => setPoint(selected, { button: b })} options={[{ value: "left", label: t("button.left") }, { value: "right", label: t("button.right") }, { value: "middle", label: t("button.middle") }]} />
-          <Seg value={String(sel.clicks) as "1" | "2"} onChange={(c) => setPoint(selected, { clicks: Number(c) as 1 | 2 })} options={[{ value: "1", label: t("easy.single") }, { value: "2", label: t("easy.double") }]} />
+          {!model.atCursor && <span className="badge primary">{t("easy.pointN", { n: selected + 1 })}</span>}
+          {/* A finger has no buttons; a flow made on a PC keeps showing the one it uses. */}
+          {(platform !== "android" || sel.button !== "left") && <span className="small muted">{t("editor.button")}</span>}
+          {(platform !== "android" || sel.button !== "left") && <Seg value={sel.button} label={t("editor.button")} onChange={(b) => setPoint(at, { button: b })} options={[{ value: "left", label: t("button.left") }, { value: "right", label: t("button.right") }, { value: "middle", label: t("button.middle") }]} />}
+          <Seg value={String(sel.clicks) as "1" | "2"} onChange={(c) => setPoint(at, { clicks: Number(c) as 1 | 2 })} options={[{ value: "1", label: t("easy.single") }, { value: "2", label: t("easy.double") }]} />
           <label className="row small">
             {t("easy.hold")}
-            <span style={{ width: 130 }}><DurationInput hint={false} max={60_000} step={100} value={sel.holdMs} onChange={(v) => setPoint(selected, { holdMs: v })} /></span>
+            <span style={{ width: 130 }}><DurationInput hint={false} max={60_000} step={100} value={sel.holdMs} onChange={(v) => setPoint(at, { holdMs: v })} /></span>
           </label>
-          <span className="small subtle mono">x {Math.round(sel.x * 100)}% · y {Math.round(sel.y * 100)}%</span>
+          {!model.atCursor && <span className="small subtle mono">x {Math.round(sel.x * 100)}% · y {Math.round(sel.y * 100)}%</span>}
+          {!model.atCursor && <>
           <span className="grow" />
           <button
             className="btn sm ghost"
@@ -339,14 +374,22 @@ function PointsSection({ model, set }: { model: EasyModel; set: (p: Partial<Easy
           >
             <Icon name="Trash2" size={14} /> {t("common.remove")}
           </button>
+          </>}
         </div>
       )}
     </section>
   );
 }
 
-function KeysSection({ model, set }: { model: EasyModel; set: (p: Partial<EasyModel>) => void }) {
+function KeysSection({ model, set, suggested }: { model: EasyModel; set: (p: Partial<EasyModel>) => void; suggested: { current: boolean } }) {
   const t = useT();
+  const add = (k: EasyModel["keys"][number]) => {
+    const only = model.keys.length === 1 ? model.keys[0]! : undefined;
+    const others = suggested.current && only?.key === "Space" && !only.modifiers.length ? [] : model.keys;
+    // Undo brings the suggestion back; only a Space somebody chose is meant.
+    if (k.key === "Space") suggested.current = false;
+    set({ keys: [...others, k].slice(0, 20) });
+  };
   const [listening, setListening] = useState(false);
   useEffect(() => {
     if (!listening) return;
@@ -356,7 +399,7 @@ function KeysSection({ model, set }: { model: EasyModel; set: (p: Partial<EasyMo
       if (e.key === "Escape" && !e.ctrlKey) return setListening(false);
       const h = keyFromEvent(e);
       if (h) {
-        set({ keys: [...model.keys, h].slice(0, 20) });
+        add(h);
         setListening(false);
       }
     };
@@ -383,7 +426,7 @@ function KeysSection({ model, set }: { model: EasyModel; set: (p: Partial<EasyMo
           <Icon name="Plus" size={14} /> {listening ? t("hotkey.listening") : t("easy.addKey")}
         </button>
         {/* Without a keyboard there is nothing to press: the keys are also in a list. */}
-        <select className="select" style={{ width: "auto", height: 32 }} value="" disabled={model.keys.length >= 20} aria-label={t("easy.pickKey")} onChange={(e) => e.target.value && set({ keys: [...model.keys, { key: e.target.value, modifiers: [] }] })}>
+        <select className="select" style={{ width: "auto", height: 32 }} value="" disabled={model.keys.length >= 20} aria-label={t("easy.pickKey")} onChange={(e) => e.target.value && add({ key: e.target.value, modifiers: [] })}>
           <option value="">{t("easy.pickKey")}</option>
           {pressableKeys().map((k) => <option key={k}>{k}</option>)}
         </select>

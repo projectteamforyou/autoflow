@@ -3,6 +3,7 @@ import {
   ExprError,
   InputProfileSchema,
   eventsToSteps,
+  importFlow,
   explainFlowEn,
   interpolate,
   resolveActiveProfile,
@@ -652,5 +653,36 @@ describe("explain: loops that run for a time", () => {
     const text = String(explainFlowEn(flow));
     expect(text).toMatch(/Repeat for 2 ?h/);
     expect(text).not.toMatch(/now\(\)|__easyStart/);
+  });
+});
+
+describe("1.5.6", () => {
+  it("setting the clock during a run neither ends it nor makes its duration negative", async () => {
+    for (const shift of [2 * 3_600_000, -2 * 3_600_000]) {
+      const real = Date.now;
+      const r = new FlowRun(mk([{ id: "w", type: "wait", ms: 60, jitterMs: 0 }, { id: "x", type: "wait", ms: 60, jitterMs: 0 }]), new SandboxBackend(), { skipCountdown: true });
+      const done = r.start();
+      await new Promise((res) => setTimeout(res, 20));
+      Date.now = () => real() + shift;
+      try {
+        const result = await done;
+        expect(result.status).toBe("completed");
+        expect(result.durationMs).toBeGreaterThan(50);
+        expect(result.durationMs).toBeLessThan(5000);
+      } finally {
+        Date.now = real;
+      }
+    }
+  });
+  it("a cron line that cannot be read is among the problems of the flow", () => {
+    const keys = (cron: string) => lintFlow({ ...createFlow({ name: "t" }), trigger: { type: "schedule", cron } }).map((l) => l.key);
+    expect(keys("61 * * * *")).toContain("lint.cronInvalid");
+    expect(keys("0 9 * * 1-5")).not.toContain("lint.cronInvalid");
+  });
+  it("a file written by hand needs no dates", async () => {
+    const { createdAt: _c, updatedAt: _u, ...f } = createFlow({ name: "By hand" });
+    const r = await importFlow(JSON.stringify(f));
+    expect(r.ok).toBe(true);
+    expect(Date.parse(r.flow!.createdAt)).toBeGreaterThan(0);
   });
 });

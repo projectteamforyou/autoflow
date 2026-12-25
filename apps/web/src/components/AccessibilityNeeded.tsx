@@ -7,7 +7,8 @@
 import { useEffect } from "react";
 import type { Flow } from "@autoflow/core";
 import { Icon } from "./Icon";
-import { useT } from "../i18n";
+import { t, useT } from "../i18n";
+import { confirmDialog } from "../lib/dialog";
 import { useStore } from "../lib/store";
 import { tryInvoke } from "../lib/native";
 import { needsAccessibility } from "../lib/triggers";
@@ -28,17 +29,51 @@ export async function requestAccessibility(): Promise<void> {
   void refreshAccessibility();
 }
 
+const WAITING = "af.runAfterA11y";
+/** Longer ago, nobody remembers what they were about to run. */
+const WAITS_MS = 15 * 60_000;
+
+/** The user pressed Run and is sent to the system settings now. Stored: Android may close the page meanwhile. */
+export function runWhenAccessible(flowId: string): void {
+  try {
+    localStorage.setItem(WAITING, JSON.stringify({ flowId, at: Date.now() }));
+  } catch {
+    /* then Run has to be pressed again, as before */
+  }
+}
+
+/** Back from the settings with the service on: offers the run that was asked for. Many never pressed Run a second time. */
+async function offerWaitingRun(): Promise<void> {
+  let wait: { flowId?: string; at?: number } | null = null;
+  try {
+    wait = JSON.parse(localStorage.getItem(WAITING) ?? "null");
+    localStorage.removeItem(WAITING);
+  } catch {
+    return;
+  }
+  const flow = wait && Date.now() - (wait.at ?? 0) < WAITS_MS ? useStore.getState().flows.find((f) => f.id === wait.flowId) : undefined;
+  if (!flow || useStore.getState().active) return;
+  if (await confirmDialog({ title: t("run.a11y.onTitle"), body: t("run.a11y.onBody", { name: flow.name }), confirmLabel: t("flows.run"), cancelLabel: t("run.a11y.later") })) {
+    const now = useStore.getState().flows.find((f) => f.id === flow.id);
+    if (now) await (await import("../lib/actions")).startFlow(now, () => undefined);
+  }
+}
+
 /** Keeps the store's `accessibilityOn` current: at start, when the app comes back from Settings, and on the service's own events. */
 export function useAccessibilityWatch(ready: boolean): void {
   useEffect(() => {
     if (platform !== "android" || !ready) return;
+    const offer = () => useStore.getState().accessibilityOn === true && void offerWaitingRun();
+    const stop = useStore.subscribe((s, before) => s.accessibilityOn !== before.accessibilityOn && offer());
     void refreshAccessibility();
+    offer();
     const onVisible = () => document.visibilityState === "visible" && void refreshAccessibility();
     document.addEventListener("visibilitychange", onVisible);
     const off = onBridgeEvent((e) => {
       if (e.kind === "permission" && e.permission === "accessibility") useStore.getState().setAccessibilityOn(e.granted);
     });
     return () => {
+      stop();
       document.removeEventListener("visibilitychange", onVisible);
       off();
     };

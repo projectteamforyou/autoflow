@@ -26,6 +26,9 @@
     <string name="confirm_yes">はい</string>
     <string name="confirm_no">いいえ</string>
     <string name="halt_button">すべてのフローを停止（Halt）</string>
+    <string name="start_bar_hint">アプリを開いて開始をタップ</string>
+    <string name="start_bar_start">▶ 開始</string>
+    <string name="run_done" formatted="true">%1$s が完了しました</string>
     <string name="pick_point_start">位置を選ぶ</string>
     <string name="pick_point_hint">使用する位置をタップしてください</string>
     <string name="recording_banner">● 記録中 — ここをタップして終了</string>

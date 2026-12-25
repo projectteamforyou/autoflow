@@ -1,8 +1,9 @@
-AutoFlow 1.5.5
-• Jadwal yang terlewat tercatat di riwayat beserta alasannya
-• Coba alur tabel di formulir dengan kolom Anda
-• Tarik template Anda dari Atlas dan beri nilai template
-• Alur komunitas ditinjau sebelum disimpan
-• Lebih lega di ponsel, Pengaturan pas di layar
-• Tabel diganti, kolom tetap benar; yang dihapus disimpan 30 hari
-• Diperbaiki: kunci AI terkirim ke alamat server yang diubah, angka besar terpotong, sisa waktu setelah jeda
+AutoFlow 1.5.6
+• Android: buka aplikasi, ketuk ▶ Mulai di bilah mengambang
+• Android: nyalakan aksesibilitas, kembali, lalu langsung jalankan alur
+• Beranda ponsel dimulai dari alur Anda
+• Alur tabel menampilkan nama kolom
+• Tombol pertama yang dipilih menggantikan saran
+• Windows: klik di posisi mouse, F6 untuk mulai dan berhenti
+• Tabel diganti, isian tetap benar
+• Jadwal terlewat tercatat di riwayat

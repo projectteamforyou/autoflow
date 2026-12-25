@@ -65,7 +65,7 @@ function TableStart() {
       <TableDialog
         taken={TABLE_ITEM}
         canReadFiles={platform === "windows"}
-        note={() => t("table.fill")}
+        note={() => t(platform === "android" ? "table.fillAndroid" : "table.fill")}
         confirmLabel={t("table.create")}
         onClose={() => navigate("/", { replace: true })}
         onDone={(rows, columns, live) => {

@@ -414,7 +414,10 @@ impl WindowsBackend {
             InputAction::Click { target, button, clicks, hold_ms, modifiers } => {
                 let (x, y) = self.resolve(target, control)?;
                 check_reachable_at(x, y)?;
-                input::move_to(x, y)?;
+                // Where the pointer is already: a move back to where it just was would pull at a mouse being moved by hand.
+                if !matches!(target, Target::Current) {
+                    input::move_to(x, y)?;
+                }
                 input::click(*button, *clicks, *hold_ms, modifiers, control)?;
             }
             InputAction::Move { target, duration_ms } => {

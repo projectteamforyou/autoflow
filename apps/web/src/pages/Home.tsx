@@ -41,11 +41,11 @@ export function Home() {
   const week = runs.filter((r) => r.reason !== "missed" && r.startedAt > Date.now() - 7 * 86_400_000);
   const ok = week.filter((r) => r.status === "completed").length;
   // A run somebody stopped is neither: with it, the first flow anyone tried and stopped was "0 % success".
-  const judged = week.filter((r) => r.status === "completed" || (r.status === "failed")).length;
+  const judged = week.filter((r) => r.status === "completed" || r.status === "failed").length;
 
   return (
     <Shell title={<h2>{t("nav.home")}</h2>}>
-      <div className="page home">
+      <div className={`page home${flows.length ? " used" : ""}`}>
         <AwayFailures runs={runs} />
         <TrialHero />
         <section className="hero">
@@ -68,7 +68,7 @@ export function Home() {
           </div>
         </section>
 
-        <div className="grid cols-4">
+        <div className="grid cols-4 stats">
           <Stat icon="Workflow" label={t("home.stat.flows")} value={String(flows.length)} />
           <Stat icon="Play" label={t("home.stat.runs7")} value={String(week.length)} />
           <Stat icon="BadgeCheck" label={t("home.stat.success")} value={judged ? `${Math.round((ok / judged) * 100)}%` : "—"} />
@@ -76,7 +76,7 @@ export function Home() {
         </div>
 
         {favorites.length > 0 && (
-          <section className="stack">
+          <section className="stack own favorites">
             <div className="row between">
               <h2>{t("home.favorites")}</h2>
             </div>
@@ -88,7 +88,7 @@ export function Home() {
           </section>
         )}
 
-        <section className="stack">
+        <section className="stack own">
           <div className="row between">
             <h2>{t("home.recent")}</h2>
             <Link className="btn sm ghost" to="/flows">{t("common.viewAll")} <Icon name="ChevronRight" size={14} /></Link>

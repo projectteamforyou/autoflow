@@ -26,6 +26,9 @@
     <string name="confirm_yes">Да</string>
     <string name="confirm_no">Нет</string>
     <string name="halt_button">Остановить все сценарии (Halt)</string>
+    <string name="start_bar_hint">Откройте приложение и нажмите Старт</string>
+    <string name="start_bar_start">▶ Старт</string>
+    <string name="run_done" formatted="true">%1$s: готово</string>
     <string name="pick_point_start">Выбрать точку</string>
     <string name="pick_point_hint">Нажмите на нужную точку</string>
     <string name="recording_banner">● Идёт запись — нажмите здесь, чтобы закончить</string>

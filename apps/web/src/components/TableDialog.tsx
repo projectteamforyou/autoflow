@@ -153,7 +153,7 @@ export function TableDialog({ initial, live: file0, canReadFiles, taken, note, c
     try {
       const bytes = new Uint8Array(await f.arrayBuffer());
       const content = readTableFile(bytes, getLocale());
-      if (content !== null) return replace(content);
+      if (content !== null) return content.trim() ? replace(content) : setFileError(t("table.empty"));
       const cells = await readWorkbook(bytes).catch(() => null);
       if (!cells) return setFileError(t("table.workbook"));
       if (!cells.length) return setFileError(t("table.empty"));

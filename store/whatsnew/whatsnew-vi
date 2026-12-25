@@ -1,8 +1,9 @@
-AutoFlow 1.5.5
-• Lịch bị bỏ lỡ có trong lịch sử kèm lý do
-• Thử luồng bảng trên biểu mẫu có cột của bạn
-• Gỡ mẫu bạn đã đăng trên Atlas và đánh giá mẫu
-• Luồng cộng đồng được xem lại trước khi lưu
-• Rộng hơn trên điện thoại, Cài đặt vừa màn hình
-• Đổi bảng vẫn nhập đúng ô; luồng đã xóa được giữ 30 ngày
-• Đã sửa: khóa AI gửi đến địa chỉ máy chủ đã đổi, số lớn bị cắt, thời gian còn lại sau khi tạm dừng
+AutoFlow 1.5.6
+• Android: mở ứng dụng và chạm ▶ Bắt đầu trên thanh nổi
+• Android: bật trợ năng, quay lại và chạy tiếp luồng ngay
+• Trang chủ trên điện thoại bắt đầu bằng luồng của bạn
+• Luồng bảng hiển thị tên cột
+• Phím chọn đầu tiên thay cho phím gợi ý
+• Windows: nhấp tại vị trí chuột, F6 để chạy và dừng
+• Đổi bảng vẫn nhập đúng ô
+• Lịch bị bỏ lỡ có trong lịch sử

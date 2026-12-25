@@ -194,7 +194,7 @@ class AutoFlowAccessibilityService : AccessibilityService() {
 
     fun onRunsChanged() {
         main.post {
-            if (::overlays.isInitialized) overlays.setHaltVisible(RunManager.hasActiveRuns(), keepScreenOn = RunManager.keepsScreenOn())
+            if (::overlays.isInitialized) overlays.setHaltVisible(RunManager.hasStartedRuns(), keepScreenOn = RunManager.keepsScreenOn())
             // Running flows' stop/pause hotkeys and the emergency stop need key events only while something runs.
             updateKeyFiltering()
         }
@@ -216,14 +216,16 @@ class AutoFlowAccessibilityService : AccessibilityService() {
         protectedReason()?.let { throw BackendException("AutoFlow will not act because $it.", ErrorCategory.PERMISSION, fatal = true) }
     }
 
+    /** The app in front, asked now: an app that only comes back to the front does not always say so with an event. */
+    fun frontPackage(): String? = try {
+        rootInActiveWindow?.packageName?.toString()
+    } catch (_: Exception) {
+        null
+    } ?: foregroundPackage
+
     /** Why the screen in front must not be automated; null when it may. */
     fun protectedReason(): String? {
-        val root = try {
-            rootInActiveWindow
-        } catch (_: Exception) {
-            null
-        }
-        val pkg = root?.packageName?.toString() ?: foregroundPackage
+        val pkg = frontPackage()
         val cls = if (pkg == foregroundPackage) foregroundClass else null
         return ProtectedScreens.reason(pkg, cls, keyguardLocked())
     }

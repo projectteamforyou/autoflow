@@ -1,8 +1,9 @@
-AutoFlow 1.5.5
-• Verpasste Zeitpläne stehen mit Grund im Verlauf
-• Tabellen-Flows an einem Formular mit deinen Spalten üben
-• Eigene Atlas-Vorlagen zurückziehen, Vorlagen bewerten
-• Community-Flows werden vor dem Speichern geprüft
-• Mehr Platz am Handy, Einstellungen passen auf den Bildschirm
-• Neue Tabelle, richtige Felder; Gelöschtes bleibt 30 Tage
-• Behoben: KI-Schlüssel ging an eine geänderte Serveradresse, große Zahlen auf die ersten Ziffern gekürzt, Restzeit nach Pause
+AutoFlow 1.5.6
+• Android: App öffnen und auf der Leiste ▶ Start tippen
+• Android: Bedienungshilfe an, zurück, und der Flow kann gleich laufen
+• Start am Handy beginnt mit deinen Flows
+• Tabellen-Flows zeigen ihre Spalten
+• Die erste gewählte Taste ersetzt die Vorgabe
+• Windows: Klick dort, wo die Maus ist; F6 startet und stoppt
+• Neue Tabelle, richtige Felder
+• Verpasste Zeitpläne stehen im Verlauf

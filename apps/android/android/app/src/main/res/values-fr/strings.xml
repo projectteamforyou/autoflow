@@ -26,6 +26,9 @@
     <string name="confirm_yes">Oui</string>
     <string name="confirm_no">Non</string>
     <string name="halt_button">Arrêter tous les flux (Halt)</string>
+    <string name="start_bar_hint">Ouvrez l\'app, puis Démarrer</string>
+    <string name="start_bar_start">▶ Démarrer</string>
+    <string name="run_done" formatted="true">%1$s : terminé</string>
     <string name="pick_point_start">Choisir un point</string>
     <string name="pick_point_hint">Appuyez sur le point à utiliser</string>
     <string name="recording_banner">● Enregistrement — appuyez ici pour terminer</string>

@@ -14,6 +14,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.5.6",
+    date: "2026-12-25",
+    platforms: ["windows", "android", "web"],
+    items: [
+      "Easy mode can click where the mouse is, and follow it: hold the mouse over the place and start with F6. Until now that needed the Pro editor.",
+      "Android: after Run, AutoFlow steps aside and a small bar floats over your apps. Open the app you want and tap Start there. Until now a flow began after three seconds, wherever you were, and often tapped AutoFlow itself.",
+      "Android: back from switching on the accessibility service, the app offers to run the flow you wanted to run. Before, Run had to be pressed a second time.",
+      "Android: where to tap is on the first screen of a new flow, with \"Pick on screen\" first. The mouse buttons, which a finger does not have, are gone.",
+      "Android: a place on the screen can be picked with a screen reader, too: the position is spoken, a double tap takes it.",
+      "Phones: Home begins with your own flows. They were three screens down.",
+      "Table flows say which columns they go over (\"Each row of the table: Name, Phone\") instead of an expression.",
+      "Tablets and phones held sideways: the top bar is one row, in the editor, too.",
+      "Practice: setting the clock during a run no longer ends it or leaves a negative duration. A cron line that cannot be read is listed among the problems of the flow.",
+      "Easy mode: the first key you choose takes the place of the suggested Space.",
+      "Keyforge: a profile can be exported and imported. It arrives switched off, so that you can look at it first.",
+    ],
+  },
+  {
     version: "1.5.5",
     date: "2026-12-25",
     platforms: ["windows", "android", "web"],

@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -94,6 +95,10 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
         picker = null
         pendingPick?.completeExceptionally(service.turnedOff())
         pendingPick = null
+        remove(startBar)
+        startBar = null
+        pendingStart?.complete(false)
+        pendingStart = null
         confirmView?.let { remove(it) }
         confirmView = null
         // The service is going away: the step fails like a gesture then does. "No" would be an answer the user never
@@ -161,6 +166,7 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
         if (add(v, p)) {
             halt = v
             haltParams = p
+            v.post { IntArray(2).let { at -> v.getLocationOnScreen(at); Log.i(TAG, "halt button at ${at[0] + size / 2},${at[1] + size / 2}") } }
         }
     }
 
@@ -356,6 +362,7 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
         try {
             withContext(Dispatchers.Main.immediate) {
                 pendingPick?.cancel()
+                cancelStart()
                 pendingPick = result
                 showPickBar(result)
             }
@@ -369,6 +376,80 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
                     pendingPick = null
                 }
             }
+        }
+    }
+
+    /* ------------------------------------------------------------ start bar */
+
+    private var startBar: View? = null
+    private var pendingStart: CompletableDeferred<Boolean>? = null
+
+    /**
+     * A small bar over the other apps: the user opens the app the flow is for and taps "Start". True when that was tapped,
+     * false when it was cancelled ([stopped] too, or by the bar of another run); null when no window could be shown.
+     */
+    /** Another bar or the recorder takes the place of the start bar: its run is over before it began. */
+    fun cancelStart() {
+        pendingStart?.complete(false)
+    }
+
+    suspend fun awaitStart(name: String, stopped: () -> Boolean): Boolean? {
+        val answer = CompletableDeferred<Boolean>()
+        var view: View? = null
+        try {
+            val shown = withContext(Dispatchers.Main) {
+                if (AutoFlowAccessibilityService.instance !== service) return@withContext false
+                pendingStart?.complete(false)
+                remove(startBar)
+                val (bar, p) = floatingBar()
+                bar.addView(TextView(service).apply {
+                    // What to do: AutoFlow has just gone, and a name with a button said nothing.
+                    text = service.getString(R.string.start_bar_hint)
+                    contentDescription = "$name. ${service.getString(R.string.start_bar_hint)}"
+                    setTextColor(Color.WHITE)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                    maxLines = 3
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    maxWidth = dp(132)
+                    setPadding(0, 0, dp(8), 0)
+                })
+                bar.addView(Button(service).apply {
+                    text = service.getString(R.string.start_bar_start)
+                    setOnClickListener { answer.complete(true) }
+                })
+                bar.addView(Button(service).apply {
+                    text = "✕"
+                    contentDescription = service.getString(R.string.action_cancel)
+                    minWidth = 0
+                    minimumWidth = dp(48)
+                    setOnClickListener { answer.complete(false) }
+                })
+                view = bar
+                add(bar, p).also { ok ->
+                    if (ok) {
+                        startBar = bar
+                        pendingStart = answer
+                        bar.post {
+                            val at = IntArray(2)
+                            val middle = { b: View -> b.getLocationOnScreen(at); "${at[0] + b.width / 2},${at[1] + b.height / 2}" }
+                            Log.i(TAG, "start bar at ${middle(bar.getChildAt(1))} cancel ${middle(bar.getChildAt(2))}")
+                        }
+                    }
+                }
+            }
+            if (!shown) return null
+            // Stopped in the app, by a hotkey or the notification: nobody taps the bar any more.
+            val until = SystemClock.elapsedRealtime() + START_WAITS_MS
+            while (!answer.isCompleted && !stopped() && SystemClock.elapsedRealtime() < until) kotlinx.coroutines.withTimeoutOrNull(STOP_POLL_MS) { answer.join() }
+            return answer.isCompleted && answer.await()
+        } finally {
+            withContext(Dispatchers.Main + NonCancellable) {
+                view?.let { remove(it) }
+                if (startBar === view) startBar = null
+                if (pendingStart === answer) pendingStart = null
+            }
+            // Gone from the screen only with the next frame: the first tap may be meant for what is under it.
+            delay(WINDOW_SETTLE_MS)
         }
     }
 
@@ -388,7 +469,8 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
         setOnClickListener { if (result.isActive) { result.cancel(); openApp() } }
     }
 
-    private fun showPickBar(result: CompletableDeferred<Pair<Int, Int>>) {
+    /** An empty bar near the top that can be dragged out of the way and lets touches beside it through to the app below. */
+    private fun floatingBar(): Pair<LinearLayout, WindowManager.LayoutParams> {
         val p = params(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             y = dp(64)
@@ -413,12 +495,17 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
             gravity = Gravity.CENTER_VERTICAL
             background = GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(bg); setStroke(dp(1), primary) }
             elevation = dp(8).toFloat()
-            addView(Button(service).apply {
-                text = service.getString(R.string.pick_point_start)
-                setOnClickListener { if (result.isActive) showCrosshair(result) }
-            })
-            addView(pickCancelButton(result))
         }
+        return bar to p
+    }
+
+    private fun showPickBar(result: CompletableDeferred<Pair<Int, Int>>) {
+        val (bar, p) = floatingBar()
+        bar.addView(Button(service).apply {
+            text = service.getString(R.string.pick_point_start)
+            setOnClickListener { if (result.isActive) showCrosshair(result) }
+        })
+        bar.addView(pickCancelButton(result))
         showPicker(result, bar, p)
     }
 
@@ -454,6 +541,21 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
             if (e.actionMasked == MotionEvent.ACTION_UP) result.complete(e.rawX.toInt() to e.rawY.toInt())
             true
         }
+        // With a screen reader a finger only explores: it arrives as hovering, and a double tap as a click without a place.
+        // The place is where the finger was last; its position is spoken when it stops.
+        var explored: Pair<Int, Int>? = null
+        v.contentDescription = service.getString(R.string.pick_point_hint)
+        v.setOnHoverListener { _, e ->
+            v.px = e.x
+            v.py = e.y
+            v.invalidate()
+            explored = e.rawX.toInt() to e.rawY.toInt()
+            if (e.actionMasked == MotionEvent.ACTION_HOVER_EXIT && v.width > 0 && v.height > 0) {
+                v.contentDescription = "${(e.x * 100 / v.width).toInt()}%, ${(e.y * 100 / v.height).toInt()}%. ${service.getString(R.string.pick_point_hint)}"
+            }
+            false
+        }
+        v.setOnClickListener { explored?.let { at -> result.complete(at) } }
         showPicker(result, v, params(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
             if (android.os.Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         })
@@ -472,10 +574,15 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
     internal val brandBg get() = bg
 
     companion object {
+        private const val TAG = "AutoFlowOverlays"
         /** A few frames: until a window change (hidden, touches passing through) reaches the system's touch dispatch. */
         const val WINDOW_SETTLE_MS = 50L
         /** How long the service's own cancelling touch may take to arrive. */
         private const val OWN_TOUCH_MS = 500L
         private const val MAX_QUESTION = 4_000
+        /** How soon the start bar goes away when its run is stopped elsewhere. */
+        private const val STOP_POLL_MS = 200L
+        /** A bar nobody taps goes away. */
+        private const val START_WAITS_MS = 30 * 60_000L
     }
 }

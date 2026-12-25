@@ -94,6 +94,16 @@ export interface Clock {
   setTimer?(ms: number, fn: () => void): () => void;
 }
 
+/**
+ * The time of day at the start of a run, going on evenly from there. With the time of day itself, setting the clock
+ * during a run ended it at once ("maximum run time reached") or left a negative duration in the history.
+ */
+export function runClock(): Clock {
+  const start = Date.now();
+  const t0 = performance.now();
+  return { ...realClock, now: () => start + Math.round(performance.now() - t0) };
+}
+
 export const realClock: Clock = {
   now: () => Date.now(),
   sleep: (ms, signal) =>
@@ -328,7 +338,7 @@ export class FlowRun {
 
   constructor(private readonly flow: Flow, private readonly backend: Backend, private readonly opts: RunOptions = {}) {
     this.id = `run_${Math.random().toString(36).slice(2, 10)}`;
-    this.clock = opts.clock ?? realClock;
+    this.clock = opts.clock ?? runClock();
     this.env = { vars: this.vars, now: () => this.clock.now(), random: opts.random };
     const h = flow.humanize;
     this.humanize = h && (h.offsetPx > 0 || h.delayMs > 0) ? h : undefined;

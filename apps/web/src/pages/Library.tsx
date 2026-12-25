@@ -348,8 +348,8 @@ export function Library() {
       title={<h1>{t("nav.flows")}</h1>}
       actions={
         <div className="row">
-          <button className="btn sm" onClick={onImportCode}><Icon name="Link" size={15} /> {t("import.code")}</button>
-          <button className="btn sm" onClick={onImportFile}><Icon name="Upload" size={15} /> {t("import.file")}</button>
+          <button className="btn sm" onClick={onImportCode} title={t("import.code")} aria-label={t("import.code")}><Icon name="Link" size={15} /> <span className="wide-text">{t("import.code")}</span></button>
+          <button className="btn sm" onClick={onImportFile} title={t("import.file")} aria-label={t("import.file")}><Icon name="Upload" size={15} /> <span className="wide-text">{t("import.file")}</span></button>
           <button className="btn sm primary" onClick={() => navigate(useStore.getState().settings.defaultMode === "pro" ? "/new/pro" : "/new/click")}><Icon name="Plus" size={15} /> {t("flows.new")}</button>
         </div>
       }
@@ -361,7 +361,7 @@ export function Library() {
             <Icon name="Search" size={16} />
             <input className="input" placeholder={t("flows.searchAll")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("flows.searchAll")} />
           </div>
-          <div className="row wrap">
+          <div className="row wrap lib-tools">
             <Seg value={filter} onChange={setFilter} label={t("flows.filter")} options={[{ value: "all", label: t("flows.all") }, { value: "favorites", label: t("flows.favorites"), icon: "Star" }, { value: "easy", label: t("mode.easy") }, { value: "pro", label: t("mode.pro") }]} />
             <Seg value={sort} onChange={(v) => { setSort(v); writePref("af.libSort", v); }} label={t("flows.sort")} options={[{ value: "updated", label: t("flows.sort.updated") }, { value: "name", label: t("flows.sort.name") }, { value: "created", label: t("flows.sort.created") }, { value: "lastRun", label: t("flows.sort.lastRun") }]} />
             <Seg value={view} onChange={(v) => { setView(v); writePref("af.libView", v); }} label={t("flows.view")} options={[{ value: "grid", label: "", icon: "LayoutGrid", name: t("flows.view.grid") }, { value: "list", label: "", icon: "ListOrdered", name: t("flows.view.list") }]} />
