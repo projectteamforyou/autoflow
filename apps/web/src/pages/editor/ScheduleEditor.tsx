@@ -2,7 +2,7 @@
  * When a schedule starts its flow. Most people want "every day at 9": a time and weekdays, stored as a cron line that the
  * schedulers follow. An interval and the cron line itself are one tap away, and what comes out of it is shown as dates.
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cronTime, describeTrigger, nextTimes, timeCron, type TimeOfDay, type Trigger } from "@autoflow/core";
 import { DraftInput, parseNumberDraft } from "../../components/DraftInput";
 import { Icon } from "../../components/Icon";
@@ -35,12 +35,23 @@ export function ScheduleEditor({ trigger: tr, onChange }: { trigger: ScheduleTri
   const time: TimeOfDay = at ?? { hour: 9, minute: 0, weekdays: EVERY_DAY };
   const window = { startAt: tr.startAt, endAt: tr.endAt };
   const setTime = (patch: Partial<TimeOfDay>) => onChange({ type: "schedule", cron: timeCron({ ...time, ...patch }), ...window });
+  // A look at another way of saying it does not cost the time and the days that were chosen.
+  const kept = useRef<{ cron?: string; everyMs?: number }>({});
+  useEffect(() => {
+    if (tr.cron) kept.current.cron = tr.cron;
+    if (tr.everyMs) kept.current.everyMs = tr.everyMs;
+  }, [tr.cron, tr.everyMs]);
   const choose = (m: Mode) => {
     setCronOpen(m === "cron");
     if (m === "every") {
-      setUnit("hours");
-      onChange({ type: "schedule", everyMs: UNITS.hours, ...window });
-    } else if (m === "time" || !tr.cron) setTime({});
+      const everyMs = kept.current.everyMs ?? UNITS.hours;
+      setUnit(unitOf(everyMs));
+      onChange({ type: "schedule", everyMs, ...window });
+    } else if (m === "cron" && !tr.cron && kept.current.cron) onChange({ type: "schedule", cron: kept.current.cron, ...window });
+    else if (m === "time" || !tr.cron) {
+      const before = cronTime(tr.cron) ?? cronTime(kept.current.cron);
+      onChange({ type: "schedule", cron: timeCron(before ?? { hour: 9, minute: 0, weekdays: EVERY_DAY }), ...window });
+    }
   };
   const toggle = (day: number) => {
     const weekdays = time.weekdays.includes(day) ? time.weekdays.filter((d) => d !== day) : [...time.weekdays, day];
@@ -111,6 +122,7 @@ export function ScheduleEditor({ trigger: tr, onChange }: { trigger: ScheduleTri
           }} />
         </Field>
       )}
+      {next.length === 0 && !windowEmpty && !cronIssue && tr.cron && <div className="callout warn small" role="status"><Icon name="TriangleAlert" size={16} /> {t("trigger.schedule.never")}</div>}
       {(next.length > 0 || mode === "every") && !windowEmpty && (
         <div className="callout info small" role="status">
           <Icon name="Timer" size={16} />

@@ -25,6 +25,7 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
   // The flow holds one kind only. What was set up for the others stays here while the editor is open, so a look at
   // "Keys" and back does not cost the points.
   const kept = useRef<Partial<Pick<EasyModel, "points" | "keys" | "text">>>({});
+  const keptRepeat = useRef<Partial<Record<EasyModel["repeat"]["mode"], EasyModel["repeat"]>>>({});
   const [custom, setCustom] = useState(false);
   if (!model) return null;
   const set = (patch: Partial<EasyModel>) => onChange(applyEasy(flow, { ...model, ...patch }));
@@ -34,7 +35,7 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
   const est = (() => {
     // From click to click (engine.ts waitAfterInput); a button held on purpose comes on top.
     const held = kindUi === "click" ? model.points.reduce((a, p) => a + p.holdMs * p.clicks, 0) : 0;
-    const per = (model.kind === "keys" ? model.keys.length : model.kind === "text" ? 1 : model.points.length) * model.intervalMs + held;
+    const per = (model.kind === "keys" ? model.keys.length : model.kind === "text" ? 1 : model.points.length) * (model.intervalMs + (model.jitterMs ?? 0) / 2) + held;
     if (model.repeat.mode === "count") return t("easy.about", { time: formatDuration(per * model.repeat.count) });
     if (model.repeat.mode === "duration") return formatDuration(model.repeat.ms);
     return t("easy.untilStopped");
@@ -111,6 +112,9 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
             <DurationInput min={10} max={3_600_000} step={100} value={model.intervalMs} onChange={(v) => set({ intervalMs: v })} aria-label={t("easy.intervalMs")} />
           </div>
         </div>
+        <Field label={t("editor.jitter")}>
+          <div className="easy-jitter" style={{ width: 220 }}><DurationInput min={0} max={600_000} step={50} value={model.jitterMs ?? 0} onChange={(v) => set({ jitterMs: v })} aria-label={t("editor.jitter")} /></div>
+        </Field>
         {model.intervalMs < 50 && <div className="callout warn small"><Icon name="ShieldAlert" /> {t("easy.fastWarning")}</div>}
       </section>
 
@@ -118,7 +122,11 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
         <h2>{t("easy.howLong")}</h2>
         <Seg
           value={model.repeat.mode}
-          onChange={(m) => m !== model.repeat.mode && set({ repeat: m === "count" ? { mode: "count", count: 100 } : m === "duration" ? { mode: "duration", ms: 60_000 } : { mode: "untilStopped" } })}
+          onChange={(m) => {
+            if (m === model.repeat.mode) return;
+            keptRepeat.current[model.repeat.mode] = model.repeat;
+            set({ repeat: keptRepeat.current[m] ?? (m === "count" ? { mode: "count", count: 100 } : m === "duration" ? { mode: "duration", ms: 60_000 } : { mode: "untilStopped" }) });
+          }}
           options={[
             { value: "count", label: t("easy.repeat.count"), icon: "Repeat" },
             { value: "duration", label: t("easy.repeat.duration"), icon: "Timer" },
@@ -170,6 +178,7 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
           <Icon name="Zap" size={16} />
           {kindUi === "click" ? t("easy.sum.click", { n: model.points.length }) : kindUi === "keys" ? t("easy.sum.keys", { keys: model.keys.map((k) => hotkeyToString(k)).join(" → ") }) : t("easy.sum.text")}
           <span className="badge">{t("easy.sum.every", { ms: model.intervalMs >= 1000 ? durationText(model.intervalMs, "s", t) : `${model.intervalMs} ms` })}</span>
+          {model.points.length > 1 && kindUi === "click" && <span className="badge">{t("easy.sum.round", { n: model.points.length, time: durationText(model.points.length * model.intervalMs, "s", t) })}</span>}
           <span className="badge">{est}</span>
           <span className="badge err"><Icon name="OctagonX" size={12} /> {platform === "android" ? t("easy.stopButton") : hotkeyToString(model.stopHotkey)}</span>
           <span className="badge">{t("easy.sum.countdown", { s: Math.round(flow.limits.countdownMs / 1000) })}</span>
@@ -242,6 +251,21 @@ function PointsSection({ model, set }: { model: EasyModel; set: (p: Partial<Easy
           <h2>{t("easy.where")}</h2>
           <p className="muted small">{t("easy.whereHint")}</p>
         </div>
+        {/* The board takes a click; a keyboard gets a point here and moves it with the arrows. */}
+        <button
+          className="btn sm"
+          disabled={pts.length >= 20 || nativeRun}
+          onClick={() => {
+            // Beside the others: 20 places in rows of five.
+            const x = 0.1 + 0.2 * (pts.length % 5);
+            const y = 0.15 + 0.2 * Math.floor(pts.length / 5);
+            set({ points: [...pts, { x: +x.toFixed(4), y: +y.toFixed(4), button: "left", clicks: 1, holdMs: 0 }], kind: "multiClick" });
+            setSelected(pts.length);
+            setTimeout(() => board.current?.querySelectorAll<HTMLElement>(".point-dot")[pts.length]?.focus());
+          }}
+        >
+          <Icon name="Plus" size={14} /> {t("easy.addPoint")}
+        </button>
         {hasNativeBridge && (
           <button className="btn" onClick={() => void pick()} disabled={pts.length >= 20}>
             <Icon name="Target" size={16} /> {t("easy.pickOnScreen")}
@@ -295,7 +319,8 @@ function PointsSection({ model, set }: { model: EasyModel; set: (p: Partial<Easy
       {sel && (
         <div className="row wrap">
           <span className="badge primary">{t("easy.pointN", { n: selected + 1 })}</span>
-          <Seg value={sel.button} onChange={(b) => setPoint(selected, { button: b })} options={[{ value: "left", label: t("button.left") }, { value: "right", label: t("button.right") }, { value: "middle", label: t("button.middle") }]} />
+          <span className="small muted">{t("editor.button")}</span>
+          <Seg value={sel.button} label={t("editor.button")} onChange={(b) => setPoint(selected, { button: b })} options={[{ value: "left", label: t("button.left") }, { value: "right", label: t("button.right") }, { value: "middle", label: t("button.middle") }]} />
           <Seg value={String(sel.clicks) as "1" | "2"} onChange={(c) => setPoint(selected, { clicks: Number(c) as 1 | 2 })} options={[{ value: "1", label: t("easy.single") }, { value: "2", label: t("easy.double") }]} />
           <label className="row small">
             {t("easy.hold")}

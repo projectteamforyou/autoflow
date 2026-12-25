@@ -290,7 +290,7 @@ export function toastRestored(r: { flows: number; profiles: number; settings?: b
  * Saves a reviewed single-flow import. When a flow with the same id is already in the library the
  * user picks "Replace" (same id, old steps go to the version history) or "Keep both" (new id).
  */
-export async function saveImportedFlow(flow: Flow): Promise<Flow> {
+export async function saveImportedFlow(flow: Flow, opts: { keepOff?: boolean } = {}): Promise<Flow> {
   const st = useStore.getState();
   const existing = st.flows.find((f) => f.id === flow.id);
   const now = new Date().toISOString();
@@ -298,7 +298,13 @@ export async function saveImportedFlow(flow: Flow): Promise<Flow> {
     // Local-only fields follow the library copy: a shared file carries neither folder nor favorite.
     return st.saveFlow({ ...flow, favorite: existing.favorite, folder: existing.folder, createdAt: existing.createdAt, updatedAt: now }, { note: "import" });
   }
-  const saved = await st.saveFlow({ ...flow, id: existing ? newId("f") : flow.id, createdAt: now, updatedAt: now, revision: 0, ...(existing ? { copyOf: existing.id } : {}) }, { snapshot: false, created: true });
+  const id = existing ? newId("f") : flow.id;
+  // Before it is saved: the triggers of the library are registered as soon as it changes.
+  if (!existing && opts.keepOff && hasTrigger(flow)) {
+    await st.setTriggerPaused([id], true);
+    st.toast("info", t("import.triggerOff"));
+  }
+  const saved = await st.saveFlow({ ...flow, id, createdAt: now, updatedAt: now, revision: 0, ...(existing ? { copyOf: existing.id } : {}) }, { snapshot: false, created: true });
   if (existing && hasTrigger(saved)) {
     await st.setTriggerPaused([saved.id], true);
     st.toast("info", t("import.copiesPaused"));

@@ -132,6 +132,7 @@ export const ko: Content = {
     slogan: "상상한 그대로 만들고, 만든 그대로 실행되는 새로운 세계",
     inputs: { mouse: "마우스", keyboard: "키보드", both: "둘 다 완전 자동화" },
     lead: "클릭과 키 입력을 한 번 녹화하면 그대로 반복해 주는 매크로·오토 클릭커입니다. Windows·Android·웹에서 실행되고,\n언제 눌러도 반드시 멈추는 Halt 키가 함께합니다.",
+    shots: { kicker: "실제 화면", h2: "그림이 아닌, 실제 앱 화면입니다.", lead: "무엇을 반복할지 고르고, 위치를 누르고, 실행을 누르면 됩니다. PC와 휴대폰에서 같은 편집기를 씁니다.", pc: "PC의 AutoFlow: 클릭 위치 5곳을 정한 쉬움 모드", phone: "휴대폰의 AutoFlow: 같은 편집기" },
     pillars: {
       kicker: "두 갈래 핵심 기능",
       h2: "자동으로 맡기거나, 한 획으로 그리거나.",

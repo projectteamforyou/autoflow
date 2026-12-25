@@ -48,7 +48,7 @@ export function Onboarding() {
             <h1>{t("onboard.choose")}</h1>
             <p className="lead">{t("onboard.chooseBody")}</p>
             <div className="grid cols-2" style={{ width: "100%" }}>
-              <button className="choice" aria-pressed={onboarded && current === "easy"} onClick={() => void finish("easy")} style={{ padding: 20 }}>
+              <button className="choice" autoFocus aria-pressed={onboarded && current === "easy"} onClick={() => void finish("easy")} style={{ padding: 20 }}>
                 <Icon name="Sparkles" size={24} />
                 <b style={{ fontSize: 17 }}>{t("mode.easy")}</b>
                 <small>{t("onboard.easyBody")}</small>

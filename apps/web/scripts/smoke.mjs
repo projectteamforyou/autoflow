@@ -461,7 +461,7 @@ try {
     const spans = page.locator(".event.span");
     await spans.first().waitFor();
     const spanTexts = (await spans.allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim());
-    assert(spanTexts.length === 3 && /Wait/.test(spanTexts[0]) && /Set variable/.test(spanTexts[1]) && /Log/.test(spanTexts[2]), `the step trace should list Wait, Set variable, Log: ${JSON.stringify(spanTexts)}`);
+    assert(spanTexts.length === 3 && /Wait 500 ms/.test(spanTexts[0]) && /Set count = 0/.test(spanTexts[1]) && /bye-partial/.test(spanTexts[2]), `the step trace should say what each step did: ${JSON.stringify(spanTexts)}`);
     const durations = await spans.locator(".mono").allInnerTexts();
     assert(durations.length === 3 && durations.every((d) => /\d/.test(d)), `every step row should show a duration: ${JSON.stringify(durations)}`);
     assert(spanTexts.every((x) => /^\+\d+\.\d\ds/.test(x)), "every step row should show its offset from the run start");

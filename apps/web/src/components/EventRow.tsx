@@ -1,5 +1,6 @@
 import { walkSteps, type Flow, type RunEvent } from "@autoflow/core";
-import { formatDuration, useT } from "../i18n";
+import { formatDuration, tp, useT } from "../i18n";
+import { stepSentences } from "../lib/runTrace";
 
 // Shared by the Practice Canvas and the Ledger; a component module of its own so that opening the
 // Ledger does not load the Canvas page chunk (and the other way round).
@@ -13,7 +14,12 @@ export function EventRow({ e, t0, flow }: { e: RunEvent; t0: number; flow?: Flow
   switch (e.type) {
     case "state": text = t(`pulse.state.${e.state}`); break;
     case "countdown": text = t("pulse.countdown", { s: Math.ceil(e.remainingMs / 1000) }); break;
-    case "stepStart": text = `▶ ${t(`step.${e.stepType}`)} ${labelOf(flow, e.stepId)}`; break;
+    case "stepStart": {
+      const label = labelOf(flow, e.stepId);
+      const says = label ? undefined : stepSentences(flow).get(e.stepId);
+      text = `▶ ${says ? tp(says) : `${t(`step.${e.stepType}`)} ${label}`}`;
+      break;
+    }
     case "stepEnd": if (e.ok) return null; text = `✕ ${nameOf(flow, e.stepId)}${e.error ? ` — ${e.error.message}` : ""}`; cls = "err"; break;
     case "breakpoint": text = `● ${t("editor.breakpoint")} ${nameOf(flow, e.stepId)}`; cls = "warn"; break;
     case "log": text = e.message; cls = e.level === "error" ? "err" : e.level === "warn" ? "warn" : ""; break;

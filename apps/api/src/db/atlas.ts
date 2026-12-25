@@ -263,7 +263,7 @@ export async function moderationQueue(db: Db, limit: number): Promise<Moderation
     FROM atlas_templates t
     JOIN users u ON u.id = t.author_id
     LEFT JOIN (
-      SELECT template_id, count(*) AS pending, jsonb_object_agg(reason, n) AS reasons
+      SELECT template_id, sum(n) AS pending, jsonb_object_agg(reason, n) AS reasons
       FROM (SELECT template_id, reason, count(*) AS n FROM atlas_reports WHERE status = 'pending' GROUP BY template_id, reason) x
       GROUP BY template_id
     ) r ON r.template_id = t.id

@@ -132,6 +132,7 @@ export const fr: Content = {
     slogan: "Un nouveau monde : ce que vous imaginez, vous le construisez, et ça tourne.",
     inputs: { mouse: "Souris", keyboard: "Clavier", both: "Les deux, entièrement automatisés" },
     lead: "Enregistreur de macros et auto-clic : faites vos clics et vos frappes une fois, AutoFlow les répète sur Windows, Android et le web — avec une touche Halt qui a toujours le dernier mot.",
+    shots: { kicker: "L’app réelle", h2: "C’est l’app elle-même, pas un dessin.", lead: "Choisissez quoi répéter, touchez l’endroit, appuyez sur Exécuter. Le même éditeur sur PC et sur téléphone.", pc: "AutoFlow sur un PC : mode Facile avec cinq points de clic", phone: "AutoFlow sur un téléphone : le même éditeur" },
     pillars: {
       kicker: "Deux piliers",
       h2: "Automatisez-le. Ou dessinez-le, tout simplement.",

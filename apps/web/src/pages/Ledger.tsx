@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import type { Flow } from "@autoflow/core";
+import type { Flow, Phrase } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
 import { Empty, Seg, download } from "../components/ui";
@@ -9,8 +9,8 @@ import { EventRow } from "../components/EventRow";
 import { runEvents, useStore, type RunRecord } from "../lib/store";
 import { confirmDialog } from "../lib/dialog";
 import { startFlow } from "../lib/actions";
-import { eventLine, foldRun, runLogText, spanStatus, stepLabels, type FoldedRun } from "../lib/runTrace";
-import { formatDuration, formatRelative, useT } from "../i18n";
+import { eventLine, foldRun, runLogText, spanStatus, stepLabels, stepSentences, type FoldedRun } from "../lib/runTrace";
+import { getLocale, tp, formatDuration, formatRelative, useT } from "../i18n";
 
 /** Step rows rendered at once; a long loop can produce thousands of spans. */
 const MAX_ROWS = 400;
@@ -105,7 +105,7 @@ export function LedgerPage() {
                               <Icon name="Play" size={14} />
                             </button>
                           )}
-                          <button className="btn ghost icon sm" title={t("ledger.deleteRun")} aria-label={t("ledger.deleteRun")} onClick={(e) => { e.stopPropagation(); void deleteRun(r.id); }}>
+                          <button className="btn ghost icon sm" title={t("ledger.deleteRun")} aria-label={t("ledger.deleteRun")} onClick={(e) => { e.stopPropagation(); void deleteRun(r.id).then((run) => run && toast("info", t("ledger.runDeleted"), { label: t("common.undo"), run: () => void useStore.getState().restoreRun(run) })); }}>
                             <Icon name="Trash2" size={14} />
                           </button>
                         </div>
@@ -147,6 +147,8 @@ function RunDetail({ run, flow }: { run: RunRecord; flow?: Flow }) {
   const [q, setQ] = useState("");
   const t0 = run.events[0]?.at ?? 0;
   const labels = useMemo(() => stepLabels(flow), [flow]);
+  // Changed since: its steps may not be what they were then.
+  const says = stepSentences(flow && Date.parse(flow.updatedAt) <= run.startedAt ? flow : undefined);
   const folded = useMemo(() => foldRun(run.events), [run.events]);
   // Successful step ends have no row of their own (see EventRow), so they are not search hits either.
   const shown = useMemo(() => {
@@ -172,9 +174,9 @@ function RunDetail({ run, flow }: { run: RunRecord; flow?: Flow }) {
         <div className="grid cols-4">
           <div className="card"><div className="small muted">{t("ledger.status")}</div><RunStatus status={run.status} />{run.partial && <span className="badge" style={{ marginLeft: 6 }} title={t("ledger.partialHint")}>{t("ledger.partial")}</span>}</div>
           <div className="card"><div className="small muted">{t("ledger.duration")}</div><b>{formatDuration(run.durationMs)}</b></div>
-          <div className="card"><div className="small muted">{t("ledger.when")}</div><b>{formatRelative(run.startedAt)}</b></div>
           <div className="card"><div className="small muted">{t("ledger.where")}</div><b>{run.where === "canvas" ? t("pulse.canvas") : t(`platform.${run.platform}`)}</b></div>
           <div className="card"><div className="small muted">{t("ledger.actions")}</div><b>{run.actions}</b></div>
+          <div className="card"><div className="small muted">{t("ledger.when")}</div><b>{new Intl.DateTimeFormat(getLocale(), { dateStyle: "medium", timeStyle: "short" }).format(run.startedAt)}</b> <span className="small muted">{formatRelative(run.startedAt)}</span></div>
           <div className="card"><div className="small muted">{t("stage.hud.rounds")}</div><b>{run.iterations}</b></div>
           {/* Older records have no step counter: count the step starts that are still in the log. */}
           <div className="card"><div className="small muted">{t("ledger.steps")}</div><b>{run.steps ?? `${run.dropped ? "≥ " : ""}${folded.spans.length}`}</b></div>
@@ -186,10 +188,10 @@ function RunDetail({ run, flow }: { run: RunRecord; flow?: Flow }) {
           <div className="callout err">
             <Icon name="OctagonX" />
             <div className="stack-sm">
-              <b>{t(`errcat.${run.error.category}`)}</b>
+              <b>{run.reason === "missed" ? t("run.missed.title") : run.reason === "interrupted" ? t("ledger.span.interrupted") : t(`errcat.${run.error.category}`)}</b>
               <span>{run.error.message}</span>
               {run.error.stepId && <span className="small muted">{t("ledger.atStep", { id: labels.get(run.error.stepId) ?? run.error.stepId })}</span>}
-              <div className="small">{t(`errhelp.${run.error.category}`)}</div>
+              {run.reason !== "interrupted" && <div className="small">{run.reason === "missed" ? t(run.platform === "windows" ? "run.missed.windows" : "run.missed.android", { setting: t("settings.autostart") }) : t(`errhelp.${run.error.category}`)}</div>}
               {flow && (
                 <div className="row">
                   <button className="btn sm" onClick={() => openStep(run.error?.stepId)}><Icon name="Pen" size={14} /> {t("ledger.fix")}</button>
@@ -199,7 +201,7 @@ function RunDetail({ run, flow }: { run: RunRecord; flow?: Flow }) {
             </div>
           </div>
         )}
-        <Slowest folded={folded} labels={labels} onOpen={flow ? openStep : undefined} />
+        <Slowest folded={folded} labels={labels} says={says} onOpen={flow ? openStep : undefined} />
         <div className="card stack-sm">
           <div className="row wrap between">
             <h2 className="h3">{t("ledger.timeline")}</h2>
@@ -214,7 +216,7 @@ function RunDetail({ run, flow }: { run: RunRecord; flow?: Flow }) {
             </div>
           </div>
           {tab === "steps" ? (
-            <StepTrace folded={folded} labels={labels} t0={t0} onOpen={flow ? openStep : undefined} />
+            <StepTrace folded={folded} labels={labels} says={says} t0={t0} onOpen={flow ? openStep : undefined} />
           ) : (
             <div className="stack-xs" style={{ maxHeight: 520, overflowY: "auto" }}>
               {shown.length === 0 && <p className="small muted">{t("common.noResults")}</p>}
@@ -228,9 +230,17 @@ function RunDetail({ run, flow }: { run: RunRecord; flow?: Flow }) {
 }
 
 /** Where the time went: the five steps with the most own time (containers without their children). */
-function Slowest({ folded, labels, onOpen }: { folded: FoldedRun; labels: Map<string, string>; onOpen?: (stepId: string) => void }) {
+/** Its own name, or what it does; only its kind when the flow is gone. */
+function nameStep(s: { stepId: string; stepType: string }, labels: ReadonlyMap<string, string>, says: ReadonlyMap<string, Phrase>, t: (k: string) => string): string {
+  const label = labels.get(s.stepId);
+  if (label) return `${t(`step.${s.stepType}`)} · ${label}`;
+  const sentence = says.get(s.stepId);
+  return sentence ? tp(sentence) : t(`step.${s.stepType}`);
+}
+
+function Slowest({ folded, labels, says, onOpen }: { folded: FoldedRun; labels: Map<string, string>; says: ReadonlyMap<string, Phrase>; onOpen?: (stepId: string) => void }) {
   const t = useT();
-  const top = folded.slowest.filter((s) => s.selfMs > 0).slice(0, 5);
+  const top = folded.slowest.filter((s) => s.selfMs > 0 && s.stepType !== "wait").slice(0, 5);
   if (top.length < 2) return null; // a one-step run has no ranking to show
   const max = top[0]!.selfMs;
   return (
@@ -240,7 +250,7 @@ function Slowest({ folded, labels, onOpen }: { folded: FoldedRun; labels: Map<st
         {top.map((s) => (
           <div key={s.stepId} className="slow-step">
             <button className="btn ghost sm truncate" style={{ justifyContent: "flex-start" }} disabled={!onOpen} onClick={() => onOpen?.(s.stepId)} title={onOpen ? t("ledger.fix") : undefined}>
-              <span className="truncate">{t(`step.${s.stepType}`)}{labels.has(s.stepId) ? ` · ${labels.get(s.stepId)}` : ""}</span>
+              <span className="truncate">{nameStep(s, labels, says, t)}</span>
             </button>
             <div className="bar" aria-hidden="true"><span style={{ width: `${Math.max(2, Math.round((s.selfMs / max) * 100))}%` }} /></div>
             <span className="small mono">{formatDuration(Math.round(s.selfMs))}</span>
@@ -257,7 +267,7 @@ function Slowest({ folded, labels, onOpen }: { folded: FoldedRun; labels: Map<st
 }
 
 /** The run as nested step spans: one row per executed step with duration, status and retries. */
-function StepTrace({ folded, labels, t0, onOpen }: { folded: FoldedRun; labels: Map<string, string>; t0: number; onOpen?: (stepId: string) => void }) {
+function StepTrace({ folded, labels, says, t0, onOpen }: { folded: FoldedRun; labels: Map<string, string>; says: ReadonlyMap<string, Phrase>; t0: number; onOpen?: (stepId: string) => void }) {
   const t = useT();
   const spans = folded.spans;
   if (!spans.length) return <p className="small muted">{t("common.noResults")}</p>;
@@ -274,7 +284,7 @@ function StepTrace({ folded, labels, t0, onOpen }: { folded: FoldedRun; labels: 
           <div key={s.index} className={`event span${bad ? " err" : status === "interrupted" || s.retries.length ? " warn" : ""}`}>
             <time>+{((s.start - t0) / 1000).toFixed(2)}s</time>
             <div className="row wrap" style={{ gap: 6, paddingLeft: Math.min(s.depth, 8) * 14, minWidth: 0 }}>
-              <span style={{ overflowWrap: "anywhere" }}>{t(`step.${s.stepType}`)}{labels.has(s.stepId) ? ` · ${labels.get(s.stepId)}` : ""}</span>
+              <span style={{ overflowWrap: "anywhere" }}>{nameStep(s, labels, says, t)}</span>
               {s.durationMs !== undefined && <span className="small muted mono">{formatDuration(Math.round(s.durationMs))}</span>}
               {status === "ok" ? <Icon name="Check" size={13} /> : <span className={`badge ${bad ? "err" : "warn"}`}>{status === "failed" ? t("run.status.failed") : status === "timeout" ? t("errcat.timeout") : status === "interrupted" ? t("ledger.span.interrupted") : t("run.status.running")}</span>}
               {s.attempts > 1 && <span className="badge warn">{t("ledger.span.attempts", { n: s.attempts })}</span>}

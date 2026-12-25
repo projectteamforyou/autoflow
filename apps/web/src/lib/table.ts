@@ -17,7 +17,8 @@ const MAX_ROW_CHARS = 10_000;
 
 type ForEach = Extract<Step, { type: "forEach" }>;
 /** `title`: what the column is called in the table, shown on its steps (a title such as "이름" cannot be a variable name). */
-export type TableColumn = { name: string; index: number; title?: string };
+/** `was`: the name this column had before the table was changed; steps that use it follow. */
+export type TableColumn = { name: string; index: number; title?: string; was?: string };
 export type TableProblem = "rows" | "columns" | "size";
 
 const looksLikeData = (c: string) => /\d/.test(c) || c.includes("@");
@@ -122,10 +123,11 @@ const freeName = (base: string, used: ReadonlySet<string>) => {
 
 /**
  * Puts the table into the flow's variables and makes `step` go over it. A step that already has a table keeps its
- * variable and its other steps; only the rows and the names of the cells are replaced.
+ * variable and its other steps; only the rows and the names of the cells are replaced. `shared`: another step uses that
+ * variable, too, so this one gets its own.
  */
-export function withTable(variables: VariableDef[], step: ForEach, rows: string[][], columns: TableColumn[]): { variables: VariableDef[]; step: ForEach } {
-  const own = tableOf(variables, step)?.variable;
+export function withTable(variables: VariableDef[], step: ForEach, rows: string[][], columns: TableColumn[], shared = false): { variables: VariableDef[]; step: ForEach } {
+  const own = shared ? undefined : tableOf(variables, step)?.variable;
   const names = new Set([...variables.map((v) => v.name), ...columns.map((c) => c.name)]);
   // Steps that are inside already use the item by its name.
   const item = own || step.body.length || !names.has(step.itemVar) ? step.itemVar : freeName("row", names);
@@ -182,8 +184,119 @@ function forEachAt(flow: Flow, stepId: string) {
   return loc && step?.type === "forEach" ? { loc, step } : null;
 }
 
+/** Fields of a step that hold the name of a variable it fills in (`name` only of "Set variable"). */
+const TARGETS = new Set(["resultVar", "similarityVar", "indexVar", "itemVar", "errorVar"]);
+type TextKind = "code" | "text" | "target";
+/** `f` over every text of the steps: an expression, a text that may have {{…}} in it, or the name of a variable that is filled in. */
+function mapTexts<T>(x: T, f: (s: string, kind: TextKind) => string, key = "", type = ""): T {
+  if (typeof x === "string") return f(x, TARGETS.has(key) || (key === "name" && type === "setVar") ? "target" : key === "expr" || key === "list" || (key === "value" && type === "setVar") ? "code" : "text") as T;
+  if (Array.isArray(x)) return x.map((v) => mapTexts(v, f, key, type) as unknown) as T;
+  if (!x || typeof x !== "object") return x;
+  const kind = String((x as { type?: unknown }).type ?? type);
+  return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, k === "id" || k === "type" || k === "label" ? v : mapTexts(v, f, k, kind)])) as T;
+}
+/** Texts in quotes, or the name of a variable: no property, no function, no secret. */
+const NAMES = /("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(?<![\w.]|secret:)([A-Za-z_]\w*)\b(?!\s*\()/g;
+const inBraces = /\{\{([^{}]*)\}\}/g;
+/** The steps with variables renamed where they are used, not in plain text. `targets`: also where they are filled in. */
+function rename(steps: Step[], to: ReadonlyMap<string, string>, targets: boolean): Step[] {
+  if (!to.size) return steps;
+  const code = (s: string) => s.replace(NAMES, (all, _text: string | undefined, name: string | undefined) => (name && to.get(name)) || all);
+  return mapTexts(steps, (s, kind) => (kind === "target" ? (targets && to.get(s)) || s : kind === "code" ? code(s) : s.replace(inBraces, (_, inner: string) => `{{${code(inner)}}}`)));
+}
+function usesName(steps: Step[], name: string): boolean {
+  let used = false;
+  const code = (s: string) => void s.replace(NAMES, (all, _t: string | undefined, n: string | undefined) => ((used ||= n === name), all));
+  mapTexts(steps, (s, kind) => {
+    if (kind === "code") code(s);
+    else if (kind === "text") for (const m of s.matchAll(inBraces)) code(m[1]!);
+    return s;
+  });
+  return used;
+}
+function fillsIn(steps: Step[], name: string): boolean {
+  let found = false;
+  mapTexts(steps, (s, kind) => ((found ||= kind === "target" && s === name), s));
+  return found;
+}
+/** The flow's steps without those inside `loopId`. */
+const outside = (steps: Step[], loopId: string): Step[] => updateStep(steps, loopId, (s) => ({ ...s, list: "[]", itemVar: "_", body: [] }) as Step);
+
+const typesCell = (s: Step | undefined, name: string) => s?.type === "type" && s.text.replace(/\s/g, "") === `{{${name}}}`;
+const isTab = (s: Step | undefined) => s?.type === "key" && s.key === "Tab" && !s.modifiers.length && s.repeat === 1;
+const tab = (): Step => ({ id: newId(), type: "key", key: "Tab", modifiers: [], action: "press", repeat: 1 });
+
+/**
+ * The table of `loop` got other columns: the steps of the loop follow. Where it fills in a form as {@link formFillFlow}
+ * made it, every column keeps its field, wherever it stands in the new table; it used to go by position, and the amount
+ * was typed into the name field. A column that is not in the new table (`absent`) leaves its field empty, for the form
+ * still has it. One the user took out, or put in, is taken out or put in with the Tab that belongs to it.
+ */
+function refit(steps: Step[], loop: ForEach, before: readonly TableColumn[], columns: readonly TableColumn[], absent: ReadonlySet<string>, variables: readonly VariableDef[]): Step[] {
+  const now = new Map(columns.filter((c) => c.was).map((c) => [c.was!, c]));
+  const names = new Map([...now].filter(([was, c]) => was !== c.name).map(([was, c]) => [was, c.name]));
+  // Elsewhere in the flow only where the name can mean nothing but this column: another loop may call one of its own the same.
+  const others = outside(steps, loop.id);
+  const mine = new Map([...names].filter(([was]) => !fillsIn(others, was) && !variables.some((v) => v.name === was)));
+  return updateStep(rename(steps, mine, false), loop.id, () => {
+    const cells = loop.body.filter((s) => namedCell(s, loop) !== null);
+    const body = rename(loop.body.filter((s) => namedCell(s, loop) === null), names, true);
+    const at = (name: string) => body.findIndex((x) => typesCell(x, name));
+    const typed = before.map((c) => at(now.get(c.name)?.name ?? c.name));
+    const done = (): Step => ({ ...loop, body: [...cells, ...body] });
+    if (!before.length || typed.includes(-1) || (before.length === 1 && body[typed[0]! + 1]?.type !== "key")) return done();
+    const field = (c: TableColumn): Step => ({ id: newId(), type: "type", ...titled(c), text: `{{${c.name}}}`, perCharDelayMs: 0 });
+    const fresh = columns.filter((c) => !c.was).sort((a, b) => a.index - b.index);
+    let left = before.length;
+    for (const c of before) {
+      const next = now.get(c.name);
+      const i = at(next?.name ?? c.name);
+      if (next) {
+        // The caption goes with the column.
+        const { label, ...rest } = body[i]!;
+        if (!label || label === c.title) body[i] = { ...rest, ...titled(next) } as Step;
+      } else if (left === 1 && fresh.length) body[i] = field(fresh.shift()!);
+      else {
+        left--;
+        if (absent.has(c.name)) body.splice(i, 1);
+        // With the Tab that leaves its field, or the one that led to it when it was the last.
+        else if (isTab(body[i + 1])) body.splice(i, 2);
+        else if (isTab(body[i - 1])) body.splice(i - 1, 2);
+        else body.splice(i, 1);
+      }
+    }
+    for (const c of fresh) {
+      const there = columns.filter((x) => x !== c && at(x.name) >= 0);
+      const prior = there.filter((x) => x.index < c.index).sort((a, b) => b.index - a.index)[0];
+      if (prior) {
+        const i = at(prior.name);
+        // A field that was left empty takes it; otherwise it gets one of its own.
+        if (isTab(body[i + 1]) && body[i + 2]?.type !== "type") body.splice(i + 2, 0, field(c));
+        else body.splice(i + 1, 0, tab(), field(c));
+      } else if (there.length) {
+        const i = Math.min(...there.map((x) => at(x.name)));
+        if (isTab(body[i - 1]) && body[i - 2]?.type !== "type") body.splice(i - 1, 0, field(c));
+        else body.splice(i, 0, field(c), tab());
+      }
+    }
+    return done();
+  });
+}
+
+/** Columns that are no longer used from the table while a step made by hand still asks for them. */
+export function stillUsed(flow: Pick<Flow, "steps">, stepId: string, before: readonly TableColumn[], columns: readonly TableColumn[]): string[] {
+  const names = new Set(columns.map((c) => c.name));
+  const loc = locate(flow.steps, stepId);
+  const loop = loc && siblingsAt(flow.steps, loc)[loc.index];
+  if (loop?.type !== "forEach") return [];
+  const others = outside(flow.steps, stepId);
+  return before
+    .map((c) => c.name)
+    .filter((n) => !names.has(n) && !columns.some((x) => x.was === n) && ((usesName(loop.body, n) && !fillsIn(loop.body, n)) || (usesName(others, n) && !fillsIn(others, n))));
+}
+
 /** Makes `stepId` go over the rows of a CSV file that is read again at every run. Rows it had before leave the flow. */
-export function withCsvFile(flow: Flow, stepId: string, file: LiveFile, rows: number, columns: TableColumn[]): Flow {
+export function withCsvFile(flow: Flow, stepId: string, file: LiveFile, rows: number, columns: TableColumn[], absent: readonly string[] = []): Flow {
   const at = forEachAt(flow, stepId);
   if (!at) return flow;
   const { loc, step } = at;
@@ -200,7 +313,7 @@ export function withCsvFile(flow: Flow, stepId: string, file: LiveFile, rows: nu
   for (let n = 2; !known && (names.has(text) || mentions(flow.steps, text)); n++) text = `csvText${n}`;
   const cells: Step[] = columns.map((c) => ({ id: newId(), type: "setVar", ...titled(c), name: c.name, value: cellExpr(item, c.index) }));
   const next: ForEach = { ...step, list: csvList(text, file), itemVar: item, body: [...cells, ...step.body.filter((s) => namedCell(s, step) === null)] };
-  let steps = updateStep(flow.steps, stepId, () => next);
+  let steps = refit(updateStep(flow.steps, stepId, () => next), next, columnsOf(step), columns, new Set(absent), flow.variables);
   if (known) steps = updateStep(steps, reader!.id, (s) => ({ ...s, path: file.path }) as Step);
   else steps = insertStep(steps, loc, { id: newId(), type: "file", op: "read", path: file.path, resultVar: text });
   const variables = old && !mentions(steps, old.name) ? flow.variables.filter((v) => v !== old) : flow.variables;
@@ -208,13 +321,16 @@ export function withCsvFile(flow: Flow, stepId: string, file: LiveFile, rows: nu
 }
 
 /** Makes `stepId` go over these rows, kept in the flow. A file it read before is not read any more. */
-export function withPastedTable(flow: Flow, stepId: string, rows: string[][], columns: TableColumn[]): Flow {
+export function withPastedTable(flow: Flow, stepId: string, rows: string[][], columns: TableColumn[], absent: readonly string[] = []): Flow {
   const at = forEachAt(flow, stepId);
   if (!at) return flow;
   const reader = readerOf(flow.steps, at.step);
   const readInto = liveList(at.step)?.text;
-  const next = withTable(flow.variables, at.step, rows, columns);
-  let steps = updateStep(flow.steps, stepId, () => next.step);
+  // A copy of the loop goes over the same table: that one keeps its rows and columns.
+  const own = tableOf(flow.variables, at.step)?.variable.name;
+  const shared = !!own && usesName(outside(flow.steps, stepId), own);
+  const next = withTable(flow.variables, at.step, rows, columns, shared);
+  let steps = refit(updateStep(flow.steps, stepId, () => next.step), next.step, columnsOf(at.step), columns, new Set(absent), flow.variables);
   if (reader && readInto) {
     const without = removeStep(steps, reader.id).steps;
     if (!mentions(without, readInto)) steps = without;

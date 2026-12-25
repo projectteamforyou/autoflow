@@ -49,15 +49,32 @@ test("a failed request shows the reason and a way to ask again, not an empty lis
   let down = true;
   answer = (p) => {
     if (down || p.includes("/settings")) throw new ApiError(503, "service_unavailable", "down");
-    return { orders: [], keys: [], entries: [] };
+    return { orders: [], keys: [], entries: [], queue: [] };
   };
   await show();
   expect(host.textContent).not.toContain("No orders");
-  expect(host.querySelectorAll("[role=alert]")).toHaveLength(4);
+  expect(host.querySelectorAll("[role=alert]")).toHaveLength(5);
   down = false;
   for (const b of [...host.querySelectorAll<HTMLButtonElement>("[role=alert] button")]) act(() => b.click());
   await settle();
   expect(host.querySelectorAll("[role=alert]")).toHaveLength(1);
+});
+
+test("a reported template is kept or taken down, and taking it down asks first", async () => {
+  answer = (p) => (p.includes("/atlas/queue") ? { queue: [{ template: { id: "tpl1", name: "Odd one", description: "", author: { name: "A" }, status: "published", risk: { level: "high", score: 80 } }, pendingReports: 3, reasons: { spam: 2, broken: 1 } }] } : { orders: [], keys: [], entries: [] });
+  await show();
+  expect(host.textContent).toContain("Odd one");
+  expect(host.textContent).toContain("spam ×2");
+  act(() => button("Take down").click());
+  await settle();
+  expect(calls.some((c) => c.path.endsWith("/moderate"))).toBe(false);
+  act(() => useDialogs.getState().close(useDialogs.getState().stack.at(-1)!.id, { ok: false }));
+  await settle();
+  expect(calls.some((c) => c.path.endsWith("/moderate"))).toBe(false);
+  act(() => button("Keep it").click());
+  await settle();
+  expect(calls.find((c) => c.path.endsWith("/tpl1/moderate"))?.json).toEqual({ action: "approve" });
+  expect(host.textContent).not.toContain("Odd one");
 });
 
 test("offline is not reported as 'not an operator'", async () => {

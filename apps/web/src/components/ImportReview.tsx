@@ -13,7 +13,8 @@ import { importProblem } from "../lib/importProblems";
 // Lives here (not in pages/ImportFlow) because the Library — part of the start-up bundle — shows it
 // too: importing it from the page module pulled the whole lazy ImportFlow chunk into start-up.
 /** Review sheet shown before any imported/shared flow is saved: validation, Safety Score, permissions, lint and a plain-language explanation. */
-export function ImportReview({ result, onClose }: { result: ImportResult; onClose: () => void }) {
+/** `keepOff`: from the community. A schedule or hotkey in it stays switched off until the user turns it on. */
+export function ImportReview({ result, onClose, onSaved, keepOff = false }: { result: ImportResult; onClose: () => void; onSaved?: () => void; keepOff?: boolean }) {
   const t = useT();
   const navigate = useNavigate();
   const saving = useRef(false);
@@ -53,7 +54,8 @@ export function ImportReview({ result, onClose }: { result: ImportResult; onClos
     if (saving.current) return;
     saving.current = true;
     try {
-      const saved = await saveImportedFlow(flow);
+      const saved = await saveImportedFlow(flow, { keepOff });
+      onSaved?.();
       navigate(`/flows/${saved.id}`, { replace: true });
     } catch (e) {
       saving.current = false;

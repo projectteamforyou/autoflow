@@ -11,25 +11,27 @@ import { cancelPageDialogs, useDialogs, OTHER } from "../lib/dialog";
 import { openModalCount, popModal, pushModal } from "../lib/modalStack";
 import { blockImeSubmit, isImeKey } from "../lib/ime";
 import { haltAll, liveCounters, liveVars, pauseRun, resumeRun, stopRun } from "../lib/runner";
-import { formatDuration, formatNumber, setLocale, useLocale, useT } from "../i18n";
+import { formatNumber, setLocale, useLocale, useT } from "../i18n";
 import { downloadBackup, startFlow } from "../lib/actions";
 import { platform, shell } from "../platform";
 import { hasWindowPrefs, setWindowPrefs, useWindowPrefs } from "../lib/windowPrefs";
 import { errorText } from "../lib/errorText";
+import { durationText } from "./DurationInput";
 
-const NAV = [
+/** `sub`: what a product name stands for. */
+const NAV: { to: string; icon: string; key: string; end?: boolean; sub?: string }[] = [
   { to: "/", icon: "Home", key: "nav.home", end: true },
   { to: "/flows", icon: "Workflow", key: "nav.flows" },
-  { to: "/canvas", icon: "Target", key: "nav.canvas" },
-  { to: "/stage", icon: "MonitorPlay", key: "nav.stage" },
-  { to: "/keyforge", icon: "Keyboard", key: "nav.keyforge" },
-  { to: "/atlas", icon: "Map", key: "nav.atlas" },
-  { to: "/ledger", icon: "History", key: "nav.ledger" },
+  { to: "/canvas", icon: "Target", key: "nav.canvas", sub: "nav.canvas.sub" },
+  { to: "/stage", icon: "MonitorPlay", key: "nav.stage", sub: "nav.stage.sub" },
+  { to: "/keyforge", icon: "Keyboard", key: "nav.keyforge", sub: "nav.keyforge.sub" },
+  { to: "/atlas", icon: "Map", key: "nav.atlas", sub: "nav.atlas.sub" },
+  { to: "/ledger", icon: "History", key: "nav.ledger", sub: "nav.ledger.sub" },
 ];
-const NAV2 = [
-  { to: "/copilot", icon: "Sparkles", key: "nav.copilot" },
-  { to: "/studio", icon: "Palette", key: "nav.studio" },
-  { to: "/fleet", icon: "Monitor", key: "nav.fleet" },
+const NAV2: typeof NAV = [
+  { to: "/copilot", icon: "Sparkles", key: "nav.copilot", sub: "nav.copilot.sub" },
+  { to: "/studio", icon: "Palette", key: "nav.studio", sub: "nav.studio.sub" },
+  { to: "/fleet", icon: "Monitor", key: "nav.fleet", sub: "nav.fleet.sub" },
   { to: "/settings", icon: "Settings", key: "nav.settings" },
 ];
 
@@ -46,7 +48,8 @@ const Sidebar = memo(function Sidebar({ onCommand }: { onCommand: () => void }) 
       {NAV.map((n) => (
         <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
           <Icon name={n.icon} />
-          {t(n.key)}
+          <span className="name">{t(n.key)}</span>
+          {n.sub && <small className="sub">{t(n.sub)}</small>}
           {n.to === "/flows" && flows > 0 && <span className="count">{flows}</span>}
         </NavLink>
       ))}
@@ -54,7 +57,8 @@ const Sidebar = memo(function Sidebar({ onCommand }: { onCommand: () => void }) 
       {NAV2.map((n) => (
         <NavLink key={n.to} to={n.to} className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
           <Icon name={n.icon} />
-          {t(n.key)}
+          <span className="name">{t(n.key)}</span>
+          {n.sub && <small className="sub">{t(n.sub)}</small>}
         </NavLink>
       ))}
       <div className="sidebar-foot">
@@ -88,6 +92,9 @@ const MobileNav = memo(function MobileNav({ open, onMore }: { open: boolean; onM
   );
 });
 
+/** How far down each visit to a page (history entry) was scrolled. */
+const positions = new Map<string, number>();
+
 /**
  * `dense`: a page with many top-bar controls (the flow editor) — tighter spacing and an icon-sized language
  * menu, so title, actions and the global controls stay on one row at common desktop widths (1280–1440 px).
@@ -96,6 +103,31 @@ export function Shell({ children, flush, title, actions, dense }: { children: Re
   const t = useT();
   const [cmd, setCmd] = useState(false);
   const [more, setMore] = useState(false);
+  // Back leads to where the list was left, not to its beginning.
+  const { key, pathname } = useLocation();
+  const visit = `${key} ${pathname}`; // an address typed by hand has the key "default" on every page
+  useEffect(() => {
+    const el = document.getElementById("main");
+    const top = positions.get(visit);
+    if (!el) return;
+    let left = 30;
+    let frame = 0;
+    // Long lists grow while they are looked at: tried again until the place is there.
+    const back = () => {
+      el.scrollTo?.({ top, behavior: "instant" });
+      if (Math.abs(el.scrollTop - (top ?? 0)) > 2 && --left > 0) frame = requestAnimationFrame(back);
+    };
+    if (top) back();
+    const note = () => void positions.set(visit, el.scrollTop);
+    el.addEventListener("scroll", note, { passive: true });
+    const stop = () => cancelAnimationFrame(frame);
+    for (const e of ["wheel", "touchstart", "keydown"]) el.addEventListener(e, stop, { passive: true });
+    return () => {
+      stop();
+      el.removeEventListener("scroll", note);
+      for (const e of ["wheel", "touchstart", "keydown"]) el.removeEventListener(e, stop);
+    };
+  }, [visit]);
   const openCommands = useCallback(() => setCmd(true), []);
   const openMore = useCallback(() => setMore(true), []);
   useEffect(() => {
@@ -158,13 +190,16 @@ function MoreSheet({ onClose }: { onClose: () => void }) {
   return (
     <Modal title={t("nav.more")} icon="Menu" onClose={onClose}>
       <div className="stack-xs">
-        {[...NAV, ...NAV2].filter((n) => !MOBILE_PRIMARY.has(n.to)).map((n) => (
-          <NavLink key={n.to} to={n.to} className={({ isActive }) => `nav-link${isActive ? " active" : ""}`} onClick={onClose}>
+        {[...NAV, ...NAV2].filter((n) => !MOBILE_PRIMARY.has(n.to)).map((n, i) => (
+          <NavLink key={n.to} to={n.to} data-autofocus={i ? undefined : ""} className={({ isActive }) => `nav-link${isActive ? " active" : ""}`} onClick={onClose}>
             <Icon name={n.icon} />
-            {t(n.key)}
+            <span className="name">{t(n.key)}</span>
+            {n.sub && <small className="sub">{t(n.sub)}</small>}
           </NavLink>
         ))}
       </div>
+      {/* The bar of a phone has no room for them. */}
+      <div className="row between more-prefs"><LangMenu /><ThemeToggle /></div>
     </Modal>
   );
 }
@@ -269,6 +304,8 @@ function ThemeToggle() {
   );
 }
 
+const plain = (x: string): string => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").toLowerCase();
+
 /** mm:ss (h:mm:ss past an hour) for the Pulse bar clock. */
 function clock(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -326,7 +363,7 @@ export function PulseBar() {
         <div className="small muted truncate">
           {counting ? t("pulse.countdown", { s: Math.ceil((active.countdownMs ?? 0) / 1000) }) : t(`pulse.state.${active.state}`)}
           {stepName && !counting ? ` · ${stepName}` : ""}
-          {done ? ` · ${t("pulse.progress", { n: formatNumber(done), total: formatNumber(active.rounds!) })}${left >= 5000 ? ` · ${t("pulse.left", { time: formatDuration(left < 60_000 ? Math.ceil(left / 5000) * 5000 : Math.round(left / 60_000) * 60_000) })}` : ""}` : round > 0 ? ` · ${t("pulse.round", { n: round })}` : ""} · {active.where === "canvas" ? t("pulse.canvas") : t("pulse.native")} · {t("pulse.actions", { n: active.actions })}
+          {done ? ` · ${t("pulse.progress", { n: formatNumber(done), total: formatNumber(active.rounds!) })}${left >= 5000 ? ` · ${t("pulse.left", { time: durationText(left < 60_000 ? Math.ceil(left / 5000) * 5000 : Math.round(left / 60_000) * 60_000, "s", t) })}` : ""}` : round > 0 ? ` · ${t("pulse.round", { n: round })}` : ""} · {active.where === "canvas" ? t("pulse.canvas") : t("pulse.native")} · {t("pulse.actions", { n: active.actions })}
         </div>
       </div>
       {showVars && (
@@ -463,7 +500,7 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
   useEffect(() => void list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest" }), [sel]);
   const items = useMemo(() => {
     const newFlow = useStore.getState().settings.defaultMode === "pro" ? "/new/pro" : "/new/click";
-    const base: { icon: string; label: string; go: string | (() => void) }[] = [
+    const base: { icon: string; label: string; also?: string; go: string | (() => void) }[] = [
       { icon: "Plus", label: t("flows.new"), go: newFlow },
       { icon: "MousePointerClick", label: t("home.quick.click"), go: "/new/click" },
       { icon: "Target", label: t("home.quick.multi"), go: "/new/multiClick" },
@@ -471,8 +508,9 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
       { icon: "Radio", label: t("home.quick.record"), go: "/new/record" },
       { icon: "Table", label: t("home.quick.table"), go: "/new/table" },
       { icon: "Workflow", label: t("home.quick.pro"), go: "/new/pro" },
-      ...[...NAV, ...NAV2].map((n) => ({ icon: n.icon, label: t(n.key), go: n.to })),
+      ...[...NAV, ...NAV2].map((n) => ({ icon: n.icon, label: t(n.key), also: `${n.to.slice(1)} ${n.sub ? t(n.sub) : ""}`, go: n.to })),
       { icon: "OctagonX", label: t("palette.halt"), go: () => haltAll() },
+      { icon: "Upload", label: t("import.file"), also: "import restore", go: "/flows?import" },
       { icon: "Download", label: t("palette.backup"), go: () => downloadBackup() },
       // Same cycle as the top-bar button: dark → light → system.
       { icon: "Moon", label: t("palette.theme"), go: () => { const st = useStore.getState(); const cur = st.settings.theme; void st.updateSettings({ theme: cur === "dark" ? "light" : cur === "light" ? "system" : "dark" }); } },
@@ -480,8 +518,9 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
       ...flows.map((f) => ({ icon: f.icon, label: f.name, go: `/flows/${f.id}` })),
       ...flows.map((f) => ({ icon: "Play", label: t("palette.run", { name: f.name }), go: () => void startFlow(f, navigate) })),
     ];
-    const needle = q.trim().toLowerCase();
-    return needle ? base.filter((i) => i.label.toLowerCase().includes(needle)) : base;
+    // Words in any order, without accents; pages answer to their English names, too.
+    const words = plain(q).split(/\s+/).filter(Boolean);
+    return words.length ? base.filter((i) => { const text = plain(`${i.label} ${i.also ?? ""}`); return words.every((w) => text.includes(w)); }) : base;
   }, [q, flows, t, navigate]);
   // Only the first 40 matches are rendered, so keyboard selection is clamped to those.
   const shown = useMemo(() => items.slice(0, 40), [items]);

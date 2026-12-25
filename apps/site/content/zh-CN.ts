@@ -132,6 +132,7 @@ export const zhCN: Content = {
     slogan: "所想即所得，所建即所行的新世界。",
     inputs: { mouse: "鼠标", keyboard: "键盘", both: "全面支持" },
     lead: "宏录制器和自动点击器：把点击和按键做一遍，AutoFlow 就会在 Windows、Android 和网页上照样重复——还有一个永远能让它停下的 Halt 键。",
+    shots: { kicker: "真实界面", h2: "这是真实的应用画面，不是示意图。", lead: "选择要重复什么，点选位置，再按运行。电脑和手机上是同一个编辑器。", pc: "电脑上的 AutoFlow：设置了五个点击位置的简易模式", phone: "手机上的 AutoFlow：同一个编辑器" },
     pillars: {
       kicker: "两大核心功能",
       h2: "交给自动化，或者一笔画出来。",

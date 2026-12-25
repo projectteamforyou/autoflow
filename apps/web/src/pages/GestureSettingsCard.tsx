@@ -27,10 +27,12 @@ export function GestureSettingsCard() {
 
   const set = (patch: Partial<typeof g>) => void update({ gestures: { ...g, ...patch } });
   const addApp = () => {
-    const name = app.trim().slice(0, 260);
-    if (!name) return;
-    const key = name.toLowerCase();
-    if (!g.excludedApps.some((a) => a.toLowerCase() === key)) set({ excludedApps: [...g.excludedApps, name].slice(0, 100) });
+    // "a.exe, b.exe" is two apps.
+    const names = app.split(/[,;\n]/).map((x) => x.trim().slice(0, 260)).filter(Boolean);
+    if (!names.length) return;
+    const have = new Set(g.excludedApps.map((a) => a.toLowerCase()));
+    const fresh = names.filter((n) => !have.has(n.toLowerCase()) && have.add(n.toLowerCase()));
+    if (fresh.length) set({ excludedApps: [...g.excludedApps, ...fresh].slice(0, 100) });
     setApp("");
   };
   const usedBy = flows.filter((f) => f.trigger.type === "gesture").length;
@@ -84,9 +86,10 @@ export function GestureSettingsCard() {
           ))}
           {g.excludedApps.length === 0 && <span className="small muted">{t("settings.gestures.noExcluded")}</span>}
         </div>
-        <div className="row" style={{ gap: 6 }}>
+        <div className="row wrap" style={{ gap: 6 }}>
           <input
             className="input mono"
+            style={{ flex: "1 1 160px", minWidth: 0 }}
             value={app}
             placeholder="game.exe"
             maxLength={260}

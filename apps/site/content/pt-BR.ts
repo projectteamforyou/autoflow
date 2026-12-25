@@ -132,6 +132,7 @@ export const ptBR: Content = {
     slogan: "Um novo mundo: o que você imagina, você constrói — e funciona.",
     inputs: { mouse: "Mouse", keyboard: "Teclado", both: "Ambos totalmente automatizados" },
     lead: "Gravador de macros e autoclicker: faça os cliques e teclas uma vez e o AutoFlow repete no Windows, no Android e na web — com uma tecla Halt que sempre tem a palavra final.",
+    shots: { kicker: "O app de verdade", h2: "Este é o app, não um desenho.", lead: "Escolha o que repetir, toque no local e aperte Executar. No PC e no celular é o mesmo editor.", pc: "AutoFlow em um PC: modo Fácil com cinco pontos de clique", phone: "AutoFlow em um celular: o mesmo editor" },
     pillars: {
       kicker: "Dois pilares",
       h2: "Automatize. Ou simplesmente desenhe.",

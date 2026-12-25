@@ -27,6 +27,8 @@ import { deleteAllSecrets } from "./secrets";
 import { hasTrigger } from "./triggers";
 import { clearCopiedStep } from "./stepClipboard";
 import { t } from "../i18n";
+import { historyIncomplete } from "./schedulesSeen";
+import { readTrash, toTrash } from "./trash";
 
 export type Theme = "system" | "dark" | "light";
 
@@ -222,7 +224,9 @@ interface State {
   recordRun(r: RunRecord): Promise<void>;
   /** Notes that a run has begun, so that one cut off by a crash or an empty battery is still in the history. */
   startRun(r: RunRecord): Promise<void>;
-  deleteRun(id: string): Promise<void>;
+  /** Answers with the whole record, so that it can be put back. */
+  deleteRun(id: string): Promise<RunRecord | undefined>;
+  restoreRun(run: RunRecord): Promise<void>;
   clearRuns(): Promise<void>;
   setActive(a: ActiveRun | null | ((prev: ActiveRun | null) => ActiveRun | null)): void;
   updateSettings(patch: Partial<Settings>): Promise<void>;
@@ -308,7 +312,8 @@ export const useStore = create<State>((set, get) => ({
     const settings: Settings = { ...DEFAULT_SETTINGS, ...storedSettings, sync: { ...DEFAULT_SETTINGS.sync, ...storedSettings?.sync }, ai: { ...DEFAULT_SETTINGS.ai, ...storedSettings?.ai } };
     // Paused ids of flows that no longer exist (deleted, wiped) are dropped here rather than on delete, so "Undo" keeps the switch off.
     // Flows that could not be loaded still exist: their "paused" switch must survive until they are repaired.
-    const known = new Set([...flows.map((f) => f.id), ...unreadable.map((u) => u.id)]);
+    // Deleted ones can be brought back: a schedule that was switched off must not come back switched on.
+    const known = new Set([...flows.map((f) => f.id), ...unreadable.map((u) => u.id), ...(await readTrash()).map((x) => x.flow.id)]);
     settings.pausedTriggers = (Array.isArray(settings.pausedTriggers) ? settings.pausedTriggers : []).filter((id) => known.has(id));
     settings.gestures = normalizeGestureSettings(storedSettings?.gestures);
     // An editor edit flushed while the page was closing (lib/pendingEdit.ts): saved before anything is shown,
@@ -378,6 +383,7 @@ export const useStore = create<State>((set, get) => ({
 
   async deleteFlows(ids) {
     const gone = new Set<string>();
+    await toTrash(get().flows.filter((f) => ids.includes(f.id)));
     try {
       for (const id of ids) {
         await db.delete("flows", id);
@@ -455,12 +461,21 @@ export const useStore = create<State>((set, get) => ({
   },
 
   async deleteRun(id) {
+    const whole = await db.get<RunRecord>("runs", id);
     await db.delete("runs", id);
+    if (get().runs.some((r) => r.id === id && r.startedAt > Date.now() - 3 * 3_600_000)) historyIncomplete();
     set({ runs: get().runs.filter((r) => r.id !== id) });
+    return whole;
+  },
+
+  async restoreRun(run) {
+    await db.put("runs", run);
+    set({ runs: [light(run), ...get().runs.filter((r) => r.id !== run.id)].sort((a, b) => b.startedAt - a.startedAt) });
   },
 
   async clearRuns() {
     await db.clear("runs");
+    historyIncomplete();
     runsRead++;
     set({ runs: [], runsLoaded: true });
   },

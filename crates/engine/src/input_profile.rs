@@ -3,6 +3,7 @@
 //! Profiles hold key/button remappings in layers, text expansions, mouse settings and rules for
 //! automatic switching. The runtime remapping state machine lives in [`crate::remap`].
 
+use crate::gesture::app_key;
 use crate::schema::{Hotkey, Modifier, MouseButton};
 use crate::schema::{ValidationIssue, Validator};
 use chrono::{Datelike, NaiveDateTime, Timelike};
@@ -365,6 +366,8 @@ pub enum ConflictKind {
     Reserved,
     FlowHotkey,
     SelfLoop,
+    /// A shorter text snippet fires before this one is typed to its end.
+    Hidden,
 }
 
 /// A mapping conflict.
@@ -461,6 +464,23 @@ pub fn find_conflicts(profile: &InputProfile, flow_hotkeys: &[(String, Hotkey)])
             abbr.push((&t.abbreviation, &t.id));
         }
     }
+    // ";a" is replaced as soon as it is typed: ";ab" can never be finished.
+    for t in &profile.text_expansions {
+        let mut start = t.abbreviation.clone();
+        start.pop();
+        let first = profile
+            .text_expansions
+            .iter()
+            .find(|x| x.id != t.id && !x.abbreviation.is_empty() && x.abbreviation != t.abbreviation && start.contains(&x.abbreviation));
+        if let Some(first) = first {
+            out.push(MappingConflict {
+                kind: ConflictKind::Hidden,
+                layer_id: None,
+                mapping_ids: vec![first.id.clone(), t.id.clone()],
+                detail: format!("{} → {}", first.abbreviation, t.abbreviation),
+            });
+        }
+    }
     out
 }
 
@@ -489,7 +509,8 @@ fn rule_matches(r: &ProfileRule, ctx: &ProfileContext) -> bool {
     match r {
         ProfileRule::App { app, window } => {
             let Some(cur) = &ctx.app else { return false };
-            if cur.to_lowercase() != app.to_lowercase() {
+            // "chrome", "chrome.exe" and a whole path are the same app, as for gestures.
+            if app_key(app).is_empty() || app_key(cur) != app_key(app) {
                 return false;
             }
             window.as_ref().map_or(true, |w| ctx.window.as_deref().unwrap_or("").to_lowercase().contains(&w.to_lowercase()))
@@ -605,5 +626,23 @@ mod tests {
         assert_eq!(resolve_active_profile(&all, &ctx("game.exe", 12)).map(|p| p.id.as_str()), Some("game"));
         assert_eq!(resolve_active_profile(&all, &ctx("x.exe", 23)).map(|p| p.id.as_str()), Some("night"));
         assert_eq!(resolve_active_profile(&all, &ctx("x.exe", 12)).map(|p| p.id.as_str()), Some("def"));
+    }
+
+    #[test]
+    fn app_rules_take_a_name_without_exe_and_snippets_that_never_fire_are_named() {
+        let mut p: InputProfile = serde_json::from_value(serde_json::json!({
+            "id": "p", "name": "P", "layers": [{ "id": "base", "name": "Base", "mappings": [] }],
+            "rules": [{ "kind": "app", "app": "chrome" }],
+            "textExpansions": [{ "id": "1", "abbreviation": ";a", "text": "x" }, { "id": "2", "abbreviation": ";ab", "text": "y" }],
+            "createdAt": "2026-01-01T00:00:00.000Z", "updatedAt": "2026-01-01T00:00:00.000Z"
+        }))
+        .expect("a valid profile");
+        let at = |app: &str| ProfileContext { app: Some(app.into()), ..Default::default() };
+        assert!(rule_matches(&p.rules[0], &at(r"C:\Apps\Chrome.exe")));
+        assert!(!rule_matches(&p.rules[0], &at("msedge.exe")));
+        p.rules = vec![ProfileRule::App { app: String::new(), window: None }];
+        assert!(!rule_matches(&p.rules[0], &at("chrome.exe")));
+        let c = find_conflicts(&p, &[]);
+        assert_eq!((c.len(), c[0].kind, c[0].detail.as_str()), (1, ConflictKind::Hidden, ";a → ;ab"));
     }
 }

@@ -132,6 +132,7 @@ export const zhTW: Content = {
     slogan: "所想即所得、所建即所行的新世界。",
     inputs: { mouse: "滑鼠", keyboard: "鍵盤", both: "全面支援" },
     lead: "巨集錄製器與自動點擊器：把點擊和按鍵做一遍，AutoFlow 就會在 Windows、Android 與網頁上照樣重複——還有一個隨時都能讓它停下來的 Halt 鍵。",
+    shots: { kicker: "真實畫面", h2: "這是真實的應用程式畫面，不是示意圖。", lead: "選擇要重複什麼，點選位置，再按執行。電腦和手機上是同一個編輯器。", pc: "電腦上的 AutoFlow：設定了五個點擊位置的簡易模式", phone: "手機上的 AutoFlow：同一個編輯器" },
     pillars: {
       kicker: "兩大核心功能",
       h2: "交給自動化，或者一筆畫出來。",

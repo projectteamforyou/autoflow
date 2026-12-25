@@ -6,7 +6,7 @@ import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
 import { Field, SafetyBadge, Switch } from "../components/ui";
 import { useStore } from "../lib/store";
-import { PROVIDER_PRESETS, askText, keyName, draftFlow, isLocalUrl, previewRequest, testConnection, type DraftResult } from "../lib/ai";
+import { PROVIDER_PRESETS, askText, currentPreset, keyName, storedKey, draftFlow, isLocalUrl, previewRequest, testConnection, type DraftResult } from "../lib/ai";
 import { vault } from "../lib/crypto";
 import { confirmDialog } from "../lib/dialog";
 import { getLocale, tp, useT } from "../i18n";
@@ -31,7 +31,13 @@ export function ProviderSettings() {
   const preset = ai.provider === "none" ? undefined : findProvider(ai.presetId);
   const selected = ai.provider === "none" ? "none" : (ai.presetId ?? "custom");
   const vaultName = keyName(ai);
-  useEffect(() => void vault.get(vaultName).then((k) => setHasKey(!!k), () => setHasKey(false)), [vaultName]);
+  // Typed for the server before: not to be saved for this one.
+  useEffect(() => setKey(""), [vaultName]);
+  useEffect(() => {
+    let stale = false;
+    storedKey(ai).then((k) => !stale && setHasKey(!!k), () => !stale && setHasKey(false));
+    return () => void (stale = true);
+  }, [vaultName]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (patch: Partial<typeof ai>) => void update({ ai: { ...ai, ...patch } });
   const groups: { region: ProviderRegion; label: string }[] = [
     { region: "global", label: t("copilot.group.global") },
@@ -72,7 +78,7 @@ export function ProviderSettings() {
             </div>
           )}
           <div className="grid cols-2">
-            <Field label={t("copilot.baseUrl")}><input className="input mono" value={ai.baseUrl} onChange={(e) => set({ baseUrl: e.target.value, presetId: findProvider(ai.presetId)?.baseUrl === e.target.value ? ai.presetId : "custom" })} /></Field>
+            <Field label={t("copilot.baseUrl")}><input className="input mono" value={ai.baseUrl} onChange={(e) => set({ baseUrl: e.target.value, presetId: currentPreset({ ...ai, baseUrl: e.target.value })?.id ?? "custom" })} /></Field>
             <Field label={t("copilot.model")}>
               <input className="input mono" list="af-models" value={ai.model} onChange={(e) => set({ model: e.target.value })} />
               <datalist id="af-models">{(preset?.models ?? []).map((m) => <option key={m} value={m} />)}</datalist>
@@ -242,7 +248,7 @@ export function CopilotPage() {
                 ) : (
                   <div className="callout err small">
                     <Icon name="Bug" size={16} />
-                    <ul className="bullets">{result.issues.slice(0, 6).map((i, n) => <li key={n}>{i.path}: {i.message}</li>)}</ul>
+                    <ul className="bullets">{result.issues.slice(0, 6).map((i, n) => <li key={n}>{i.path ? `${i.path}: ` : ""}{i.message}</li>)}</ul>
                   </div>
                 )}
               </div>

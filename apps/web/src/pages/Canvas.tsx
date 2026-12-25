@@ -7,6 +7,7 @@ import { Icon } from "../components/Icon";
 import { Group, Modal, Seg, Switch } from "../components/ui";
 import { EventRow } from "../components/EventRow";
 import { runEvents, useStore } from "../lib/store";
+import { emptyForm, fillForm, formLabels, type PracticeForm } from "../lib/practiceForm";
 import { justStarted, liveEvents, runInCanvas, stepRun, stopRun } from "../lib/runner";
 import { practiceWorld, renderPractice, usePracticeCount } from "../lib/displays";
 import { collectInputs } from "../lib/actions";
@@ -99,9 +100,15 @@ export function CanvasPage() {
     return pts.slice(0, 24);
   }, [flow, world, W, H]);
 
+  // A flow that fills in a form gets one to fill in.
+  const labels = useMemo(() => (flow ? formLabels(flow) : null), [flow]);
+  const [form, setForm] = useState<PracticeForm | null>(null);
+  useEffect(() => setForm(labels && emptyForm(labels)), [labels]);
+
   const onEffect = useCallback(
     (e: SandboxEffect) => {
       const a = e.action;
+      if (a.type === "type" || a.type === "key") setForm((f) => f && fillForm(f, a));
       if (a.type === "click" || a.type === "move") {
         const p = e.points![0]!;
         setCursor(p);
@@ -139,6 +146,7 @@ export function CanvasPage() {
     if (useStore.getState().active) return useStore.getState().toast("warning", t("run.alreadyRunning"));
     setEvents([]);
     setTyped("");
+    setForm(labels && emptyForm(labels));
     setHits({});
     setNotif(null);
     const started = await runInCanvas(flow, {
@@ -209,6 +217,13 @@ export function CanvasPage() {
     void start();
   }, [flow, flows, start, params, setParams]);
 
+  /** Whether the flow types at all: the line for typed text covered a third of a phone's stage for flows that only click. */
+  const types = useMemo(() => {
+    let yes = false;
+    if (flow) walkSteps(flow.steps, (x) => void (yes ||= x.type === "type" || x.type === "key" || x.type === "runFlow"));
+    return yes;
+  }, [flow]);
+
   /* ---------------- recording on the stage ---------------- */
   const toVirtual = (e: { clientX: number; clientY: number }) => {
     const r = stage.current!.getBoundingClientRect();
@@ -237,6 +252,13 @@ export function CanvasPage() {
       useStore.getState().toast("error", errorText(e));
     }
   };
+  // "Record a macro" on the start page leads here: recording is what was asked for.
+  const wantsRecording = params.has("record");
+  useEffect(() => {
+    if (!wantsRecording) return;
+    setParams({}, { replace: true });
+    if (!myActive) startRecording();
+  }, [wantsRecording]); // eslint-disable-line react-hooks/exhaustive-deps
   // Leaving the page (Edit, the menu, Back) while recording: what was recorded is saved, not dropped.
   const saveOnLeave = useRef(stopRecording);
   saveOnLeave.current = stopRecording;
@@ -268,7 +290,9 @@ export function CanvasPage() {
         onKeyDown: (e: React.KeyboardEvent) => {
           if (e.key === "Escape" && e.ctrlKey && e.altKey) return void stopRecording();
           e.preventDefault();
-          const mods = (["ctrl", "alt", "shift", "meta"] as const).filter((m) => (m === "ctrl" ? e.ctrlKey : m === "alt" ? e.altKey : m === "shift" ? e.shiftKey : e.metaKey));
+          // AltGr (@ and € on many keyboards) is reported as Ctrl+Alt: it belongs to the character.
+          const altGr = e.key.length === 1 && e.getModifierState("AltGraph");
+          const mods = (["ctrl", "alt", "shift", "meta"] as const).filter((m) => !(altGr && (m === "ctrl" || m === "alt"))).filter((m) => (m === "ctrl" ? e.ctrlKey : m === "alt" ? e.altKey : m === "shift" ? e.shiftKey : e.metaKey));
           recEvents.current.push({ t: performance.now(), kind: "keyDown", key: e.key === " " ? " " : e.key, modifiers: [...mods] });
           setTyped((s) => (s + (e.key.length === 1 ? e.key : ` [${e.key}] `)).slice(-600));
         },
@@ -407,8 +431,9 @@ export function CanvasPage() {
                 <div className="small muted">{notif.body}</div>
               </div>
             )}
+            {form && !recording && <FormStage form={form} />}
             {myActive?.state === "countdown" && <div className="countdown">{Math.ceil((myActive.countdownMs ?? 0) / 1000)}</div>}
-            <div className="typed" aria-live="polite" ref={(el) => void (el && (el.scrollTop = el.scrollHeight))}>{typed || <span style={{ opacity: 0.5 }}>{recording ? t("canvas.recordHint") : t("canvas.typedHint")}</span>}</div>
+            {(recording || (!form && (typed || types))) && <div className="typed" aria-live="polite" ref={(el) => void (el && (el.scrollTop = el.scrollHeight))}>{typed || <span style={{ opacity: 0.5 }}>{recording ? t("canvas.recordHint") : t("canvas.typedHint")}</span>}</div>}
           </div>
         </div>
         <aside className="event-log" aria-label={t("canvas.events")} ref={log} onScroll={(e) => {
@@ -443,6 +468,31 @@ export function CanvasPage() {
         </Modal>
       )}
     </Shell>
+  );
+}
+
+/** The practice form: what is typed lands in its fields, Tab goes on, Enter sends the row. */
+function FormStage({ form }: { form: PracticeForm }) {
+  const t = useT();
+  const field = useRef<HTMLDivElement>(null);
+  useEffect(() => void field.current?.scrollIntoView?.({ block: "nearest" }), [form.at]);
+  return (
+    <div className="practice-form" role="group" aria-label={t("canvas.form")}>
+      <div className="row between"><b>{t("canvas.form")}</b><span className="badge accent">{t("canvas.formSent", { n: form.total })}</span></div>
+      <div className="fields">
+        {form.labels.map((l, i) => (
+          <div key={i} ref={i === form.at ? field : undefined} className={i === form.at ? "at" : undefined}>
+            <small className="truncate">{l}</small>
+            <span className="truncate">{form.values[i] || "\u00a0"}</span>
+          </div>
+        ))}
+      </div>
+      {form.sent.length > 0 && (
+        <div className="sent">
+          {form.sent.map((r, i) => <div key={form.total - i} className="truncate"><span className="muted">{form.total - i}</span> {r.join(" · ")}</div>)}
+        </div>
+      )}
+    </div>
   );
 }
 

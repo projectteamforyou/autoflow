@@ -520,7 +520,7 @@ function AccountSection() {
           <Seg value={mode} onChange={setMode} options={[{ value: "login", label: t("account.login") }, { value: "signup", label: t("account.signup") }]} />
           <Field label={t("account.email")}><input className="input" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
           <Field label={t("account.password")} hint={mode === "signup" ? t("account.passwordHint") : undefined}><input className="input" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} required minLength={mode === "signup" ? 10 : 1} value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
-          <div className="row between">
+          <div className="row wrap between">
             {mode === "login" ? <button type="button" className="btn sm ghost" disabled={resetBusy} onClick={() => void forgot()}>{resetBusy ? t("common.loading") : t("account.forgot")}</button> : <span className="hint">{t("account.consent")}</span>}
             <button className="btn primary" disabled={busy}>{busy ? t("common.loading") : mode === "login" ? t("account.login") : t("account.signup")}</button>
           </div>

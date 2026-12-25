@@ -14,6 +14,31 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.5.5",
+    date: "2026-12-25",
+    platforms: ["windows", "android", "web"],
+    items: [
+      "Copilot: an API key belongs to the server it was saved for. After changing the address of a custom server, the key of the one before was sent there.",
+      "Another table for a flow that fills in a form: columns are matched by their titles, so every value goes into the same field as before, in whatever order the columns stand. What is missing or new is said before you use the table. The cells used to go by position and could end up in the wrong field.",
+      "A schedule that was missed because the device was off, asleep or without permission is in the history and on Home, with the reason.",
+      "Flows from the community are shown for review before they are saved, and one that starts by itself stays switched off until you turn it on.",
+      "Atlas has \"My templates\", where you can take back what you published at any time, and templates can be rated.",
+      "Practice: a flow that fills in a table is tried on a form with your columns, row by row.",
+      "Settings fits the screen of a phone in every language, and the top bar of a phone takes one or two rows instead of up to four.",
+      "A number above the limit becomes the limit. The first digits were kept before: 400 days of history became 40.",
+      "The time left of a run is right after a pause.",
+      "The list of flows and the history open where you left them, with the same filter. A click anywhere on a flow opens it or, while selecting, selects it.",
+      "A new flow that another one uses is no longer cleared away as untouched.",
+      "Schedules keep the chosen time and days while you look at the other ways to set them, and say so when they can never start again.",
+      "Keyforge: app rules work without \".exe\", text snippets can have several lines, a profile can be duplicated and a layer renamed, and a snippet that a shorter one hides is pointed out.",
+      "Easy mode has a random extra wait, a button that adds a point (for keyboards, too), and says how long one round takes.",
+      "Pro editor: \"Repeat\" while a recording is selected repeats that recording instead of adding an empty loop. \"Record a macro\" on the web starts recording right away.",
+      "Deleted flows stay under \"Recently deleted\" for 30 days.",
+      "The history says what each step did (\"Type “Ann”\", \"Click left at 25%, 50%\"), not only its kind.",
+      "The command search finds words in any order and without accents. A run deleted from the history can be brought back.",
+    ],
+  },
+  {
     version: "1.5.4",
     date: "2026-12-25",
     platforms: ["windows", "android", "web"],

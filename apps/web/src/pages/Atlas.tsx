@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { TEMPLATES, TEMPLATE_CATEGORIES, analyzeRisk, explainFlow, parseFlow, type Flow, type Platform, type TemplateCategory } from "@autoflow/core";
+import { TEMPLATES, TEMPLATE_CATEGORIES, analyzeRisk, explainFlow, importFlow, type Flow, type ImportResult, type Platform, type TemplateCategory } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
 import { Empty, FlowIcon, Modal, SafetyBadge, Seg } from "../components/ui";
@@ -9,7 +9,8 @@ import { goBack } from "../lib/back";
 import { useStore } from "../lib/store";
 import { inLanguage } from "../lib/templateTexts";
 import { api, ApiError, getToken } from "../lib/api";
-import { promptDialog } from "../lib/dialog";
+import { confirmDialog, promptDialog } from "../lib/dialog";
+import { ImportReview } from "../components/ImportReview";
 import { getLocale, tp, useT } from "../i18n";
 import { errorText } from "../lib/errorText";
 
@@ -23,6 +24,8 @@ interface CommunityTemplate {
   risk: { level: "low" | "medium" | "high"; score: number; permissions: string[] };
   installs: number;
   rating: { average: number | null; count: number };
+  /** In one's own list: published, or taken down by reports or an operator. */
+  status?: string;
   flow?: Flow;
 }
 
@@ -36,7 +39,8 @@ export function AtlasPage() {
   const { id } = useParams();
   const toast = useStore((s) => s.toast);
   const navigate = useNavigate();
-  const [tab, setTab] = useState<"official" | "community">("official");
+  const [tab, setTab] = useState<"official" | "community" | "mine">("official");
+  const [published, setPublished] = useState(0);
   const [cat, setCat] = useState<TemplateCategory | "all">("all");
   const [plat, setPlat] = useState<Platform | "all">("all");
   const [q, setQ] = useState("");
@@ -101,16 +105,16 @@ export function AtlasPage() {
   const tplDetail = id ? TEMPLATES.find((x) => x.id === id) : undefined;
 
   return (
-    <Shell title={<h2>{t("nav.atlas")}</h2>} actions={<PublishButton />}>
+    <Shell title={<h2>{t("nav.atlas")}</h2>} actions={<PublishButton onPublished={() => setPublished((n) => n + 1)} />}>
       <div className="page">
         <div className="page-head">
           <div>
             <h1>{t("atlas.title")}</h1>
             <p>{t("atlas.sub")}</p>
           </div>
-          <Seg value={tab} onChange={setTab} options={[{ value: "official", label: t("atlas.official"), icon: "BadgeCheck" }, { value: "community", label: t("atlas.community"), icon: "Globe" }]} />
+          <Seg value={tab} onChange={setTab} options={[{ value: "official", label: t("atlas.official"), icon: "BadgeCheck" }, { value: "community", label: t("atlas.community"), icon: "Globe" }, { value: "mine", label: t("atlas.mine"), icon: "User" }]} />
         </div>
-        <div className="row wrap">
+        {tab !== "mine" && <div className="row wrap">
           <div className="input-group" style={{ flex: "1 1 260px", maxWidth: 380 }}>
             <Icon name="Search" size={16} />
             <input className="input" placeholder={t("atlas.search")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("atlas.search")} />
@@ -119,15 +123,15 @@ export function AtlasPage() {
             <option value="all">{t("atlas.allPlatforms")}</option>
             {(["windows", "android", "web"] as const).map((p) => <option key={p} value={p}>{t(`platform.${p}`)}</option>)}
           </select>
-        </div>
-        <div className="row wrap">
+        </div>}
+        {tab !== "mine" && <div className="row wrap">
           <button className={`badge${cat === "all" ? " primary" : ""}`} style={{ cursor: "pointer" }} aria-pressed={cat === "all"} onClick={() => setCat("all")}>{t("flows.all")}</button>
           {TEMPLATE_CATEGORIES.map((c) => (
             <button key={c} className={`badge${cat === c ? " primary" : ""}`} style={{ cursor: "pointer" }} aria-pressed={cat === c} onClick={() => setCat(c)}>{t(`atlas.cat.${c}`)}</button>
           ))}
-        </div>
+        </div>}
 
-        {tab === "official" ? (
+        {tab === "mine" ? <MyTemplates key={published} /> : tab === "official" ? (
           <div className="grid auto">
             {official.map((tpl) => (
               <div key={tpl.id} className="card hover flow-card" onClick={() => navigate(`/atlas/${tpl.id}`)} role="link" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && navigate(`/atlas/${tpl.id}`)}>
@@ -167,6 +171,53 @@ export function AtlasPage() {
       </div>
       {tplDetail && <TemplateDetail key={tplDetail.id} id={tplDetail.id} onClose={() => goBack(navigate, "/atlas")} />}
     </Shell>
+  );
+}
+
+/** What the user has published, with a way to take it back. */
+function MyTemplates() {
+  const t = useT();
+  const toast = useStore((s) => s.toast);
+  const [list, setList] = useState<CommunityTemplate[] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    setProblem(null);
+    if (!(await getToken())) {
+      setList([]);
+      return setProblem(t("atlas.mineSignIn"));
+    }
+    try {
+      setList((await api<CommunityPage>("/v1/atlas/templates/mine")).templates);
+    } catch (e) {
+      setList([]);
+      setProblem((e as ApiError).status === 0 ? t("atlas.offline") : errorText(e));
+    }
+  }, [t]);
+  useEffect(() => void load(), [load]);
+  const unpublish = async (item: CommunityTemplate) => {
+    if (!(await confirmDialog({ title: t("atlas.unpublishTitle", { name: item.name }), body: t("atlas.unpublishBody"), tone: "danger", confirmLabel: t("atlas.unpublish") }))) return;
+    try {
+      await api(`/v1/atlas/templates/${item.id}`, { method: "DELETE" });
+      setList((l) => l && l.filter((x) => x.id !== item.id));
+      toast("success", t("atlas.unpublished"));
+    } catch (e) {
+      toast("error", errorText(e));
+    }
+  };
+  if (!list) return <p className="muted">{t("common.loading")}</p>;
+  if (!list.length) return <div className="card"><Empty icon="User" title={problem ?? t("atlas.mineEmpty")} body={problem ? undefined : t("atlas.mineEmptyBody")} /></div>;
+  return (
+    <div className="grid auto">
+      {list.map((item) => (
+        <div key={item.id} className="card flow-card">
+          <b className="truncate">{item.name}</b>
+          <span className="small muted">{[item.rating.average != null && `★ ${item.rating.average.toFixed(1)} (${item.rating.count})`, t("atlas.installs", { n: item.installs })].filter(Boolean).join(" · ")}</span>
+          <p className="small muted">{item.description}</p>
+          <div className="meta"><span className={`badge ${item.status === "published" ? "ok" : "warn"}`}>{t(item.status === "published" ? "atlas.status.published" : "atlas.status.hidden")}</span></div>
+          <div className="row end">{item.status !== "removed" && <button className="btn sm ghost" onClick={() => void unpublish(item)}><Icon name="Trash2" size={14} /> {t("atlas.unpublish")}</button>}</div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -244,25 +295,33 @@ function TemplateDetail({ id, onClose }: { id: string; onClose: () => void }) {
 
 function CommunityCard({ item }: { item: CommunityTemplate }) {
   const t = useT();
-  const navigate = useNavigate();
-  const save = useStore((s) => s.saveFlow);
   const toast = useStore((s) => s.toast);
   const [installing, setInstalling] = useState(false);
+  const [review, setReview] = useState<ImportResult | null>(null);
+  const [rating, setRating] = useState(false);
+  const [score, setScore] = useState(item.rating);
   const installIt = async () => {
     if (installing) return;
     setInstalling(true);
     try {
       const r = await api<{ template: CommunityTemplate & { flow: Flow } }>(`/v1/atlas/templates/${item.id}`, { auth: false });
-      const parsed = parseFlow(r.template.flow);
-      if (!parsed.ok) return toast("error", t("import.invalid"));
-      void api(`/v1/atlas/templates/${item.id}/install`, { method: "POST", auth: false }).catch(() => undefined);
-      const now = new Date().toISOString();
-      const f = await save({ ...parsed.flow, id: `f_${item.id.slice(0, 20)}_${Date.now().toString(36)}`, createdAt: now, updatedAt: now, revision: 0 }, { snapshot: false, created: true });
-      navigate(`/flows/${f.id}`);
+      // Somebody else's flow: looked at before it is in the library, as from a link or a file. It could be one that
+      // starts by itself every minute.
+      setReview(await importFlow(JSON.stringify({ ...r.template.flow, id: `f_${item.id.slice(0, 20)}_${Date.now().toString(36)}` })));
     } catch (e) {
       toast("error", errorText(e));
     } finally {
       setInstalling(false);
+    }
+  };
+  const rate = async (stars: number) => {
+    setRating(false);
+    try {
+      const r = await api<{ average: number | null; count: number }>(`/v1/atlas/templates/${item.id}/rating`, { method: "PUT", json: { stars } });
+      setScore({ average: r.average, count: r.count });
+      toast("success", t("atlas.rated"));
+    } catch (e) {
+      toast("error", errorText(e));
     }
   };
   const report = async () => {
@@ -284,7 +343,7 @@ function CommunityCard({ item }: { item: CommunityTemplate }) {
           <span className="small muted">{[
             item.author.name,
             // The server sends null until someone has rated the template.
-            item.rating.average != null && `★ ${item.rating.average.toFixed(1)} (${item.rating.count})`,
+            score.average != null && `★ ${score.average.toFixed(1)} (${score.count})`,
             t("atlas.installs", { n: item.installs }),
           ].filter(Boolean).join(" · ")}</span>
         </div>
@@ -294,15 +353,31 @@ function CommunityCard({ item }: { item: CommunityTemplate }) {
         <SafetyBadge level={item.risk.level} />
         {item.risk.permissions.slice(0, 3).map((p) => <span key={p} className="badge">{t(p)}</span>)}
       </div>
-      <div className="row end">
+      <div className="row wrap end">
+        <button className="btn sm ghost" onClick={async () => ((await getToken()) ? setRating(true) : toast("warning", t("atlas.rateSignIn")))}><Icon name="Star" size={14} /> {t("atlas.rate")}</button>
         <button className="btn sm ghost" onClick={report}><Icon name="ShieldAlert" size={14} /> {t("atlas.report")}</button>
         <button className="btn sm primary" disabled={installing} onClick={() => void installIt()}><Icon name="Download" size={14} /> {t("atlas.install")}</button>
       </div>
+      {review && (
+        <ImportReview
+          result={review}
+          onClose={() => setReview(null)}
+          onSaved={() => void api(`/v1/atlas/templates/${item.id}/install`, { method: "POST", auth: false }).catch(() => undefined)}
+          keepOff
+        />
+      )}
+      {rating && (
+        <Modal title={t("atlas.rateTitle", { name: item.name })} icon="Star" onClose={() => setRating(false)}>
+          <div className="row" style={{ justifyContent: "center" }} role="group" aria-label={t("atlas.rate")}>
+            {[1, 2, 3, 4, 5].map((n) => <button key={n} className="btn" onClick={() => void rate(n)} aria-label={t("atlas.stars", { n })}>{n} ★</button>)}
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }
 
-function PublishButton() {
+function PublishButton({ onPublished }: { onPublished: () => void }) {
   const t = useT();
   const flows = useStore((s) => s.flows);
   const toast = useStore((s) => s.toast);
@@ -318,6 +393,7 @@ function PublishButton() {
     try {
       await api("/v1/atlas/templates", { method: "POST", json: { flow: shared, category, locale: getLocale() } });
       toast("success", t("atlas.published"));
+      onPublished();
       setOpen(false);
     } catch (e) {
       toast("error", errorText(e));

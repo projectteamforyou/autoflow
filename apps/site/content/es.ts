@@ -132,6 +132,7 @@ export const es: Content = {
     slogan: "Un mundo nuevo: lo que imaginas, lo construyes, y funciona.",
     inputs: { mouse: "Ratón", keyboard: "Teclado", both: "Ambos, totalmente automatizados" },
     lead: "Grabador de macros y autoclicker: haz tus clics y teclas una vez y AutoFlow los repite en Windows, Android y la web, con una tecla Halt que siempre tiene la última palabra.",
+    shots: { kicker: "La app real", h2: "Esto es la app, no un dibujo.", lead: "Elige qué repetir, toca dónde y pulsa Ejecutar. En el PC y en el móvil es el mismo editor.", pc: "AutoFlow en un PC: modo Fácil con cinco puntos de clic", phone: "AutoFlow en un móvil: el mismo editor" },
     pillars: {
       kicker: "Dos pilares",
       h2: "Automatízalo. O simplemente dibújalo.",

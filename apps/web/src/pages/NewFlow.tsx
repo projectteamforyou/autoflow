@@ -94,7 +94,7 @@ function RecordIntro() {
           <h1>{t("record.webTitle")}</h1>
           <p className="muted">{t("record.webBody")}</p>
           <div className="row wrap">
-            <button className="btn primary" onClick={() => navigate("/canvas")}><Icon name="Target" size={16} /> {t("record.openCanvas")}</button>
+            <button className="btn primary" onClick={() => navigate("/canvas?record=1")}><Icon name="Radio" size={16} /> {t("record.openCanvas")}</button>
             <a className="btn" href={`${SITE_URL}/${getLocale()}/download/`} target="_blank" rel="noopener"><Icon name="Download" size={16} /> {t("home.getApps")}</a>
           </div>
         </div>

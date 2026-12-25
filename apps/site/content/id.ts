@@ -132,6 +132,7 @@ export const id: Content = {
     slogan: "Dunia baru: apa yang Anda bayangkan, Anda bangun — dan langsung berjalan.",
     inputs: { mouse: "Mouse", keyboard: "Keyboard", both: "Keduanya otomatis penuh" },
     lead: "Perekam makro dan auto clicker: lakukan klik dan ketikan sekali, lalu AutoFlow mengulanginya di Windows, Android, dan web — dengan tombol Halt yang selalu bisa menghentikannya.",
+    shots: { kicker: "Aplikasi aslinya", h2: "Ini aplikasinya, bukan gambar rekaan.", lead: "Pilih yang ingin diulang, ketuk tempatnya, lalu tekan Jalankan. Di PC dan ponsel editornya sama.", pc: "AutoFlow di PC: mode Mudah dengan lima titik klik", phone: "AutoFlow di ponsel: editor yang sama" },
     pillars: {
       kicker: "Dua pilar",
       h2: "Otomatiskan. Atau cukup gambar.",

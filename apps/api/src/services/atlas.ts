@@ -71,7 +71,8 @@ export async function vetFlow(raw: unknown): Promise<{ flow: Flow; risk: RiskRep
   flow.revision = 0;
   // A shared flow cannot reference the author's other flows, so any runFlow target is unknown.
   const lint = lintFlow(flow, { knownFlowIds: [] });
-  const lintErrors = lint.filter((i) => i.severity === "error");
+  // "Nothing in it" is only a remark while somebody is still making the flow; for others it is no template.
+  const lintErrors = lint.filter((i) => i.severity === "error" || i.key === "lint.empty");
   if (lintErrors.length) throw new ApiError(422, "lint_failed", "The flow has errors that must be fixed before sharing", { issues: lintErrors });
   return { flow, risk: analyzeRisk(flow), contentHash: await flowContentHash(flow), warnings: lint.filter((i) => i.severity !== "error") };
 }

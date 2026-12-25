@@ -1,9 +1,8 @@
-AutoFlow 1.5.4
-• Jadwal menurut jam dan hari, dengan tiga jalan berikutnya
-• Aplikasi langsung terbuka meski riwayatnya panjang
-• Pilih posisi di layar aplikasi apa pun
-• Klik mengikuti jeda yang Anda atur
-• Lihat kemajuan dan sisa waktu
-• Jalan yang selesai saat aplikasi tertutup masuk riwayat
-• Cari langkah di alur panjang, ciutkan semua
-• Diperbaiki: klik tambahan di tengah layar, lompatan kesalahan di alur yang dipanggil, bahasa dari setelan sistem
+AutoFlow 1.5.5
+• Jadwal yang terlewat tercatat di riwayat beserta alasannya
+• Coba alur tabel di formulir dengan kolom Anda
+• Tarik template Anda dari Atlas dan beri nilai template
+• Alur komunitas ditinjau sebelum disimpan
+• Lebih lega di ponsel, Pengaturan pas di layar
+• Tabel diganti, kolom tetap benar; yang dihapus disimpan 30 hari
+• Diperbaiki: kunci AI terkirim ke alamat server yang diubah, angka besar terpotong, sisa waktu setelah jeda

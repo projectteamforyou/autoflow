@@ -157,6 +157,9 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
     const timer = setTimeout(close, UNDO_TOAST_MS);
     undoToast.current = close;
   };
+  // Another step: its form starts at the top, wherever the one before was scrolled to.
+  const inspector = useRef<HTMLElement>(null);
+  useEffect(() => void inspector.current?.scrollTo?.(0, 0), [selected]);
   const lintBefore = useRef(new Map<string, LintIssue[]>());
   const lintBy = useMemo(() => {
     const m = new Map<string, LintIssue[]>();
@@ -171,6 +174,8 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
   }, [lint]);
 
   const add = (type: Step["type"], loc?: Location) => {
+    // "Repeat" picked while a recording (or another group) is selected means that one. It used to add an empty loop.
+    if (type === "loop" && !loc && sel?.type === "group" && sel.body.length) return wrap(sel.id, "loop");
     const step = STEP_BY_TYPE[type].create();
     // After an empty "Repeat" or "If" was added, the next step belongs in it.
     const empty = sel && isContainer(sel) && childLists(sel).every((l) => !l.length);
@@ -374,7 +379,7 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
       </div>
 
       {/* On phones the inspector is a bottom sheet that opens only while something is selected (see app.css). */}
-      <aside className={`inspector${selected ? " open" : ""}`} aria-label={t("editor.inspector")}>
+      <aside ref={inspector} className={`inspector${selected ? " open" : ""}`} aria-label={t("editor.inspector")}>
         {selected === "__flow" || !sel ? (
           <>
             <div className="inspector-head">

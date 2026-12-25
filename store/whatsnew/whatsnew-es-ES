@@ -1,9 +1,8 @@
-AutoFlow 1.5.4
-• Programa por hora y día, con las tres próximas ejecuciones
-• La app se abre al instante, aunque haya mucho historial
-• Elige un punto en cualquier app
-• Los clics respetan el intervalo elegido
-• Progreso y tiempo restante
-• Las ejecuciones con la app cerrada quedan en el historial
-• Buscar pasos en flujos largos, plegar todo
-• Corregido: clic de más en el centro, saltos de error en flujos llamados, idioma elegido en los ajustes del sistema
+AutoFlow 1.5.5
+• Una programación perdida queda en el historial, con el motivo
+• Prueba los flujos de tabla en un formulario con tus columnas
+• Retira lo que publicaste en Atlas y valora plantillas
+• Los flujos de la comunidad se revisan antes de guardarlos
+• Más espacio en el móvil; Ajustes cabe en la pantalla
+• Otra tabla, los mismos campos; lo eliminado se guarda 30 días
+• Corregido: clave de IA enviada a una dirección cambiada, números grandes cortados, tiempo restante tras una pausa
