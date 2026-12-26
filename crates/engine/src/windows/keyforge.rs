@@ -186,7 +186,8 @@ fn media_key(a: MediaAction) -> KeySpec {
     KeySpec { vk, extended: true, implied: [false; 3] }
 }
 
-fn physically_held(m: Modifier) -> bool {
+/// Down as far as the apps can tell, whoever pressed it.
+fn is_down(m: Modifier) -> bool {
     let vks: &[i32] = match m {
         Modifier::Ctrl => &[0x11],
         Modifier::Alt => &[0x12],
@@ -208,40 +209,60 @@ fn expand_template(template: &str) -> String {
     interpolate(template, &ExprEnv { vars: &vars, now: &now, random: &random }, None).unwrap_or_else(|_| template.to_owned())
 }
 
+/// Lets go of (`up`) or presses again the modifiers a hand holds. Alt or Win pressed and let go of with nothing in between
+/// opens a menu; a key without a meaning in between prevents it.
+fn step_aside(modifiers: &[Modifier], up: bool) {
+    if modifiers.is_empty() {
+        return;
+    }
+    let menu = modifiers.iter().any(|m| matches!(m, Modifier::Alt | Modifier::Meta));
+    let nothing = KeySpec { vk: 0xE8, extended: false, implied: [false; 3] };
+    if menu && up {
+        let _ignored = input::key_press(nothing, &[]);
+    }
+    let _ignored = input::modifiers_transition(modifiers, up);
+    if menu && !up {
+        let _ignored = input::key_press(nothing, &[]);
+    }
+}
+
+/// Does `work` with the modifiers of `release` let go. `back`: they are pressed again, if a hand is still on them.
+fn without<T>(release: &[Modifier], back: bool, work: impl FnOnce() -> T) -> T {
+    step_aside(&release.iter().copied().filter(|m| is_down(*m)).collect::<Vec<_>>(), true);
+    let r = work();
+    if back {
+        step_aside(&release.iter().copied().filter(|m| hooks::held_by_hand(*m)).collect::<Vec<_>>(), false);
+    }
+    r
+}
+
 fn run_action(a: &RemapAction, host: &Arc<dyn KeyforgeHost>, control: &RunControl) {
     let r = match a {
-        RemapAction::Key { key, modifiers, action, release } => {
-            let restore: Vec<Modifier> = release.iter().copied().filter(|m| physically_held(*m)).collect();
-            let _released = input::modifiers_transition(&restore, true);
-            let r = match key_spec(key) {
-                Some(spec) => match action {
-                    KeyAction::Press => input::key_press(spec, modifiers),
-                    KeyAction::Down => input::key_transition(spec, modifiers, false),
-                    KeyAction::Up => input::key_transition(spec, modifiers, true),
-                },
-                None if *action != KeyAction::Up && key.chars().count() == 1 => input::type_text(key, 0, control),
-                None => Ok(()),
-            };
-            if *action != KeyAction::Down {
-                let still: Vec<Modifier> = restore.into_iter().filter(|m| physically_held(*m)).collect();
-                let _restored = input::modifiers_transition(&still, false);
-            }
-            r
-        }
-        RemapAction::Mouse { button, action } => match action {
+        // Pressed and let go of apart: the modifiers come back with the release.
+        RemapAction::Key { key, modifiers, action, release } => without(release, *action != KeyAction::Down, || match key_spec(key) {
+            Some(spec) => match action {
+                KeyAction::Press => input::key_press(spec, modifiers),
+                KeyAction::Down => input::key_transition(spec, modifiers, false),
+                KeyAction::Up => input::key_transition(spec, modifiers, true),
+            },
+            None if *action != KeyAction::Up && key.chars().count() == 1 => input::type_text(key, 0, control),
+            None => Ok(()),
+        }),
+        RemapAction::Mouse { button, action, release } => without(release, *action != ButtonAction::Down, || match action {
             ButtonAction::Down => input::button(*button, false),
             ButtonAction::Up => input::button(*button, true),
             ButtonAction::Click => input::button(*button, false).and_then(|()| input::button(*button, true)),
-        },
-        RemapAction::Text { text } => input::type_text(text, 0, control),
-        RemapAction::Expand { backspaces, template } => {
+        }),
+        RemapAction::Text { text, release } => without(release, true, || input::type_text(text, 0, control)),
+        // The last character may need Shift ("!"), which would make a line break of the text Shift+Enter.
+        RemapAction::Expand { backspaces, template } => without(&[Modifier::Shift], true, || {
             let bs = KeySpec { vk: 0x08, extended: false, implied: [false; 3] };
             let mut r = Ok(());
             for _ in 0..*backspaces {
                 r = r.and_then(|()| input::key_press(bs, &[]));
             }
             r.and_then(|()| input::type_text(&expand_template(template), 0, control))
-        }
+        }),
         RemapAction::Launch { app } => shell::launch_app(app, &[]),
         RemapAction::Flow { flow_id } => {
             host.start_flow(flow_id);
@@ -254,13 +275,29 @@ fn run_action(a: &RemapAction, host: &Arc<dyn KeyforgeHost>, control: &RunContro
     let _ignored = r;
 }
 
+/// The next message, or a time-out when `due` has come. Waiting for a message ends at a tick of the Windows clock
+/// (15.6 ms); the last stretch is slept in short, exact pieces.
+fn receive(rx: &mpsc::Receiver<Exec>, due: Option<Instant>) -> Result<Exec, mpsc::RecvTimeoutError> {
+    const EXACT: Duration = Duration::from_millis(20);
+    loop {
+        let left = due.map_or(Duration::from_secs(3600), |d| d.saturating_duration_since(Instant::now()));
+        if left > EXACT {
+            return rx.recv_timeout(left - EXACT);
+        }
+        match rx.try_recv() {
+            Ok(m) => return Ok(m),
+            Err(mpsc::TryRecvError::Disconnected) => return Err(mpsc::RecvTimeoutError::Disconnected),
+            Err(mpsc::TryRecvError::Empty) if left.is_zero() => return Err(mpsc::RecvTimeoutError::Timeout),
+            Err(mpsc::TryRecvError::Empty) => std::thread::sleep(left.min(Duration::from_millis(4))),
+        }
+    }
+}
+
 fn executor(rx: mpsc::Receiver<Exec>, host: Arc<dyn KeyforgeHost>) {
     let control = RunControl::new();
     let mut repeats: HashMap<String, (Instant, Duration, RemapAction)> = HashMap::new();
     loop {
-        let timeout =
-            repeats.values().map(|(due, _, _)| due.saturating_duration_since(Instant::now())).min().unwrap_or(Duration::from_secs(3600));
-        match rx.recv_timeout(timeout) {
+        match receive(&rx, repeats.values().map(|(due, _, _)| *due).min()) {
             Ok(Exec::Quit) | Err(mpsc::RecvTimeoutError::Disconnected) => break,
             Ok(Exec::StopRepeats) => repeats.clear(),
             Ok(Exec::Wheel(delta, horizontal)) => {
@@ -287,7 +324,8 @@ fn executor(rx: mpsc::Receiver<Exec>, host: Arc<dyn KeyforgeHost>) {
         for (due, every, action) in repeats.values_mut() {
             if *due <= now {
                 run_action(action, &host, &control);
-                *due = now + *every;
+                // From when it was due, so that a little lateness does not add up.
+                *due = (*due + *every).max(now);
             }
         }
     }

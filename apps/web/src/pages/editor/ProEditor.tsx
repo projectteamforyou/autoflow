@@ -1,8 +1,8 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { STEP_CAPABILITIES, describeStep, describeTrigger, findStep, walkSteps, type Flow, type LintIssue, type Step } from "@autoflow/core";
 import { Icon } from "../../components/Icon";
-import { STEP_BY_TYPE, STEP_CATEGORIES, STEP_META, STEP_WORDS, ancestorsOf, childLists, cloneWithNewIds, countNested, insertStep, isContainer, locate, moveStep, removeStep, siblingsAt, updateStep, visibleStepIds, wrapStep, type Location, type Slot, type WrapKind } from "../../lib/steps";
-import { copyStep, readCopiedStep } from "../../lib/stepClipboard";
+import { STEP_BY_TYPE, STEP_CATEGORIES, STEP_META, ancestorsOf, childLists, cloneWithNewIds, countNested, insertStep, isContainer, locate, moveStep, placeBeside, removeStep, siblingRange, siblingsAt, stepMatches, unwrapStep, updateStep, visibleStepIds, wrapStep, wrapSteps, type Location, type Slot, type WrapKind } from "../../lib/steps";
+import { copyStep, readCopiedSteps } from "../../lib/stepClipboard";
 import type { PartialMode } from "../../lib/partialRun";
 import { tp, useT } from "../../i18n";
 import { platform } from "../../platform";
@@ -22,7 +22,17 @@ const DND_MOVE = "application/x-autoflow-move";
 
 export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, revealStep }: { flow: Flow; onChange: (f: Flow) => void; lint: LintIssue[]; onRunPartial: (stepId: string, mode: PartialMode) => void; onShortcuts: () => void; /** Step to select and reveal (deep link `?step=`); unknown ids are ignored. */ revealStep?: string | null }) {
   const t = useT();
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, choose] = useState<string | null>(() => views.get(flow.id)?.selected ?? null);
+  // Shift: from here to the selected step, in one list.
+  const [anchor, setAnchor] = useState<string | null>(null);
+  const setSelected = (id: string | null) => {
+    setAnchor(null);
+    choose(id);
+  };
+  const extendTo = (id: string) => {
+    setAnchor(anchor ?? (selected === "__flow" ? null : selected));
+    choose(id);
+  };
   const [q, setQ] = useState("");
   // Collapsed if / loop / forEach / try containers: a view preference of this session only.
   // Groups persist theirs in the schema's `collapsed` field instead.
@@ -42,6 +52,11 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
     if (typeof matchMedia !== "function" || !matchMedia("(max-width: 900px)").matches) return false;
     setSelected(null);
   });
+  /** Two or more steps at once, or empty. */
+  const picked = useMemo<ReadonlySet<string>>(() => {
+    const ids = anchor && selected && anchor !== selected ? siblingRange(flow.steps, anchor, selected) : [];
+    return ids.length > 1 ? new Set(ids) : NONE;
+  }, [flow.steps, anchor, selected]);
   const flowRef = useRef(flow);
   flowRef.current = flow;
   // The "Step deleted · Undo" toast outlives this editor (other flow, Easy mode, another page).
@@ -55,6 +70,18 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
     };
   }, []);
   const canvasRef = useRef<HTMLDivElement>(null);
+  // Back from "Practice" at the place that was being worked on.
+  const nowSelected = useRef(selected);
+  nowSelected.current = selected;
+  useLayoutEffect(() => {
+    const area = canvasRef.current;
+    if (area) area.scrollTop = views.get(flow.id)?.top ?? 0;
+    return () => {
+      const wide = typeof matchMedia !== "function" || !matchMedia("(max-width: 900px)").matches;
+      views.clear();
+      views.set(flow.id, { selected: wide ? nowSelected.current : null, top: area?.scrollTop ?? 0 });
+    };
+  }, [flow.id]);
 
   const isCollapsed = (s: Step) => (s.type === "group" ? !!s.collapsed : folded.has(s.id));
   const toggleCollapse = (s: Step) => {
@@ -91,7 +118,13 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
   const revealedLink = useRef<string | null>(null);
   useEffect(() => {
     const key = revealStep ? `${flow.id}:${revealStep}` : null;
-    if (!revealStep || !key || revealedLink.current === key || !findStep(flow.steps, revealStep)) return;
+    if (!revealStep || !key || revealedLink.current === key) return;
+    // The settings of the flow itself: where a recording is told to repeat.
+    if (revealStep === "__flow") {
+      revealedLink.current = key;
+      return setSelected("__flow");
+    }
+    if (!findStep(flow.steps, revealStep)) return;
     revealedLink.current = key;
     reveal(revealStep);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -107,6 +140,10 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
     if (activeStep) nodeOf(activeStep)?.scrollIntoView?.({ block: "nearest" });
   }, [activeStep]);
 
+  const focusStep = (id: string) => {
+    const node = nodeOf(id);
+    (node?.querySelector<HTMLElement>(".node-main") ?? node)?.focus?.({ preventScroll: true });
+  };
   // After adding or deleting a step the focused element is gone and keyboard users were back at the top of the page:
   // go on at the new step, or at the one before the deleted one.
   const focusNext = useRef<string | null>(null);
@@ -174,14 +211,16 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
     return m;
   }, [lint]);
 
+  const afterSelected = (): Location => {
+    // After an empty "Repeat" or "If" was added, the next step belongs in it.
+    if (sel && isContainer(sel) && childLists(sel).every((l) => !l.length)) return { parentId: sel.id, slot: sel.type === "if" ? "then" : "body", index: 0 };
+    return sel ? afterLoc(flow.steps, sel.id) : { parentId: null, slot: "steps", index: flow.steps.length };
+  };
   const add = (type: Step["type"], loc?: Location) => {
     // "Repeat" picked while a recording (or another group) is selected means that one. It used to add an empty loop.
     if (type === "loop" && !loc && sel?.type === "group" && sel.body.length) return wrap(sel.id, "loop");
     const step = STEP_BY_TYPE[type].create();
-    // After an empty "Repeat" or "If" was added, the next step belongs in it.
-    const empty = sel && isContainer(sel) && childLists(sel).every((l) => !l.length);
-    const where = loc ?? (sel && empty ? { parentId: sel.id, slot: (sel.type === "if" ? "then" : "body") as Slot, index: 0 } : sel ? afterLoc(flow.steps, sel.id) : { parentId: null, slot: "steps" as Slot, index: flow.steps.length });
-    setSteps(insertStep(flow.steps, where, step));
+    setSteps(insertStep(flow.steps, loc ?? afterSelected(), step));
     setSelected(step.id);
     focusNext.current = step.id;
   };
@@ -189,9 +228,8 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
   const toggleFlag = (id: string, flag: "disabled" | "breakpoint") => setSteps(updateStep(flow.steps, id, (s) => ({ ...s, [flag]: !s[flag] || undefined }) as Step));
   /** Moves a step one place among its siblings (Alt+arrows and the inspector's buttons). */
   const move = (id: string, dir: -1 | 1) => {
-    const loc = locate(flow.steps, id);
-    if (!loc) return;
-    setSteps(moveStep(flow.steps, id, { ...loc, index: dir < 0 ? Math.max(0, loc.index - 1) : loc.index + 2 }));
+    const to = placeBeside(flow.steps, id, dir, isCollapsed);
+    if (to) setSteps(moveStep(flow.steps, id, to));
   };
   const duplicate = (s: Step) => setSteps(insertStep(flow.steps, afterLoc(flow.steps, s.id), cloneWithNewIds(s)));
   const wrap = (id: string, kind: WrapKind) => {
@@ -200,14 +238,44 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
     setSteps(r.steps);
     setSelected(r.wrapperId);
   };
-  const paste = () => {
-    const clip = readCopiedStep();
+  const paste = (loc?: Location) => {
+    const clip = readCopiedSteps();
     if (!clip) return false;
     // Fresh ids every time: the same step can be pasted repeatedly and into the flow it came from.
-    const step = cloneWithNewIds(clip);
-    setSteps(insertStep(flow.steps, selected ? afterLoc(flow.steps, selected) : { parentId: null, slot: "steps", index: flow.steps.length }, step));
-    setSelected(step.id);
+    const fresh = clip.map(cloneWithNewIds);
+    const at = loc ?? afterSelected();
+    setSteps(fresh.reduce((all, s, i) => insertStep(all, { ...at, index: at.index + i }, s), flow.steps));
+    setSelected(fresh.at(-1)!.id);
     return true;
+  };
+  /** Copies these steps; `cut` also takes them away. */
+  const copy = (steps: Step[], cut: boolean) => {
+    copyStep(steps.length === 1 ? steps[0]! : steps);
+    if (cut) {
+      setSteps(steps.reduce((all, s) => removeStep(all, s.id).steps, flow.steps));
+      setSelected(null);
+    }
+    useStore.getState().toast("info", steps.length > 1 ? t(cut ? "editor.cutN" : "editor.copiedN", { n: steps.length }) : t(cut ? "editor.stepCut" : "editor.stepCopied"));
+  };
+  const many = picked.size ? [...picked].map((id) => findStep(flow.steps, id)!) : [];
+  const removeMany = () => {
+    setSteps(many.reduce((all, s) => removeStep(all, s.id).steps, flow.steps));
+    setSelected(null);
+    useStore.getState().toast("info", t("editor.deletedN", { n: many.length }));
+  };
+  const toggleMany = () => {
+    const off = many.some((s) => !s.disabled);
+    setSteps(many.reduce((all, s) => updateStep(all, s.id, (x) => ({ ...x, disabled: off || undefined }) as Step), flow.steps));
+  };
+  const wrapMany = (kind: WrapKind) => {
+    const r = wrapSteps(flow.steps, [...picked], kind);
+    if (!r.wrapperId) return;
+    setSteps(r.steps);
+    setSelected(r.wrapperId);
+  };
+  const duplicateMany = () => {
+    const at = afterLoc(flow.steps, many.at(-1)!.id);
+    setSteps(many.reduce((all, s, i) => insertStep(all, { ...at, index: at.index + i }, cloneWithNewIds(s)), flow.steps));
   };
 
   useEffect(() => {
@@ -224,27 +292,31 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
         if (paste()) e.preventDefault();
         return;
       }
-      if (!selected) return;
-      const step = findStep(flow.steps, selected);
+      if (picked.size) {
+        const act = e.key === "Delete" || e.key === "Backspace" ? removeMany : mod && k === "c" ? () => copy(many, false) : mod && k === "x" ? () => copy(many, true) : mod && k === "d" ? duplicateMany : mod && (e.key === "/" || e.code === "Slash") ? toggleMany : null;
+        if (act) {
+          e.preventDefault();
+          return act();
+        }
+      }
+      // The step the keyboard is on, not the one last clicked: Tab to the next step and Delete took the wrong one.
+      const focused = el.closest?.<HTMLElement>(".canvas-area [data-step-id]")?.dataset.stepId;
+      const on = focused ?? selected;
+      if (!on) return;
+      const step = findStep(flow.steps, on);
       if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
-        if (selected !== "__flow" && step) remove(selected);
+        if (step) remove(on);
       } else if (mod && k === "d") {
         e.preventDefault();
         if (step) duplicate(step);
       } else if (mod && k === "c") {
         // Text selected on the page (a description, a lint message): Ctrl+C is the browser's copy, not "copy step".
-        if (step && !window.getSelection?.()?.toString()) {
-          copyStep(step);
-          useStore.getState().toast("info", t("editor.stepCopied"));
-        }
+        if (step && !window.getSelection?.()?.toString()) copy([step], false);
       } else if (mod && k === "x") {
-        if (!step) return;
+        if (!step || window.getSelection?.()?.toString()) return;
         e.preventDefault();
-        copyStep(step);
-        setSteps(removeStep(flow.steps, step.id).steps);
-        setSelected(null);
-        useStore.getState().toast("info", t("editor.stepCut"));
+        copy([step], true);
       } else if (mod && (e.key === "/" || e.code === "Slash")) {
         e.preventDefault();
         if (step) toggleFlag(step.id, "disabled");
@@ -253,15 +325,29 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
         if (step) toggleFlag(step.id, "breakpoint");
       } else if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
         e.preventDefault();
-        move(selected, e.key === "ArrowUp" ? -1 : 1);
-      } else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !mod && !e.shiftKey) {
+        if (!picked.size) move(on, e.key === "ArrowUp" ? -1 : 1);
+      } else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !mod && e.shiftKey) {
+        if (el.closest?.(".inspector") || !step) return;
+        e.preventDefault();
+        const loc = locate(flow.steps, picked.size ? selected! : on)!;
+        const next = siblingsAt(flow.steps, loc)[loc.index + (e.key === "ArrowUp" ? -1 : 1)];
+        if (!next) return;
+        if (!picked.size && on !== selected) setAnchor(on);
+        else setAnchor(anchor ?? on);
+        choose(next.id);
+        focusStep(next.id);
+      } else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !mod) {
         // Plain arrows walk the visible nodes (trigger first). Inside the inspector they keep scrolling it.
         if (el.closest?.(".inspector")) return;
         const order = ["__flow", ...visibleStepIds(flow.steps, isCollapsed)];
-        const at = order.indexOf(selected);
+        const at = order.indexOf(on);
         const next = at < 0 ? undefined : order[at + (e.key === "ArrowUp" ? -1 : 1)];
         e.preventDefault();
-        if (next) setSelected(next);
+        if (next) {
+          setSelected(next);
+          // The keyboard goes along: Enter and Delete are for the step that is marked, and a screen reader says it.
+          if (focused) focusStep(next);
+        }
       } else if (e.key === "Escape") setSelected(null);
     };
     window.addEventListener("keydown", onKey);
@@ -269,20 +355,28 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
   });
 
   // What the step list calls. One object for the life of the editor: a new one on every keystroke redrew all 500 steps.
-  const latest = useRef({ add, remove, toggleFlag, toggleCollapse, setSteps });
-  useLayoutEffect(() => void (latest.current = { add, remove, toggleFlag, toggleCollapse, setSteps }));
+  const latest = useRef({ add, remove, toggleFlag, toggleCollapse, setSteps, paste, setSelected, extendTo });
+  useLayoutEffect(() => void (latest.current = { add, remove, toggleFlag, toggleCollapse, setSteps, paste, setSelected, extendTo }));
   const actions = useMemo<ListActions>(() => ({
     onAdd: (type, loc) => latest.current.add(type, loc),
     onMoveTo: (id, loc) => latest.current.setSteps(moveStep(flowRef.current.steps, id, loc)),
     onDelete: (id) => latest.current.remove(id),
     onToggleCollapse: (s) => latest.current.toggleCollapse(s),
     onToggleDisabled: (id) => latest.current.toggleFlag(id, "disabled"),
-    setSelected,
+    onPaste: (loc) => void latest.current.paste(loc),
+    onDropAt: (id, where, data) => {
+      const loc = locate(flowRef.current.steps, id);
+      const s = findStep(flowRef.current.steps, id);
+      if (!loc || !s) return;
+      const to: Location = where === "in" ? { parentId: id, slot: s.type === "if" ? "then" : "body", index: 0 } : { ...loc, index: where === "before" ? loc.index : loc.index + 1 };
+      if (data.type) latest.current.add(data.type, to);
+      else if (data.id && data.id !== id) latest.current.setSteps(moveStep(flowRef.current.steps, data.id, to));
+    },
+    setSelected: (id, extend) => (extend && id ? latest.current.extendTo(id) : latest.current.setSelected(id)),
   }), []);
 
   const total = useMemo(() => flow.steps.reduce((n, s) => n + 1 + countNested(s), 0), [flow.steps]);
-  const needle = q.trim().toLowerCase();
-  const filtered = STEP_META.filter((m) => !needle || [t(`step.${m.type}`), t(`step.${m.type}.desc`), m.type, STEP_WORDS[m.type] ?? ""].some((x) => x.toLowerCase().includes(needle)));
+  const filtered = STEP_META.filter((m) => stepMatches(m, q, [t(`step.${m.type}`), t(`step.${m.type}.desc`)]));
 
   return (
     <div className={`editor${selected ? " sheet-open" : ""}`}>
@@ -352,7 +446,7 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
             </div>
             <span className="badge">{t("editor.settings")}</span>
           </div>
-          <StepList steps={flow.steps} parentId={null} slot="steps" actions={actions} selected={selected} activeStep={activeStep} lintBy={lintBy} folded={folded} />
+          <StepList steps={flow.steps} parentId={null} slot="steps" actions={actions} picked={picked} selected={selected} activeStep={activeStep} lintBy={lintBy} folded={folded} />
           <div className="connector" />
           <div className="node end">{t("editor.end")}</div>
           {lint.length > 0 && (
@@ -381,7 +475,25 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
 
       {/* On phones the inspector is a bottom sheet that opens only while something is selected (see app.css). */}
       <aside ref={inspector} className={`inspector${selected ? " open" : ""}`} aria-label={t("editor.inspector")}>
-        {selected === "__flow" || !sel ? (
+        {many.length > 0 ? (
+          <div className="stack">
+            <div className="row between">
+              <h2 className="h3" role="status">{t("editor.nPicked", { n: many.length })}</h2>
+              <button className="btn ghost icon sm" onClick={() => setSelected(null)} aria-label={t("common.close")}><Icon name="X" size={16} /></button>
+            </div>
+            <div className="row wrap">
+              <button className="btn sm" onClick={() => copy(many, false)}><Icon name="Clipboard" size={14} /> {t("editor.copy")}</button>
+              <button className="btn sm" onClick={() => copy(many, true)}><Icon name="Scissors" size={14} /> {t("editor.cut")}</button>
+              <button className="btn sm" onClick={duplicateMany}><Icon name="Copy" size={14} /> {t("flows.duplicate")}</button>
+              <button className="btn sm" onClick={toggleMany}><Icon name={many.some((s) => !s.disabled) ? "EyeOff" : "Eye"} size={14} /> {t(many.some((s) => !s.disabled) ? "editor.disable" : "editor.enable")}</button>
+              <button className="btn sm danger" onClick={removeMany}><Icon name="Trash2" size={14} /> {t("common.delete")}</button>
+            </div>
+            <div className="row wrap" role="group" aria-label={t("editor.wrapIn")}>
+              <span className="label">{t("editor.wrapIn")}</span>
+              {(["group", "loop", "try"] as const).map((kind) => <button key={kind} className="btn sm" onClick={() => wrapMany(kind)}><Icon name={STEP_BY_TYPE[kind].icon} size={14} /> {t(`step.${kind}`)}</button>)}
+            </div>
+          </div>
+        ) : selected === "__flow" || !sel ? (
           <>
             <div className="inspector-head">
               <b>{t("editor.settings")}</b>
@@ -400,8 +512,10 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
             onDuplicate={() => duplicate(sel)}
             onClose={() => setSelected(null)}
             onMove={(dir) => move(sel.id, dir)}
-            position={positionOf(flow.steps, sel.id)}
+            position={{ first: !placeBeside(flow.steps, sel.id, -1, isCollapsed), last: !placeBeside(flow.steps, sel.id, 1, isCollapsed) }}
             onWrap={(kind) => wrap(sel.id, kind)}
+            onUnwrap={(sel.type === "loop" || sel.type === "forEach" || sel.type === "group" || sel.type === "try") && childLists(sel)[0]!.length ? () => { setSteps(unwrapStep(flow.steps, sel.id)); setSelected(null); } : undefined}
+            onCopy={(cut) => copy([sel], cut)}
             onRun={(mode) => onRunPartial(sel.id, mode)}
             onFlow={onChange}
             onShortcuts={onShortcuts}
@@ -423,26 +537,27 @@ function afterLoc(root: Step[], id: string): Location {
   return loc ? { ...loc, index: loc.index + 1 } : { parentId: null, slot: "steps", index: root.length };
 }
 
-/** Where a step sits among its siblings (drives the Move up / Move down buttons). */
-function positionOf(root: Step[], id: string): { first: boolean; last: boolean } {
-  const loc = locate(root, id);
-  if (!loc) return { first: true, last: true };
-  return { first: loc.index === 0, last: loc.index >= siblingsAt(root, loc).length - 1 };
-}
-
 interface ListActions {
   onAdd: (type: Step["type"], loc: Location) => void;
   onMoveTo: (id: string, loc: Location) => void;
   onDelete: (id: string) => void;
   onToggleCollapse: (s: Step) => void;
   onToggleDisabled: (id: string) => void;
-  setSelected: (id: string | null) => void;
+  onPaste: (loc: Location) => void;
+  /** A step (or a new one from the palette) let go on another step's card. */
+  onDropAt: (id: string, where: DropSide, data: { type?: Step["type"]; id?: string }) => void;
+  setSelected: (id: string | null, extend?: boolean) => void;
 }
+type DropSide = "before" | "in" | "after";
+const NONE: ReadonlySet<string> = new Set();
+/** The place in the flow last left (to practise it, say). */
+const views = new Map<string, { selected: string | null; top: number }>();
 
 /** What a step and the steps inside it are drawn from. `actions` never changes. */
 interface NodeProps {
   actions: ListActions;
   selected: string | null;
+  picked: ReadonlySet<string>;
   activeStep?: string;
   lintBy: Map<string, LintIssue[]>;
   folded: ReadonlySet<string>;
@@ -457,9 +572,10 @@ interface ListProps extends NodeProps {
 /** Nothing this step (or one inside it) shows has changed. Steps are never edited in place, so the same object is the same step. */
 function sameNode(a: NodeProps & { step: Step }, b: NodeProps & { step: Step }): boolean {
   if (a.step !== b.step || a.actions !== b.actions) return false;
-  if (a.selected === b.selected && a.activeStep === b.activeStep && a.lintBy === b.lintBy && a.folded === b.folded) return true;
+  if (a.selected === b.selected && a.picked === b.picked && a.activeStep === b.activeStep && a.lintBy === b.lintBy && a.folded === b.folded) return true;
   const same = (s: Step): boolean =>
     (a.selected === s.id) === (b.selected === s.id) &&
+    a.picked.has(s.id) === b.picked.has(s.id) &&
     (a.activeStep === s.id) === (b.activeStep === s.id) &&
     a.lintBy.get(s.id) === b.lintBy.get(s.id) &&
     a.folded.has(s.id) === b.folded.has(s.id) &&
@@ -527,7 +643,7 @@ const DropZone = memo(function DropZone({ actions, parentId, slot, index, empty,
         }}
       >
         {label}
-        {menu && <QuickAdd onPick={(ty) => { onAdd(ty, loc); setMenu(false); }} onClose={() => setMenu(false)} />}
+        {menu && <QuickAdd onPaste={() => { actions.onPaste(loc); setMenu(false); }} onPick={(ty) => { onAdd(ty, loc); setMenu(false); }} onClose={() => setMenu(false)} />}
       </div>
     );
   }
@@ -536,7 +652,7 @@ const DropZone = memo(function DropZone({ actions, parentId, slot, index, empty,
       <button ref={plus} className="add" onClick={() => setMenu((v) => !v)} aria-label={t("editor.addStep")} aria-expanded={menu}>
         <Icon name="Plus" size={14} />
       </button>
-      {menu && <QuickAdd onPick={(ty) => { onAdd(ty, loc); setMenu(false); }} onClose={(byKey) => { setMenu(false); if (byKey) plus.current?.focus(); }} />}
+      {menu && <QuickAdd onPaste={() => { actions.onPaste(loc); setMenu(false); }} onPick={(ty) => { onAdd(ty, loc); setMenu(false); }} onClose={(byKey) => { setMenu(false); if (byKey) plus.current?.focus(); }} />}
     </div>
   );
 });
@@ -547,7 +663,7 @@ const QUICK_TYPES: Step["type"][] = ["click", "key", "type", "wait", "if", "loop
  * Add-step menu of a connector. On phones the palette is hidden, so this is the only way to add a
  * step there: a search box and the whole catalogue (the 12 everyday types first, then by category).
  */
-function QuickAdd({ onPick, onClose }: { onPick: (t: Step["type"]) => void; onClose: (byKey?: boolean) => void }) {
+function QuickAdd({ onPick, onPaste, onClose }: { onPick: (t: Step["type"]) => void; onPaste: () => void; onClose: (byKey?: boolean) => void }) {
   const t = useT();
   const [q, setQ] = useState("");
   useEffect(() => {
@@ -562,7 +678,7 @@ function QuickAdd({ onPick, onClose }: { onPick: (t: Step["type"]) => void; onCl
     };
   }, [onClose]);
   const needle = q.trim().toLowerCase();
-  const matches = (m: (typeof STEP_META)[number]) => !needle || t(`step.${m.type}`).toLowerCase().includes(needle) || m.type.toLowerCase().includes(needle);
+  const matches = (m: (typeof STEP_META)[number]) => stepMatches(m, q, [t(`step.${m.type}`), t(`step.${m.type}.desc`)]);
   const sections: { key: string; title?: string; items: typeof STEP_META }[] = [
     // While searching, the shortlist would only repeat the category results.
     ...(needle ? [] : [{ key: "quick", items: QUICK_TYPES.map((ty) => STEP_BY_TYPE[ty]) }]),
@@ -572,6 +688,7 @@ function QuickAdd({ onPick, onClose }: { onPick: (t: Step["type"]) => void; onCl
   // A touch keyboard covering half the screen right away gets in the way; with a real keyboard, type to filter.
   const coarse = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
   const box = useRef<HTMLDivElement>(null);
+  const [copied] = useState(() => readCopiedSteps()?.length ?? 0);
   useBackCloses(true, () => onClose());
   // At the end of a flow the menu opened below the screen, and "+" looked dead on a phone.
   useEffect(() => void box.current?.scrollIntoView?.({ block: "nearest" }), []);
@@ -596,6 +713,7 @@ function QuickAdd({ onPick, onClose }: { onPick: (t: Step["type"]) => void; onCl
         />
       </div>
       <div className="quick-add-list">
+        {!needle && copied > 0 && <button type="button" className="btn sm" style={{ marginBottom: 8 }} onClick={onPaste}><Icon name="Clipboard" size={14} /> {copied > 1 ? t("editor.pasteN", { n: copied }) : t("editor.paste")}</button>}
         {sections.map((s) => (
           <div key={s.key}>
             {s.title && <h3 className="h4">{s.title}</h3>}
@@ -625,10 +743,10 @@ const WaitPill = memo(function WaitPill({ step, ...p }: NodeProps & { step: Step
   return (
       <div className="connector" style={{ height: "auto", padding: "2px 0" }}>
         <button
-          className={`wait-pill${p.selected === step.id ? " selected" : ""}`}
+          className={`wait-pill${p.selected === step.id || p.picked.has(step.id) ? " selected" : ""}`}
           data-step-id={step.id}
           aria-pressed={p.selected === step.id}
-          onClick={() => p.actions.setSelected(step.id)}
+          onClick={(e) => p.actions.setSelected(step.id, e.shiftKey)}
           draggable
           onDragStart={(e) => e.dataTransfer.setData(DND_MOVE, step.id)}
           style={{ opacity: step.disabled ? 0.5 : 1, borderColor: p.activeStep === step.id ? "var(--af-accent)" : undefined }}
@@ -643,10 +761,17 @@ const WaitPill = memo(function WaitPill({ step, ...p }: NodeProps & { step: Step
 const StepNode = memo(function StepNode({ step, ...p }: NodeProps & { step: Step }) {
   const t = useT();
   const meta = STEP_BY_TYPE[step.type];
+  const [side, setSide] = useState<DropSide | null>(null);
+  /** Which part of the card the pointer is over: the upper half, the lower one, or (a container) into it. */
+  const sideOf = (e: DragEvent): DropSide => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const y = (e.clientY - r.top) / r.height;
+    return isContainer(step) ? (y < 0.35 ? "before" : "in") : y < 0.5 ? "before" : "after";
+  };
   const issues = p.lintBy.get(step.id) ?? [];
   const hasError = issues.some((i) => i.severity === "error");
   const cap = STEP_CAPABILITIES[step.type][platform];
-  const cls = ["node", p.selected === step.id && "selected", p.activeStep === step.id && "running", step.disabled && "disabled", hasError && "error"].filter(Boolean).join(" ");
+  const cls = ["node", (p.selected === step.id || p.picked.has(step.id)) && "selected", side && `drop-${side}`, p.activeStep === step.id && "running", step.disabled && "disabled", hasError && "error"].filter(Boolean).join(" ");
   const children: { slot: Slot; label: string; list: Step[] }[] =
     step.type === "if"
       ? [{ slot: "then", label: t("editor.then"), list: step.then }, { slot: "else", label: t("editor.else"), list: step.else }]
@@ -670,7 +795,19 @@ const StepNode = memo(function StepNode({ step, ...p }: NodeProps & { step: Step
         data-step-id={step.id}
         onClick={(e) => {
           e.stopPropagation();
-          p.actions.setSelected(step.id);
+          p.actions.setSelected(step.id, e.shiftKey);
+        }}
+        onMouseDown={(e) => e.shiftKey && e.preventDefault()}
+        onDragOver={(e) => {
+          if (![DND_NEW, DND_MOVE].some((k) => e.dataTransfer.types.includes(k))) return;
+          e.preventDefault();
+          setSide(sideOf(e));
+        }}
+        onDragLeave={() => setSide(null)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setSide(null);
+          p.actions.onDropAt(step.id, sideOf(e), { type: (e.dataTransfer.getData(DND_NEW) || undefined) as Step["type"] | undefined, id: e.dataTransfer.getData(DND_MOVE) || undefined });
         }}
         draggable
         onDragStart={(e) => {

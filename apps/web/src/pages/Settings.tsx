@@ -1,14 +1,18 @@
 import { SITE_URL } from "../lib/site";
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { LOCALES, importFlow, type LocaleCode } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
 import { Field, Group, HotkeyInput, Seg, Switch, download, pickFile } from "../components/ui";
 import { DEFAULT_API_URL, useStore } from "../lib/store";
-import { ACCOUNT_CHANGED, ApiError, auth, type User } from "../lib/api";
+import { ACCOUNT_CHANGED, ApiError, api, auth, type User } from "../lib/api";
 import { deriveSyncKey, keyCheck } from "../lib/crypto";
 import { SyncKeyError, hasSyncKey, runningSync, setSyncKey, syncNow } from "../lib/sync";
 import { confirmDialog, promptDialog } from "../lib/dialog";
+import { forgetKey, recallKey, rememberKey } from "../lib/account";
+import { billingApi } from "../lib/billing";
+import { SignInForm } from "../components/SignInForm";
+import { SyncPassphrase } from "../components/SyncPassphrase";
 import { downloadBackup, restoreBackupFile, toastRestored } from "../lib/actions";
 import { SecretsCard } from "./SecretsCard";
 import { GestureSettingsCard } from "./GestureSettingsCard";
@@ -325,9 +329,8 @@ function AccountSection() {
   const toast = useStore((s) => s.toast);
   const [user, setUser] = useState<User | null>(null);
   const [checking, setChecking] = useState(true);
-  const [mode, setMode] = useState<"login" | "signup">("login");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [asking, setAsking] = useState(false);
+  const [remembered, setRemembered] = useState(false);
   const [busy, setBusy] = useState(() => runningSync() !== null);
   // Came back to this page while a sync runs: the button waits for it.
   useEffect(() => {
@@ -337,8 +340,13 @@ function AccountSection() {
   const signingOut = useRef(false);
   const [unlocked, setUnlocked] = useState(hasSyncKey());
 
+  /** After every look at the account: a key this device remembers for it unlocks sync. */
+  const readKey = useCallback(async () => {
+    setRemembered(await recallKey().catch(() => false));
+    setUnlocked(hasSyncKey());
+  }, []);
+
   const [offline, setOffline] = useState(false);
-  const [resetBusy, setResetBusy] = useState(false);
   const [resendBusy, setResendBusy] = useState(false);
   const [changing, setChanging] = useState(false);
   const [online, setOnline] = useState(0);
@@ -354,7 +362,7 @@ function AccountSection() {
       .then((u) => {
         setUser(u);
         setOffline(false);
-        setUnlocked(hasSyncKey());
+        void readKey();
       })
       .catch((e) => {
         // Offline, a 5xx or a rate limit is not "signed out" (that is a plain null): keep showing the account we know about.
@@ -365,25 +373,12 @@ function AccountSection() {
         } else setUser(null);
       })
       .finally(() => setChecking(false));
-  }, [update, online]);
+  }, [online, readKey]);
   useEffect(() => {
-    const refresh = () => void auth.me().then((u) => { setUser(u); setUnlocked(hasSyncKey()); }).catch(() => undefined);
+    const refresh = () => void auth.me().then((u) => { setUser(u); void readKey(); }).catch(() => undefined);
     window.addEventListener(ACCOUNT_CHANGED, refresh);
     return () => window.removeEventListener(ACCOUNT_CHANGED, refresh);
-  }, []);
-
-  const forgot = async () => {
-    if (!email) return toast("info", t("account.enterEmail"));
-    setResetBusy(true);
-    try {
-      await auth.requestReset(email);
-      toast("success", t("account.resetSent"));
-    } catch (e) {
-      toast("error", errorText(e));
-    } finally {
-      setResetBusy(false);
-    }
-  };
+  }, [readKey]);
 
   const resendVerification = async () => {
     setResendBusy(true);
@@ -397,28 +392,8 @@ function AccountSection() {
     }
   };
 
-  const submit = async () => {
-    setBusy(true);
-    try {
-      const u = mode === "login" ? await auth.login(email, password) : await auth.signup(email, password);
-      setUser(u);
-      setPassword("");
-      setUnlocked(hasSyncKey());
-      toast("success", t("account.welcome", { email: u.email }));
-    } catch (e) {
-      toast("error", errorText(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const unlock = async () => {
+  const unlock = async (pass: string, remember: boolean) => {
     if (!user) return;
-    const pass = await promptDialog({ title: t("sync.passTitle"), body: t("sync.passBody"), input: { label: t("sync.passphrase"), type: "password" }, confirmLabel: t("sync.unlock") });
-    if (!pass || pass.length < 10) {
-      if (pass !== null) toast("error", t("sync.passTooShort"));
-      return;
-    }
     let key: CryptoKey, check: string;
     try {
       key = await deriveSyncKey(pass, user.id);
@@ -432,6 +407,42 @@ function AccountSection() {
     await update({ sync: { ...now, enabled: true, accountId: user.id, email: user.email, keyCheck: check } });
     setSyncKey(key, { accountId: user.id, keyCheck: check });
     setUnlocked(true);
+    setAsking(false);
+    await setRemember(remember);
+    if (remember) await doSync();
+  };
+
+  const setRemember = async (on: boolean) => {
+    try {
+      await (on ? rememberKey() : forgetKey());
+      setRemembered(on);
+    } catch (e) {
+      toast("error", errorText(e));
+    }
+  };
+
+  const deleteAccount = async () => {
+    // What else goes with the account. Not being able to ask must not keep anyone from deleting it.
+    const [license, mine] = await Promise.all([
+      billingApi.status().then((s) => s.entitlement, () => undefined),
+      api<{ templates: unknown[] }>("/v1/atlas/templates/mine").then((r) => r.templates.length, () => undefined),
+    ]);
+    const also = [
+      license === undefined || mine === undefined ? t("account.deleteAlso") : "",
+      license?.active ? t("account.deleteLicense", { date: new Intl.DateTimeFormat(getLocale(), { dateStyle: "long" }).format(new Date(license.validUntil)) }) : "",
+      mine ? t("account.deleteTemplates", { n: mine }) : "",
+    ];
+    const pw = await promptDialog({ title: t("account.deleteTitle"), body: [t("account.deleteBody"), ...also].filter(Boolean).join("\n\n"), tone: "danger", input: { label: t("account.password"), type: "password" }, confirmLabel: t("account.delete") });
+    if (!pw) return;
+    try {
+      await auth.deleteAccount(pw);
+      setUser(null);
+      setUnlocked(false);
+      setRemembered(false);
+      toast("success", t("account.deleted"));
+    } catch (e) {
+      toast("error", errorText(e));
+    }
   };
 
   const doSync = async () => {
@@ -454,6 +465,7 @@ function AccountSection() {
         // Lock again and forget this passphrase's fingerprint, so the next try asks afresh (no "different passphrase?" warning about the wrong one).
         setSyncKey(null);
         setUnlocked(false);
+        await setRemember(false);
         const s = useStore.getState().settings.sync;
         await update({ sync: { ...s, enabled: false, keyCheck: undefined } });
       } else toast("error", errorText(e));
@@ -480,7 +492,7 @@ function AccountSection() {
               // Offline logout still clears the local session and UI.
               signingOut.current = true;
               try { await auth.logout(); } catch { /* token already dropped by auth.logout's finally */ }
-              setUser(null); setUnlocked(false);
+              setUser(null); setUnlocked(false); setRemembered(false);
               signingOut.current = false;
             }}><Icon name="LogOut" size={14} /> {t("account.logout")}</button>
           </div>
@@ -494,37 +506,38 @@ function AccountSection() {
           <div className="callout info small"><Icon name="Lock" size={16} /> {t("sync.e2e")}</div>
           <div className="row wrap">
             {!unlocked ? (
-              <button className="btn primary" onClick={unlock}><Icon name="KeyRound" size={15} /> {sync.keyCheck ? t("sync.unlock") : t("sync.enable")}</button>
+              <button className="btn primary" onClick={() => setAsking(true)}><Icon name="KeyRound" size={15} /> {sync.keyCheck ? t("sync.unlock") : t("sync.enable")}</button>
             ) : (
               <button className="btn primary" onClick={doSync} disabled={busy}><Icon name="Cloud" size={15} /> {busy ? t("common.loading") : t("sync.now")}</button>
             )}
             {sync.keyCheck && <span className="badge">{t("sync.fingerprint")}: <code>{sync.keyCheck}</code></span>}
             {sync.lastSyncAt && <span className="small muted">{t("sync.last", { when: formatRelative(sync.lastSyncAt) })}</span>}
           </div>
+          {unlocked && (
+            <div className="row between">
+              <span><span className="label">{t("sync.remember")}</span><br /><small className="hint">{t("sync.rememberHint")}</small></span>
+              <Switch checked={remembered} onChange={(on) => void setRemember(on)} label={t("sync.remember")} />
+            </div>
+          )}
+          {asking && <SyncPassphrase first={!sync.keyCheck} remembered={remembered} onDone={(pass, remember) => void unlock(pass, remember)} onClose={() => setAsking(false)} />}
           <div className="row wrap">
             <button className="btn sm ghost" onClick={async () => {
               try { download(`autoflow-account-export-${Date.now().toString(36)}.json`, JSON.stringify(await auth.exportData(), null, 2)); } catch (e) { toast("error", errorText(e)); }
             }}><Icon name="Download" size={14} /> {t("account.export")}</button>
             <button className="btn sm ghost" aria-expanded={changing} onClick={() => setChanging(!changing)}><Icon name="KeyRound" size={14} /> {t("account.changePassword")}</button>
-            <button className="btn sm ghost" style={{ color: "var(--af-danger)" }} onClick={async () => {
-              const pw = await promptDialog({ title: t("account.deleteTitle"), body: t("account.deleteBody"), tone: "danger", input: { label: t("account.password"), type: "password" }, confirmLabel: t("account.delete") });
-              if (!pw) return;
-              try { await auth.deleteAccount(pw); setUser(null); setUnlocked(false); toast("success", t("account.deleted")); } catch (e) { toast("error", errorText(e)); }
-            }}><Icon name="Trash2" size={14} /> {t("account.delete")}</button>
+            <button className="btn sm ghost" style={{ color: "var(--af-danger)" }} onClick={() => void deleteAccount()}><Icon name="Trash2" size={14} /> {t("account.delete")}</button>
             {user.isAdmin && <Link className="btn sm ghost" to="/admin"><Icon name="Shield" size={14} /> {t("admin.open")}</Link>}
           </div>
           {changing && <ChangePassword email={user.email} onDone={() => setChanging(false)} />}
         </>
       ) : (
-        <form className="stack-sm" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-          <Seg value={mode} onChange={setMode} options={[{ value: "login", label: t("account.login") }, { value: "signup", label: t("account.signup") }]} />
-          <Field label={t("account.email")}><input className="input" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-          <Field label={t("account.password")} hint={mode === "signup" ? t("account.passwordHint") : undefined}><input className="input" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} required minLength={mode === "signup" ? 10 : 1} value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
-          <div className="row wrap between">
-            {mode === "login" ? <button type="button" className="btn sm ghost" disabled={resetBusy} onClick={() => void forgot()}>{resetBusy ? t("common.loading") : t("account.forgot")}</button> : <span className="hint">{t("account.consent")}</span>}
-            <button className="btn primary" disabled={busy}>{busy ? t("common.loading") : mode === "login" ? t("account.login") : t("account.signup")}</button>
-          </div>
-        </form>
+        <SignInForm
+          onSignedIn={(u) => {
+            setUser(u);
+            void readKey();
+            toast("success", t("account.welcome", { email: u.email }));
+          }}
+        />
       )}
     </section>
     {user && <BillingSection user={user} onUser={setUser} />}

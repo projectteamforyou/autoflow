@@ -3,19 +3,36 @@ import { useNavigate } from "react-router-dom";
 import { analyzeRisk, analyzeRiskWithCalls, hotkeyToString, type Flow, type Hotkey, type RiskLevel } from "@autoflow/core";
 import { Icon } from "./Icon";
 import { useT } from "../i18n";
+import { confirmDialog } from "../lib/dialog";
 import { isTopModal, popModal, pushModal } from "../lib/modalStack";
 import { invoke, shell, platform } from "../platform";
 import { useStore } from "../lib/store";
 import { errorText } from "../lib/errorText";
 
-export function Modal({ title, icon, onClose, children, footer, wide }: { title: ReactNode; icon?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+/**
+ * `dirty`: something long was entered that is gone when this closes. A click beside it is then ignored, and Esc and the ✕
+ * ask first. Text typed or pasted into a text area counts without being told.
+ */
+export function Modal({ title, icon, onClose, children, footer, wide, dirty }: { title: ReactNode; icon?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; dirty?: boolean }) {
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   // Callers pass inline arrows for onClose, so the trap must not re-run (and re-focus) on every render.
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+  /** What the text areas held when the dialog opened (one that came later: nothing). */
+  const texts = useRef(new Map<HTMLTextAreaElement, string>());
+  const isDirty = () => dirtyRef.current ?? [...(ref.current?.querySelectorAll("textarea") ?? [])].some((x) => x.value !== (texts.current.get(x) ?? ""));
+  const leave = () => {
+    if (!isDirty()) return onCloseRef.current();
+    void confirmDialog({ title: t("modal.discardTitle"), tone: "warning", confirmLabel: t("common.discard"), cancelLabel: t("modal.keepEditing") }).then((ok) => ok && onCloseRef.current());
+  };
+  const leaveRef = useRef(leave);
+  leaveRef.current = leave;
   useEffect(() => {
+    for (const x of ref.current?.querySelectorAll("textarea") ?? []) texts.current.set(x, x.value);
     const prev = document.activeElement as HTMLElement | null;
     const el = ref.current;
     // First a field to type in, then the main action, and only then any button (the header's Close comes first in the DOM).
@@ -28,7 +45,7 @@ export function Modal({ title, icon, onClose, children, footer, wide }: { title:
       if (!isTopModal(id)) return;
       if (e.key === "Escape") {
         e.stopPropagation();
-        onCloseRef.current();
+        leaveRef.current();
       }
       if (e.key === "Tab" && el) {
         const items = [...el.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex='-1'])")];
@@ -52,7 +69,7 @@ export function Modal({ title, icon, onClose, children, footer, wide }: { title:
     };
   }, []);
   return (
-    <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && !isDirty() && onClose()}>
       <div className={`modal${wide ? " wide" : ""}`} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref}>
         <div className="modal-head">
           {icon && (
@@ -61,7 +78,7 @@ export function Modal({ title, icon, onClose, children, footer, wide }: { title:
             </div>
           )}
           <h2 id={titleId} className="grow">{title}</h2>
-          <button className="btn ghost icon sm" onClick={onClose} aria-label={t("common.close")}>
+          <button className="btn ghost icon sm" onClick={leave} aria-label={t("common.close")}>
             <Icon name="X" />
           </button>
         </div>
@@ -328,6 +345,18 @@ export function pickFile(accept: string): Promise<File | null> {
     input.type = "file";
     input.accept = accept;
     input.onchange = () => resolve(input.files?.[0] ?? null);
+    input.click();
+  });
+}
+
+/** The same for any number of files. */
+export function pickFiles(accept: string): Promise<File[]> {
+  return new Promise((resolve) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.multiple = true;
+    input.accept = accept;
+    input.onchange = () => resolve([...(input.files ?? [])]);
     input.click();
   });
 }

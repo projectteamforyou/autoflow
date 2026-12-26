@@ -24,8 +24,9 @@ try {
   await page.getByText(`Signed in as ${email}`).waitFor({ timeout: 15000 });
   console.log("✓ signed up");
   await page.getByRole("button", { name: "Turn on sync" }).click();
-  await page.locator(".modal input[type=password]").fill("my long sync passphrase");
-  await page.getByRole("button", { name: "Unlock sync" }).last().click();
+  // Asked for twice the first time.
+  for (const field of await page.locator(".modal input[type=password]").all()) await field.fill("my long sync passphrase");
+  await page.locator(".modal button.primary").click();
   await page.getByRole("button", { name: "Sync now" }).click();
   await page.getByText(/Synced: 1 up/).waitFor({ timeout: 20000 });
   console.log("✓ encrypted sync uploaded 1 flow");

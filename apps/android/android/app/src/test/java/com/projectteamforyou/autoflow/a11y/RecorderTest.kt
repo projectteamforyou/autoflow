@@ -249,9 +249,9 @@ class RecorderTest {
     @Test
     fun `text the app writes because of a tap is not typed once more`() {
         showKeyboard()
-        tap(300f, 700f); advance(350); gestures().last().callback()!!.onCompleted(null)
+        tap(300f, 700f); advance(400); gestures().last().callback()!!.onCompleted(null)
         textChange("seoul weather", 0, 13, 1, "s")
-        tap(400f, 1500f); advance(350); gestures().last().callback()!!.onCompleted(null)
+        tap(400f, 1500f); advance(700); gestures().last().callback()!!.onCompleted(null)
         textChange("seoul weathers", 13, 1, 0, "seoul weather")
         assertEquals(listOf("s"), keys(recorded()))
     }
@@ -272,5 +272,78 @@ class RecorderTest {
         tap(500f, 300f); advance(400)
         val s = recorded().filter { "mouseDown" in it }.map { Regex("\"width\":(\\d+),\"height\":(\\d+)").find(it)!!.groupValues.drop(1).map(String::toInt) }
         assertTrue(s.toString(), s[0][0] < s[0][1] && s[1][0] > s[1][1])
+    }
+
+    /** Taps every [period] ms, as Android delivers them: past the recorder while its window lets touches through. */
+    private fun tapSteadily(period: Int, n: Int = 20): Int {
+        service.overlays.recorder.start()
+        root = Shadow.extract<ShadowWindowManagerImpl>(service.getSystemService(WindowManager::class.java)).views.last() as ViewGroup
+        val p = root.layoutParams as WindowManager.LayoutParams
+        fun open() = p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE == 0
+        var answered = gestures().size
+        var due = 0L
+        fun pass(ms: Int) = repeat(ms / 10) {
+            advance(10)
+            if (gestures().size == answered) return@repeat
+            val g = gestures().last()
+            if (due == 0L) {
+                val d = g.description()
+                due = uptime() + d.getStroke(d.strokeCount - 1).let { it.startTime + it.duration } + 20
+                repeat(d.strokeCount) { touch(MotionEvent.ACTION_OUTSIDE, 0f, 0f) } // Android tells of every touch elsewhere
+            }
+            if (uptime() < due) return@repeat
+            due = 0
+            answered = gestures().size
+            g.callback()!!.onCompleted(null)
+        }
+        repeat(n) {
+            val seen = open()
+            touch(if (seen) MotionEvent.ACTION_DOWN else MotionEvent.ACTION_OUTSIDE, 300f, 700f)
+            if (!seen && due > 0) { // a real finger ends a gesture that is under way
+                due = 0
+                answered = gestures().size
+                gestures().last().callback()!!.onCancelled(null)
+            }
+            pass(60)
+            if (seen) touch(MotionEvent.ACTION_UP, 300f, 700f)
+            pass(period - 60)
+        }
+        pass(8000)
+        assertEquals("the app got all it was to get", true, open())
+        return recorded().count { "mouseDown" in it }
+    }
+
+    @Test
+    fun `steady tapping is recorded whole, and what is missing is counted`() {
+        for (period in 150..700 step 50) {
+            val got = tapSteadily(period)
+            assertEquals("every $period ms", 20, got + service.overlays.recorder.missed)
+            // The second of a slower series may come just while the first is passed on; from then on the rhythm is known.
+            assertTrue("every $period ms: $got of 20", got >= if (period >= 400) 19 else 20)
+        }
+    }
+
+    @Test
+    fun `the banner can be dragged off what it covers, and a tap on it ends the recording`() {
+        val ended = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val off = com.projectteamforyou.autoflow.bridge.BridgeEvents.subscribe { ended.add(it["kind"].toString()) }
+        val b = root.getChildAt(0)
+        val w = View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY)
+        root.measure(w, w)
+        root.layout(0, 0, 1080, 1080)
+        val (x, y) = b.left + b.width / 2f to b.top + b.height / 2f
+        touch(MotionEvent.ACTION_DOWN, x, y); touch(MotionEvent.ACTION_MOVE, x, y + 300); touch(MotionEvent.ACTION_UP, x, y + 300)
+        assertEquals(300f, b.translationY)
+        assertTrue(service.overlays.recorder.active)
+        touch(MotionEvent.ACTION_DOWN, x, y + 300); touch(MotionEvent.ACTION_UP, x, y + 300)
+        assertTrue(!service.overlays.recorder.active)
+        assertTrue("$ended", ended.any { "recordingEnded" in it })
+        assertEquals("not a touch of the app", 0, recorded().size)
+        off()
+    }
+
+    @Test
+    fun `the recorder also covers the strip beside the camera`() {
+        if (android.os.Build.VERSION.SDK_INT >= 28) assertEquals(WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES, (root.layoutParams as WindowManager.LayoutParams).layoutInDisplayCutoutMode)
     }
 }

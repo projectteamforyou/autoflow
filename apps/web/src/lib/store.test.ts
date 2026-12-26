@@ -192,29 +192,36 @@ describe("bulk saves and deletes (Library tag / move / delete / undo, backup res
 describe("the Ledger's stored runs stay bounded", () => {
   const run = (i: number, startedAt = Date.now() - i * 1000): RunRecord => ({ id: `r_${i}`, flowId: "f", flowName: "F", platform: "windows", where: "native", status: "completed", actions: 0, iterations: 1, durationMs: 1, startedAt, events: [] });
 
-  test("a run that falls out of the list is deleted from the device too", async () => {
-    useStore.setState({ runs: Array.from({ length: 300 }, (_, i) => run(i + 1)) });
-    for (const r of useStore.getState().runs) await db.put("runs", r);
-    await useStore.getState().recordRun(run(0));
-    expect(useStore.getState().runs).toHaveLength(300);
-    expect(await db.all("runs")).toHaveLength(300);
-    expect(await db.get("runs", "r_300")).toBeUndefined();
+  const event = { type: "log", level: "info", message: "m", at: 1 } as const;
+
+  test("a run that is no longer among the newest 300 keeps its line and loses its events; the 5,001st goes", async () => {
+    const old = { ...run(300), events: [event, event], dropped: 3 };
+    await db.put("runs", old);
+    await db.put("runs", run(4999.5));
+    useStore.setState({ runs: Array.from({ length: 5000 }, (_, i) => (i === 299 ? { ...old, events: [], stored: true as const } : run(i === 4999 ? 4999.5 : i + 1))) });
+    await useStore.getState().recordRun({ ...run(0), events: [event] });
+    const { runs } = useStore.getState();
+    expect(runs).toHaveLength(5000);
+    expect(await db.get("runs", "r_300")).toMatchObject({ events: [], dropped: 5 });
+    expect(runs[300]).toMatchObject({ id: "r_300", events: [], dropped: 5 });
+    expect(runs[300]!.stored).toBeUndefined();
+    expect(await db.get("runs", "r_4999.5")).toBeUndefined();
+    expect((await db.get<RunRecord>("runs", "r_0"))!.events).toHaveLength(1);
   });
 
-  test("a start loads the newest 300 and drops the rest and the expired ones", async () => {
-    for (let i = 0; i < 340; i++) await db.put("runs", run(i));
-    await useStore.getState().init();
-    await vi.waitFor(() => expect(useStore.getState().runsLoaded).toBe(true));
-    expect(useStore.getState().runs.map((r) => r.id)).toEqual(Array.from({ length: 300 }, (_, i) => `r_${i}`));
-    await vi.waitFor(async () => expect(await db.all("runs")).toHaveLength(300));
-    // Fewer than the limit: only the retention time counts.
-    await db.clear("runs");
-    await db.put("runs", run(1));
-    await db.put("runs", run(2, Date.now() - 31 * 86_400_000));
-    await useStore.getState().init();
-    await vi.waitFor(() => expect(useStore.getState().runsLoaded).toBe(true));
-    expect(useStore.getState().runs.map((r) => r.id)).toEqual(["r_1"]);
-    await vi.waitFor(async () => expect(await db.all("runs")).toHaveLength(1));
+  test("a start loads all runs, slims the older ones an earlier version left whole, and drops the expired ones", async () => {
+    for (let i = 0; i < 340; i++) await db.put("runs", { ...run(i), events: [event] });
+    await db.put("runs", run(900, Date.now() - 31 * 86_400_000));
+    for (const again of [false, true]) {
+      await useStore.getState().init();
+      await vi.waitFor(() => expect(useStore.getState().runsLoaded).toBe(true));
+      const { runs } = useStore.getState();
+      expect(runs.map((r) => r.id)).toEqual(Array.from({ length: 340 }, (_, i) => `r_${i}`));
+      expect(runs.filter((r) => r.stored)).toHaveLength(300);
+      expect(runs[320]).toMatchObject({ events: [], dropped: 1 });
+      await vi.waitFor(async () => expect(await db.all("runs")).toHaveLength(340));
+      expect((await db.all<RunRecord>("runs")).filter((r) => r.events.length), String(again)).toHaveLength(300);
+    }
   });
 });
 

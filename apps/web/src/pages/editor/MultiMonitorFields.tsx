@@ -8,6 +8,9 @@ import { FUNCTION_NAMES, checkExpr, type Condition, type DisplayRef, type Flow }
 import { DraftInput, NumberInput, parseNumberDraft } from "../../components/DraftInput";
 import { Field, Group, Range, Seg, Switch } from "../../components/ui";
 import { COORDS, HexInput, PAIR, VarField } from "./fields";
+import { Icon } from "../../components/Icon";
+import { hasNativeBridge } from "../../platform";
+import { pickOnScreen } from "../../lib/pickPoint";
 import { useDisplays } from "../../lib/displays";
 import { useT } from "../../i18n";
 
@@ -57,6 +60,7 @@ export function ProbePointEditor({ at, onChange }: { at: Point; onChange: (p: Po
   return (
     <div className="card stack-sm" style={{ padding: 12, background: "var(--af-bg-2)" }}>
       <span className="label">{t("pixel.position")}</span>
+      {hasNativeBridge && <button type="button" className="btn sm" style={{ justifySelf: "start" }} onClick={() => void pickOnScreen().then((p) => p && onChange({ kind: "point", x: p.x, y: p.y, space: "normalized", ...(p.display && !p.display.primary ? { display: p.display.id } : {}) }))}><Icon name="Target" size={14} /> {t("easy.pickOnScreen")}</button>}
       {pct ? (
         <div className="grid" style={COORDS}>
           <Pct label="x" value={at.x} onChange={(x) => onChange({ ...at, x })} />

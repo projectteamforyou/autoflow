@@ -28,17 +28,18 @@ export const privacy: Privacy = {
     account: sec(
       "4. Cuenta opcional",
       "Si creas una cuenta, tratamos:",
-      ["tu dirección de correo electrónico, para identificar tu cuenta, iniciar sesión y enviarte mensajes esenciales del servicio (por ejemplo, para restablecer la contraseña);", "un hash de la contraseña generado con un algoritmo moderno, unidireccional y con sal: nunca guardamos ni vemos la contraseña;", "tokens de sesión, la fecha de creación y el idioma de la cuenta y, de cada dispositivo conectado, su nombre, plataforma, versión de la app, identificador del navegador o de la app y última actividad, para mantener el servicio seguro."],
+      ["tu dirección de correo electrónico, para identificar tu cuenta, iniciar sesión y enviarte mensajes esenciales del servicio (por ejemplo, para restablecer la contraseña);", "un hash de la contraseña generado con un algoritmo moderno, unidireccional y con sal: nunca guardamos ni vemos la contraseña;", "el tipo de uso que elijas (personal o laboral) y, si tienes una licencia Business, su fecha de fin, sus claves y tus pedidos;", "tokens de sesión, la fecha de creación y el idioma de la cuenta y, de cada dispositivo conectado, su nombre, plataforma, versión de la app, identificador del navegador o de la app y última actividad, para mantener el servicio seguro."],
       "Usamos esta información solo para prestar la cuenta y la sincronización. No enviamos correos de marketing.",
     ),
     sync: sec(
       "5. Sincronización cifrada de extremo a extremo",
       "Con la sincronización activada, cada flujo se cifra en tu dispositivo con AES-GCM y una clave que nunca sale de tus dispositivos en forma legible. Nuestro servidor solo guarda el texto cifrado y los metadatos técnicos necesarios: identificador del elemento, número de revisión, hash del contenido, tamaño y marcas de tiempo.",
       "No podemos leer, analizar ni recuperar el contenido de los flujos sincronizados. Si pierdes el acceso a todos tus dispositivos y a tu clave de cifrado, los datos cifrados no se pueden restaurar.",
+      "Si eliges «Recordar en este dispositivo», la clave en sí (no tu frase de acceso) se guarda en el almacenamiento de la app en ese dispositivo, de forma que no se puede extraer, para que la sincronización funcione sola. Se borra al cerrar sesión o al desactivar esta opción.",
     ),
     atlas: sec(
       "6. Plantillas públicas de Atlas",
-      "Si publicas una plantilla en Atlas, la plantilla, su descripción, el nombre visible que elijas y la fecha de publicación pasan a ser públicos. Antes de publicarla, el servidor la valida, busca errores y le asigna una etiqueta de riesgo. Las valoraciones y denuncias que envíes se guardan con tu cuenta para evitar abusos.",
+      "Si publicas una plantilla en Atlas, la plantilla, su descripción, el nombre visible que elijas y la fecha de publicación pasan a ser públicos. Antes de publicarla, el servidor la valida, busca errores y le asigna una etiqueta de riesgo. Las valoraciones y denuncias que envíes se guardan con tu cuenta para evitar abusos. Añadir la plantilla de otra persona solo se cuenta; la app no envía tu cuenta al hacerlo.",
       "Puedes retirar tus plantillas cuando quieras. Las copias que otras personas ya hayan descargado permanecen en sus dispositivos.",
     ),
     share: sec(
@@ -75,7 +76,7 @@ export const privacy: Privacy = {
     processors: sec(
       "13. Proveedores de servicios",
       "Trabajamos con pocos proveedores que tratan datos por cuenta nuestra con obligaciones contractuales de confidencialidad y seguridad:",
-      ["**Cloudflare, Inc.**: alojamiento del sitio y de la app web, distribución de contenido y protección frente a ataques;", "**Railway Corporation**: alojamiento de la API y la base de datos de AutoFlow (datos de cuenta, datos de sincronización cifrados, Atlas).", "**Resend, Inc.**: envío de los correos de la cuenta (verificación de dirección, restablecimiento de contraseña, avisos de seguridad); recibe tu dirección de correo y el contenido de esos correos.", "Las descargas se ofrecen desde nuestro servidor de descargas en **Cloudflare** (dl.autoflowmacro.com: instaladores de Windows y APK de Android) y a través de **Google Play** (Android), que trata tus datos según su propia política de privacidad.", "**PortOne** (Korea PortOne Inc.) y **NHN KCP Corp.**: pagos con tarjeta en wones coreanos del plan Business; **PayPal**: pagos en otras monedas. Reciben los datos de pago que introduces en sus páginas; nosotros recibimos el resultado del pago (importe, estado, ID de pago y el correo de tu cuenta) y, según el proveedor, el nombre y el correo del pagador, nunca el número completo de tu tarjeta."],
+      ["**Cloudflare, Inc.**: alojamiento del sitio y de la app web, distribución de contenido y protección frente a ataques;", "**Railway Corporation**: alojamiento de la API y la base de datos de AutoFlow (datos de cuenta, datos de sincronización cifrados, Atlas).", "**Resend, Inc.**: envío de los correos de la cuenta (verificación de dirección, restablecimiento de contraseña, avisos de seguridad, confirmación de compra); recibe tu dirección de correo y el contenido de esos correos.", "Las descargas se ofrecen desde nuestro servidor de descargas en **Cloudflare** (dl.autoflowmacro.com: instaladores de Windows y APK de Android) y a través de **Google Play** (Android), que trata tus datos según su propia política de privacidad.", "**PortOne** (Korea PortOne Inc.) y **NHN KCP Corp.**: pagos con tarjeta en wones coreanos del plan Business; **PayPal**: pagos en otras monedas. Reciben los datos de pago que introduces en sus páginas; nosotros recibimos el resultado del pago (importe, estado, ID de pago y el correo de tu cuenta) y, según el proveedor, el nombre y el correo del pagador, nunca el número completo de tu tarjeta."],
     ),
     transfers: sec(
       "14. Transferencias internacionales",

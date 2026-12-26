@@ -55,6 +55,7 @@ import { base62Id, sha256Hex } from "../lib/crypto.js";
 import { loadBillingSettings, type BillingSettings } from "./billing-settings.js";
 import { normalizeEmail } from "./auth.js";
 import * as pay from "./payments.js";
+import { purchaseMessage } from "../mail/templates.js";
 
 const PLAN = "business" as const;
 
@@ -395,13 +396,31 @@ class SettleFailedError extends ApiError {
  * marked `settle_failed`, which keeps it open and retried without an age limit, and shows it to operators in the order list.
  */
 async function settlePaid(deps: AppDeps, order: Order & { userId: string }, raw: unknown): Promise<Settled> {
+  let settled: Settled;
   try {
-    return await settle(deps, order, raw);
+    settled = await settle(deps, order, raw);
   } catch (err) {
     deps.logger.error("billing.settle_failed", { orderId: order.id, provider: order.provider, error: err instanceof Error ? err.message : String(err) });
     // With the database gone this fails too; the order is then still as it was, and the next sweep starts over.
     await db.markSettleFailed(deps.sql, order.id).catch((e: unknown) => deps.logger.error("billing.settle_failed_unmarked", { orderId: order.id, error: e instanceof Error ? e.message : String(e) }));
     throw new SettleFailedError();
+  }
+  await mailPurchase(deps, settled);
+  return settled;
+}
+
+/**
+ * The buyer's record of the purchase, with the license number they may never have seen (the tab was closed and the
+ * hourly sweep settled the order). Sent only by the call that settled the order, so never twice; the money and the
+ * license are committed by then, and nothing that goes wrong here may look like a failed payment.
+ */
+async function mailPurchase(deps: AppDeps, { order, applied, licenseKey }: Settled): Promise<void> {
+  if (!applied || !licenseKey || !order.userId || !order.validUntil) return;
+  try {
+    const user = await findUserById(deps.sql, order.userId);
+    if (user) await deps.mailer.send(purchaseMessage(user.email, { orderId: order.id, period: order.period, amount: order.amount, currency: order.currency, validUntil: order.validUntil, licenseKey }, user.locale));
+  } catch (err) {
+    deps.logger.error("billing.purchase_mail_failed", { orderId: order.id, error: err instanceof Error ? err.message : String(err) });
   }
 }
 
@@ -663,6 +682,13 @@ export async function adminLookup(deps: AppDeps, email: string) {
     entitlement: ent ? { plan: ent.plan, validUntil: ent.validUntil.toISOString() } : null,
     orders: orders.map(adminOrderDto),
   };
+}
+
+/** The deployment in numbers. `paid` is what was charged, by currency; refunds are made at the provider and are not known here. */
+export async function adminOverview(deps: AppDeps) {
+  const now = deps.now();
+  const [accounts, paid] = await Promise.all([db.accountTotals(deps.sql, now), db.paidTotals(deps.sql, new Date(now.getTime() - 30 * 86_400_000))]);
+  return { accounts, paid };
 }
 
 /** Grant (extend by months, or set an end date) or revoke a user's Business entitlement; the audit entry commits with it. */

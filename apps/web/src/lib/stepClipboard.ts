@@ -1,5 +1,5 @@
 /**
- * Editor clipboard for one step. Kept in localStorage (not component state) so a step copied in
+ * Editor clipboard for one step, or several. Kept in localStorage (not component state) so a step copied in
  * one flow can be pasted into another, also after a reload. What comes back is untrusted (another
  * tab, an older app version, a hand-edited value), so it is re-validated with the core schema.
  */
@@ -11,7 +11,7 @@ let memory: string | null = null;
 /** The last write did not reach localStorage and the older value could not be removed either: only `memory` is current. */
 let storageStale = false;
 
-export function copyStep(step: Step): void {
+export function copyStep(step: Step | Step[]): void {
   const text = JSON.stringify(step);
   memory = text;
   try {
@@ -29,8 +29,11 @@ export function copyStep(step: Step): void {
   }
 }
 
-/** The copied step with schema defaults applied, or null when there is none or it is not a valid step. */
-export function readCopiedStep(): Step | null {
+/** The first copied step. */
+export const readCopiedStep = (): Step | null => readCopiedSteps()?.[0] ?? null;
+
+/** The copied steps with schema defaults applied, or null when there are none or one of them is not a valid step. */
+export function readCopiedSteps(): Step[] | null {
   let text = memory;
   try {
     if (!storageStale) text = localStorage.getItem(KEY) ?? memory;
@@ -39,8 +42,9 @@ export function readCopiedStep(): Step | null {
   }
   if (!text) return null;
   try {
-    const r = StepSchema.safeParse(JSON.parse(text));
-    return r.success ? r.data : null;
+    const x: unknown = JSON.parse(text);
+    const all = (Array.isArray(x) ? x : [x]).map((s) => StepSchema.safeParse(s));
+    return all.length && all.every((r) => r.success) ? all.map((r) => r.data!) : null;
   } catch {
     return null;
   }

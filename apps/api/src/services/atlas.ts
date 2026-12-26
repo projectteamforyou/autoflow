@@ -144,9 +144,9 @@ async function getPublished(deps: AppDeps, id: string): Promise<AtlasTemplateWit
   return t;
 }
 
-export async function install(deps: AppDeps, id: string, viewer: AuthContext | undefined): Promise<{ installs: number; flow: Flow }> {
+export async function install(deps: AppDeps, id: string, viewer: AuthContext | undefined, counts = true): Promise<{ installs: number; flow: Flow }> {
   const t = await getPublished(deps, id);
-  const installs = await atlas.recordInstall(deps.sql, id, viewer?.user.id ?? null);
+  const installs = counts ? await atlas.recordInstall(deps.sql, id, viewer?.user.id ?? null) : null;
   return { installs: installs ?? t.installs, flow: t.flow };
 }
 

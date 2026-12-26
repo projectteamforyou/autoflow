@@ -11,6 +11,7 @@ const KEY = "sk-test-0123456789abcdef";
 describe("access-log redaction", () => {
   it("never writes share ids or client item ids to the access log", async () => {
     expect(redactPath("/v1/shares/AbCdEfGhIj")).toBe("/v1/shares/:id");
+    expect(redactPath("/v1/admin/shares/AbCdEfGhIj")).toBe("/v1/admin/shares/:id");
     expect(redactPath("/v1/shares/mine")).toBe("/v1/shares/mine");
     expect(redactPath("/v1/sync/items/flow/my-secret-flow-name")).toBe("/v1/sync/items/flow/:id");
     expect(redactPath("/v1/atlas/templates")).toBe("/v1/atlas/templates");

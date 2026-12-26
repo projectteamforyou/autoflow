@@ -2,10 +2,10 @@
  * Cross-page actions: start a flow on the best target, export/share, create from a kind.
  */
 import type { NavigateFunction } from "react-router-dom";
-import { applyEasy, createFlow, defaultEasyModel, encodeShareCode, exportFlow, sanitizeForSharing, newId, type EasyKind, type Flow, type Value, type VariableDef } from "@autoflow/core";
+import { applyEasy, createFlow, defaultEasyModel, encodeShareCode, exportFlow, sanitizeForSharing, newId, stableStringify, type EasyKind, type Flow, type InputProfile, type Value, type VariableDef } from "@autoflow/core";
 import { hasNativeBridge } from "../platform";
 import { isFlowRunning, runInCanvas, runNative } from "./runner";
-import { useStore } from "./store";
+import { useStore, type Settings } from "./store";
 import { download } from "../components/ui";
 import { chooseDialog, confirmDialog, promptDialog } from "./dialog";
 import { MAX_BACKUP_FILE_BYTES, MAX_FLOW_FILE_BYTES, backupFileName, buildBackup, importSizeLimit, looksLikeBackup, mergePausedTriggers, parseBackup } from "./backup";
@@ -14,6 +14,8 @@ import { errorText } from "./errorText";
 import { SITE_URL } from "./site";
 import { formFillFlow, tablesIn, withCsvFile, withoutTableRows, type LiveFile, type TableColumn } from "./table";
 import { sameProfile } from "./sync";
+import { dropFromTrash } from "./trash";
+import { toastUndo } from "./undoToast";
 import { hasTrigger } from "./triggers";
 import { parseListInitial, showListInitial } from "./variables";
 
@@ -35,6 +37,10 @@ function showInput(v: VariableDef): string {
   return showListInitial(v.initial);
 }
 
+/** Answers of this session by flow and variable: a daily run asked for the same city every time. Never stored. */
+const answers = new Map<string, { was: string; text: string }>();
+const PRIVATE = /passw|passcode|secret|token|\bpin\b|비밀|암호|パスワード|密码|密碼|contraseña|senha|пароль|kata sandi|mật khẩu/i;
+
 /**
  * Collects declared input values (variables with a prompt) before a run, in the variable's type: a list typed
  * as one string made "for each" run once, "yes" counted as no, and "ten" only failed after the run had begun.
@@ -43,7 +49,11 @@ export async function collectInputs(flow: Flow): Promise<Record<string, Value> |
   const out: Record<string, Value> = {};
   const tables = new Set(tablesIn(flow).map((x) => x.name));
   for (const v of flow.variables.filter((x) => x.prompt && !tables.has(x.name))) {
-    let text = showInput(v);
+    const was = showInput(v);
+    const key = `${flow.id}\n${v.name}`;
+    const last = answers.get(key);
+    // Another default was set since: that one counts.
+    let text = last?.was === was ? last.text : was;
     let body: string | undefined = v.type === "list" ? t("run.inputList") : undefined;
     for (;;) {
       const typed = await promptDialog({ title: flow.name, body, input: { label: v.prompt!, value: text, type: v.type === "string" || v.type === "list" ? "textarea" : "text" }, confirmLabel: t("common.next") });
@@ -51,6 +61,7 @@ export async function collectInputs(flow: Flow): Promise<Record<string, Value> |
       const value = readInput(v, typed);
       if (value !== undefined) {
         out[v.name] = value;
+        if (!PRIVATE.test(`${v.name} ${v.prompt}`)) answers.set(key, { was, text: typed });
         break;
       }
       // Ask the same question again, with what was typed still there.
@@ -219,13 +230,22 @@ export interface RestoreResult {
   failedIssue?: string;
   /** Copies whose triggers were switched off, because the original has them too. */
   paused?: number;
+  /** Flows that were here already, just like that: nothing was done with them. */
+  same?: number;
+  /** The question was closed: nothing was restored. */
+  cancelled?: true;
+  /** Takes back what the restore did, apart from what was changed since. */
+  undo?: () => Promise<void>;
 }
 
-/** "Replace / Keep both" for imported flows whose id is already in the library. Closing the dialog keeps both (nothing is overwritten). */
-async function askConflict(names: string[], withProfiles = false): Promise<"replace" | "copy"> {
+/** "Replace / Keep both" for imported flows whose id is already in the library; null when the import is called off. */
+async function askConflict(names: string[], withProfiles = false): Promise<"replace" | "copy" | null> {
   const body = names.length === 1 ? t("import.conflict.one", { name: names[0]! }) : t(withProfiles ? "import.conflict.mixed" : "import.conflict.many", { n: names.length });
-  return (await confirmDialog({ title: t("import.conflict.title"), body, tone: "warning", confirmLabel: t("import.conflict.replace"), cancelLabel: t("import.conflict.keepBoth") })) ? "replace" : "copy";
+  const answer = await chooseDialog({ title: t("import.conflict.title"), body, tone: "warning", confirmLabel: t("import.conflict.replace"), otherLabel: t("import.conflict.keepBoth") });
+  return answer && (answer === "main" ? "replace" : "copy");
 }
+
+const sameFlow = (a: Flow, b: Flow): boolean => stableStringify({ ...a, updatedAt: "", revision: 0 }) === stableStringify({ ...b, updatedAt: "", revision: 0 });
 
 /**
  * Restores an "autoflow.backup" file (flows, Keyforge profiles, settings) into the local store.
@@ -243,14 +263,18 @@ export async function restoreBackupFile(file: File): Promise<RestoreResult | nul
     return null;
   }
   const st = useStore.getState();
-  const have = new Map(st.flows.map((f) => [f.id, f.name]));
-  const clashes = backup.flows.filter((f) => have.has(f.id)).map((f) => have.get(f.id)!);
+  const have = new Map(st.flows.map((f) => [f.id, f]));
+  // Those that have not changed since the backup need no second copy, and no question.
+  const wanted = backup.flows.filter((f) => !have.has(f.id) || !sameFlow(have.get(f.id)!, f));
+  const same = backup.flows.length - wanted.length;
+  const clashes = wanted.filter((f) => have.has(f.id)).map((f) => have.get(f.id)!.name);
   // A profile edited since the backup was overwritten without a word, and profiles have no version history.
   const mine = new Map(st.profiles.map((p) => [p.id, p]));
   const profileClashes = backup.profiles.filter((p) => mine.has(p.id) && !sameProfile(mine.get(p.id)!, p));
   const names = [...clashes, ...profileClashes.map((p) => mine.get(p.id)!.name)];
   const choice = names.length ? await askConflict(names, profileClashes.length > 0) : "copy";
-  const { count, idMap, failed, paused } = await st.importFlows(backup.flows, choice);
+  if (!choice) return { flows: 0, profiles: 0, settings: false, cancelled: true };
+  const { count, idMap, failed, paused } = await st.importFlows(wanted, choice);
   // Paused triggers follow their flows right away — not with the optional settings below: a restored
   // flow must not be armed while that dialog is open, or when the user skips the settings.
   const { pausedTriggers: pausedInBackup, ...otherSettings } = backup.settings;
@@ -259,42 +283,82 @@ export async function restoreBackupFile(file: File): Promise<RestoreResult | nul
     const merged = mergePausedTriggers(now.settings.pausedTriggers, pausedInBackup, idMap, new Set(now.flows.map((f) => f.id)));
     if (merged.length !== now.settings.pausedTriggers.length) await now.updateSettings({ pausedTriggers: merged });
   }
+  const profileIds: string[] = [];
   for (const p of backup.profiles) {
     if (mine.has(p.id) && sameProfile(mine.get(p.id)!, p)) continue;
     // Kept both: the older one does not start remapping keys next to the current one.
-    await st.saveProfile(mine.has(p.id) && choice === "copy" ? { ...p, id: newId("p"), enabled: false } : p);
+    const next = mine.has(p.id) && choice === "copy" ? { ...p, id: newId("p"), enabled: false } : p;
+    await st.saveProfile(next);
+    profileIds.push(next.id);
   }
   let settings = false;
   if (Object.keys(otherSettings).length && (await confirmDialog({ title: t("import.settings.title"), body: t("import.settings.body"), confirmLabel: t("import.settings.apply"), cancelLabel: t("import.settings.skip") }))) {
     await useStore.getState().updateSettings(otherSettings);
     settings = true;
   }
-  return { flows: count, profiles: backup.profiles.length, settings, skipped: backup.skipped, ...(paused ? { paused } : {}), ...(failed.length ? { failed: failed.length, failedIssue: `${failed[0]!.name}: ${failed[0]!.issue}` } : {}) };
+  const undo = undoRestore(st, wanted.map((f) => idMap.get(f.id) ?? f.id), profileIds, settings ? (Object.keys(otherSettings) as (keyof Settings)[]) : []);
+  return { flows: count, profiles: backup.profiles.length, settings, skipped: backup.skipped, ...(same ? { same } : {}), ...(count || profileIds.length || settings ? { undo } : {}), ...(paused ? { paused } : {}), ...(failed.length ? { failed: failed.length, failedIssue: `${failed[0]!.name}: ${failed[0]!.issue}` } : {}) };
+}
+
+/** Puts back what was there `before`. A flow or profile that was changed after the restore stays: that is newer work. */
+function undoRestore(before: { flows: Flow[]; profiles: InputProfile[]; settings: Settings }, flowIds: string[], profileIds: string[], settingKeys: (keyof Settings)[]): () => Promise<void> {
+  const done = useStore.getState();
+  const left = <T extends { id: string; updatedAt: string }>(ids: string[], then: T[], now: T[]) => {
+    const at = new Map(then.map((x) => [x.id, x.updatedAt]));
+    return ids.filter((id) => at.has(id) && now.find((x) => x.id === id)?.updatedAt === at.get(id));
+  };
+  return async () => {
+    const st = useStore.getState();
+    const flows = left(flowIds, done.flows, st.flows);
+    const profiles = left(profileIds, done.profiles, st.profiles);
+    const was = new Set(before.flows.map((f) => f.id));
+    const added = flows.filter((id) => !was.has(id));
+    await st.deleteFlows(added);
+    // They came from the file and are still in it.
+    await dropFromTrash(added);
+    await st.saveFlows(before.flows.filter((f) => flows.includes(f.id)), { snapshot: false });
+    for (const id of profiles) {
+      const old = before.profiles.find((p) => p.id === id);
+      await (old ? st.saveProfile(old) : st.deleteProfile(id));
+    }
+    const now = useStore.getState().settings;
+    const newlyPaused = new Set(done.settings.pausedTriggers.filter((id) => !before.settings.pausedTriggers.includes(id)));
+    await st.updateSettings({ ...Object.fromEntries(settingKeys.map((k) => [k, before.settings[k]])), pausedTriggers: now.pausedTriggers.filter((id) => !newlyPaused.has(id)) });
+    st.toast("info", t("import.undone"));
+  };
 }
 
 /** Toast for a finished restore (counts profiles only when the backup had any). */
-export function toastRestored(r: { flows: number; profiles: number; settings?: boolean; failed?: number; failedIssue?: string; skipped?: number; paused?: number }): void {
+export function toastRestored(r: Omit<RestoreResult, "settings"> & { settings?: boolean }): void {
+  if (r.cancelled) return;
   // Entries this version could not read (a newer app's step type, a hand-edited file) are never dropped silently.
   if (r.skipped) useStore.getState().toast("warning", t("import.skipped", { n: r.skipped }));
   if (!r.flows && !r.profiles && !r.settings && (r.skipped || r.failed)) {
     if (r.failed) useStore.getState().toast("error", t("import.someFailed", { n: r.failed, issue: r.failedIssue ?? "" }));
     return;
   }
+  if (r.same) useStore.getState().toast("info", t("import.same", { n: r.same }));
+  if (r.same && !r.undo && !r.failed) return;
+  const undo = r.undo;
   const text = r.profiles ? t("import.restoredProfiles", { n: r.flows, p: r.profiles }) : t("import.restored", { n: r.flows });
-  useStore.getState().toast("success", r.settings ? `${text} ${t("import.settings.applied")}` : text);
+  const said = r.settings ? `${text} ${t("import.settings.applied")}` : text;
+  if (undo) toastUndo("success", said, () => void undo().catch((e: unknown) => useStore.getState().toast("error", errorText(e))), 30_000);
+  else useStore.getState().toast("success", said);
   if (r.failed) useStore.getState().toast("error", t("import.someFailed", { n: r.failed, issue: r.failedIssue ?? "" }));
   if (r.paused) useStore.getState().toast("info", t("import.copiesPaused"));
 }
 
 /**
  * Saves a reviewed single-flow import. When a flow with the same id is already in the library the
- * user picks "Replace" (same id, old steps go to the version history) or "Keep both" (new id).
+ * user picks "Replace" (same id, old steps go to the version history) or "Keep both" (new id), or calls it off (null).
  */
-export async function saveImportedFlow(flow: Flow, opts: { keepOff?: boolean } = {}): Promise<Flow> {
+export async function saveImportedFlow(flow: Flow, opts: { keepOff?: boolean } = {}): Promise<Flow | null> {
   const st = useStore.getState();
   const existing = st.flows.find((f) => f.id === flow.id);
   const now = new Date().toISOString();
-  if (existing && (await askConflict([existing.name])) === "replace") {
+  const choice = existing ? await askConflict([existing.name]) : "copy";
+  if (!choice) return null;
+  if (existing && choice === "replace") {
     // Local-only fields follow the library copy: a shared file carries neither folder nor favorite.
     return st.saveFlow({ ...flow, favorite: existing.favorite, folder: existing.folder, createdAt: existing.createdAt, updatedAt: now }, { note: "import" });
   }
@@ -310,6 +374,37 @@ export async function saveImportedFlow(flow: Flow, opts: { keepOff?: boolean } =
     st.toast("info", t("import.copiesPaused"));
   }
   return saved;
+}
+
+/** Several reviewed files at once, with one question for all that are in the library already. False when it was called off. */
+export async function saveImportedFlows(files: Flow[]): Promise<boolean> {
+  const st = useStore.getState();
+  const here = new Map(st.flows.map((f) => [f.id, f]));
+  // The same flow twice among the files is one flow; two versions of it are two.
+  const flows: Flow[] = [];
+  for (const f of files) {
+    const twin = flows.filter((x) => x.id === f.id);
+    if (!twin.length) flows.push(f);
+    else if (!twin.some((x) => sameFlow(x, f))) flows.push({ ...f, id: newId("f"), copyOf: f.id, trigger: { type: "manual" } });
+  }
+  const names = flows.flatMap((f) => (here.has(f.id) ? [here.get(f.id)!.name] : []));
+  const choice = names.length ? await askConflict(names) : "copy";
+  if (!choice) return false;
+  // Local-only fields follow the library copy, as with a single file.
+  const mine = (f: Flow): Flow => {
+    const old = choice === "replace" ? here.get(f.id) : undefined;
+    return old ? { ...f, favorite: old.favorite, folder: old.folder, createdAt: old.createdAt } : { ...f, revision: 0, createdAt: new Date().toISOString() };
+  };
+  // The list shows names, not schedules: what starts by itself stays off until the user has seen it. Before they are saved,
+  // because the triggers of the library are registered as soon as it changes.
+  const armed = flows.filter((f) => !here.has(f.id) && hasTrigger(f)).map((f) => f.id);
+  if (armed.length) await st.setTriggerPaused(armed, true);
+  const { count, failed, paused } = await st.importFlows(flows.map(mine), choice);
+  if (count) st.toast("success", t("import.many.saved", { n: count }));
+  if (failed.length) st.toast("error", t("import.someFailed", { n: failed.length, issue: `${failed[0]!.name}: ${failed[0]!.issue}` }));
+  if (armed.length) st.toast("info", t("import.triggerOff"));
+  if (paused) st.toast("info", t("import.copiesPaused"));
+  return true;
 }
 
 const FLOW_KINDS = new Set(["click", "multiClick", "keys", "text", "record", "pro"]);

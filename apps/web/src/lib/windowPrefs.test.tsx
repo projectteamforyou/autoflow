@@ -47,10 +47,17 @@ describe("window preferences (Windows app)", () => {
     const labels = (sets[0]!.args as { prefs: { labels: Record<string, string> } }).prefs.labels;
     expect(labels.halt).toContain("{hotkey}");
     expect(labels.show).toBe("Show AutoFlow");
+    // Dialogs of the app: every text is there, with the placeholders it fills in.
+    expect(Object.entries(labels).filter(([, v]) => !v || (typeof v === "string" && /^(notice|tray)\./.test(v)))).toEqual([]);
+    for (const [key, names] of Object.entries({ approveRisk: ["name", "score", "what"], approveScreen: ["name", "recorded", "current"], approveDisplay: ["display"], failed: ["name"], keyTaken: ["hotkey"], keyUsedBy: ["hotkey", "name"] })) {
+      for (const n of names) expect(labels[key], key).toContain(`{${n}}`);
+    }
     await setLocale("ko");
     const ko = calls.filter((c) => c.cmd === "window_prefs_set");
     expect(ko).toHaveLength(2);
     expect((ko[1]!.args as { prefs: { labels: Record<string, string> } }).prefs.labels.quit).toBe("AutoFlow 종료");
+    expect((ko[1]!.args as { prefs: { labels: { failed: string; permissions: Record<string, string> } } }).prefs.labels.failed).toBe("‘{name}’ 실행 실패");
+    expect((ko[1]!.args as { prefs: { labels: { permissions: Record<string, string> } } }).prefs.labels.permissions["perm.input"]).toMatch(/마우스/);
     await setLocale("en");
   });
 

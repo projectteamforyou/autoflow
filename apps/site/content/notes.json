@@ -2221,5 +2221,151 @@
    "Tabel diganti, isian tetap benar",
    "Jadwal terlewat tercatat di riwayat"
   ]
+ },
+ "1.5.8": {
+  "en": [
+   "Repeat a whole recording and change its speed",
+   "Easy mode: swipes, held keys, a wait after each place",
+   "Android: recording no longer misses taps",
+   "Android: pick several places in one go",
+   "Failed schedules tell you why",
+   "Android: volume down can stop a flow",
+   "Pro: select, move and copy several steps",
+   "Windows: stop keys always work",
+   "Restoring a backup can be undone",
+   "5,000 runs are kept in the history"
+  ],
+  "ko": [
+   "녹화 전체를 반복하고 속도를 바꿀 수 있습니다",
+   "쉬움 모드: 스와이프, 키 누르고 있기, 위치별 대기",
+   "Android: 녹화에서 누르기가 빠지지 않습니다",
+   "Android: 위치 여러 개를 한 번에 고릅니다",
+   "예약 실행이 실패하면 이유를 알려 줍니다",
+   "Android: 음량 낮추기 버튼으로 정지할 수 있습니다",
+   "전문가: 단계 여러 개를 골라 옮기고 복사합니다",
+   "Windows: 정지 키가 항상 작동합니다",
+   "백업 복원을 되돌릴 수 있습니다",
+   "실행 기록을 5,000건까지 보관합니다"
+  ],
+  "ja": [
+   "記録全体の繰り返しと速度変更に対応",
+   "かんたんモード：スワイプ、キーの長押し、位置ごとの待機",
+   "Android：記録でタップが抜けなくなりました",
+   "Android：複数の位置をまとめて選択",
+   "予約の失敗理由をお知らせ",
+   "Android：音量ダウンで停止できます",
+   "プロ：複数ステップの選択・移動・コピー",
+   "Windows：停止キーが常に動作",
+   "バックアップの復元を元に戻せます",
+   "実行履歴を5,000件まで保存"
+  ],
+  "zh-CN": [
+   "可重复整个录制并更改速度",
+   "简易模式：滑动、按住按键、每个位置单独等待",
+   "Android：录制不再漏掉点击",
+   "Android：一次选取多个位置",
+   "计划运行失败时告知原因",
+   "Android：可用音量减键停止",
+   "专业模式：多选、移动和复制步骤",
+   "Windows：停止键始终有效",
+   "可撤销备份恢复",
+   "运行记录保留 5,000 条"
+  ],
+  "zh-TW": [
+   "可重複整個錄製並變更速度",
+   "簡易模式：滑動、按住按鍵、每個位置單獨等待",
+   "Android：錄製不再漏掉點擊",
+   "Android：一次選取多個位置",
+   "排程執行失敗時告知原因",
+   "Android：可用音量減鍵停止",
+   "專業模式：多選、移動和複製步驟",
+   "Windows：停止鍵一律有效",
+   "可復原備份還原",
+   "執行記錄保留 5,000 筆"
+  ],
+  "es": [
+   "Repite toda una grabación y cambia su velocidad",
+   "Fácil: deslizar, teclas mantenidas, espera por lugar",
+   "Android: la grabación ya no pierde toques",
+   "Android: elige varios lugares de una vez",
+   "Las tareas programadas fallidas dicen por qué",
+   "Android: bajar volumen puede detener",
+   "Pro: selecciona y copia varios pasos",
+   "Windows: la tecla de parada siempre funciona",
+   "Se puede deshacer una restauración",
+   "5.000 ejecuciones en el historial"
+  ],
+  "fr": [
+   "Répétez tout un enregistrement, changez sa vitesse",
+   "Facile : balayages, touches maintenues, attente par endroit",
+   "Android : plus d’appuis manqués à l’enregistrement",
+   "Android : plusieurs endroits en une fois",
+   "Les échecs planifiés disent pourquoi",
+   "Android : volume bas peut arrêter",
+   "Pro : sélection de plusieurs étapes",
+   "Windows : l’arrêt marche toujours",
+   "Restauration annulable",
+   "5 000 exécutions conservées"
+  ],
+  "de": [
+   "Ganze Aufnahme wiederholen und Tempo ändern",
+   "Einfach: Wischen, Tasten halten, Wartezeit je Stelle",
+   "Android: Aufnahme verpasst keine Tipps mehr",
+   "Android: mehrere Stellen auf einmal wählen",
+   "Fehlgeschlagene Zeitpläne nennen den Grund",
+   "Android: Leiser-Taste kann stoppen",
+   "Pro: mehrere Schritte wählen und kopieren",
+   "Windows: Stopptasten wirken immer",
+   "Wiederherstellung lässt sich rückgängig machen",
+   "5.000 Läufe im Verlauf"
+  ],
+  "pt-BR": [
+   "Repita uma gravação inteira e mude a velocidade",
+   "Fácil: deslizar, teclas seguradas, espera por local",
+   "Android: a gravação não perde mais toques",
+   "Android: escolha vários locais de uma vez",
+   "Agendamentos com falha dizem o motivo",
+   "Android: volume para baixo pode parar",
+   "Pro: selecione e copie vários passos",
+   "Windows: a tecla de parar sempre funciona",
+   "Restauração pode ser desfeita",
+   "5.000 execuções no histórico"
+  ],
+  "ru": [
+   "Повтор всей записи и смена её скорости",
+   "Простой режим: свайпы, удержание клавиш, пауза для каждой точки",
+   "Android: запись не пропускает нажатия",
+   "Android: выбор нескольких точек сразу",
+   "Сбои расписания объясняются",
+   "Android: остановка кнопкой громкости вниз",
+   "Pro: выбор и копирование нескольких шагов",
+   "Windows: клавиша остановки работает всегда",
+   "Восстановление можно отменить",
+   "5000 запусков в истории"
+  ],
+  "vi": [
+   "Lặp toàn bộ bản ghi và đổi tốc độ",
+   "Chế độ dễ: vuốt, giữ phím, chờ riêng từng điểm",
+   "Android: ghi không còn bỏ sót lần chạm",
+   "Android: chọn nhiều điểm một lần",
+   "Lịch chạy lỗi sẽ cho biết lý do",
+   "Android: nút giảm âm lượng có thể dừng",
+   "Pro: chọn và sao chép nhiều bước",
+   "Windows: phím dừng luôn hoạt động",
+   "Có thể hoàn tác khôi phục",
+   "Lưu 5.000 lần chạy"
+  ],
+  "id": [
+   "Ulangi seluruh rekaman dan ubah kecepatannya",
+   "Mode mudah: usap, tahan tombol, jeda tiap titik",
+   "Android: rekaman tidak lagi melewatkan ketukan",
+   "Android: pilih beberapa titik sekaligus",
+   "Jadwal yang gagal memberi tahu sebabnya",
+   "Android: volume turun bisa menghentikan",
+   "Pro: pilih dan salin beberapa langkah",
+   "Windows: tombol berhenti selalu berfungsi",
+   "Pemulihan cadangan bisa diurungkan",
+   "5.000 riwayat disimpan"
+  ]
  }
 }

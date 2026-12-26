@@ -3,6 +3,9 @@
 //! Two-level zero-mean normalised cross-correlation: a coarse pass over a downscaled copy picks
 //! candidates, which are refined at full resolution. Scores are in `[-1, 1]` and compared with
 //! the step's `confidence`. Platform layers provide the screen pixels.
+//!
+//! Correlation sees shapes, not colours or how strong they are: a grey, switched-off button scored the same as the blue
+//! one. [`find_picture`] therefore passes over places whose colour is clearly another one ([`Tint`]).
 
 use crate::engine::{BackendError, ErrorCategory, RunControl};
 use std::path::Path;
@@ -64,7 +67,7 @@ pub fn shrink_bgra(w: usize, h: usize, bgra: &[u8], max_side: usize) -> Option<(
 
 /// Decodes a PNG stream as grayscale (alpha ignored). With `max_side`, larger images are refused
 /// from the header alone, before any pixel buffer is allocated.
-fn decode_png<R: std::io::Read>(source: R, max_side: Option<u32>) -> Result<Gray, BackendError> {
+fn decode_png<R: std::io::Read>(source: R, max_side: Option<u32>) -> Result<(Gray, Option<Tint>), BackendError> {
     let mut decoder = png::Decoder::new(source);
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
     let mut reader = decoder.read_info().map_err(|e| BackendError::action(format!("invalid PNG: {e}")))?;
@@ -89,27 +92,88 @@ fn decode_png<R: std::io::Read>(source: R, max_side: Option<u32>) -> Result<Gray
     if w == 0 || h == 0 || px.len() != w * h {
         return Err(BackendError::action("template image is empty"));
     }
-    Ok(Gray { w, h, px })
+    // Not of a grey picture (it says nothing about colour), nor of one with see-through parts (theirs means nothing).
+    let opaque = channels == 3 || (channels == 4 && data.chunks_exact(4).all(|p| p[3] == 255));
+    let tint = opaque.then(|| Tint::of(data.chunks_exact(channels).map(|p| [p[0], p[1], p[2]])));
+    Ok((Gray { w, h, px }, tint))
+}
+
+/// Mean colour of a picture apart from its brightness (red and blue less luma), and the spread of its brightness.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Tint {
+    red: f64,
+    blue: f64,
+    spread: f64,
+}
+
+/// Mean colours further apart than this are clearly different (0–255 per axis). A blue and a grey button are about 120
+/// apart; the fringes of ClearType cancel out, and a button under the pointer moves by 10 to 30.
+const TINT_LIMIT: f64 = 45.0;
+/// A picture whose light and dark are this many times weaker or stronger is another state of it: the grey text of a
+/// switched-off button. Themes and the pointer over it stay well within.
+const SPREAD_LIMIT: f64 = 2.8;
+
+impl Tint {
+    fn of(pixels: impl Iterator<Item = [u8; 3]>) -> Self {
+        let (mut n, mut red, mut blue, mut sum, mut squares) = (0.0f64, 0.0, 0.0, 0.0, 0.0);
+        for [r, g, b] in pixels {
+            let (r, g, b) = (f64::from(r), f64::from(g), f64::from(b));
+            let y = 0.299 * r + 0.587 * g + 0.114 * b;
+            n += 1.0;
+            red += r - y;
+            blue += b - y;
+            sum += y;
+            squares += y * y;
+        }
+        let n = n.max(1.0);
+        Self { red: red / n, blue: blue / n, spread: (squares / n - (sum / n).powi(2)).max(0.0).sqrt() }
+    }
+
+    /// The same thing as far as colours tell; true in case of doubt.
+    fn like(&self, other: &Self) -> bool {
+        let (weak, strong) = (self.spread.min(other.spread), self.spread.max(other.spread));
+        (self.red - other.red).hypot(self.blue - other.blue) <= TINT_LIMIT && strong <= weak * SPREAD_LIMIT
+    }
+}
+
+/// Loads a PNG file with its colours, for [`find_picture`].
+pub fn load_picture(path: &Path) -> Result<(Gray, Option<Tint>), BackendError> {
+    let file = std::fs::File::open(path)
+        .map_err(|e| BackendError::new(ErrorCategory::Target, format!("template image {} not found: {e}", path.display())))?;
+    decode_png(std::io::BufReader::new(file), None)
+}
+
+/// [`find_template`] in BGRA pixels (top-down rows, `w` wide) that leaves out places of a clearly different colour.
+pub fn find_picture(
+    w: usize,
+    h: usize,
+    bgra: &[u8],
+    (tpl, tint): &(Gray, Option<Tint>),
+    control: &RunControl,
+) -> Result<Option<(usize, usize, f32)>, BackendError> {
+    search(&Gray::from_bgra(w, h, bgra), tpl, control, &|x, y| {
+        let Some(tint) = tint else { return true };
+        let rows = (y..y + tpl.h).flat_map(|row| bgra[(row * w + x) * 4..(row * w + x + tpl.w) * 4].chunks_exact(4));
+        tint.like(&Tint::of(rows.map(|p| [p[2], p[1], p[0]])))
+    })
 }
 
 /// Loads a PNG file as grayscale (alpha ignored).
 pub fn load_png(path: &Path) -> Result<Gray, BackendError> {
-    let file = std::fs::File::open(path)
-        .map_err(|e| BackendError::new(ErrorCategory::Target, format!("template image {} not found: {e}", path.display())))?;
-    decode_png(std::io::BufReader::new(file), None)
+    load_picture(path).map(|(gray, _)| gray)
 }
 
 /// Checks that `bytes` are a PNG the template search can use, at most `max_side` px wide and
 /// high, and returns its size. Imported template images go through this, so a broken or
 /// oversized file is refused when it is added instead of failing a run later.
 pub fn check_png(bytes: &[u8], max_side: u32) -> Result<(u32, u32), BackendError> {
-    let g = decode_png(bytes, Some(max_side))?;
+    let (g, _) = decode_png(bytes, Some(max_side))?;
     Ok((u32::try_from(g.w).unwrap_or(u32::MAX), u32::try_from(g.h).unwrap_or(u32::MAX)))
 }
 
 /// Decodes a small PNG held in memory (at most `max_side` px wide and high) as grayscale.
 pub(crate) fn png_gray(bytes: &[u8], max_side: u32) -> Result<Gray, BackendError> {
-    decode_png(bytes, Some(max_side))
+    decode_png(bytes, Some(max_side)).map(|(gray, _)| gray)
 }
 
 fn downscale(g: &Gray, s: usize) -> Gray {
@@ -174,21 +238,113 @@ fn ncc_at(img: &Gray, tw: usize, th: usize, tz: &[f64], tn: f64, x: usize, y: us
 /// A full-screen search can take a while, so the run is checked once per row and
 /// [`BackendError::aborted`] is returned as soon as it is stopped or the step's deadline passes.
 pub fn find_template(img: &Gray, tpl: &Gray, control: &RunControl) -> Result<Option<(usize, usize, f32)>, BackendError> {
-    if tpl.w > img.w || tpl.h > img.h || tpl.w == 0 || tpl.h == 0 {
-        return Ok(None);
+    search(img, tpl, control, &|_, _| true)
+}
+
+/// Pixels of a template looked at first ([`probe`]) …
+const PROBES: usize = 64;
+/// … and the most places where the whole of it is compared after that.
+const PROBED: usize = 2000;
+
+/// The most telling pixels of a template, spread over it: the lightest and the darkest of each of a grid of cells.
+fn probe(tpl: &Gray) -> Vec<(usize, usize)> {
+    if tpl.w * tpl.h <= PROBES {
+        return (0..tpl.w * tpl.h).map(|i| (i % tpl.w, i / tpl.w)).collect();
     }
-    let s = (tpl.w.min(tpl.h) / 8).clamp(1, 4);
-    let (ci, ct) = (downscale(img, s), downscale(tpl, s));
-    let (cz, cn) = zero_mean(&ct);
-    let mut candidates: Vec<(f32, usize, usize)> = Vec::new();
-    for y in 0..=(ci.h.saturating_sub(ct.h)) {
+    // Cells about as wide as high, half as many as pixels are wanted.
+    let rows = (1..=PROBES / 2).filter(|r| PROBES / 2 % r == 0 && *r <= tpl.h && PROBES / 2 / r <= tpl.w);
+    let rows = rows.min_by_key(|r| (tpl.w * r * r * 2).abs_diff(tpl.h * PROBES)).unwrap_or(1);
+    let columns = (PROBES / 2 / rows).min(tpl.w);
+    let mut out = Vec::with_capacity(PROBES);
+    for r in 0..rows {
+        for c in 0..columns {
+            let xs = c * tpl.w / columns..(c + 1) * tpl.w / columns;
+            let cell = (r * tpl.h / rows..(r + 1) * tpl.h / rows).flat_map(|y| xs.clone().map(move |x| (x, y)));
+            let at = |p: &(usize, usize)| tpl.px[p.1 * tpl.w + p.0];
+            let (dark, light) = (cell.clone().min_by(|a, b| at(a).total_cmp(&at(b))), cell.max_by(|a, b| at(a).total_cmp(&at(b))));
+            out.extend(dark);
+            out.extend(light.filter(|l| dark != Some(*l)));
+        }
+    }
+    out
+}
+
+/// Candidates at full size from a few pixels each. A picture less than 16 px high (a word, a menu entry) cannot be made
+/// smaller for the first look, and comparing all of it everywhere took seconds.
+fn probe_candidates(img: &Gray, tpl: &Gray, z: &[f64], norm: f64, control: &RunControl) -> Result<Vec<(f32, usize, usize)>, BackendError> {
+    let points = probe(tpl);
+    let few = Gray { w: points.len(), h: 1, px: points.iter().map(|(x, y)| tpl.px[y * tpl.w + x]).collect() };
+    let (pz, pn) = zero_mean(&few);
+    #[allow(clippy::cast_possible_truncation)]
+    let probes: Vec<(usize, f32)> = points.iter().zip(&pz).map(|((x, y), v)| (y * img.w + x, *v as f32)).collect();
+    #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+    let (n, pn) = (probes.len() as f32, pn as f32);
+    if pn < 1e-3 {
+        return Ok(Vec::new());
+    }
+    let mut out = Vec::new();
+    for y in 0..=img.h - tpl.h {
         if control.interrupted() {
             return Err(BackendError::aborted());
         }
-        for x in 0..=(ci.w.saturating_sub(ct.w)) {
-            let score = ncc_at(&ci, ct.w, ct.h, &cz, cn, x, y);
-            if score > 0.4 {
-                candidates.push((score, x, y));
+        for x in 0..=img.w - tpl.w {
+            let at = &img.px[y * img.w + x..];
+            let (mut sum, mut squares, mut cross) = (0f32, 0f32, 0f32);
+            for (o, z) in &probes {
+                let v = at[*o];
+                sum += v;
+                squares += v * v;
+                cross += v * z;
+            }
+            let var = squares - sum * sum / n;
+            if cross > 0.0 && var > 1.0 && cross * cross > 0.16 * var * pn * pn {
+                out.push((cross / (var.sqrt() * pn), x, y));
+            }
+        }
+    }
+    // The few pixels only choose; the whole picture gives the order.
+    if out.len() > PROBED {
+        out.select_nth_unstable_by(PROBED, |a, b| b.0.total_cmp(&a.0));
+        out.truncate(PROBED);
+    }
+    for (i, (score, x, y)) in out.iter_mut().enumerate() {
+        if i % 64 == 0 && control.interrupted() {
+            return Err(BackendError::aborted());
+        }
+        *score = ncc_at(img, tpl.w, tpl.h, z, norm, *x, *y);
+    }
+    Ok(out)
+}
+
+fn search(
+    img: &Gray,
+    tpl: &Gray,
+    control: &RunControl,
+    accept: &dyn Fn(usize, usize) -> bool,
+) -> Result<Option<(usize, usize, f32)>, BackendError> {
+    if tpl.w > img.w || tpl.h > img.h || tpl.w == 0 || tpl.h == 0 {
+        return Ok(None);
+    }
+    let (z, n) = zero_mean(tpl);
+    let mut s = (tpl.w.min(tpl.h) / 8).clamp(1, 4);
+    // Pixels to look at when every place is compared at 1/s of the size, against a few pixels at full size.
+    let small = (img.w / s) * (img.h / s) * (tpl.w / s) * (tpl.h / s);
+    let mut candidates: Vec<(f32, usize, usize)> = Vec::new();
+    if small > 2 * PROBES * img.w * img.h {
+        s = 1;
+        candidates = probe_candidates(img, tpl, &z, n, control)?;
+    } else {
+        let (ci, ct) = (downscale(img, s), downscale(tpl, s));
+        let (cz, cn) = zero_mean(&ct);
+        for y in 0..=(ci.h.saturating_sub(ct.h)) {
+            if control.interrupted() {
+                return Err(BackendError::aborted());
+            }
+            for x in 0..=(ci.w.saturating_sub(ct.w)) {
+                let score = ncc_at(&ci, ct.w, ct.h, &cz, cn, x, y);
+                if score > 0.4 {
+                    candidates.push((score, x, y));
+                }
             }
         }
     }
@@ -207,7 +363,6 @@ pub fn find_template(img: &Gray, tpl: &Gray, control: &RunControl) -> Result<Opt
             }
         }
     }
-    let (z, n) = zero_mean(tpl);
     let mut best: Option<(usize, usize, f32)> = None;
     for (cx, cy) in picked {
         // An exact copy was found: nothing can beat it.
@@ -215,16 +370,20 @@ pub fn find_template(img: &Gray, tpl: &Gray, control: &RunControl) -> Result<Opt
             break;
         }
         let (fx, fy) = (cx * s, cy * s);
+        let mut here: Option<(usize, usize, f32)> = None;
         for y in fy.saturating_sub(r)..=(fy + r).min(img.h - tpl.h) {
             if control.interrupted() {
                 return Err(BackendError::aborted());
             }
             for x in fx.saturating_sub(r)..=(fx + r).min(img.w - tpl.w) {
                 let score = ncc_at(img, tpl.w, tpl.h, &z, n, x, y);
-                if best.map_or(true, |b| score > b.2) {
-                    best = Some((x, y, score));
+                if here.map_or(true, |b| score > b.2) {
+                    here = Some((x, y, score));
                 }
             }
+        }
+        if let Some(h) = here.filter(|h| best.map_or(true, |b| h.2 > b.2) && accept(h.0, h.1)) {
+            best = Some(h);
         }
     }
     Ok(best)
@@ -406,5 +565,128 @@ mod tests {
             }
         }
         assert_eq!(found, 20);
+    }
+
+    /// A button with a word on it as BGRA, in the colours of `bg` and `fg`; `mix` changes each pixel.
+    fn button(bg: [u8; 3], fg: [u8; 3], mix: impl Fn(usize, usize, [u8; 3]) -> [u8; 3]) -> Vec<u8> {
+        let mut seed = 77;
+        let word = drawing(&mut seed, 60, 14, 0.0, 1.0, 14);
+        let mut out = Vec::new();
+        for y in 0..30 {
+            for x in 0..90 {
+                let ink = (15..75).contains(&x) && (8..22).contains(&y) && word.px[(y - 8) * 60 + x - 15] > 0.5;
+                let [r, g, b] = mix(x, y, if ink { fg } else { bg });
+                out.extend([b, g, r, 255]);
+            }
+        }
+        out
+    }
+
+    /// A page of `bg` with the given 90×30 pictures on it, 150 px apart.
+    fn page(bg: [u8; 3], pictures: &[&[u8]]) -> (usize, usize, Vec<u8>) {
+        let (w, h) = (640, 200);
+        let mut px: Vec<u8> = (0..w * h).flat_map(|_| [bg[2], bg[1], bg[0], 255]).collect();
+        for (i, p) in pictures.iter().enumerate() {
+            for (y, row) in p.chunks_exact(90 * 4).enumerate() {
+                let at = ((60 + y) * w + 31 + i * 150) * 4;
+                px[at..at + row.len()].copy_from_slice(row);
+            }
+        }
+        (w, h, px)
+    }
+
+    fn as_picture(bgra: &[u8]) -> (Gray, Option<Tint>) {
+        (Gray::from_bgra(90, 30, bgra), Some(Tint::of(bgra.chunks_exact(4).map(|p| [p[2], p[1], p[0]]))))
+    }
+
+    fn place(bg: [u8; 3], pictures: &[&[u8]], tpl: &(Gray, Option<Tint>)) -> Option<usize> {
+        let (w, h, px) = page(bg, pictures);
+        let (x, _, score) = find_picture(w, h, &px, tpl, &RunControl::new()).expect("not stopped")?;
+        (score >= 0.9).then_some((x - 31) / 150)
+    }
+
+    #[test]
+    fn a_picture_is_not_found_in_a_clearly_different_colour() {
+        let (white, plain) = ([255, 255, 255], |_, _, c| c);
+        let blue = button([0, 95, 184], white, plain);
+        let off = button([200, 200, 200], [230, 230, 230], plain);
+        let black = button([225, 225, 225], [0, 0, 0], plain);
+        let faded = button([204, 204, 204], [131, 131, 131], plain);
+        assert_eq!(place(white, &[&blue], &as_picture(&blue)), Some(0));
+        for other in [&off, &button([196, 43, 28], white, plain), &button([16, 124, 16], white, plain)] {
+            assert_eq!(place(white, &[other], &as_picture(&blue)), None);
+            // Both ways round, and the right one is found behind the wrong one.
+            assert_eq!(place(white, &[&blue], &as_picture(other)), None);
+            assert_eq!(place(white, &[other, &blue], &as_picture(&blue)), Some(1));
+        }
+        // A switched-off button without any colour: only its text is weaker.
+        assert_eq!(place(white, &[&faded], &as_picture(&black)), None);
+        assert_eq!(place(white, &[&faded, &black], &as_picture(&black)), Some(1));
+        assert_eq!(place(white, &[&black, &faded], &as_picture(&faded)), Some(1));
+        // A grey picture, or one with see-through parts, says nothing about colour: as before.
+        assert_eq!(place(white, &[&off], &(as_picture(&blue).0, None)), Some(0));
+    }
+
+    #[test]
+    fn a_picture_is_still_found_as_screens_differ() {
+        let white = [255, 255, 255];
+        let blue = button([0, 95, 184], white, |_, _, c| c);
+        let black = button([240, 240, 240], [0, 0, 0], |_, _, c| c);
+        let up = |c: [u8; 3], d: [i32; 3]| [0, 1, 2].map(|i| u8::try_from((i32::from(c[i]) + d[i]).clamp(0, 255)).unwrap_or(0));
+        // Under the pointer, pressed, another blue, a filter for the evening, a darker or paler screen.
+        for (i, shown) in [
+            button([25, 110, 200], white, |_, _, c| c),
+            button([0, 75, 150], [220, 230, 240], |_, _, c| c),
+            button([0, 120, 215], white, |_, _, c| c),
+            button([37, 99, 235], white, |_, _, c| c),
+            button([0, 95, 184], white, |_, _, c| up(c, [0, -12, -45])),
+            button([0, 95, 184], white, |_, _, [r, g, b]| [r / 4 * 3, g / 4 * 3, b / 4 * 3]),
+        ]
+        .iter()
+        .enumerate()
+        {
+            assert_eq!(place(white, &[shown], &as_picture(&blue)), Some(0), "blue {i}");
+        }
+        for (i, shown) in [
+            // The pointer over it (light blue), pressed, text of a window in the background.
+            button([229, 241, 251], [0, 0, 0], |_, _, c| c),
+            button([204, 228, 247], [0, 0, 0], |_, _, c| c),
+            button([243, 243, 243], [140, 140, 140], |_, _, c| c),
+            // ClearType: coloured fringes left and right of the strokes.
+            button([240, 240, 240], [0, 0, 0], |x, _, c| if c[0] == 0 { [[70, 0, 0], [0, 0, 70]][x % 2] } else { c }),
+        ]
+        .iter()
+        .enumerate()
+        {
+            assert_eq!(place(white, &[shown], &as_picture(&black)), Some(0), "black {i}");
+        }
+    }
+
+    #[test]
+    fn finds_a_line_of_text_at_once() {
+        let (w, h) = (1920, 1080);
+        let mut seed = 5u32;
+        let mut next = || {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 24) as usize
+        };
+        let mut img = Gray { w, h, px: vec![250.0; w * h] };
+        for y in (0..h).filter(|y| y % 20 < 12) {
+            for x in 0..w {
+                if next() < 90 {
+                    img.px[y * w + x] = 40.0;
+                }
+            }
+        }
+        for (tw, th, x, y) in [(300, 15, 1221, 783), (120, 9, 7, 1001), (600, 15, 3, 0), (13, 60, 1900, 511), (40, 12, 1880, 1068)] {
+            // As another renderer draws it: a little paler, a little noise.
+            let px = (0..tw * th).map(|i| img.px[(y + i / tw) * w + x + i % tw] * 0.9 + 10.0 + [0.0, 12.0, 25.0][i % 3]).collect();
+            let started = std::time::Instant::now();
+            let found = find_template(&img, &Gray { w: tw, h: th, px }, &RunControl::new()).expect("not stopped").expect("found");
+            assert_eq!((found.0, found.1), (x, y), "{tw}x{th}");
+            assert!(found.2 > 0.9, "{tw}x{th}: {}", found.2);
+            // 6 to 10 s before in an optimised build, minutes in this one.
+            assert!(started.elapsed().as_secs() < 30, "{tw}x{th}: {:?}", started.elapsed());
+        }
     }
 }

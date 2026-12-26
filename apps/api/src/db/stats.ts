@@ -22,23 +22,25 @@ export async function increment(db: Db, ...keys: string[]): Promise<void> {
 /**
  * A ping. When the tab had gone quiet (its "leave" was lost, e.g. an Android WebView sent to the background), the
  * quiet stretch is closed and counted first and a new one starts now: 1 min of use + 50 min away + 1 min of use is
- * two short sessions, not one "30 min+".
+ * two short sessions, not one "30 min+". Says whether the tab was not known yet.
  */
-export async function touchPresence(db: Db, sessionId: string, surface: Surface): Promise<void> {
-  const ended = await db<{ surface: Surface; secs: string }[]>`
+export async function touchPresence(db: Db, sessionId: string, surface: Surface): Promise<boolean> {
+  const rows = await db<{ surface: Surface | null; secs: string | null; first: boolean }[]>`
     WITH old AS (
       SELECT surface, extract(epoch FROM last_seen - first_seen) AS secs FROM stats_presence
       WHERE session_id = ${sessionId} AND last_seen < now() - make_interval(secs => ${ONLINE_WINDOW_SECONDS})
       FOR UPDATE -- of several pings at once only the first finds the tab quiet
     ), up AS (
-      INSERT INTO stats_presence (session_id, surface, first_seen, last_seen) VALUES (${sessionId}, ${surface}, now(), now())
+      INSERT INTO stats_presence (session_id, surface, first_seen, last_seen) SELECT ${sessionId}, ${surface}, now(), now() FROM (SELECT count(*) FROM old) read_first -- a row this statement has changed cannot be locked by it
       ON CONFLICT (session_id) DO UPDATE SET
         last_seen = now(),
         surface = EXCLUDED.surface,
         first_seen = CASE WHEN stats_presence.last_seen < now() - make_interval(secs => ${ONLINE_WINDOW_SECONDS}) THEN now() ELSE stats_presence.first_seen END
+      RETURNING (xmax = 0) AS first -- inserted, not updated
     )
-    SELECT surface, secs FROM old`;
-  await recordEnded(db, ended);
+    SELECT old.surface, old.secs, up.first FROM up LEFT JOIN old ON true`;
+  await recordEnded(db, rows.filter((r): r is typeof r & { surface: Surface } => r.surface !== null));
+  return rows[0]?.first ?? false;
 }
 
 /** Session length buckets (one visible stretch of a tab or app window): under 10 s, 1 min, 5 min, 30 min, longer. */

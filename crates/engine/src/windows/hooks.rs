@@ -119,6 +119,33 @@ static CAPS_ON: AtomicBool = AtomicBool::new(false);
 /// CapsLock is physically down: a held key auto-repeats WM_KEYDOWN while Windows toggles the lock only once.
 static CAPS_DOWN: AtomicBool = AtomicBool::new(false);
 
+/// Modifier keys a hand holds down, one bit each (see [`modifier_bit`]). `GetAsyncKeyState` also knows the ones AutoFlow
+/// let go of or pressed itself, so it cannot say which to press again.
+static BY_HAND: AtomicU32 = AtomicU32::new(0);
+
+fn modifier_bit(vk: u32) -> u32 {
+    match vk {
+        0xA0..=0xA5 => 1 << (vk - 0xA0),
+        0x10 => 1,
+        0x11 => 1 << 2,
+        0x12 => 1 << 4,
+        0x5B => 1 << 6,
+        0x5C => 1 << 7,
+        _ => 0,
+    }
+}
+
+/// A hand is on this modifier, whatever AutoFlow sent since. Known while the hooks run.
+pub(crate) fn held_by_hand(m: Modifier) -> bool {
+    let bits = match m {
+        Modifier::Shift => 0b11,
+        Modifier::Ctrl => 0b1100,
+        Modifier::Alt => 0b11_0000,
+        Modifier::Meta => 0b1100_0000,
+    };
+    BY_HAND.load(Ordering::SeqCst) & bits != 0
+}
+
 /// `GetTickCount` of the last event either hook was called for.
 static LAST_SEEN: AtomicU32 = AtomicU32::new(0);
 /// How often the hook thread checks that input still reaches it.
@@ -250,6 +277,14 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
                     CAPS_DOWN.store(false, Ordering::SeqCst);
                 }
             }
+            let bit = modifier_bit(k.vkCode);
+            if bit != 0 && !ours {
+                if is_down {
+                    BY_HAND.fetch_or(bit, Ordering::SeqCst);
+                } else {
+                    BY_HAND.fetch_and(!bit, Ordering::SeqCst);
+                }
+            }
             // SAFETY: plain Win32 queries.
             let thread = unsafe { GetWindowThreadProcessId(GetForegroundWindow(), None) };
             let plain = |shift: bool| {
@@ -341,6 +376,8 @@ fn start_thread() -> Result<HookThread, String> {
     let (ready_tx, ready_rx) = mpsc::channel::<Result<u32, String>>();
     // SAFETY: reads the toggle state once to seed CapsLock tracking.
     CAPS_ON.store(unsafe { GetKeyState(0x14) } & 1 != 0, Ordering::SeqCst);
+    let held = [0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0x5B, 0x5C].into_iter().filter(|vk| down(*vk));
+    BY_HAND.store(held.map(|vk| modifier_bit(u32::try_from(vk).unwrap_or(0))).sum(), Ordering::SeqCst);
     let join = std::thread::Builder::new()
         .name("autoflow-hooks".into())
         .spawn(move || {

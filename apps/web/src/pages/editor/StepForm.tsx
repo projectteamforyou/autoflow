@@ -1,6 +1,7 @@
 import { DurationInput, OptionalDurationInput } from "../../components/DurationInput";
 import { useState, type ReactNode } from "react";
 import { FUNCTION_NAMES, STEP_CAPABILITIES, checkExpr, type ClickLook, type Flow, type LintIssue, type OnError, type Step, type Target } from "@autoflow/core";
+import { pickArea } from "../../lib/pickArea";
 import { Icon } from "../../components/Icon";
 import { Field, Group, HotkeyInput, Seg, Switch, pressableKeys } from "../../components/ui";
 import { DraftInput, parseNumberDraft, NumberInput } from "../../components/DraftInput";
@@ -29,6 +30,9 @@ type Props = {
   onMove: (dir: -1 | 1) => void;
   position: { first: boolean; last: boolean };
   onWrap: (kind: WrapKind) => void;
+  /** Takes this container away and keeps its steps. */
+  onUnwrap?: () => void;
+  onCopy: (cut: boolean) => void;
   /** Starts a temporary, unsaved partial run (see lib/partialRun.ts). */
   onRun: (mode: PartialMode) => void;
   /** For a change that is more than this step (a table brings its rows as a variable). */
@@ -36,7 +40,7 @@ type Props = {
   onShortcuts: () => void;
 };
 
-export function StepForm({ step, flow, issues, onChange, onDelete, onDuplicate, onClose, onMove, position, onWrap, onRun, onFlow, onShortcuts }: Props) {
+export function StepForm({ step, flow, issues, onChange, onDelete, onDuplicate, onClose, onMove, position, onWrap, onUnwrap, onCopy, onRun, onFlow, onShortcuts }: Props) {
   const t = useT();
   const meta = STEP_BY_TYPE[step.type];
   const cap = STEP_CAPABILITIES[step.type][platform];
@@ -95,6 +99,8 @@ export function StepForm({ step, flow, issues, onChange, onDelete, onDuplicate, 
       <div className="row wrap">
         <button className="btn sm" disabled={position.first} onClick={() => onMove(-1)}><Icon name="ArrowUp" size={14} /> {t("editor.moveUp")}</button>
         <button className="btn sm" disabled={position.last} onClick={() => onMove(1)}><Icon name="ArrowDown" size={14} /> {t("editor.moveDown")}</button>
+        <button className="btn sm" onClick={() => onCopy(false)}><Icon name="Clipboard" size={14} /> {t("editor.copy")}</button>
+        <button className="btn sm" onClick={() => onCopy(true)}><Icon name="Scissors" size={14} /> {t("editor.cut")}</button>
         <button className="btn sm" onClick={onDuplicate}><Icon name="Copy" size={14} /> {t("flows.duplicate")}</button>
         <button className="btn sm danger" onClick={onDelete}><Icon name="Trash2" size={14} /> {t("common.delete")}</button>
       </div>
@@ -104,6 +110,7 @@ export function StepForm({ step, flow, issues, onChange, onDelete, onDuplicate, 
           <button key={kind} className="btn sm" onClick={() => onWrap(kind)}><Icon name={STEP_BY_TYPE[kind].icon} size={14} /> {t(`step.${kind}`)}</button>
         ))}
       </div>
+      {onUnwrap && <button type="button" className="btn sm" style={{ justifySelf: "start" }} onClick={onUnwrap}><Icon name="CornerDownRight" size={14} /> {t("editor.unwrap")}</button>}
       <button type="button" className="btn sm ghost" style={{ justifySelf: "start" }} onClick={onShortcuts}><Icon name="Keyboard" size={14} /> {t("shortcuts.title")}</button>
     </div>
   );
@@ -413,6 +420,11 @@ function TypeFields({ step, set, flow, onFlow }: { step: Step; set: (p: Record<s
     case "ocr":
       return (
         <>
+          {hasNativeBridge && (
+            <button type="button" className="btn sm" style={{ justifySelf: "start" }} onClick={() => void pickArea().then((a) => a && set({ region: a.region, display: a.display }))}>
+              <Icon name="Target" size={14} /> {t("editor.pickArea")}
+            </button>
+          )}
           <div className="grid" style={COORDS}>
             {(["x", "y", "w", "h"] as const).map((k) => (
               <Num key={k} label={k} value={step.region[k]} min={k === "w" || k === "h" ? 1 : step.display === undefined ? -20000 : 0} max={20000} suffix="px" onChange={(v) => set({ region: { ...step.region, [k]: v } })} />

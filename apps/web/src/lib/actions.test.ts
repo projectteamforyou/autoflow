@@ -82,9 +82,9 @@ describe("restore: paused triggers", () => {
 
   test("keep both: the copy of a paused flow is paused under its new id", async () => {
     await useStore.getState().saveFlow(flow("f_a"));
-    const done = restoreBackupFile(file(JSON.stringify(buildBackup({ flows: [flow("f_a")], pausedTriggers: ["f_a"] }))));
+    const done = restoreBackupFile(file(JSON.stringify(buildBackup({ flows: [flow("f_a", "older")], pausedTriggers: ["f_a"] }))));
     const conflict = await waitForDialog();
-    useDialogs.getState().close(conflict.id, { ok: false }); // keep both
+    useDialogs.getState().close(conflict.id, { ok: true, value: OTHER }); // keep both
     await done;
     const copy = useStore.getState().flows.find((f) => f.id !== "f_a")!;
     expect(useStore.getState().settings.pausedTriggers).toEqual([copy.id]);
@@ -267,7 +267,7 @@ describe("restore: what is here already", () => {
     const backup = buildBackup({ flows: [], profiles: [old, same] });
     const done = restoreBackupFile(file(JSON.stringify(backup)));
     const dialog = await waitForDialog();
-    dialog.resolve(false as never);
+    useDialogs.getState().close(dialog.id, { ok: true, value: OTHER });
     await done;
     const now = useStore.getState().profiles;
     expect(now.find((p) => p.id === "p_1")?.name).toBe("Work, edited for weeks");
@@ -277,8 +277,8 @@ describe("restore: what is here already", () => {
 
   test("a scheduled flow kept twice does not run twice", async () => {
     await useStore.getState().saveFlow(scheduled("f_d"));
-    const done = restoreBackupFile(file(JSON.stringify(buildBackup({ flows: [scheduled("f_d"), flow("f_plain")] }))));
-    (await waitForDialog()).resolve(false as never);
+    const done = restoreBackupFile(file(JSON.stringify(buildBackup({ flows: [{ ...scheduled("f_d"), color: "#000000" }, flow("f_plain")] }))));
+    useDialogs.getState().close((await waitForDialog()).id, { ok: true, value: OTHER });
     const r = await done;
     const { flows, settings } = useStore.getState();
     const copy = flows.find((f) => f.name === "Daily" && f.id !== "f_d")!;

@@ -17,6 +17,7 @@ import { platform, shell } from "../platform";
 import { hasWindowPrefs, setWindowPrefs, useWindowPrefs } from "../lib/windowPrefs";
 import { errorText } from "../lib/errorText";
 import { durationText } from "./DurationInput";
+import { ShortcutsSheet } from "../pages/editor/Shortcuts";
 
 /** `sub`: what a product name stands for. */
 const NAV: { to: string; icon: string; key: string; end?: boolean; sub?: string }[] = [
@@ -103,6 +104,7 @@ export function Shell({ children, flush, title, actions, dense }: { children: Re
   const t = useT();
   const [cmd, setCmd] = useState(false);
   const [more, setMore] = useState(false);
+  const [shortcuts, setShortcuts] = useState(false);
   // Back leads to where the list was left, not to its beginning.
   const { key, pathname } = useLocation();
   const visit = `${key} ${pathname}`; // an address typed by hand has the key "default" on every page
@@ -175,7 +177,8 @@ export function Shell({ children, flush, title, actions, dense }: { children: Re
       </div>
       <MobileNav open={more} onMore={openMore} />
       {more && <MoreSheet onClose={() => setMore(false)} />}
-      {cmd && <CommandPalette onClose={() => setCmd(false)} />}
+      {cmd && <CommandPalette onClose={() => setCmd(false)} onShortcuts={() => setShortcuts(true)} />}
+      {shortcuts && <ShortcutsSheet pro onClose={() => setShortcuts(false)} />}
     </div>
   );
 }
@@ -441,12 +444,16 @@ export function DialogHost() {
     cancelPageDialogs();
   }, [pathname]);
   const top = stack[stack.length - 1];
-  const [value, setValue] = useState("");
-  useEffect(() => setValue(top?.input?.value ?? ""), [top?.id]);
+  // Per question: one that opens on top (to discard what was typed?) must not cost what was typed below it.
+  const [typed, setTyped] = useState<{ id: number; value: string }[]>([]);
   if (!top) return null;
+  const value = typed.find((x) => x.id === top.id)?.value ?? top.input?.value ?? "";
+  const setValue = (v: string) => setTyped((all) => [...all.filter((x) => x.id !== top.id && stack.some((d) => d.id === x.id)), { id: top.id, value: v }]);
   const submit = () => close(top.id, { ok: true, value });
   return (
     <Modal
+      key={top.id}
+      dirty={top.input?.type === "textarea" && value !== (top.input.value ?? "")}
       title={top.title}
       icon={top.tone === "danger" ? "ShieldAlert" : top.tone === "warning" ? "ShieldAlert" : undefined}
       onClose={() => close(top.id, { ok: false })}
@@ -473,7 +480,7 @@ export function DialogHost() {
   );
 }
 
-function CommandPalette({ onClose }: { onClose: () => void }) {
+function CommandPalette({ onClose, onShortcuts }: { onClose: () => void; onShortcuts: () => void }) {
   const t = useT();
   const navigate = useNavigate();
   const flows = useStore((s) => s.flows);
@@ -508,13 +515,15 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
       { icon: "Radio", label: t("home.quick.record"), go: "/new/record" },
       { icon: "Table", label: t("home.quick.table"), go: "/new/table" },
       { icon: "Workflow", label: t("home.quick.pro"), go: "/new/pro" },
-      ...[...NAV, ...NAV2].map((n) => ({ icon: n.icon, label: t(n.key), also: `${n.to.slice(1)} ${n.sub ? t(n.sub) : ""}`, go: n.to })),
+      ...[...NAV, ...NAV2].map((n) => ({ icon: n.icon, label: t(n.key), also: `${n.to.slice(1)} ${n.sub ? t(n.sub) : ""} ${n.to === "/settings" ? `language dark light mode appearance backup restore wipe ${["palette.settings.words", "settings.language", "settings.theme", "settings.halt", "settings.ledgerRetention", "settings.defaultMode"].map((k) => t(k)).join(" ")}` : ""}`, go: n.to })),
+      { icon: "Trash2", label: t("trash.title"), also: "trash deleted restore", go: "/flows?trash" },
+      { icon: "Keyboard", label: t("shortcuts.title"), also: "keyboard shortcuts keys", go: onShortcuts },
       { icon: "OctagonX", label: t("palette.halt"), go: () => haltAll() },
       { icon: "Upload", label: t("import.file"), also: "import restore", go: "/flows?import" },
       { icon: "Download", label: t("palette.backup"), go: () => downloadBackup() },
       // Same cycle as the top-bar button: dark → light → system.
-      { icon: "Moon", label: t("palette.theme"), go: () => { const st = useStore.getState(); const cur = st.settings.theme; void st.updateSettings({ theme: cur === "dark" ? "light" : cur === "light" ? "system" : "dark" }); } },
-      ...[...new Set(flows.map((f) => f.folder).filter((x): x is string => !!x))].sort().map((x) => ({ icon: "Folder", label: t("palette.folder", { name: x }), go: `/flows?folder=${encodeURIComponent(x)}` })),
+      { icon: "Moon", label: t("palette.theme"), also: `theme dark light ${t("settings.theme.dark")} ${t("settings.theme.light")}`, go: () => { const st = useStore.getState(); const cur = st.settings.theme; void st.updateSettings({ theme: cur === "dark" ? "light" : cur === "light" ? "system" : "dark" }); } },
+      ...[...new Set(flows.map((f) => f.folder).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map((x) => ({ icon: "Folder", label: t("palette.folder", { name: x }), go: `/flows?folder=${encodeURIComponent(x)}` })),
       ...flows.map((f) => ({ icon: f.icon, label: f.name, go: `/flows/${f.id}` })),
       ...flows.map((f) => ({ icon: "Play", label: t("palette.run", { name: f.name }), go: () => void startFlow(f, navigate) })),
     ];
@@ -545,7 +554,8 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
             if (isImeKey(e)) return;
             if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(shown.length - 1, s + 1)); }
             if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
-            if (e.key === "Enter") go(sel);
+            // Handled here: the same key press would also reach the main button of a dialog that opens now, and close it.
+            if (e.key === "Enter") { e.preventDefault(); go(sel); }
             // The field is the only stop of this dialog; Tab must not wander into the page behind it.
             if (e.key === "Tab") e.preventDefault();
           }}

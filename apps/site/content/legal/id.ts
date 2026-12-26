@@ -28,17 +28,18 @@ export const privacy: Privacy = {
     account: sec(
       "4. Akun opsional",
       "Jika Anda membuat akun, kami memproses:",
-      ["alamat email Anda, untuk mengenali akun, masuk, dan mengirim pesan layanan penting (misalnya atur ulang kata sandi);", "hash kata sandi yang dibuat dengan algoritme satu arah modern bergaram — kami tidak pernah menyimpan atau melihat kata sandi Anda;", "token sesi, waktu pembuatan dan bahasa akun, serta nama, platform, versi aplikasi, pengenal browser atau aplikasi, dan aktivitas terakhir tiap perangkat yang masuk, untuk menjaga keamanan layanan."],
+      ["alamat email Anda, untuk mengenali akun, masuk, dan mengirim pesan layanan penting (misalnya atur ulang kata sandi);", "hash kata sandi yang dibuat dengan algoritme satu arah modern bergaram — kami tidak pernah menyimpan atau melihat kata sandi Anda;", "jenis penggunaan yang Anda pilih (pribadi atau kerja) dan, jika Anda memiliki lisensi Business, tanggal berakhir, kunci lisensi, dan pesanannya;", "token sesi, waktu pembuatan dan bahasa akun, serta nama, platform, versi aplikasi, pengenal browser atau aplikasi, dan aktivitas terakhir tiap perangkat yang masuk, untuk menjaga keamanan layanan."],
       "Informasi ini hanya kami gunakan untuk menyediakan akun dan sinkronisasi. Kami tidak mengirim email pemasaran.",
     ),
     sync: sec(
       "5. Sinkronisasi terenkripsi end-to-end",
       "Saat sinkronisasi aktif, setiap alur dienkripsi di perangkat Anda dengan AES-GCM menggunakan kunci yang tak pernah meninggalkan perangkat Anda dalam bentuk terbaca. Server hanya menyimpan ciphertext dan metadata teknis yang diperlukan: ID item, nomor revisi, hash isi, ukuran, dan stempel waktu.",
       "Kami tidak dapat membaca, memindai, atau memulihkan isi alur yang disinkronkan. Jika Anda kehilangan akses ke semua perangkat dan kunci enkripsi, data terenkripsi tidak dapat dipulihkan.",
+      "Jika Anda memilih “Ingat di perangkat ini”, kunci itu sendiri (bukan frasa sandi Anda) disimpan di penyimpanan aplikasi pada perangkat tersebut dalam bentuk yang tidak dapat diekstrak, agar sinkronisasi berjalan sendiri. Kunci dihapus saat Anda keluar atau menonaktifkan pilihan ini.",
     ),
     atlas: sec(
       "6. Templat publik Atlas",
-      "Jika Anda menerbitkan templat ke Atlas, templat, deskripsinya, nama tampilan pilihan Anda, dan tanggal terbit menjadi publik. Sebelum terbit, server memvalidasi templat, memeriksa error, dan memberi label risiko. Penilaian dan laporan yang Anda kirim disimpan bersama akun untuk mencegah penyalahgunaan.",
+      "Jika Anda menerbitkan templat ke Atlas, templat, deskripsinya, nama tampilan pilihan Anda, dan tanggal terbit menjadi publik. Sebelum terbit, server memvalidasi templat, memeriksa error, dan memberi label risiko. Penilaian dan laporan yang Anda kirim disimpan bersama akun untuk mencegah penyalahgunaan. Menambahkan templat orang lain hanya dihitung jumlahnya; aplikasi tidak mengirimkan akun Anda saat itu.",
       "Anda dapat membatalkan penerbitan kapan saja. Salinan yang sudah diunduh orang lain tetap ada di perangkat mereka.",
     ),
     share: sec(
@@ -75,7 +76,7 @@ export const privacy: Privacy = {
     processors: sec(
       "13. Pemroses data",
       "Kami bekerja dengan sedikit penyedia yang memproses data atas nama kami dengan kewajiban kerahasiaan dan keamanan dalam kontrak:",
-      ["**Cloudflare, Inc.** — hosting situs dan aplikasi web, pengiriman konten, dan perlindungan serangan;", "**Railway Corporation** — hosting API dan basis data AutoFlow (data akun, data sinkronisasi terenkripsi, Atlas).", "**Resend, Inc.** — pengiriman email akun (verifikasi alamat, atur ulang kata sandi, pemberitahuan keamanan); menerima alamat email Anda dan isi email tersebut.", "Unduhan disediakan dari server unduhan kami di **Cloudflare** (dl.autoflowmacro.com: penginstal Windows dan APK Android) dan melalui **Google Play** (Android), yang memproses data Anda sesuai kebijakan privasinya sendiri.", "**PortOne** (Korea PortOne Inc.) dan **NHN KCP Corp.** — pembayaran kartu dalam won Korea untuk paket Business; **PayPal** — pembayaran dalam mata uang lain. Mereka menerima data pembayaran yang Anda masukkan di halaman mereka; kami menerima hasil pembayaran (jumlah, status, ID pembayaran, dan email akun Anda) dan, tergantung penyedianya, nama serta email pembayar, tidak pernah nomor kartu lengkap Anda."],
+      ["**Cloudflare, Inc.** — hosting situs dan aplikasi web, pengiriman konten, dan perlindungan serangan;", "**Railway Corporation** — hosting API dan basis data AutoFlow (data akun, data sinkronisasi terenkripsi, Atlas).", "**Resend, Inc.** — pengiriman email akun (verifikasi alamat, atur ulang kata sandi, pemberitahuan keamanan, konfirmasi pembelian); menerima alamat email Anda dan isi email tersebut.", "Unduhan disediakan dari server unduhan kami di **Cloudflare** (dl.autoflowmacro.com: penginstal Windows dan APK Android) dan melalui **Google Play** (Android), yang memproses data Anda sesuai kebijakan privasinya sendiri.", "**PortOne** (Korea PortOne Inc.) dan **NHN KCP Corp.** — pembayaran kartu dalam won Korea untuk paket Business; **PayPal** — pembayaran dalam mata uang lain. Mereka menerima data pembayaran yang Anda masukkan di halaman mereka; kami menerima hasil pembayaran (jumlah, status, ID pembayaran, dan email akun Anda) dan, tergantung penyedianya, nama serta email pembayar, tidak pernah nomor kartu lengkap Anda."],
     ),
     transfers: sec(
       "14. Transfer internasional",

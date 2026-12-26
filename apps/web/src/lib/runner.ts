@@ -31,6 +31,7 @@ import { hasNativeBridge, invoke, onBridgeEvent, platform } from "../platform";
 import { drivesInput, hasStep } from "./triggers";
 import { errorText } from "./errorText";
 import { tryInvoke } from "./native";
+import { askForNotices } from "./notices";
 import { awayWindow } from "./awayFailures";
 import { db } from "./db";
 import { historyIncomplete } from "./schedulesSeen";
@@ -449,7 +450,7 @@ export async function runNative(flow: Flow, inputs?: Record<string, unknown>, op
   if (platform === "android" && hasStep([flow, ...called], new Set(["notify"]))) {
     const r = await tryInvoke("permissions_status", {});
     if (r.ok && Array.isArray(r.value) && r.value.some((p) => p?.permission === "notifications" && !p.granted)) await tryInvoke("permission_request", { permission: "notifications", quiet: true });
-  }
+  } else await askForNotices();
   let approvedRisk = !risk.needsConfirm;
   if (risk.needsConfirm) approvedRisk = await askRisk(risk);
   if (!approvedRisk) return null;

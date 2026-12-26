@@ -201,6 +201,9 @@ ul { margin: 0; padding: 0; }
 .hi-both { display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 999px; background: color-mix(in srgb, var(--af-primary) 14%, transparent); color: var(--af-text); font-weight: 600; white-space: nowrap; }
 .hi-both svg { color: var(--af-primary); }
 .cta-row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 34px; }
+.apple-note { margin: 14px auto 0; max-width: 56ch; font-size: 14px; color: var(--af-muted); }
+.page-hero .apple-note, .card .apple-note { margin-inline: 0; }
+.final .apple-note { color: #C4C4DC; }
 .hero-sub { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 18px; margin-top: 18px; font-size: 14px; color: var(--af-muted); }
 .edition { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 10px; margin: 14px 0 0; font-size: 13px; color: var(--af-muted); }
 .edition-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--af-border); background: var(--af-surface-2, transparent); color: var(--af-text, inherit); font-weight: 600; white-space: nowrap; }

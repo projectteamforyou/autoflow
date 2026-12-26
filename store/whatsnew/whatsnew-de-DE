@@ -1,10 +1,11 @@
-AutoFlow 1.5.7
-• Android: App öffnen und auf der Leiste ▶ Start tippen
-• Android: Danach gleich dort mit ▶ wiederholen
-• Android: Bedienungshilfe an, zurück, und der Flow kann gleich laufen
-• Start am Handy beginnt mit deinen Flows
-• Tabellen-Flows zeigen ihre Spalten
-• Die erste gewählte Taste ersetzt die Vorgabe
-• Windows: Klick dort, wo die Maus ist; F6 startet und stoppt
-• Neue Tabelle, richtige Felder
-• Verpasste Zeitpläne stehen im Verlauf
+AutoFlow 1.5.8
+• Ganze Aufnahme wiederholen und Tempo ändern
+• Einfach: Wischen, Tasten halten, Wartezeit je Stelle
+• Android: Aufnahme verpasst keine Tipps mehr
+• Android: mehrere Stellen auf einmal wählen
+• Fehlgeschlagene Zeitpläne nennen den Grund
+• Android: Leiser-Taste kann stoppen
+• Pro: mehrere Schritte wählen und kopieren
+• Windows: Stopptasten wirken immer
+• Wiederherstellung lässt sich rückgängig machen
+• 5.000 Läufe im Verlauf

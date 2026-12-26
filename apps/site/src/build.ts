@@ -9,13 +9,14 @@ import { join } from "node:path";
 import { LOCALES, matchLocale, type LocaleCode } from "@autoflow/core";
 import { CONTENT } from "../content/index.js";
 import { buildCloudflare, buildFonts, buildIcons, buildManifest, buildRobots, buildSitemap, copyPublic } from "./assets.js";
-import { API_ORIGIN, DIST, LASTMOD, PAGES, REPO, ROOT, SITE_URL, SKIP_OG, abs, pagePath, type PageId } from "./config.js";
+import { API_ORIGIN, DIST, PAGES, REPO, ROOT, SITE_URL, SKIP_OG, abs, pagePath, type PageId } from "./config.js";
 import { altHref, document, type Assets, type Ctx } from "./layout.js";
 import { renderOgImages, type OgJob } from "./og.js";
 import { RENDER, notFound, swatchCss } from "./pages.js";
 import { SEO_ROUTES, renderSeo, seoPath } from "./seo-pages.js";
 import { baseGraph, crumbsFor } from "./seo.js";
 import { cspHash, hash, minifyCss, tidy } from "./util.js";
+import { changedOn, saveDates } from "./lastmod.js";
 
 const started = Date.now();
 const ROOT_TITLE = "AutoFlow — Automate anything you repeat, safely";
@@ -53,7 +54,7 @@ const assets: Assets = { css, js: jsName, font: fonts.preload, themeScript, root
 
 /* ---------------------------------------------------------------- pages */
 const ogJobs: OgJob[] = [];
-const sitemap: { loc: string; alternates: { hreflang: string; href: string }[] }[] = [];
+const sitemap: Parameters<typeof buildSitemap>[0] = [];
 let count = 0;
 
 async function emit(path: string, htmlText: string) {
@@ -79,7 +80,7 @@ for (const loc of LOCALES) {
     const graph = baseGraph(ctx, out.title, out.description, crumbsFor(ctx, page));
     const meta = { title: out.title, description: out.description, ogImage: `/og/${lang}/${page}.png`, ogAlt: out.og.headline, jsonld: [graph], alternates: true };
     await emit(ctx.path, tidy(document(ctx, meta, out.main, assets)));
-    sitemap.push({ loc: abs(ctx.path), alternates: alternatesFor(page) });
+    sitemap.push({ loc: abs(ctx.path), alternates: alternatesFor(page), lastmod: changedOn(ctx.path, meta, out.main) });
     ogJobs.push({ lang, page, ...out.og });
 
     // The site root is the English home page, served as the x-default entry point.
@@ -87,7 +88,7 @@ for (const loc of LOCALES) {
       const rootCtx: Ctx = { ...ctx, path: "/", isRoot: true };
       const rootGraph = baseGraph(rootCtx, ROOT_TITLE, out.description, crumbsFor(rootCtx, page));
       await emit("/", tidy(document(rootCtx, { ...meta, title: ROOT_TITLE, jsonld: [rootGraph] }, out.main, assets)));
-      sitemap.push({ loc: `${SITE_URL}/`, alternates: alternatesFor("home") });
+      sitemap.push({ loc: `${SITE_URL}/`, alternates: alternatesFor("home"), lastmod: changedOn("/", { ...meta, title: ROOT_TITLE }, out.main) });
     }
   }
 }
@@ -104,6 +105,7 @@ for (const loc of LOCALES) {
     await emit(ctx.path, tidy(document(ctx, meta, out.main, assets)));
     sitemap.push({
       loc: abs(ctx.path),
+      lastmod: changedOn(ctx.path, meta, out.main),
       alternates: [...LOCALES.map((l) => ({ hreflang: l.hreflang, href: abs(alt(l.code)) })), { hreflang: "x-default", href: abs(alt("en")) }],
     });
   }
@@ -120,7 +122,7 @@ for (const { code: lang } of LOCALES) {
 }
 
 /* ---------------------------------------------------------------- static files */
-await Promise.all([buildIcons(), buildManifest(), copyPublic(), buildRobots(SITE_URL), buildSitemap(sitemap, LASTMOD)]);
+await Promise.all([buildIcons(), buildManifest(), copyPublic(), buildRobots(SITE_URL), buildSitemap(sitemap)]);
 await buildCloudflare({ scriptHashes: [cspHash(themeScript), cspHash(rootScript)], styleHashes: [cspHash(css)], apiOrigin: API_ORIGIN });
 
 if (ogBackup) {
@@ -133,4 +135,5 @@ if (ogBackup) {
   console.log(`og: rendered ${ogJobs.length} images in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 }
 
+if (process.env.UPDATE_LASTMOD === "1") saveDates();
 console.log(`site: ${count} HTML pages for ${LOCALES.length} locales → ${DIST} (${((Date.now() - started) / 1000).toFixed(1)}s, SITE_URL=${SITE_URL})`);

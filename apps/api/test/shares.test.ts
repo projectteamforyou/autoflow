@@ -65,4 +65,17 @@ describe("share links", () => {
     expect((await t.call("POST", "/v1/shares", { body: { flow: sampleFlow() }, ip: "198.51.100.200" })).status).toBe(201);
     expect((await t.call("POST", "/v1/shares", { body: { flow: sampleFlow() }, ip: "198.51.100.200" })).status).toBe(429);
   });
+
+  it("lets an operator take down anyone's link, and nobody else", async () => {
+    const t = makeApp(db);
+    const op = await t.signup({ email: t.config.adminEmails[0], verified: true });
+    const u = await t.signup();
+    const id = (await t.call("POST", "/v1/shares", { body: { flow: sampleFlow({ name: "Bad link" }) } })).json.share.id as string;
+    const remove = (token?: string) => t.call("DELETE", `/v1/admin/shares/${id}`, { token }).then((r) => r.status);
+    expect([await remove(), await remove(u.token)]).toEqual([401, 403]);
+    expect(await remove(op.token)).toBe(204);
+    expect((await t.call("GET", `/v1/shares/${id}`)).status).toBe(404);
+    expect(await remove(op.token)).toBe(404);
+    expect((await t.call("GET", "/v1/admin/billing/audit", { token: op.token })).json.entries[0]).toMatchObject({ action: "share.remove", target: id, details: { name: "Bad link" } });
+  });
 });

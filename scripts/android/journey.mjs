@@ -17,9 +17,11 @@
 //      app comes back to the front by itself, still with ONE WebView. The hint never shows at launch.
 //   5. a run over another app: Run → AutoFlow steps aside and the start bar shows → "Start" → the flow taps (the Halt
 //      button is there) → Halt → the run is in the history as stopped; a second run is cancelled at the bar
-//   6. activity recreation (font size change, which AutoFlow does not handle in configChanges) — twice: after each,
+//   6. a recording over another app: Start recording → AutoFlow steps aside → "Record" on the bar → three taps → the red
+//      bar → AutoFlow comes back and opens a flow with the three taps
+//   7. activity recreation (font size change, which AutoFlow does not handle in configChanges) — twice: after each,
 //      exactly ONE WebView page may exist (a second one = the destroyed activity's WebView still running the app)
-//   7. the app still responds: Library again, the flow is still there
+//   8. the app still responds: Library again, the flow is still there
 // Fails on: any step timing out, an uncaught JS error / console.error in the app page (DevTools), or in logcat a
 // crash/ANR of the app, a "Handler on a dead thread" warning in the app, or an app console error (journey-lib.mjs).
 //
@@ -357,6 +359,7 @@ async function installApp() {
   }
   await sh(`am force-stop ${PKG}`, { allowFail: true });
   if (args["keep-data"] !== "true") await sh(`pm clear ${PKG}`, { allowFail: true });
+  // Granted, so that the first Run does not stop to ask for it.
   await sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { allowFail: true });
   await adb(["logcat", "-c"], { allowFail: true });
 }
@@ -521,6 +524,44 @@ async function runOverAnotherApp(ui) {
   await setService(false);
 }
 
+/** Record a macro, over whatever is behind AutoFlow. The service on, so no uiautomator in here either. */
+async function recordOverAnotherApp(ui) {
+  await setService(true);
+  await sleep(1500);
+  await sh(`am start -n ${PKG}/.MainActivity`);
+  await waitFor("the app in front", async () => (await inFront()) === PKG, { timeout: 15_000 });
+  await ui.cdp.eval(() => void (location.hash = "#/new/record"));
+  await ui.tap("Start recording", { sel: ".card button.primary", text: S["record.start"], exact: false });
+  const bar = await waitFor("the bar that waits to record", () => logged("record bar at (\\d+),(\\d+)"), { timeout: 15_000 });
+  await waitFor("AutoFlow and Settings out of the way", async () => ![PKG, "com.android.settings"].includes(await inFront()), { timeout: 10_000 });
+  await sleep(1000);
+  await shot("record-bar");
+  if (await logged("recording banner at")) fail("it records before Record was tapped");
+  await sh(`input tap ${bar[1]} ${bar[2]}`);
+  const banner = await waitFor("the red bar while it records", () => logged("recording banner at (\\d+),(\\d+)"), { timeout: 10_000 });
+  await sleep(500);
+  const [w, h] = (/(\d+)x(\d+)/.exec(report.device.size) ?? fail("screen size not known")).slice(1).map(Number);
+  for (let i = 0; i < 3; i++) {
+    await sh(`input tap ${Math.round(w / 2)} ${Math.round(h / 2)}`);
+    await sleep(1200);
+  }
+  await shot("recording");
+  await sh(`input tap ${banner[1]} ${banner[2]}`);
+  await waitFor("AutoFlow back in front", async () => (await inFront()) === PKG, { timeout: 15_000 });
+  await waitFor("the recorded flow opened", async () => /^#\/flows\/f_/.test(await ui.hash()), { timeout: 20_000, interval: 300 });
+  const id = (await ui.hash()).replace("#/flows/", "").split("?")[0];
+  const steps = await waitFor("the recorded flow", () => ui.cdp.eval((id) => new Promise((done) => {
+    const o = indexedDB.open("autoflow");
+    o.onsuccess = () => {
+      const g = o.result.transaction("flows").objectStore("flows").get(id);
+      g.onsuccess = () => { o.result.close(); done(g.result?.steps.map((s) => s.type)); };
+    };
+  }), id), { timeout: 15_000 });
+  if (steps.filter((s) => s === "click").length !== 3) fail(`three taps were recorded as: ${steps.join(", ")}`);
+  await shot("recorded-flow");
+  await setService(false);
+}
+
 /* ================================================================== the journey */
 
 /** A main-navigation entry: the phone bottom bar, or the sidebar on a wide screen (only visible ones match). */
@@ -588,6 +629,8 @@ async function journey() {
   await step("Accessibility: Settings and back", () => accessibilityRoundTrip(ui));
 
   await step("run over another app", () => runOverAnotherApp(ui));
+
+  await step("record over another app", () => recordOverAnotherApp(ui));
 
   await step("activity recreation ×2 → one WebView", async () => {
     await recreate(ui, "1.3", "recreation 1");

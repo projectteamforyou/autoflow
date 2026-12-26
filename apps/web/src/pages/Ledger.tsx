@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { goBack } from "../lib/back";
+import { useGrowingList } from "../lib/growingList";
+import { runErrorText, stepKind } from "../lib/runErrors";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import type { Flow, Phrase } from "@autoflow/core";
 import { Shell } from "../components/Shell";
@@ -6,11 +9,11 @@ import { Icon } from "../components/Icon";
 import { Empty, Seg, download } from "../components/ui";
 import { RunStatus } from "./Home";
 import { EventRow } from "../components/EventRow";
-import { runEvents, useStore, type RunRecord } from "../lib/store";
+import { DETAILED_RUNS, MAX_RUNS, runEvents, useStore, type RunRecord } from "../lib/store";
 import { confirmDialog } from "../lib/dialog";
 import { startFlow } from "../lib/actions";
 import { eventLine, foldRun, runLogText, spanStatus, stepLabels, stepSentences, type FoldedRun } from "../lib/runTrace";
-import { getLocale, tp, formatDuration, formatRelative, useT } from "../i18n";
+import { getLocale, tp, formatDuration, formatNumber, formatRelative, useT } from "../i18n";
 
 /** Step rows rendered at once; a long loop can produce thousands of spans. */
 const MAX_ROWS = 400;
@@ -34,12 +37,14 @@ export function LedgerPage() {
   const ran = useMemo(() => {
     const m = new Map<string, string>();
     for (const r of runs) if (!m.has(r.flowId)) m.set(r.flowId, r.flowName);
-    return [...m].sort((a, b) => a[1].localeCompare(b[1]));
+    return [...m].sort((a, b) => a[1].localeCompare(b[1], getLocale(), { numeric: true }));
   }, [runs]);
   // A chosen flow whose runs were all deleted (or expired) no longer filters: the picker hides with one flow left,
   // and the list would stay empty with no way to clear it.
   const shownFlow = ran.some(([fid]) => fid === flowId) ? flowId : "";
   const list = useMemo(() => runs.filter((r) => (filter === "all" || r.status === filter) && (!shownFlow || r.flowId === shownFlow)), [runs, filter, shownFlow]);
+  const byId = useMemo(() => new Map(flows.map((f) => [f.id, f])), [flows]);
+  const { shown, sentinel } = useGrowingList(list, `${filter}|${shownFlow}`);
   const run = id ? runs.find((r) => r.id === id) : undefined;
 
   // /ledger/<id> that no longer resolves (deleted, expired): say so and go back to the list.
@@ -57,7 +62,7 @@ export function LedgerPage() {
         <div className="page-head">
           <div>
             <h1>{t("nav.ledger")}</h1>
-            <p>{t("ledger.sub")}</p>
+            <p>{t("ledger.sub", { max: formatNumber(MAX_RUNS), detailed: formatNumber(DETAILED_RUNS) })}</p>
           </div>
           <div className="row wrap">
             {ran.length > 1 && (
@@ -76,8 +81,8 @@ export function LedgerPage() {
             <table className="table">
               <thead><tr><th>{t("ledger.status")}</th><th>{t("flows.col.name")}</th><th>{t("ledger.when")}</th><th>{t("ledger.duration")}</th><th>{t("ledger.actions")}</th><th>{t("ledger.where")}</th><th><span className="sr-only">{t("table.actions")}</span></th></tr></thead>
               <tbody>
-                {list.map((r) => {
-                  const flow = flows.find((f) => f.id === r.flowId);
+                {shown.map((r) => {
+                  const flow = byId.get(r.flowId);
                   return (
                     <tr
                       key={r.id}
@@ -93,7 +98,7 @@ export function LedgerPage() {
                       style={{ cursor: "pointer" }}
                     >
                       <td><RunStatus status={r.status} />{r.partial && <span className="badge" style={{ marginLeft: 6 }} title={t("ledger.partialHint")}>{t("ledger.partial")}</span>}</td>
-                      <td className="truncate" style={{ maxWidth: 280 }}>{r.flowName}{r.error && <div className="small err-text">{r.error.message.slice(0, 80)}</div>}</td>
+                      <td className="truncate" style={{ maxWidth: 280 }}>{r.flowName}{r.error && <div className="small err-text">{runErrorText(r.error.message).slice(0, 80)}</div>}</td>
                       <td className="small muted" title={new Date(r.startedAt).toLocaleString()}>{formatRelative(r.startedAt)}</td>
                       <td className="small">{formatDuration(r.durationMs)}</td>
                       <td className="small">{r.actions}</td>
@@ -117,6 +122,7 @@ export function LedgerPage() {
             </table>
           </div>
         )}
+        <div ref={sentinel} aria-hidden="true" style={{ height: 1 }} />
       </div>
     </Shell>
   );
@@ -160,7 +166,7 @@ function RunDetail({ run, flow }: { run: RunRecord; flow?: Flow }) {
   const openStep = (stepId?: string) => flow && navigate(stepId ? `/flows/${flow.id}?step=${encodeURIComponent(stepId)}` : `/flows/${flow.id}`);
   return (
     <Shell
-      title={<div className="row"><button className="btn ghost icon sm" onClick={() => navigate("/ledger")} aria-label={t("common.back")}><Icon name="ArrowLeft" size={16} /></button><h1 className="truncate">{run.flowName}</h1></div>}
+      title={<div className="row"><button className="btn ghost icon sm" onClick={() => goBack(navigate, "/ledger")} aria-label={t("common.back")}><Icon name="ArrowLeft" size={16} /></button><h1 className="truncate">{run.flowName}</h1></div>}
       actions={
         <div className="row">
           {flow && <button className="btn sm primary" onClick={() => void startFlow(flow, navigate)}><Icon name="Play" size={15} /> {t("ledger.runAgain")}</button>}
@@ -189,8 +195,8 @@ function RunDetail({ run, flow }: { run: RunRecord; flow?: Flow }) {
             <Icon name="OctagonX" />
             <div className="stack-sm">
               <b>{run.reason === "missed" ? t("run.missed.title") : run.reason === "interrupted" ? t("ledger.span.interrupted") : t(`errcat.${run.error.category}`)}</b>
-              <span>{run.error.message}</span>
-              {run.error.stepId && <span className="small muted">{t("ledger.atStep", { id: labels.get(run.error.stepId) ?? run.error.stepId })}</span>}
+              <span>{runErrorText(run.error.message)}</span>
+              {run.error.stepId && <span className="small muted">{t("ledger.atStep", { id: nameStep({ stepId: run.error.stepId, stepType: folded.spans.find((s) => s.stepId === run.error!.stepId)?.stepType ?? "" }, labels, says, t, flow) })}</span>}
               {run.reason !== "interrupted" && <div className="small">{run.reason === "missed" ? t(run.platform === "windows" ? "run.missed.windows" : "run.missed.android", { setting: t("settings.autostart") }) : t(`errhelp.${run.error.category}`)}</div>}
               {flow && (
                 <div className="row">
@@ -231,11 +237,11 @@ function RunDetail({ run, flow }: { run: RunRecord; flow?: Flow }) {
 
 /** Where the time went: the five steps with the most own time (containers without their children). */
 /** Its own name, or what it does; only its kind when the flow is gone. */
-function nameStep(s: { stepId: string; stepType: string }, labels: ReadonlyMap<string, string>, says: ReadonlyMap<string, Phrase>, t: (k: string) => string): string {
+function nameStep(s: { stepId: string; stepType: string }, labels: ReadonlyMap<string, string>, says: ReadonlyMap<string, Phrase>, t: (k: string) => string, flow?: Flow): string {
   const label = labels.get(s.stepId);
-  if (label) return `${t(`step.${s.stepType}`)} · ${label}`;
+  if (label) return s.stepType ? `${t(`step.${s.stepType}`)} · ${label}` : label;
   const sentence = says.get(s.stepId);
-  return sentence ? tp(sentence) : t(`step.${s.stepType}`);
+  return sentence ? tp(sentence) : stepKind(flow, s.stepId, s.stepType);
 }
 
 function Slowest({ folded, labels, says, onOpen }: { folded: FoldedRun; labels: Map<string, string>; says: ReadonlyMap<string, Phrase>; onOpen?: (stepId: string) => void }) {
@@ -288,7 +294,7 @@ function StepTrace({ folded, labels, says, t0, onOpen }: { folded: FoldedRun; la
               {s.durationMs !== undefined && <span className="small muted mono">{formatDuration(Math.round(s.durationMs))}</span>}
               {status === "ok" ? <Icon name="Check" size={13} /> : <span className={`badge ${bad ? "err" : "warn"}`}>{status === "failed" ? t("run.status.failed") : status === "timeout" ? t("errcat.timeout") : status === "interrupted" ? t("ledger.span.interrupted") : t("run.status.running")}</span>}
               {s.attempts > 1 && <span className="badge warn">{t("ledger.span.attempts", { n: s.attempts })}</span>}
-              {s.error && <span className="small" style={{ overflowWrap: "anywhere" }}>{s.error.message}</span>}
+              {s.error && <span className="small" style={{ overflowWrap: "anywhere" }}>{runErrorText(s.error.message)}</span>}
               {bad && onOpen && <button className="btn ghost sm" onClick={() => onOpen(s.stepId)}><Icon name="Pen" size={13} /> {t("ledger.fix")}</button>}
             </div>
           </div>

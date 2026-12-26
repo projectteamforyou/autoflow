@@ -132,6 +132,8 @@ export function adminBillingRoutes() {
     return c.json({ orders: orders.map(billing.adminOrderDto) });
   });
 
+  r.get("/overview", async (c) => c.json(await billing.adminOverview(c.get("deps"))));
+
   r.get("/users", async (c) => {
     const { email } = parseQuery(c, z.object({ email: z.string().trim().email().max(254) }));
     return c.json(await billing.adminLookup(c.get("deps"), email));

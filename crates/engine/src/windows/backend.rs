@@ -418,12 +418,15 @@ impl WindowsBackend {
                 if !matches!(target, Target::Current) {
                     input::move_to(x, y)?;
                 }
-                input::click(*button, *clicks, *hold_ms, modifiers, control)?;
+                let at = (!matches!(target, Target::Current)).then_some((x, y));
+                let held = &mut self.held;
+                input::click(*button, *clicks, *hold_ms, modifiers, at, control, &mut || hold_for_pause(held, control))?;
             }
             InputAction::Move { target, duration_ms } => {
                 let to = self.resolve(target, control)?;
                 if *duration_ms > 0 {
-                    input::glide_to(screen::cursor_pos()?, to, *duration_ms, control)?;
+                    let held = &mut self.held;
+                    input::glide_to(screen::cursor_pos()?, to, *duration_ms, control, &mut || hold_for_pause(held, control))?;
                 } else {
                     input::move_to(to.0, to.1)?;
                 }
@@ -436,7 +439,9 @@ impl WindowsBackend {
                 input::button(*button, false)?;
                 let guard = input::HeldGuard::new(Some(*button), &[]);
                 input::pause(30, control)?;
-                input::glide_to(a, b, (*duration_ms).max(20), control)?;
+                // A pause stops it where it is, with the button down: letting go would drop what is dragged there.
+                let held = &mut self.held;
+                input::glide_to(a, b, (*duration_ms).max(20), control, &mut || hold_for_pause(held, control))?;
                 guard.release()?;
             }
             InputAction::Scroll { dx, dy, target } => {

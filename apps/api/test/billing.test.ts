@@ -67,6 +67,8 @@ function app(opts: AppOptions = {}) {
   return makeApp(db, { adminEmails: [`operator${++apps}@example.com`], ...opts });
 }
 
+const LICENSE_IN_TEXT = new RegExp(LICENSE_KEY_PATTERN.source.replace(/^\^|\$$/g, ""));
+
 describe("billing config and usage type", () => {
   it("works with no payment keys: free policy, checkout disabled, nothing secret", async () => {
     const t = app();
@@ -623,6 +625,27 @@ describe("payments that cannot be applied", () => {
     expect((await t.call("GET", "/v1/billing/status", { token: biz.token })).json.licenseKeys).toHaveLength(1);
   });
 
+  it("settles a payment although its mail cannot be sent", async () => {
+    await closeAll();
+    const t = app({ now: () => AFTER_CUTOFF, logger, fetch: providerMock({ "GET api.portone.io/payments/*": (url) => portonePaid(decodeURIComponent(url.pathname.split("/").pop()!), 9_900) }) });
+    const op = await operator(t);
+    await configure(t, op.token, { portone: true });
+    const u = await t.signup();
+    const co = (await t.call("POST", "/v1/billing/checkout", { token: u.token, body: { provider: "portone", period: "month" } })).json;
+    t.mailer.send = async () => {
+      throw new Error("no mail today");
+    };
+    const r = await t.call("POST", "/v1/billing/confirm", { token: u.token, body: { provider: "portone", paymentId: co.portone.paymentId } });
+    expect(r.json).toMatchObject({ order: { status: "paid" }, licenseKey: expect.stringMatching(LICENSE_KEY_PATTERN) });
+    expect(lines.filter((l) => l.level === "error").at(-1)).toMatchObject({ msg: "billing.purchase_mail_failed", orderId: co.order.id });
+    // The owner's numbers: this order is in them, by currency.
+    const n = (await t.call("GET", "/v1/admin/billing/overview", { token: op.token })).json;
+    expect(n.paid.find((p: { currency: string }) => p.currency === "KRW").amount).toBeGreaterThanOrEqual(9_900);
+    expect(n.accounts).toMatchObject({ total: expect.any(Number), licensed: expect.any(Number) });
+    expect(n.accounts.licensed).toBeGreaterThanOrEqual(1);
+    expect((await t.call("GET", "/v1/admin/billing/overview", { token: u.token })).status).toBe(403);
+  });
+
   it("refunds a payment whose account is deleted while it is being confirmed", async () => {
     await closeAll();
     let refunds = 0;
@@ -883,12 +906,18 @@ describe("pending orders", () => {
     // The settled order got its license key like any purchase; the plaintext was never shown.
     expect(st.json.licenseKeys).toHaveLength(1);
     expect(st.json.licenseKeys[0]).toMatchObject({ source: "purchase", period: "month" });
+    // Nobody was there to see it: the mail is the buyer's only record of the number.
+    const mails = () => t.mailer.sent.filter((m) => m.to === biz.email && m.tag === "purchase");
+    expect(mails()).toHaveLength(1);
+    expect(mails()[0]!.text).toMatch(LICENSE_IN_TEXT);
+    expect(mails()[0]!.text).toContain("₩9,900");
 
     // Running again settles nothing twice; the browser confirming later finds the order paid and gets no key.
     expect(await reconcilePendingOrders(t.deps)).toEqual({ ...idle, checked: 2, failed: 1 });
     const confirm = await t.call("POST", "/v1/billing/confirm", { token: biz.token, body: { provider: "portone", paymentId: stuck } });
     expect(confirm.status).toBe(200);
     expect(confirm.json).toMatchObject({ licenseKey: null, order: { status: "paid" }, billing: { entitlement: { validUntil: "2026-11-19T15:00:00.000Z" } } });
+    expect(mails()).toHaveLength(1);
 
     // A payment that turns out not to match is rejected (and counted) without stopping the sweep.
     brokenIds.delete(broken);

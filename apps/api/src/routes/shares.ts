@@ -2,7 +2,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../deps.js";
-import { base62Param, enforce, parseJson, parseParams, requireAuth } from "../lib/http.js";
+import { auditActor, base62Param, enforce, parseJson, parseParams, requireAdmin, requireAuth } from "../lib/http.js";
 import * as shares from "../services/shares.js";
 
 const IdParams = z.object({ id: base62Param });
@@ -39,6 +39,20 @@ export function shareRoutes() {
     const a = requireAuth(c);
     const { id } = parseParams(c, IdParams);
     await shares.remove(c.get("deps"), a, id);
+    return c.body(null, 204);
+  });
+
+  return r;
+}
+
+/** /v1/admin/shares: a link somebody passes around cannot be reported like a template, so an operator takes it down by its id. */
+export function adminShareRoutes() {
+  const r = new Hono<AppEnv>();
+
+  r.delete("/:id", async (c) => {
+    const a = requireAdmin(c);
+    const { id } = parseParams(c, IdParams);
+    await shares.takeDown(c.get("deps"), auditActor(c, a), id);
     return c.body(null, 204);
   });
 

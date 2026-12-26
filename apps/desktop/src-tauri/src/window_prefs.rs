@@ -17,7 +17,7 @@ pub enum CloseAction {
     Quit,
 }
 
-/// Tray menu and notice texts, in the app's language. Missing ones fall back to English.
+/// Texts of the tray menu, dialogs and notices, in the app's language. Missing ones fall back to English.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct TrayLabels {
@@ -35,6 +35,38 @@ pub struct TrayLabels {
     pub still_running: String,
     /// Body of that notice.
     pub still_running_body: String,
+    /// Name of the emergency stop in "already used by …".
+    pub halt_name: String,
+    /// Question before a flow started by a key runs risky steps: `{name}`, `{score}` (of 100), `{what}`.
+    pub approve_risk: String,
+    /// Question when the screen is not the recorded one: `{name}`, `{recorded}`, `{current}`.
+    pub approve_screen: String,
+    /// Question when a monitor is missing: `{display}`.
+    pub approve_display: String,
+    /// Title of the notice about a failed run: `{name}`.
+    pub failed: String,
+    /// Title of the notice about a run that did not start: `{name}`.
+    pub not_started: String,
+    /// The same when the flow is not known.
+    pub some_not_started: String,
+    /// The app does not have the flow that a key should start.
+    pub unknown_flow: String,
+    /// Why a schedule does not start.
+    pub still_paused: String,
+    /// Why a schedule with risky steps fails.
+    pub not_approved: String,
+    /// A hotkey Windows refused: `{hotkey}`.
+    pub key_taken: String,
+    /// A hotkey another flow has: `{hotkey}`, `{name}`.
+    pub key_used_by: String,
+    /// The same key to pause and to stop: `{hotkey}`.
+    pub key_used_twice: String,
+    /// Title of the notice when a recording has reached its limit.
+    pub recording_full: String,
+    /// Body of that notice.
+    pub recording_full_body: String,
+    /// What risky steps use, by permission key (`perm.input`).
+    pub permissions: std::collections::BTreeMap<String, String>,
 }
 
 impl Default for TrayLabels {
@@ -47,12 +79,59 @@ impl Default for TrayLabels {
             quit: "Quit AutoFlow".into(),
             still_running: "AutoFlow is still running".into(),
             still_running_body: "Hotkeys and schedules keep working. Open it again from the tray icon, or choose what the close button does in Settings → Window.".into(),
+            halt_name: "Emergency stop".into(),
+            approve_risk: "“{name}” includes steps that need your approval (risk score {score}/100).\n\nIt uses: {what}.\n\nRun it now?".into(),
+            approve_screen: "“{name}” was recorded on a {recorded} screen but this screen is {current}. Clicks may land in the wrong place.\n\nRun anyway?".into(),
+            approve_display: "Display {display} is not connected. Use the primary display instead?".into(),
+            failed: "“{name}” failed".into(),
+            not_started: "“{name}” could not start".into(),
+            some_not_started: "A flow could not start".into(),
+            unknown_flow: "The flow was not found. Open AutoFlow so it can update its flows.".into(),
+            still_paused: "Its previous run is still paused. Resume or stop it in AutoFlow.".into(),
+            not_approved: "Its steps need your approval. Run it once in AutoFlow and approve it.".into(),
+            key_taken: "{hotkey} is already used by Windows or another app".into(),
+            key_used_by: "{hotkey} is already used by “{name}”".into(),
+            key_used_twice: "{hotkey} stops this flow, so it cannot pause it as well".into(),
+            recording_full: "Recording ended".into(),
+            recording_full_body: "The longest possible recording is reached. Everything up to now is kept.".into(),
+            permissions: [
+                ("perm.input", "Mouse & keyboard"),
+                ("perm.clipboard", "Clipboard"),
+                ("perm.apps", "Open apps"),
+                ("perm.browser", "Open links"),
+                ("perm.windows", "Windows"),
+                ("perm.network", "Internet"),
+                ("perm.files", "Files"),
+                ("perm.screen", "Screen reading"),
+                ("perm.notifications", "Notifications"),
+            ]
+            .map(|(k, v)| (k.to_owned(), v.to_owned()))
+            .into(),
         }
     }
 }
 
-/// Longest text accepted for one label (menu items and notices are short).
-const MAX_LABEL: usize = 200;
+/// Longest text accepted for one label.
+const MAX_LABEL: usize = 400;
+
+/// Fills the `{placeholders}` of a text. What is filled in is not looked through again: a flow may be called "{name}".
+pub fn fill(text: &str, values: &[(&str, &str)]) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find('{') {
+        out.push_str(&rest[..start]);
+        rest = &rest[start..];
+        let known = values.iter().find_map(|(k, v)| rest[1..].strip_prefix(k)?.strip_prefix('}').map(|after| (*v, after)));
+        if let Some((value, after)) = known {
+            out.push_str(value);
+            rest = after;
+        } else {
+            out.push('{');
+            rest = &rest[1..];
+        }
+    }
+    out + rest
+}
 
 impl TrayLabels {
     /// Replaces each non-empty label of `next`, trimmed and capped; empty ones keep the current text.
@@ -70,6 +149,24 @@ impl TrayLabels {
         pick(&mut self.quit, &next.quit);
         pick(&mut self.still_running, &next.still_running);
         pick(&mut self.still_running_body, &next.still_running_body);
+        pick(&mut self.halt_name, &next.halt_name);
+        pick(&mut self.approve_risk, &next.approve_risk);
+        pick(&mut self.approve_screen, &next.approve_screen);
+        pick(&mut self.approve_display, &next.approve_display);
+        pick(&mut self.failed, &next.failed);
+        pick(&mut self.not_started, &next.not_started);
+        pick(&mut self.some_not_started, &next.some_not_started);
+        pick(&mut self.unknown_flow, &next.unknown_flow);
+        pick(&mut self.still_paused, &next.still_paused);
+        pick(&mut self.not_approved, &next.not_approved);
+        pick(&mut self.key_taken, &next.key_taken);
+        pick(&mut self.key_used_by, &next.key_used_by);
+        pick(&mut self.key_used_twice, &next.key_used_twice);
+        pick(&mut self.recording_full, &next.recording_full);
+        pick(&mut self.recording_full_body, &next.recording_full_body);
+        for (key, text) in &mut self.permissions {
+            pick(text, next.permissions.get(key).map_or("", String::as_str));
+        }
     }
 
     /// The Halt item for `hotkey`; `&` is doubled because it would mark a menu mnemonic.
@@ -219,5 +316,21 @@ mod tests {
         save(&path, &p).unwrap();
         assert_eq!(load(&path), p);
         let _cleaned = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn texts_are_filled_in_once() {
+        assert_eq!(fill("{hotkey} is used by “{name}”", &[("hotkey", "F7"), ("name", "{hotkey}")]), "F7 is used by “{hotkey}”");
+        assert_eq!(fill("{ {x} {name", &[("name", "a")]), "{ {x} {name");
+    }
+
+    #[test]
+    fn a_page_of_an_older_version_keeps_the_english_dialogs() {
+        let mut l = TrayLabels::default();
+        let next: TrayLabels = serde_json::from_str(r#"{"show":"보이기","permissions":{"perm.input":"마우스와 키보드","x":"y"}}"#).unwrap();
+        l.merge(&next);
+        assert_eq!((l.show.as_str(), l.failed.as_str()), ("보이기", "“{name}” failed"));
+        assert_eq!(l.permissions["perm.input"], "마우스와 키보드");
+        assert_eq!((l.permissions["perm.files"].as_str(), l.permissions.len()), ("Files", 9));
     }
 }

@@ -5,7 +5,9 @@ import { useT } from "../../i18n";
 export function isTypingTarget(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   if (!el || typeof el.tagName !== "string") return false;
-  return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable === true;
+  // A switch or a slider takes no text: after a click on one, Ctrl+Z did nothing any more.
+  if (el.tagName === "INPUT") return !/^(checkbox|radio|range|button|file|color)$/.test((el as HTMLInputElement).type);
+  return el.tagName === "TEXTAREA" || el.isContentEditable === true;
 }
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform ?? "");
@@ -31,6 +33,7 @@ export function ShortcutsSheet({ pro, onClose }: { pro: boolean; onClose: () => 
   ];
   const steps: Row[] = [
     { keys: [["↑"], ["↓"]], label: t("shortcuts.select") },
+    { keys: [["Shift", "↑"], ["Shift", "↓"]], label: t("shortcuts.range") },
     { keys: [[ALT, "↑"], [ALT, "↓"]], label: t("shortcuts.move") },
     { keys: [[MOD, "C"]], label: t("shortcuts.copy") },
     { keys: [[MOD, "X"]], label: t("shortcuts.cut") },

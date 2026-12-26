@@ -8,7 +8,7 @@
 import type { Flow, Step, Hotkey } from "./schema.js";
 import { newId } from "./schema.js";
 
-export type EasyKind = "click" | "multiClick" | "keys" | "text";
+export type EasyKind = "click" | "multiClick" | "keys" | "text" | "swipe";
 
 export interface EasyPoint {
   /** Normalized (0..1) on the primary display, or on `display` when set. */
@@ -22,12 +22,30 @@ export interface EasyPoint {
   button: "left" | "right" | "middle";
   clicks: 1 | 2;
   holdMs: number;
+  /** The wait after this place, when it is another one than `intervalMs` of the model. */
+  waitMs?: number;
 }
 
 export interface EasyKeys {
   key: string;
   modifiers: ("ctrl" | "alt" | "shift" | "meta")[];
+  /** Held down this long instead of a short press. */
+  holdMs?: number;
 }
+
+/** From one place to another, 0..1 of the primary display. */
+export interface EasySwipe {
+  from: { x: number; y: number };
+  to: { x: number; y: number };
+  ms: number;
+}
+
+export const SWIPES = {
+  up: { from: { x: 0.5, y: 0.75 }, to: { x: 0.5, y: 0.25 } },
+  down: { from: { x: 0.5, y: 0.25 }, to: { x: 0.5, y: 0.75 } },
+  left: { from: { x: 0.85, y: 0.5 }, to: { x: 0.15, y: 0.5 } },
+  right: { from: { x: 0.15, y: 0.5 }, to: { x: 0.85, y: 0.5 } },
+} as const;
 
 export type EasyRepeat = { mode: "count"; count: number } | { mode: "duration"; ms: number } | { mode: "untilStopped" };
 
@@ -38,6 +56,7 @@ export interface EasyModel {
   points: EasyPoint[];
   keys: EasyKeys[];
   text: string;
+  swipe?: EasySwipe;
   intervalMs: number;
   /** Up to this much longer, by chance, after every action. */
   jitterMs?: number;
@@ -53,8 +72,9 @@ export function defaultEasyModel(kind: EasyKind = "click"): EasyModel {
     kind,
     points: kind === "click" || kind === "multiClick" ? [{ x: 0.5, y: 0.5, button: "left", clicks: 1, holdMs: 0 }] : [],
     keys: kind === "keys" ? [{ key: "Space", modifiers: [] }] : [],
-    text: kind === "text" ? "" : "",
-    intervalMs: INTERVAL_PRESETS.normal,
+    text: "",
+    ...(kind === "swipe" ? { swipe: { ...SWIPES.up, ms: 300 } } : {}),
+    intervalMs: kind === "swipe" ? 2000 : INTERVAL_PRESETS.normal,
     repeat: { mode: "count", count: 100 },
     stopHotkey: { key: "Escape", modifiers: ["ctrl", "alt"] },
   };
@@ -69,13 +89,21 @@ export function easyToSteps(m: EasyModel): Step[] {
   if (m.kind === "click" || m.kind === "multiClick") {
     for (const p of m.atCursor ? m.points.slice(0, 1) : m.points) {
       body.push({ id: newId(), type: "click", target: m.atCursor ? { kind: "current" } : { kind: "point", x: p.x, y: p.y, space: "normalized", ...(p.display !== undefined ? { display: p.display } : {}) }, button: p.button, clicks: p.clicks, holdMs: p.holdMs, modifiers: [] });
-      body.push({ id: newId(), type: "wait", ms: m.intervalMs, jitterMs });
+      body.push({ id: newId(), type: "wait", ms: m.atCursor ? m.intervalMs : p.waitMs ?? m.intervalMs, jitterMs });
     }
   } else if (m.kind === "keys") {
     for (const k of m.keys) {
-      body.push({ id: newId(), type: "key", key: k.key, modifiers: k.modifiers, action: "press", repeat: 1 });
+      if (k.holdMs) {
+        body.push({ id: newId(), type: "key", key: k.key, modifiers: k.modifiers, action: "down", repeat: 1 });
+        body.push({ id: newId(), type: "wait", ms: k.holdMs, jitterMs: 0 });
+        body.push({ id: newId(), type: "key", key: k.key, modifiers: k.modifiers, action: "up", repeat: 1 });
+      } else body.push({ id: newId(), type: "key", key: k.key, modifiers: k.modifiers, action: "press", repeat: 1 });
       body.push({ id: newId(), type: "wait", ms: m.intervalMs, jitterMs });
     }
+  } else if (m.kind === "swipe") {
+    const w = m.swipe ?? { ...SWIPES.up, ms: 300 };
+    body.push({ id: newId(), type: "drag", from: { kind: "point", ...w.from, space: "normalized" }, to: { kind: "point", ...w.to, space: "normalized" }, durationMs: w.ms, button: "left" });
+    body.push({ id: newId(), type: "wait", ms: m.intervalMs, jitterMs });
   } else {
     body.push({ id: newId(), type: "type", text: m.text, perCharDelayMs: 0 });
     body.push({ id: newId(), type: "wait", ms: m.intervalMs, jitterMs });
@@ -104,25 +132,29 @@ const TYPE_ALLOWANCE_PER_CHAR_MS = 20;
  */
 export function easyLimits(limits: Flow["limits"], m: EasyModel): Flow["limits"] {
   const out = { ...limits };
-  const perRound = Math.max(1, m.kind === "keys" ? m.keys.length : m.kind === "text" || m.atCursor ? 1 : m.points.length);
+  const perRound = Math.max(1, m.kind === "keys" ? m.keys.length : m.kind === "text" || m.kind === "swipe" || m.atCursor ? 1 : m.points.length);
   const interval = Math.max(0, m.intervalMs);
+  // A held key goes down and up: two actions.
+  const pushes = m.kind === "keys" && m.keys.some((k) => k.holdMs) ? 2 : 1;
   const raise = (k: "maxDurationMs" | "maxActions" | "maxIterations", v: number, cap: number) => {
     if (Number.isFinite(v)) out[k] = Math.max(out[k], Math.min(cap, Math.ceil(v)));
   };
   if (m.repeat.mode === "count") {
     const count = m.repeat.count;
-    const hold = m.kind === "click" || m.kind === "multiClick" ? m.points.reduce((a, p) => a + p.holdMs, 0) : 0;
+    const hold = m.kind === "click" || m.kind === "multiClick" ? m.points.reduce((a, p) => a + p.holdMs, 0) : m.kind === "keys" ? m.keys.reduce((a, k) => a + (k.holdMs ?? 0), 0) : m.kind === "swipe" ? (m.swipe?.ms ?? 300) : 0;
     const typing = m.kind === "text" ? m.text.length * TYPE_ALLOWANCE_PER_CHAR_MS : 0;
-    const roundMs = perRound * (interval + (m.jitterMs ?? 0) + ACTION_ALLOWANCE_MS) + hold + typing;
+    const extra = m.kind === "multiClick" ? m.points.reduce((a, p) => a + Math.max(0, (p.waitMs ?? interval) - interval), 0) : 0;
+    const roundMs = extra + perRound * (interval + (m.jitterMs ?? 0) + ACTION_ALLOWANCE_MS) + hold + typing;
     raise("maxDurationMs", (count * roundMs) * 1.25 + 60_000, MAX_LIMIT_DURATION_MS);
-    raise("maxActions", count * perRound, MAX_LIMIT_COUNT);
+    raise("maxActions", count * perRound * pushes, MAX_LIMIT_COUNT);
     raise("maxIterations", count, MAX_LIMIT_COUNT);
     return out;
   }
   if (m.repeat.mode === "duration") raise("maxDurationMs", m.repeat.ms + 60_000, MAX_LIMIT_DURATION_MS);
   // Every action is followed by a wait of `interval`, so the time limit bounds the actions and rounds.
-  if (interval > 0) {
-    const actions = Math.ceil(out.maxDurationMs / interval) + perRound;
+  const shortest = m.kind === "multiClick" ? Math.min(interval, ...m.points.map((p) => p.waitMs ?? interval)) : interval;
+  if (shortest > 0) {
+    const actions = pushes * (Math.ceil(out.maxDurationMs / shortest) + perRound);
     raise("maxActions", actions, MAX_LIMIT_COUNT);
     raise("maxIterations", Math.ceil(actions / perRound) + 1, MAX_LIMIT_COUNT);
   }
@@ -190,24 +222,34 @@ export function toEasy(flow: Flow): EasyModel | null {
   const loop = steps[0]!;
   if (loop.type !== "loop" || loop.indexVar || loop.cooldownMs) return null;
   const body = loop.body.filter((s) => !s.disabled);
-  if (body.length === 0 || body.length % 2 !== 0) return null;
 
   const points: EasyPoint[] = [];
   const keys: EasyKeys[] = [];
   let text: string | undefined;
   let interval: number | undefined;
+  const waits: number[] = [];
   let jitter = 0;
   let atCursor = false;
   let kind: EasyKind | undefined;
+  let swipe: EasySwipe | undefined;
 
   for (let i = 0; i < body.length; i += 2) {
     const a = body[i]!;
-    const w = body[i + 1]!;
-    if (w.type !== "wait" || w.onError || a.onError) return null;
+    let holdMs = 0;
+    if (a.type === "key" && a.action === "down") {
+      const hold = body[i + 1];
+      const up = body[i + 2];
+      if (hold?.type !== "wait" || hold.jitterMs || !hold.ms || up?.type !== "key" || up.action !== "up" || up.key !== a.key || up.repeat !== 1 || JSON.stringify(up.modifiers) !== JSON.stringify(a.modifiers)) return null;
+      holdMs = hold.ms;
+      i += 2;
+    }
+    const w = body[i + 1];
+    if (w?.type !== "wait" || w.onError || a.onError) return null;
     if (interval === undefined) {
       interval = w.ms;
       jitter = w.jitterMs;
-    } else if (interval !== w.ms || jitter !== w.jitterMs) return null;
+    } else if ((interval !== w.ms && a.type !== "click") || jitter !== w.jitterMs) return null;
+    waits.push(w.ms);
     if (a.type === "click") {
       if (a.modifiers.length) return null;
       if (a.button !== "left" && a.button !== "right" && a.button !== "middle") return null;
@@ -225,9 +267,16 @@ export function toEasy(flow: Flow): EasyModel | null {
       if (a.target.kind !== "point" || a.target.space !== "normalized" || (a.target.display !== undefined && typeof a.target.display !== "string")) return null;
       points.push({ x: a.target.x, y: a.target.y, ...how, ...(a.target.display !== undefined ? { display: a.target.display } : {}) });
     } else if (a.type === "key") {
-      if (a.action !== "press" || a.repeat !== 1 || (kind && kind !== "keys")) return null;
+      if (a.action !== (holdMs ? "down" : "press") || a.repeat !== 1 || (kind && kind !== "keys")) return null;
       kind = "keys";
-      keys.push({ key: a.key, modifiers: a.modifiers });
+      keys.push({ key: a.key, modifiers: a.modifiers, ...(holdMs ? { holdMs } : {}) });
+    } else if (a.type === "drag") {
+      const at = (p: typeof a.from) => (p.kind === "point" && p.space === "normalized" && p.display === undefined ? { x: p.x, y: p.y } : null);
+      const from = at(a.from);
+      const to = at(a.to);
+      if (kind || body.length !== 2 || a.button !== "left" || !from || !to) return null;
+      kind = "swipe";
+      swipe = { from, to, ms: a.durationMs };
     } else if (a.type === "type") {
       if (kind || body.length !== 2 || a.perCharDelayMs !== 0) return null;
       kind = "text";
@@ -236,6 +285,13 @@ export function toEasy(flow: Flow): EasyModel | null {
   }
   if (!kind || interval === undefined) return null;
   if (kind === "click" && points.length > 1) kind = "multiClick";
+  if (kind === "multiClick") {
+    // The pace is the wait most places have, the shorter one of two; the others keep theirs.
+    const often = (ms: number) => waits.filter((x) => x === ms).length;
+    const pace = [...waits].sort((a, b) => often(b) - often(a) || a - b)[0]!;
+    interval = pace;
+    points.forEach((p, i) => waits[i] !== pace && (p.waitMs = waits[i]!));
+  }
 
   let repeat: EasyRepeat;
   if (durationMs !== undefined) repeat = { mode: "duration", ms: durationMs };
@@ -243,7 +299,7 @@ export function toEasy(flow: Flow): EasyModel | null {
   else if (loop.mode === "forever") repeat = { mode: "untilStopped" };
   else return null;
 
-  return { kind, ...(atCursor ? { atCursor } : {}), points, keys, text: text ?? "", intervalMs: interval, ...(jitter ? { jitterMs: jitter } : {}), repeat, startHotkey: flow.hotkeys.start, stopHotkey: flow.hotkeys.stop };
+  return { kind, ...(atCursor ? { atCursor } : {}), points, keys, text: text ?? "", ...(swipe ? { swipe } : {}), intervalMs: interval, ...(jitter ? { jitterMs: jitter } : {}), repeat, startHotkey: flow.hotkeys.start, stopHotkey: flow.hotkeys.stop };
 }
 
 export function isEasyCompatible(flow: Flow): boolean {

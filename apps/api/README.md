@@ -144,7 +144,7 @@ export and account deletion are never blocked.
 - Body limits per route (64 KB default, ~2.8 MB sync items, 528 KB flows, 256 KB relay). Compressed request bodies are refused (415).
 - Emails are plain text in the account's language (12 locales, taken from `Accept-Language` at signup) with English below; sending never blocks or fails the request and is retried twice.
 - Housekeeping (hourly): dead sessions, expired share links and email tokens, stale presence, pending orders.
-- Rate limits: in-memory token buckets (global per IP, auth per IP and per account, publish, shares, relay, installs, stats, download counting, billing, admin; IPv6 clients count per /64) behind a `RateLimiter` interface — swap for a shared store before running more than one replica.
+- Rate limits: in-memory token buckets (global per IP, auth per IP, wrong passwords per account and address, new accounts per IP, mails per address and in all, publish, shares, relay, installs, stats, download counting, billing, admin; IPv6 clients count per /64) behind a `RateLimiter` interface — swap for a shared store before running more than one replica.
 - All SQL is parameterized (tagged templates). Logs are JSON with recursive redaction of tokens, passwords, keys and ciphertext.
 - Email links carry tokens in the URL fragment (`#token=`), so they are not sent to servers or leaked through `Referer`.
 - Production 5xx responses never include error messages or stack traces.

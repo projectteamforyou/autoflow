@@ -427,6 +427,8 @@ export class FlowRun {
       this.startedAt = this.clock.now();
       this.setState("running");
       await this.runTopLevel(this.flow.steps);
+      // Paused during the last step: over only when it goes on, not in front of a "paused" that nobody lifted.
+      if (this.pauseGate) await this.gate();
       return this.finish("completed");
     } catch (e) {
       return this.handleTerminal(e);

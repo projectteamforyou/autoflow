@@ -10,10 +10,10 @@ import * as users from "../db/users.js";
 import { toPublicUser } from "../services/auth.js";
 import * as account from "../services/account.js";
 import { exportData } from "../services/export.js";
-import { LocaleSchema } from "./auth.js";
+import { DisplayName, LocaleSchema } from "./auth.js";
 
 const PatchBody = z
-  .object({ displayName: z.string().trim().min(1).max(60).nullable().optional(), locale: LocaleSchema.optional(), usageType: z.enum(USAGE_TYPES).optional() })
+  .object({ displayName: DisplayName.nullable().optional(), locale: LocaleSchema.optional(), usageType: z.enum(USAGE_TYPES).optional() })
   .refine((v) => v.displayName !== undefined || v.locale !== undefined || v.usageType !== undefined, { message: "Nothing to update" });
 const DeleteBody = z.object({ password: z.string().min(1).max(1024) });
 const ClaimBody = z.object({ code: z.string().min(1).max(256) });

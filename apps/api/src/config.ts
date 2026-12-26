@@ -43,10 +43,18 @@ export interface Limits {
     global: RateRule;
     authIp: RateRule;
     authAccount: RateRule;
+    loginIp: RateRule;
+    loginAccount: RateRule;
+    loginKnown: RateRule;
+    signup: RateRule;
+    mailAddress: RateRule;
+    mailIp: RateRule;
+    mailTotal: RateRule;
     publish: RateRule;
     shareIp: RateRule;
     relay: RateRule;
     install: RateRule;
+    installOnce: RateRule;
     stats: RateRule;
     download: RateRule;
     billing: RateRule;
@@ -98,11 +106,29 @@ export const DEFAULT_LIMITS: Limits = {
     global: { capacity: 600, refillPerMinute: 600 },
     authIp: { capacity: 20, refillPerMinute: 10 },
     authAccount: { capacity: 6, refillPerMinute: 2 },
+    // Wrong passwords for one account from one address. Slower than what the account-wide limit below refills, so one
+    // address alone can never use that one up and keep the owner out.
+    loginIp: { capacity: 6, refillPerMinute: 1 },
+    // Wrong passwords for one account from everywhere (guessing from many addresses).
+    loginAccount: { capacity: 100, refillPerMinute: 1 },
+    // Not a refusal: remembers for 30 days that this address signed in to this account (see routes/auth).
+    loginKnown: { capacity: 1, refillPerMinute: 1 / (30 * 1440) },
+    // Each new account mails an address nobody has confirmed yet.
+    signup: { capacity: 10, refillPerMinute: 10 / 60 },
+    // Reset and verification mails to one address: a few at once, then ten a day.
+    mailAddress: { capacity: 5, refillPerMinute: 10 / 1440 },
+    // Password resets asked for from one address: far below the limit for all, which one visitor could otherwise use up
+    // and nobody could sign up or reset a password.
+    mailIp: { capacity: 10, refillPerMinute: 20 / 60 },
+    // All mails that a visitor can cause, per hour: the provider's quota and the domain's reputation are shared.
+    mailTotal: { capacity: 300, refillPerMinute: 300 / 60 },
     publish: { capacity: 10, refillPerMinute: 1 },
     // A burst of 30 covers any real use; at 256 KB a link, 5 a minute let one address store 1.8 GB a day.
     shareIp: { capacity: 30, refillPerMinute: 1 },
     relay: { capacity: 30, refillPerMinute: 30 },
     install: { capacity: 60, refillPerMinute: 30 },
+    // Not a refusal: an install without an account is counted once per address and template a day.
+    installOnce: { capacity: 1, refillPerMinute: 1 / 1440 },
     stats: { capacity: 120, refillPerMinute: 90 },
     // Not a refusal: a download is counted once per address and platform in ten minutes (the redirect always happens).
     download: { capacity: 1, refillPerMinute: 0.1 },

@@ -158,13 +158,15 @@ const PAYMENT_CONNECT_SOURCES = "https://*.portone.io https://*.iamport.co https
 const PAYMENT_FRAME_SOURCES = "https://*.portone.io https://*.iamport.co https://*.iamport.kr https://*.kcp.co.kr";
 
 export async function buildCloudflare(opts: { scriptHashes: string[]; styleHashes: string[]; apiOrigin: string }) {
+  // No analytics host here: the privacy policy promises none. Should Web Analytics be switched on at Cloudflare, the
+  // script it adds to every page is refused by the browser.
   const csp = [
     "default-src 'self'",
-    `script-src 'self' ${opts.scriptHashes.join(" ")} https://static.cloudflareinsights.com`,
+    `script-src 'self' ${opts.scriptHashes.join(" ")}`,
     `style-src 'self' ${opts.styleHashes.join(" ")}`,
     "img-src 'self' data:",
     "font-src 'self'",
-    `connect-src 'self' ${opts.apiOrigin} https://cloudflareinsights.com`,
+    `connect-src 'self' ${opts.apiOrigin}`,
     "manifest-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
@@ -180,11 +182,11 @@ export async function buildCloudflare(opts: { scriptHashes: string[]; styleHashe
   // same-tab redirect to its approval page and back, so it needs no CSP entries.
   const appCsp = [
     "default-src 'self'",
-    `script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com ${PAYMENT_SCRIPT_SOURCES}`,
+    `script-src 'self' 'wasm-unsafe-eval' ${PAYMENT_SCRIPT_SOURCES}`,
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: ${PAYMENT_FRAME_SOURCES}`,
     "font-src 'self' data:",
-    `connect-src 'self' ${opts.apiOrigin} https://cloudflareinsights.com ${PAYMENT_CONNECT_SOURCES} ${aiConnectSources()}`,
+    `connect-src 'self' ${opts.apiOrigin} ${PAYMENT_CONNECT_SOURCES} ${aiConnectSources()}`,
     `frame-src 'self' ${PAYMENT_FRAME_SOURCES}`,
     "worker-src 'self' blob:",
     "manifest-src 'self'",
@@ -271,11 +273,11 @@ export async function buildRobots(siteUrl: string) {
   await writeFile(out("robots.txt"), `# AutoFlow\nUser-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${siteUrl}/sitemap.xml\n`);
 }
 
-export async function buildSitemap(entries: { loc: string; alternates: { hreflang: string; href: string }[] }[], lastmod: string) {
+export async function buildSitemap(entries: { loc: string; alternates: { hreflang: string; href: string }[]; lastmod: string }[]) {
   const body = entries
     .map(
       (e) =>
-        `  <url>\n    <loc>${e.loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n${e.alternates.map((a) => `    <xhtml:link rel="alternate" hreflang="${a.hreflang}" href="${a.href}"/>`).join("\n")}\n  </url>`,
+        `  <url>\n    <loc>${e.loc}</loc>\n    <lastmod>${e.lastmod}</lastmod>\n${e.alternates.map((a) => `    <xhtml:link rel="alternate" hreflang="${a.hreflang}" href="${a.href}"/>`).join("\n")}\n  </url>`,
     )
     .join("\n");
   await writeFile(out("sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${body}\n</urlset>\n`);

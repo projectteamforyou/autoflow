@@ -14,6 +14,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.5.8",
+    date: "2026-12-26",
+    platforms: ["windows", "android", "web"],
+    items: [
+      "Run a whole flow or recording once, a number of times or until you stop it, and make it faster or slower with one click.",
+      "Easy mode: swipes, keys that are held down, another wait after each place, and the order of the places.",
+      "Pro editor: select several steps to copy, delete or repeat them, drop a step onto another, move steps in and out of a repeat, and find steps by everyday words. Undo now survives a visit to Practice.",
+      "Windows: a flow's own stop and pause keys always work while it runs, also with Shift or Ctrl held. Before, they did nothing for flows without a start key.",
+      "Windows: short intervals are kept exactly, image search tells colors apart and finds narrow pictures many times faster, Pause lets go of a held button, and questions and notices are in your language.",
+      "Android: recording no longer misses taps at a normal pace, starts over your app, and several places can be picked in one go. Failed schedules tell you why.",
+      "Library: closing the question about a backup no longer doubles your flows, a restore can be undone, several files can be imported at once, and 5,000 runs are kept instead of 300.",
+      "Encrypted sync can run by itself on devices you choose to remember.",
+    ],
+  },
+  {
     version: "1.5.7",
     date: "2026-12-25",
     platforms: ["windows", "android", "web"],

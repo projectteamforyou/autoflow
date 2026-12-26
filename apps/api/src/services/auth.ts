@@ -223,6 +223,12 @@ export async function confirmPassword(auth: AuthContext, password: string): Prom
   if (!(await verifyPassword(password, auth.user.passwordHash))) throw new ApiError(401, "invalid_credentials", "Password is incorrect");
 }
 
+/** Names that would make a community template look like one of ours (its author is shown next to it). */
+export function isReservedName(name: string): boolean {
+  const plain = name.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  return /autoflow|projectteamforyou|프로젝트팀포유/u.test(plain) || /^(official|admin|administrator|moderator|support|staff|system|공식|관리자|운영자)$/u.test(plain);
+}
+
 export const PASSWORD_MIN = 10;
 export const PASSWORD_MAX = 256;
 

@@ -229,6 +229,8 @@ function fillsIn(steps: Step[], name: string): boolean {
   mapTexts(steps, (s, kind) => ((found ||= kind === "target" && s === name), s));
   return found;
 }
+/** A variable of the flow got another name: everything that reads or fills it follows. */
+export const renameVariable = (steps: Step[], from: string, to: string): Step[] => rename(steps, new Map([[from, to]]), true);
 /** The flow's steps without those inside `loopId`. */
 const outside = (steps: Step[], loopId: string): Step[] => updateStep(steps, loopId, (s) => ({ ...s, list: "[]", itemVar: "_", body: [] }) as Step);
 

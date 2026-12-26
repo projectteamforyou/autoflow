@@ -37,9 +37,11 @@ export type BridgeEvent =
   | { kind: "runEnded"; runId: string; result: RunResult }
   | { kind: "hotkey"; action: "start" | "pause" | "stop" | "halt"; flowId?: string }
   | { kind: "recording"; event: RecordedEvent }
+  /** Android: the recording was finished over the other app; `record_stop` has it. */
+  | { kind: "recordingEnded" }
   | { kind: "permission"; permission: NativePermission; granted: boolean }
   | { kind: "profileActivated"; profileId: string | null }
-  | { kind: "pointPicked"; x: number; y: number; screen: ScreenInfo; displayId?: string }
+  | { kind: "pointPicked"; x: number; y: number; screen: ScreenInfo; displayId?: string; /** All places of a pick of several (`many`). */ points?: { x: number; y: number }[] }
   /** Monitors were added, removed, moved or rescaled (Stage panel, display chips). */
   | { kind: "displays"; displays: DisplayInfo[] }
   /** Windows: the window preferences changed (also from the tray's "Always on top"). */
@@ -56,7 +58,7 @@ export interface WindowPrefs {
   alwaysOnTop: boolean;
 }
 
-/** Windows: tray menu and notice texts in the app's language. `halt` contains `{hotkey}`. */
+/** Windows: texts of the tray menu, dialogs and notices in the app's language, with their `{placeholders}` (`halt`: `{hotkey}`). */
 export interface TrayLabels {
   show: string;
   hide: string;
@@ -65,6 +67,24 @@ export interface TrayLabels {
   quit: string;
   stillRunning: string;
   stillRunningBody: string;
+  /** Since 1.5.8; an older app ignores what follows. */
+  haltName: string;
+  approveRisk: string;
+  approveScreen: string;
+  approveDisplay: string;
+  failed: string;
+  notStarted: string;
+  someNotStarted: string;
+  unknownFlow: string;
+  stillPaused: string;
+  notApproved: string;
+  keyTaken: string;
+  keyUsedBy: string;
+  keyUsedTwice: string;
+  recordingFull: string;
+  recordingFullBody: string;
+  /** What risky steps use, by permission key ("perm.input"). */
+  permissions: Record<string, string>;
 }
 
 /**
@@ -118,11 +138,17 @@ export interface BridgeCommands {
   /** `gestures` (Windows): mouse gesture settings; `gesturesActive` says whether the gesture hook is watching. */
   /** `known`: every flow id of the library, so that the native side forgets deleted flows. */
   triggers_sync: [{ flows: Flow[]; emergencyStop: Hotkey; library?: Flow[]; gestures?: GestureSettings; known?: string[] }, { registered: string[]; failed: { flowId: string; reason: string }[]; gesturesActive?: boolean }];
-  /** `looks` (Windows): keep a small picture of what each click hit, so the step can find it again. */
-  record_start: [{ maskSensitive: boolean; looks?: boolean }, void];
-  record_stop: [Record<string, never>, { events: RecordedEvent[]; screen: ScreenInfo }];
-  /** Shows a full-screen crosshair; resolves with the picked point (also emitted as pointPicked). */
-  pick_point: [Record<string, never>, { x: number; y: number; screen: ScreenInfo; displayId?: string }];
+  /**
+   * `looks` (Windows): keep a small picture of what each click hit, so the step can find it again. `hint` (Windows): shown as
+   * a notification while AutoFlow's window is out of the way, e.g. which key ends the recording.
+   */
+  record_start: [{ maskSensitive: boolean; looks?: boolean; hint?: { title: string; body: string } }, void];
+  record_stop: [Record<string, never>, { events: RecordedEvent[]; screen: ScreenInfo; /** Android: touches that went past the recorder. */ missed?: number }];
+  /**
+   * Shows a full-screen crosshair; resolves with the picked point (also emitted as pointPicked). `many` (Android): up to
+   * `max` places one after the other, all in `points`; x and y are the first one's.
+   */
+  pick_point: [{ many?: boolean; max?: number }, { x: number; y: number; screen: ScreenInfo; displayId?: string; points?: { x: number; y: number }[] }];
   /** Connected monitors in virtual-desktop px (Android: the built-in display only). */
   displays_list: [Record<string, never>, DisplayInfo[]];
   /** Flashes a big number on every monitor (transparent overlay windows) so users can tell them apart. */

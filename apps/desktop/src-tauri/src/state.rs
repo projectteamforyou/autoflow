@@ -1,10 +1,11 @@
 //! Shared application state managed by Tauri.
 
 use crate::approvals::{self, Approved};
+use crate::crash::note;
 use crate::intervals::Intervals;
 use crate::platform::{self, AppHooks};
 use crate::triggers::TriggerTable;
-use crate::window_prefs::{self, WindowPrefs};
+use crate::window_prefs::{self, TrayLabels, WindowPrefs};
 use autoflow_engine::bridge::{BridgeEvent, TriggerSource, BRIDGE_EVENT};
 use autoflow_engine::schema::{default_stop_hotkey, Flow, Hotkey};
 use autoflow_engine::RunHandle;
@@ -28,6 +29,10 @@ pub struct RunEntry {
     pub flow_id: String,
     /// When it started, Unix time in ms.
     pub started_at: u64,
+    /// The flow's own stop key, which works for as long as it runs.
+    pub stop: Hotkey,
+    /// Its pause key.
+    pub pause: Option<Hotkey>,
 }
 
 /// Everything the commands share.
@@ -44,6 +49,8 @@ pub struct AppState {
     pub last_trigger: Mutex<HashMap<String, Instant>>,
     /// Global hotkey service.
     pub hotkeys: Mutex<Option<platform::Hotkeys>>,
+    /// Stop and pause keys registered for the runs under way.
+    pub run_keys: Mutex<crate::run_keys::RunKeys>,
     /// Keyforge service.
     pub keyforge: Mutex<Option<platform::Keyforge>>,
     /// Mouse gesture service.
@@ -54,6 +61,8 @@ pub struct AppState {
     /// wait for the recorder worker): one start or stop at a time, in order, while `recorder` itself
     /// is only ever locked briefly.
     pub recording_op: Mutex<()>,
+    /// Keeps AutoFlow's window out of the way of a recording.
+    pub recording_window: Mutex<Option<std::sync::Arc<crate::run_window::RunWindow>>>,
     /// Emergency stop combination.
     pub emergency: Mutex<Hotkey>,
     /// Flow hotkeys (for Keyforge conflict checks).
@@ -95,10 +104,12 @@ impl AppState {
             triggers: Mutex::new(TriggerTable::default()),
             last_trigger: Mutex::new(HashMap::new()),
             hotkeys: Mutex::new(None),
+            run_keys: Mutex::default(),
             keyforge: Mutex::new(None),
             gestures: Mutex::new(None),
             recorder: Mutex::new(None),
             recording_op: Mutex::new(()),
+            recording_window: Mutex::new(None),
             emergency: Mutex::new(default_stop_hotkey()),
             flow_hotkeys: Mutex::new(Vec::new()),
             images_dir,
@@ -121,16 +132,29 @@ pub fn emit(app: &AppHandle, event: &BridgeEvent) {
     let _ignored = app.emit(BRIDGE_EVENT, event);
 }
 
-/// Shows a desktop notification.
+/// Shows a desktop notification, with the usual sound of Windows: without a name for one it comes up silently.
 pub fn notify(app: &AppHandle, title: &str, body: &str) -> Result<(), String> {
-    app.notification().builder().title(title).body(body).show().map_err(|e| format!("cannot show the notification: {e}"))
+    let n = app.notification().builder().title(title).body(body).sound("Default");
+    n.show().map_err(|e| format!("cannot show the notification: {e}"))
+}
+
+/// The same without a sound, for what the user is just doing.
+pub fn notify_quietly(app: &AppHandle, title: &str, body: &str) {
+    if let Err(e) = app.notification().builder().title(title).body(body).show() {
+        note(&format!("cannot show a notification: {e}"));
+    }
+}
+
+/// Texts of dialogs and notices in the app's language.
+pub fn labels(app: &AppHandle) -> TrayLabels {
+    lock(&app.state::<AppState>().window_prefs).labels.clone()
 }
 
 /// Tells the user about a problem nobody is looking at the app for (a trigger-started run that
 /// failed or could not start). Best effort: with notifications off it is only logged.
 pub fn notify_problem(app: &AppHandle, title: &str, body: &str) {
     if let Err(e) = notify(app, title, body) {
-        eprintln!("autoflow: {title}: {body} ({e})");
+        note(&format!("{title}: {body} ({e})"));
     }
 }
 
@@ -194,7 +218,7 @@ impl AppHooks for Hooks {
             crate::runs::start_triggered(&app, &flow, crate::runs::Origin::Attended, TriggerSource::Gesture);
         });
         if let Err(e) = spawned {
-            eprintln!("autoflow: cannot start a gesture's flow: {e}");
+            note(&format!("cannot start a gesture's flow: {e}"));
         }
     }
 

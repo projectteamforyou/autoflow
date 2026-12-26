@@ -3,6 +3,7 @@ package com.projectteamforyou.autoflow.run
 import android.content.Context
 import android.os.PowerManager
 import android.util.Log
+import com.projectteamforyou.autoflow.MainActivity
 import com.projectteamforyou.autoflow.R
 import com.projectteamforyou.autoflow.a11y.AutoFlowAccessibilityService
 import com.projectteamforyou.autoflow.a11y.ProtectedScreens
@@ -15,7 +16,6 @@ import com.projectteamforyou.autoflow.engine.FlowRun
 import com.projectteamforyou.autoflow.engine.RunError
 import com.projectteamforyou.autoflow.engine.RunEvent
 import com.projectteamforyou.autoflow.engine.RunOptions
-import com.projectteamforyou.autoflow.engine.RunResult
 import com.projectteamforyou.autoflow.engine.RunState
 import com.projectteamforyou.autoflow.engine.Step
 import com.projectteamforyou.autoflow.engine.walkSteps
@@ -84,6 +84,9 @@ object RunManager {
     /** A run that is not paused needs the screen on (the Halt overlay keeps it from timing out). */
     fun keepsScreenOn() = runs.values.any { it.state != RunState.PAUSED && !it.waiting }
 
+    /** Every run that has begun is paused: the button under Halt resumes them. */
+    fun allPaused() = runs.values.filter { !it.waiting }.let { all -> all.isNotEmpty() && all.all { it.state == RunState.PAUSED } }
+
     /** Moves the app out of the way; set by the page's plugin. */
     @Volatile var leaveApp: (() -> Unit)? = null
 
@@ -130,7 +133,9 @@ object RunManager {
         val remember = req.origin == "manual" && req.approvedRisk && !req.dryRun && !req.transient
         var active: Active? = null
         val inputs = drivesInput(req.flow, resolve)
-        val bar = req.bar && !req.dryRun && inputs && !opensAnApp(req.flow) && AutoFlowAccessibilityService.instance != null
+        // Started with Run and tapping in other apps: how it ends has to be said there.
+        val away = req.bar && !req.dryRun && inputs
+        val bar = away && (req.again || !opensAnApp(req.flow)) && AutoFlowAccessibilityService.instance != null
         val run = FlowRun(
             req.flow, backend,
             RunOptions(
@@ -164,28 +169,32 @@ object RunManager {
         RunService.update(app)
         updateWakeLock(app)
         a.job = scope.launch {
-            val result = try {
+            val ended = try {
                 if (bar) awaitStart(app, a)
                 run.start()
             } finally {
                 runs.remove(run.id)
                 updateWakeLock(app)
             }
+            val result = ended.inWords(app)
+            val why = ended.why(app)
             val source = if (req.origin == "manual") "manual" else triggerSource(req.origin)
             FinishedRuns.ended(app, FinishedRuns.Finished(run.id, req.flow.id, req.flow.name, source, result, a.events.list())) {
                 BridgeEvents.runEnded(run.id, result.toJson())
             }
             Log.i(TAG, "run ${run.id} (${req.origin}) ended: ${result.status.json}")
             // Before the service hears that nothing runs: started anew from the background, Android would refuse it.
-            if (bar && !a.waiting && !a.returned && result.status != RunStatus.FAILED) offerAgain(app, req)
+            if (away && !a.waiting && !a.returned && result.status != RunStatus.FAILED) offerAgain(app, req)
             RunService.update(app)
             AutoFlowAccessibilityService.instance?.onRunsChanged()
-            if (bar) sayEnd(app, req.flow, result)
-            if (bar && result.status == RunStatus.FAILED) Notifications.postRunFailed(app, req.flow.id, req.flow.name, result.error?.message ?: result.reason)
+            if (bar || (away && !MainActivity.onScreen)) {
+                sayEnd(app, req.flow, result.status, why)
+                if (result.status == RunStatus.FAILED) Notifications.postRunFailed(app, req.flow.id, req.flow.name, why)
+            }
             // Trigger-started runs have nobody watching: every way such a run does not happen (device locked, screen
             // capture not enabled, risk or a changed screen not approved, a failing step) ends as FAILED with a message.
             if (req.origin != "manual" && result.status == RunStatus.FAILED) {
-                Notifications.postRunFailed(app, req.flow.id, req.flow.name, result.error?.message ?: result.reason)
+                Notifications.postRunFailed(app, req.flow.id, req.flow.name, why)
             }
         }
         AutoFlowAccessibilityService.instance?.onRunsChanged()
@@ -249,10 +258,10 @@ object RunManager {
     }
 
     /** The run ended over another app, where nothing else says so. */
-    private suspend fun sayEnd(app: Context, flow: Flow, result: RunResult) {
-        val text = when (result.status) {
+    private suspend fun sayEnd(app: Context, flow: Flow, status: RunStatus, why: String?) {
+        val text = when (status) {
             RunStatus.COMPLETED -> app.getString(R.string.run_done, flow.name)
-            RunStatus.FAILED -> app.getString(R.string.run_failed_title, flow.name) + "\n" + (result.error?.message ?: "")
+            RunStatus.FAILED -> app.getString(R.string.run_failed_title, flow.name) + "\n" + (why ?: "")
             else -> return
         }
         withContext(Dispatchers.Main) {
@@ -303,6 +312,12 @@ object RunManager {
             }
             return null
         }
+        // The taps would end up in the recording, or be taken for the place that is being picked.
+        if (AutoFlowAccessibilityService.instance?.overlays?.inUse == true && drivesInput(flow) { library[it] }) {
+            Log.i(TAG, "skip ${flow.id}: the user records or picks a place")
+            Notifications.postRunFailed(context, flow.id, flow.name, context.getString(R.string.run_blocked_by_recording))
+            return null
+        }
         // Not the wall clock: corrected by a day, it would hold the flow back for that day.
         val now = android.os.SystemClock.elapsedRealtime()
         val last = lastTriggerStart[flow.id]
@@ -344,7 +359,7 @@ object RunManager {
             }
             else -> Unit
         }
-        val json = e.toJson()
+        val json = e.inWords(context).toJson()
         a.events.add(json)
         BridgeEvents.run(a.run.id, json)
     }

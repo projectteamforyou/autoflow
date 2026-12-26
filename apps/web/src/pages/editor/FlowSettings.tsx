@@ -1,9 +1,9 @@
 import { DurationInput } from "../../components/DurationInput";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PLATFORMS, TRIGGER_CAPABILITIES, analyzeRiskWithCalls, describeDisplay, type Flow, type OnMissingDisplay, type Trigger, type VariableDef } from "@autoflow/core";
 import { Icon } from "../../components/Icon";
-import { Field, Group, HotkeyInput, Switch } from "../../components/ui";
+import { Field, Group, HotkeyInput, Seg, Switch } from "../../components/ui";
 import { DraftInput, DraftTextarea, parseNumberDraft, NumberInput } from "../../components/DraftInput";
 import { formatDuration, tp, useT } from "../../i18n";
 import { platform } from "../../platform";
@@ -14,8 +14,9 @@ import { AppInput } from "./NativePickers";
 import { GestureEditor } from "./GestureEditor";
 import { ScheduleEditor } from "./ScheduleEditor";
 import { AccessibilityCallout } from "../../components/AccessibilityNeeded";
+import { changeSpeed, hasJumps, repeatAll, repeatLimits, repeatOf, roughTime, type Repeat } from "../../lib/steps";
 import { useStore } from "../../lib/store";
-import { needsLines, parseLines, showLines, tablesIn } from "../../lib/table";
+import { needsLines, parseLines, renameVariable, showLines, tablesIn } from "../../lib/table";
 import { nextVariableName, parseListInitial, retypeVariable, showListInitial } from "../../lib/variables";
 
 const TRIGGERS: Trigger["type"][] = ["manual", "hotkey", "gesture", "schedule", "appEvent", "deviceEvent", "location", "notification"];
@@ -42,7 +43,13 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
   const library = useStore((s) => s.flows);
   // Includes the flows this one calls: the same report the pre-run approval shows.
   const risk = analyzeRiskWithCalls(flow, (id) => library.find((f) => f.id === id));
-  const setTrigger = (trigger: Trigger) => onChange({ ...flow, trigger });
+  // A look at another kind of trigger and back keeps what was set up.
+  const kept = useRef<Partial<Record<Trigger["type"], Trigger>>>({});
+  const setTrigger = (trigger: Trigger) => {
+    kept.current[flow.trigger.type] = flow.trigger;
+    onChange({ ...flow, trigger });
+  };
+  const naming = useRef<{ at: number; was: string } | null>(null);
   const setLimits = (patch: Partial<Flow["limits"]>) => onChange({ ...flow, limits: { ...flow.limits, ...patch } });
   const tables = new Map(tablesIn(flow).map((x) => [x.name, x.rows]));
   const setVars = (variables: VariableDef[]) => onChange({ ...flow, variables });
@@ -50,6 +57,7 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
   return (
     <div className="stack">
       <h2 className="h3"><Icon name="Settings" size={16} /> {t("editor.flowSettings")}</h2>
+      {flow.steps.length > 0 && <Playback flow={flow} onChange={onChange} />}
       <Field label={t("editor.description")}>
         <textarea className="textarea" rows={3} value={flow.description} maxLength={4000} onChange={(e) => onChange({ ...flow, description: e.target.value })} />
       </Field>
@@ -60,7 +68,7 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
       <div className="divider" />
       <h2 className="h3"><Icon name="Zap" size={16} /> {t("editor.trigger")}</h2>
       <Field label={t("editor.when")}>
-        <select className="select" value={tr.type} onChange={(e) => setTrigger(defaultTrigger(e.target.value as Trigger["type"]))}>
+        <select className="select" value={tr.type} onChange={(e) => setTrigger(kept.current[e.target.value as Trigger["type"]] ?? defaultTrigger(e.target.value as Trigger["type"]))}>
           {TRIGGERS.map((ty) => {
             const c = TRIGGER_CAPABILITIES[ty][platform];
             return <option key={ty} value={ty}>{t(`triggerType.${ty}`)}{c.support !== "supported" ? ` (${t(`cap.${c.support}`)})` : ""}</option>;
@@ -195,7 +203,18 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
       <h2 className="h3"><Icon name="Variable" size={16} /> {t("editor.variables")}</h2>
       {flow.variables.map((v, i) => (
         <div key={i} className="card stack-sm" style={{ padding: 10, background: "var(--af-bg-2)" }}>
-          <div className="row">
+          <div
+            className="row"
+            // The steps follow once the name is finished: half-typed ones could be other variables' names.
+            onFocus={() => (naming.current ??= { at: i, was: v.name })}
+            onBlur={() => {
+              const n = naming.current;
+              naming.current = null;
+              const now = n && flow.variables[n.at]?.name;
+              if (!n || !now || now === n.was || flow.variables.filter((x) => x.name === now || x.name === n.was).length !== 1) return;
+              onChange({ ...flow, steps: renameVariable(flow.steps, n.was, now) });
+            }}
+          >
             <VarNameInput required value={v.name} onChange={(name) => setVars(flow.variables.map((x, j) => (j === i ? { ...x, name: name! } : x)))} label={t("editor.varName")} onValid={(ok) => setBadNames((cur) => (cur.has(i) !== ok ? cur : new Set(ok ? [...cur].filter((x) => x !== i) : [...cur, i])))} />
             <select className="select" style={{ width: 110 }} value={v.type} disabled={tables.has(v.name)} onChange={(e) => setVars(flow.variables.map((x, j) => (j === i ? retypeVariable(x, e.target.value as VariableDef["type"]) : x)))} aria-label={t("editor.varType")}>
               {(["string", "number", "boolean", "list"] as const).map((ty) => <option key={ty} value={ty}>{t(`editor.varType.${ty}`)}</option>)}
@@ -241,5 +260,45 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
         ))}
       </div>
     </div>
+  );
+}
+
+/** A recording that should run ten times, or faster: without this every step had to be moved into a "Repeat" by hand. */
+function Playback({ flow, onChange }: { flow: Flow; onChange: (f: Flow) => void }) {
+  const t = useT();
+  const r = repeatOf(flow.steps);
+  const jumps = r.mode === "once" && hasJumps(flow.steps);
+  // Remembered while the settings are open: a look at "until I stop it" does not cost the number.
+  const [count, setCount] = useState(r.mode === "count" ? r.count : 10);
+  const repeat = (next: Repeat) => {
+    const steps = repeatAll(flow.steps, next);
+    onChange({ ...flow, steps, limits: repeatLimits(flow.limits, steps) });
+  };
+  const body = r.mode === "once" ? flow.steps : (flow.steps[0] as { body: Flow["steps"] }).body;
+  const once = roughTime(body);
+  return (
+    <>
+      <Group label={t("play.repeat")} hint={jumps ? t("play.jumps") : r.mode === "forever" ? t("play.until", { time: formatDuration(flow.limits.maxDurationMs) }) : undefined}>
+        <Seg
+          value={r.mode}
+          label={t("play.repeat")}
+          onChange={(m) => !jumps && m !== r.mode && repeat(m === "count" ? { mode: "count", count } : { mode: m })}
+          options={[{ value: "once", label: t("play.once") }, { value: "count", label: t("easy.repeat.count") }, { value: "forever", label: t("easy.repeat.until") }]}
+        />
+      </Group>
+      {r.mode === "count" && (
+        <Field label={t("easy.times")}>
+          <NumberInput className="input" integer min={1} max={10_000_000} value={r.count} onChange={(v) => { setCount(v); repeat({ mode: "count", count: v }); }} style={{ maxWidth: 220 }} />
+        </Field>
+      )}
+      {once > 0 && (
+        <Group label={t("play.speed")} hint={t("play.speedHint", { time: formatDuration(once) })}>
+          <div className="row wrap">
+            {[0.5, 1.5, 2, 4].map((f) => <button key={f} type="button" className="btn sm" aria-label={t("play.times", { n: f })} onClick={() => onChange({ ...flow, steps: changeSpeed(flow.steps, f) })}>{f}×</button>)}
+          </div>
+        </Group>
+      )}
+      <div className="divider" />
+    </>
   );
 }

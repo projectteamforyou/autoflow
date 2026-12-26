@@ -75,7 +75,7 @@ export function UsageCard() {
                     <td>{s.surface === "windows" || s.surface === "android" ? s.downloads : "—"}</td>
                     {s.funnel.map((f) => (
                       <td key={f.step} title={String(f.count)}>
-                        {f.step === "first_open" ? f.count : (
+                        {f.step === "first_open" || f.step.startsWith("return_") ? f.count : (
                           <>
                             {pct(f.rate)} <span className="muted">({f.count})</span>
                           </>

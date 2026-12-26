@@ -4,7 +4,7 @@ import { FlowRun, applyEasy, countSteps, defaultEasyModel, explainFlow, lintFlow
 import { Shell } from "../../components/Shell";
 import { Icon, FLOW_ICON_CHOICES } from "../../components/Icon";
 import { Modal, SafetyBadge, Seg } from "../../components/ui";
-import { useStore, type Version } from "../../lib/store";
+import { sameBehaviour, useStore, type Version } from "../../lib/store";
 import { clip } from "../../lib/clip";
 import { goBack } from "../../lib/back";
 import { confirmDialog } from "../../lib/dialog";
@@ -27,6 +27,11 @@ import { touched } from "../../lib/freshFlow";
  * into B: undo history, "Not saved", selection, the version-snapshot flag, a pending save.
  * Unmounting A runs its cleanup, which flushes a pending save.
  */
+/** The editor last left, for coming back to it. */
+let left: { id: string; flow: Flow; history: History<Flow> } | null = null;
+/** Nobody changed the flow meanwhile: undoing would otherwise bring back a state that never came before this one. */
+const sameWork = (a: Flow, b: Flow) => JSON.stringify([a.name, a.steps, a.trigger, a.variables, a.limits, a.hotkeys]) === JSON.stringify([b.name, b.steps, b.trigger, b.variables, b.limits, b.hotkeys]);
+
 export function EditorPage() {
   const { id } = useParams();
   return <EditorInner key={id} />;
@@ -59,8 +64,10 @@ function EditorInner() {
   flowRef.current = flow;
   // Undo / redo for this editor session (lib/history.ts). Kept in a ref so `update` stays stable;
   // `hist` mirrors what the two top-bar buttons need.
-  const history = useRef<History<Flow>>(createHistory());
-  const [hist, setHist] = useState({ undo: false, redo: false });
+  // It outlives the page: "Practice" and back is how a flow is made, and it cost every undo step.
+  const history = useRef<History<Flow>>(null as never);
+  history.current ??= left && stored && left.id === stored.id && sameWork(left.flow, stored) ? left.history : createHistory();
+  const [hist, setHist] = useState(() => ({ undo: canUndo(history.current), redo: canRedo(history.current) }));
   const setHistory = useCallback((h: History<Flow>) => {
     history.current = h;
     setHist((cur) => (cur.undo === canUndo(h) && cur.redo === canRedo(h) ? cur : { undo: canUndo(h), redo: canRedo(h) }));
@@ -108,12 +115,12 @@ function EditorInner() {
       dirtyRef.current = false;
       saving.current++;
       try {
-        // The store snapshots only when the steps differ from the stored flow (saveFlow). A save that
+        // The store snapshots only when what the flow does differs from the stored one (saveFlow). A save that
         // changed nothing but the name, or a Run, must not use up this session's one snapshot.
         const before = sessionSnap.current ? undefined : useStore.getState().flows.find((x) => x.id === f.id);
         const saved = await save(f, { snapshot: !sessionSnap.current });
         base.current = saved;
-        if (before && JSON.stringify(before.steps) !== JSON.stringify(saved.steps)) sessionSnap.current = true;
+        if (before && !sameBehaviour(before, saved)) sessionSnap.current = true;
         saveFailing.current = false;
         setSaveError(null);
         // A newer edit made while this save was running is still waiting for its own save.
@@ -208,6 +215,7 @@ function EditorInner() {
   useEffect(
     () => () => {
       clearTimeout(timer.current);
+      if (flowRef.current) left = { id: flowRef.current.id, flow: flowRef.current, history: history.current };
       // Flush the edit that is still inside the debounce window. In the "Not saved" state this is one
       // more attempt; if it is refused again the edits are lost with the editor, and a toast says so.
       // A name cleared and left that way would make a card without anything to open it by.

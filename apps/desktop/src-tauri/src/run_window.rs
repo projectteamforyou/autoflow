@@ -10,10 +10,10 @@
 //! Only real runs from the app whose steps use the pointer or the keyboard or read the screen do this: other
 //! flows, dry runs and trigger-started runs (where AutoFlow is usually not in front) are unchanged.
 //! A window that was already minimized or hidden is left as it is, and one the person brought back
-//! during the run is not touched again.
+//! during the run is not touched again. A recording does the same: it is made in other apps.
 
 use crate::tray;
-use autoflow_engine::schema::{Condition, Flow, Step, StepKind};
+use autoflow_engine::schema::{Condition, Flow, Step, StepKind, Target};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -23,59 +23,55 @@ use tauri::{AppHandle, Manager};
 /// Longest wait for the main thread to minimize the window before the first step runs anyway.
 const MINIMIZE_WAIT: Duration = Duration::from_millis(500);
 
-fn condition_reads_screen(c: &Condition) -> bool {
-    c.probes_screen()
+/// Whether an enabled step of the flow, or of a flow it calls, is one of these.
+fn any_step(flow: &Flow, library: &HashMap<String, Flow>, is: &dyn Fn(&Step) -> bool) -> bool {
+    fn look(list: &[Step], library: &HashMap<String, Flow>, seen: &mut HashSet<String>, is: &dyn Fn(&Step) -> bool) -> bool {
+        list.iter().filter(|s| !s.is_disabled()).any(|s| {
+            let called = match &s.kind {
+                StepKind::RunFlow { flow_id } if seen.insert(flow_id.clone()) => library.get(flow_id),
+                _ => None,
+            };
+            is(s)
+                || s.child_lists().into_iter().any(|l| look(l, library, seen, is))
+                || called.is_some_and(|f| look(&f.steps, library, seen, is))
+        })
+    }
+    look(&flow.steps, library, &mut HashSet::from([flow.id.clone()]), is)
 }
 
-/// True when an enabled step (or a flow it calls) moves or clicks the pointer, presses keys or reads the screen.
-pub fn uses_screen(flow: &Flow, library: &HashMap<String, Flow>) -> bool {
-    fn steps(list: &[Step], library: &HashMap<String, Flow>, seen: &mut HashSet<String>) -> bool {
-        list.iter().filter(|s| !s.is_disabled()).any(|s| step(s, library, seen))
-    }
-    fn step(s: &Step, library: &HashMap<String, Flow>, seen: &mut HashSet<String>) -> bool {
-        match &s.kind {
-            StepKind::Click { .. }
-            | StepKind::Move { .. }
-            | StepKind::Drag { .. }
-            | StepKind::Scroll { .. }
-            | StepKind::Ocr { .. }
+fn reads_screen(s: &Step) -> bool {
+    let looks = matches!(&s.kind, StepKind::Click { look: Some(_), .. });
+    let probes = matches!(
+        &s.kind,
+        StepKind::Ocr { .. }
             | StepKind::FindImage { .. }
             | StepKind::PixelCheck { .. }
             | StepKind::WaitForPixel { .. }
             | StepKind::MatchScene { .. }
-            // Keys go to the window in front, which is AutoFlow itself right after "Run".
-            | StepKind::Key { .. }
-            | StepKind::Type { .. } => true,
-            StepKind::WaitFor { condition, .. } => condition_reads_screen(condition),
-            StepKind::If { condition, then, else_ } => {
-                condition_reads_screen(condition) || steps(then, library, seen) || steps(else_, library, seen)
-            }
-            StepKind::Loop { condition, body, .. } => condition.as_ref().is_some_and(condition_reads_screen) || steps(body, library, seen),
-            StepKind::ForEach { body, .. } | StepKind::Group { body, .. } => steps(body, library, seen),
-            StepKind::Try { body, catch, .. } => steps(body, library, seen) || steps(catch, library, seen),
-            StepKind::RunFlow { flow_id } => {
-                seen.insert(flow_id.clone()) && library.get(flow_id).is_some_and(|f| steps(&f.steps, library, seen))
-            }
-            StepKind::Wait { .. }
-            | StepKind::SetVar { .. }
-            | StepKind::Log { .. }
-            | StepKind::Notify { .. }
-            | StepKind::Confirm { .. }
-            | StepKind::Clipboard { .. }
-            | StepKind::LaunchApp { .. }
-            | StepKind::OpenUrl { .. }
-            | StepKind::Window { .. }
-            | StepKind::AndroidGlobal { .. }
-            | StepKind::Http { .. }
-            | StepKind::File { .. }
-            | StepKind::SwitchProfile { .. }
-            | StepKind::Stop { .. }
-            | StepKind::Break
-            | StepKind::Continue => false,
-        }
-    }
-    let mut seen = HashSet::from([flow.id.clone()]);
-    steps(&flow.steps, library, &mut seen)
+    );
+    looks || probes || s.condition().is_some_and(Condition::probes_screen) || s.targets().iter().any(|t| matches!(t, Target::Image(_)))
+}
+
+/// True when an enabled step (or a flow it calls) moves or clicks the pointer, presses keys or reads the screen.
+pub fn uses_screen(flow: &Flow, library: &HashMap<String, Flow>) -> bool {
+    any_step(flow, library, &|s| {
+        reads_screen(s)
+            || matches!(
+                &s.kind,
+                StepKind::Click { .. }
+                    | StepKind::Move { .. }
+                    | StepKind::Drag { .. }
+                    | StepKind::Scroll { .. }
+                    // Keys go to the window in front, which is AutoFlow itself right after "Run".
+                    | StepKind::Key { .. }
+                    | StepKind::Type { .. }
+            )
+    })
+}
+
+/// True when the flow looks at the screen, which has to stay on for that.
+pub fn watches_screen(flow: &Flow, library: &HashMap<String, Flow>) -> bool {
+    any_step(flow, library, &reads_screen)
 }
 
 /// Runs that currently keep the window minimized, and whether this module minimized it.
@@ -90,7 +86,7 @@ fn shared() -> std::sync::MutexGuard<'static, Shared> {
     SHARED.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// One run's hold on the minimized window. [`RunWindow::engage`] when the run starts its steps;
+/// One run's (or recording's) hold on the minimized window. [`RunWindow::engage`] when the run starts its steps;
 /// dropping it (when the run thread ends, or with a run that never started) lets go.
 pub struct RunWindow {
     app: AppHandle,
@@ -226,5 +222,19 @@ mod tests {
         let b = flow("b", json!([{ "id": "r", "type": "runFlow", "flowId": "a" }]));
         let library = HashMap::from([("a".to_owned(), a.clone()), ("b".to_owned(), b)]);
         assert!(!uses_screen(&a, &library));
+    }
+
+    #[test]
+    fn only_flows_that_look_at_the_screen_keep_it_on() {
+        let none = HashMap::new();
+        let click = json!({ "id": "c", "type": "click", "target": { "kind": "point", "x": 1, "y": 1 } });
+        assert!(!watches_screen(&flow("a", json!([click, { "id": "k", "type": "key", "key": "a" }])), &none));
+        let image = json!({ "id": "i", "type": "click", "target": { "kind": "image", "ref": "ok" } });
+        let pixel = json!({ "id": "p", "type": "waitForPixel", "at": { "kind": "point", "x": 1, "y": 1 }, "color": "#ffffff" });
+        for step in [image, pixel.clone()] {
+            assert!(watches_screen(&flow("b", json!([{ "id": "l", "type": "loop", "mode": "forever", "body": [step] }])), &none));
+        }
+        let library = HashMap::from([("callee".to_owned(), flow("callee", json!([pixel])))]);
+        assert!(watches_screen(&flow("c", json!([{ "id": "r", "type": "runFlow", "flowId": "callee" }])), &library));
     }
 }

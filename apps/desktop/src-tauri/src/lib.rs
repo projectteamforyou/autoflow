@@ -17,6 +17,7 @@ pub mod images;
 mod intervals;
 mod outbox;
 pub mod platform;
+pub mod run_keys;
 pub mod run_window;
 pub mod runs;
 pub mod state;
@@ -54,18 +55,18 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         Ok(h) => {
             *lock(&app.state::<AppState>().hotkeys) = Some(h);
             if let Err(e) = triggers::register_halt(&handle) {
-                eprintln!("autoflow: emergency stop hotkey unavailable: {e}");
+                crate::crash::note(&format!("emergency stop hotkey unavailable: {e}"));
             }
         }
-        Err(e) => eprintln!("autoflow: global hotkeys unavailable: {e}"),
+        Err(e) => crate::crash::note(&format!("global hotkeys unavailable: {e}")),
     }
     match platform::Keyforge::start(Arc::new(Hooks { app: handle.clone() })) {
         Ok(k) => *lock(&app.state::<AppState>().keyforge) = Some(k),
-        Err(e) => eprintln!("autoflow: Keyforge unavailable: {e}"),
+        Err(e) => crate::crash::note(&format!("Keyforge unavailable: {e}")),
     }
     match platform::Gestures::start(Arc::new(Hooks { app: handle.clone() })) {
         Ok(g) => *lock(&app.state::<AppState>().gestures) = Some(g),
-        Err(e) => eprintln!("autoflow: mouse gestures unavailable: {e}"),
+        Err(e) => crate::crash::note(&format!("mouse gestures unavailable: {e}")),
     }
     // Point an unquoted or stale start-at-sign-in entry (install moved) back at this AutoFlow.
     #[cfg(windows)]
@@ -77,7 +78,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let tray_ok = match tray::create(&handle) {
         Ok(()) => true,
         Err(e) => {
-            eprintln!("autoflow: tray icon unavailable: {e}");
+            crate::crash::note(&format!("tray icon unavailable: {e}"));
             false
         }
     };
@@ -195,7 +196,7 @@ fn accept_second_instance_from_lower_rights(identifier: &str) {
             return;
         }
         if ChangeWindowMessageFilterEx(hwnd, WM_COPYDATA, MSGFLT_ALLOW, std::ptr::null_mut()) == 0 {
-            eprintln!("autoflow: a second start may not reach this elevated instance");
+            crate::crash::note("a second start may not reach this elevated instance");
         }
     }
 }
@@ -247,7 +248,7 @@ pub fn run() {
                                 let state = app.state::<AppState>();
                                 let prefs = lock(&state.window_prefs).clone();
                                 if let Err(e) = window_prefs::save(&state.window_prefs_path, &prefs) {
-                                    eprintln!("autoflow: cannot save window preferences: {e}");
+                                    crate::crash::note(&format!("cannot save window preferences: {e}"));
                                 }
                             }
                             tray::refresh(app);
@@ -307,7 +308,7 @@ pub fn run() {
             }
         }),
         Err(e) => {
-            eprintln!("autoflow: failed to start: {e}");
+            crate::crash::note(&format!("failed to start: {e}"));
             // Started from the Start menu there is no console: without a message the click just does nothing.
             startup_error(&e.to_string());
             std::process::exit(1);

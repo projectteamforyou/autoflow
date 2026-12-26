@@ -23,6 +23,7 @@ function validationText(body: unknown): string {
     return t("err.passwordLength");
   }
   if (path === "email") return t("err.emailInvalid");
+  if (path === "displayName" && /reserved/i.test(msg)) return t("err.nameReserved");
   return t("err.invalidInput");
 }
 
@@ -39,7 +40,8 @@ export function errorText(e: unknown): string {
         return t("err.sessionExpired");
       case "rate_limited": {
         const s = (e.body as { error?: { details?: { retryAfterSeconds?: number } } })?.error?.details?.retryAfterSeconds;
-        return typeof s === "number" ? t("err.rateLimited", { seconds: s }) : t("err.rateLimitedSoon");
+        if (typeof s !== "number") return t("err.rateLimitedSoon");
+        return s > 120 ? t("err.rateLimitedMinutes", { minutes: Math.ceil(s / 60) }) : t("err.rateLimited", { seconds: s });
       }
       case "validation_failed":
         return validationText(e.body);

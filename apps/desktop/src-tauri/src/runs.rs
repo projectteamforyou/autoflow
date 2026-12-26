@@ -11,11 +11,14 @@
 
 use crate::approvals;
 use crate::platform;
+use crate::run_keys;
 use crate::run_window;
-use crate::state::{lock, notify_flow_problem, AppState, Hooks, RunEntry};
-use autoflow_engine::bridge::{ActiveRun, ActiveRuns, BridgeEvent, TriggerSource};
+use crate::state::{labels, lock, notify_flow_problem, AppState, Hooks, RunEntry};
+use crate::triggers::combo;
+use crate::window_prefs::{fill, TrayLabels};
+use autoflow_engine::bridge::{ActiveRun, ActiveRuns, BridgeEvent, HotkeyAction, TriggerSource};
 use autoflow_engine::risk::RiskReport;
-use autoflow_engine::schema::{Flow, Modifier, Platform, Trigger};
+use autoflow_engine::schema::{Flow, Hotkey, Modifier, Platform, Trigger};
 use autoflow_engine::{
     ErrorCategory, FlowRun, InputBackend, MockBackend, RunControl, RunError, RunEvent, RunHandle, RunOptions, RunResult, RunState,
     RunStatus, Value,
@@ -78,23 +81,8 @@ fn remember_approval(app: &AppHandle, flow_id: &str, steps_hash: &str) {
     let mut approved = lock(&state.approved);
     if approvals::remember(&mut approved, flow_id, steps_hash) {
         if let Err(e) = approvals::save(&state.approved_path, &approved) {
-            eprintln!("autoflow: cannot save the approval: {e}");
+            crate::crash::note(&format!("cannot save the approval: {e}"));
         }
-    }
-}
-
-fn permission_text(key: &str) -> &str {
-    match key {
-        "perm.input" => "control the mouse and keyboard",
-        "perm.clipboard" => "read or change the clipboard",
-        "perm.apps" => "open apps",
-        "perm.browser" => "open web pages",
-        "perm.windows" => "move or close windows",
-        "perm.network" => "send data over the internet",
-        "perm.files" => "read or change files",
-        "perm.screen" => "read the screen",
-        "perm.notifications" => "show notifications",
-        other => other,
     }
 }
 
@@ -105,13 +93,18 @@ fn screen_text(s: &autoflow_engine::ScreenInfo) -> String {
     format!("{}×{} @ {percent}%", s.width, s.height)
 }
 
-fn risk_question(name: &str, report: &RiskReport) -> String {
-    let perms: Vec<&str> = report.permissions.iter().map(|p| permission_text(p)).collect();
-    format!(
-        "\u{201c}{name}\u{201d} includes steps that need your approval (risk score {}/100).\n\nIt can: {}.\n\nRun it now?",
-        report.score,
-        perms.join(", ")
-    )
+fn risk_question(labels: &TrayLabels, name: &str, report: &RiskReport) -> String {
+    let what: Vec<&str> = report.permissions.iter().map(|p| labels.permissions.get(p).unwrap_or(p).as_str()).collect();
+    fill(&labels.approve_risk, &[("name", name), ("score", &report.score.to_string()), ("what", &what.join(", "))])
+}
+
+/// Countdown of flows nobody chose one for (schema.ts `Limits`).
+const DEFAULT_COUNTDOWN_MS: u64 = 3000;
+
+/// The countdown is there to go to the other app after a click on Run. Who presses a hotkey or draws a gesture is there
+/// already; one that was chosen stays.
+fn skips_countdown(source: Option<TriggerSource>, countdown_ms: u64) -> bool {
+    matches!(source, Some(TriggerSource::Hotkey | TriggerSource::Gesture)) && countdown_ms == DEFAULT_COUNTDOWN_MS
 }
 
 /// Starts a run. Every run honours `preventOverlap`; trigger-initiated ones also `cooldownMs`.
@@ -139,7 +132,7 @@ fn try_start(
         if let Some(id) = paused.filter(|_| !matches!(origin, Origin::Ui { .. })) {
             static NOTICED: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Mutex::default);
             if lock(&NOTICED).insert(id) {
-                return Err(StartError::Failed("Its previous run is still paused. Resume or stop it in AutoFlow.".into()));
+                return Err(StartError::Failed(labels(app).still_paused));
             }
         }
         return Err(StartError::Skipped(format!("\u{201c}{}\u{201d} is already running", flow.name)));
@@ -196,19 +189,16 @@ fn try_start(
         }
         Origin::Attended => {
             let n2 = name.clone();
+            let (l1, l2) = (labels(app), labels(app));
             let (h1, h2) = (Arc::clone(&run_handle), Arc::clone(&run_handle));
             let ask = |q: &str, h: &OnceLock<RunHandle>| match h.get() {
                 Some(h) => platform::ask(q, h.control()),
                 None => platform::ask(q, &RunControl::new()),
             };
             (
-                Box::new(move |r| remembered || ask(&risk_question(&name, r), &h1)),
+                Box::new(move |r| remembered || ask(&risk_question(&l1, &name, r), &h1)),
                 Box::new(move |rec, live| {
-                    let q = format!(
-                        "\u{201c}{n2}\u{201d} was recorded on a {} screen but this screen is {}. Clicks may land in the wrong place.\n\nRun anyway?",
-                        screen_text(rec),
-                        screen_text(live)
-                    );
+                    let q = fill(&l2.approve_screen, &[("name", &n2), ("recorded", &screen_text(rec)), ("current", &screen_text(live))]);
                     ask(&q, &h2)
                 }),
             )
@@ -221,7 +211,7 @@ fn try_start(
         .then(|| run_window::RunWindow::new(app));
     let sink_window = run_window.clone();
     // Dropped with the run's event sink, when the run is over.
-    let awake = if dry_run { None } else { platform::keep_awake() };
+    let awake = if dry_run { None } else { platform::keep_awake(run_window::watches_screen(&flow, &library)) };
     let opts = RunOptions {
         on_event: Some(Arc::new(move |e: &RunEvent| {
             if let (Some(k), RunEvent::State { state, .. }) = (&awake, e) {
@@ -239,8 +229,15 @@ fn try_start(
         resolve_flow: Some(Arc::new(move |id: &str| library.get(id).cloned())),
         confirm_risk: Some(confirm_risk),
         confirm_screen_change: Some(confirm_screen),
-        // onMissingDisplay "ask": the backend's topmost dialog asks people; with nobody there the answer is no.
-        confirm_missing_display: if origin == Origin::Unattended { Some(Box::new(|_: &str| false)) } else { None },
+        // onMissingDisplay "ask": a topmost dialog asks people; with nobody there the answer is no.
+        confirm_missing_display: Some(Box::new({
+            let (ask_handle, text) = (Arc::clone(&run_handle), labels(app).approve_display);
+            move |display: &str| {
+                origin != Origin::Unattended
+                    && ask_handle.get().is_some_and(|h| platform::ask(&fill(&text, &[("display", display)]), h.control()))
+            }
+        })),
+        skip_countdown: skips_countdown(source, flow.limits.countdown_ms),
         ..RunOptions::default()
     };
     let backend: Box<dyn InputBackend> = if dry_run {
@@ -251,6 +248,7 @@ fn try_start(
         platform::real_backend(Arc::new(Hooks { app: app.clone() }), start_keys(&flow, source)).map_err(StartError::Failed)?
     };
     let (flow_id, flow_name, prevent_overlap) = (flow.id.clone(), flow.name.clone(), flow.limits.prevent_overlap);
+    let (stop, pause) = (flow.hotkeys.stop.clone(), flow.hotkeys.pause.clone());
     let run = FlowRun::new(flow, backend, opts);
     let id = run.id().to_owned();
     let _set = run_id.set(id.clone());
@@ -262,10 +260,12 @@ fn try_start(
         if prevent_overlap && !dry_run && runs.values().any(|r| r.flow_id == flow_id) {
             return Err(StartError::Skipped(format!("\u{201c}{flow_name}\u{201d} is already running")));
         }
-        runs.insert(id.clone(), RunEntry { handle: run.handle(), flow_id: flow_id.clone(), started_at: unix_ms() });
+        runs.insert(id.clone(), RunEntry { handle: run.handle(), flow_id: flow_id.clone(), started_at: unix_ms(), stop, pause });
     }
     let (app2, id2) = (app.clone(), id.clone());
     let spawned = std::thread::Builder::new().name(format!("autoflow-{id}")).stack_size(8 * 1024 * 1024).spawn(move || {
+        // Not before: the hotkey thread, which may have started this run, has to answer.
+        refresh_keys(&app2, Some((&flow_id, &flow_name)));
         // A panic inside the engine must not leave a zombie entry in the run map: the web app would
         // keep showing the run as active with no RunEnded ever arriving.
         let result = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run.start())) {
@@ -282,9 +282,12 @@ fn try_start(
         let declined = origin == Origin::Attended && result.error.as_ref().is_some_and(|e| e.category == ErrorCategory::User);
         if !matches!(origin, Origin::Ui { .. }) && result.status == RunStatus::Failed && !declined {
             let message = result.error.as_ref().map_or_else(|| result.reason.clone().unwrap_or_default(), |e| e.message.clone());
-            notify_flow_problem(&app2, &flow_id, &format!("\u{201c}{flow_name}\u{201d} failed"), &message);
+            let texts = labels(&app2);
+            let message = if message.starts_with("risky steps were not approved") { texts.not_approved.clone() } else { message };
+            notify_flow_problem(&app2, &flow_id, &fill(&texts.failed, &[("name", &flow_name)]), &message);
         }
         app2.state::<AppState>().outbox.send(BridgeEvent::RunEnded { run_id: id2, result });
+        refresh_keys(&app2, None);
     });
     if let Err(e) = spawned {
         lock(&state.runs).remove(&id);
@@ -325,12 +328,8 @@ fn start_known(app: &AppHandle, flow_id: &str, origin: Origin, source: TriggerSo
     let known = lock(&app.state::<AppState>().library).get(flow_id).cloned();
     let Some(flow) = known else {
         // E.g. a Keyforge mapping that starts a manual flow the app never handed over.
-        notify_flow_problem(
-            app,
-            flow_id,
-            "A flow could not start",
-            &format!("flow \u{201c}{flow_id}\u{201d} was not found — open AutoFlow so it can update its flows"),
-        );
+        let texts = labels(app);
+        notify_flow_problem(app, flow_id, &texts.some_not_started, &texts.unknown_flow);
         return None;
     };
     let name = flow.name.clone();
@@ -338,7 +337,7 @@ fn start_known(app: &AppHandle, flow_id: &str, origin: Origin, source: TriggerSo
         Ok(run_id) => Some(run_id),
         Err(StartError::Skipped(_)) => None,
         Err(StartError::Failed(reason)) => {
-            notify_flow_problem(app, flow_id, &format!("\u{201c}{name}\u{201d} could not start"), &reason);
+            notify_flow_problem(app, flow_id, &fill(&labels(app).not_started, &[("name", &name)]), &reason);
             None
         }
     }
@@ -399,6 +398,64 @@ pub fn active(app: &AppHandle) -> ActiveRuns {
     ActiveRuns { runs }
 }
 
+/// Registers the stop and pause keys of the flows that run now, and gives back the others. `begun`: id and name of a
+/// flow that has just started; its user is told when a key of it does not work.
+fn refresh_keys(app: &AppHandle, begun: Option<(&str, &str)>) {
+    let state = app.state::<AppState>();
+    let refused = match lock(&state.hotkeys).as_ref() {
+        Some(hk) => run_keys::refresh(&state, hk),
+        None => return,
+    };
+    let Some((flow_id, name)) = begun.filter(|_| !refused.is_empty()) else { return };
+    let own: Vec<_> = lock(&state.runs)
+        .values()
+        .filter(|r| r.flow_id == flow_id)
+        .flat_map(|r| std::iter::once(&r.stop).chain(&r.pause))
+        .cloned()
+        .collect();
+    if let Some(key) = own.iter().find(|h| refused.contains(&combo(h))) {
+        notify_flow_problem(app, flow_id, name, &fill(&labels(app).key_taken, &[("hotkey", &key.to_display_string())]));
+    }
+}
+
+/// A key was pressed: stops the running flows it stops, else pauses or resumes those it pauses. Says what was done.
+pub fn press(app: &AppHandle, key: &str) -> Vec<(HotkeyAction, String)> {
+    let state = app.state::<AppState>();
+    let runs = lock(&state.runs);
+    let runs: Vec<&RunEntry> = runs.values().collect();
+    let keys: Vec<_> = runs.iter().map(|r| (&r.stop, r.pause.as_ref())).collect();
+    let (action, meant) = meaning(&keys, key);
+    for i in &meant {
+        match action {
+            HotkeyAction::Stop => runs[*i].handle.stop("hotkey"),
+            _ => toggle_pause(&runs[*i].handle),
+        }
+    }
+    meant.into_iter().map(|i| (action, runs[i].flow_id.clone())).collect()
+}
+
+/// Stop and pause key of a run.
+type Keys<'a> = (&'a Hotkey, Option<&'a Hotkey>);
+
+/// What `key` does to runs with these stop and pause keys, and to which: stopping goes before pausing.
+fn meaning(runs: &[Keys<'_>], key: &str) -> (HotkeyAction, Vec<usize>) {
+    let of = |is: &dyn Fn(&Keys<'_>) -> bool| -> Vec<usize> { (0..runs.len()).filter(|i| is(&runs[*i])).collect() };
+    let stops = of(&|(stop, _)| combo(stop) == key);
+    if stops.is_empty() {
+        (HotkeyAction::Pause, of(&|(_, pause)| pause.is_some_and(|p| combo(p) == key)))
+    } else {
+        (HotkeyAction::Stop, stops)
+    }
+}
+
+fn toggle_pause(handle: &RunHandle) {
+    if handle.state() == RunState::Paused {
+        handle.resume();
+    } else {
+        handle.pause();
+    }
+}
+
 /// Stops the runs of one flow.
 pub fn stop_flow(app: &AppHandle, flow_id: &str) {
     for r in lock(&app.state::<AppState>().runs).values().filter(|r| r.flow_id == flow_id) {
@@ -414,15 +471,51 @@ pub fn is_running(app: &AppHandle, flow_id: &str) -> bool {
 /// Pauses running / resumes paused runs of one flow.
 pub fn toggle_pause_flow(app: &AppHandle, flow_id: &str) {
     for r in lock(&app.state::<AppState>().runs).values().filter(|r| r.flow_id == flow_id) {
-        if r.handle.state() == autoflow_engine::RunState::Paused {
-            r.handle.resume();
-        } else {
-            r.handle.pause();
-        }
+        toggle_pause(&r.handle);
     }
 }
 
 /// Looks up a run handle.
 pub fn handle(app: &AppHandle, run_id: &str) -> Result<autoflow_engine::RunHandle, String> {
     lock(&app.state::<AppState>().runs).get(run_id).map(|r| r.handle.clone()).ok_or_else(|| format!("run \"{run_id}\" is not active"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_countdown_nobody_chose_is_left_out() {
+        assert!(skips_countdown(Some(TriggerSource::Hotkey), 3000));
+        assert!(skips_countdown(Some(TriggerSource::Gesture), 3000));
+        assert!(!skips_countdown(Some(TriggerSource::Hotkey), 5000));
+        assert!(!skips_countdown(Some(TriggerSource::Schedule), 3000));
+        assert!(!skips_countdown(None, 3000), "the Run button keeps it");
+    }
+
+    #[test]
+    fn a_key_means_every_running_flow_that_has_it() {
+        let hk = |key: &str| Hotkey { key: key.into(), modifiers: Vec::new() };
+        let (f6, f7, f8) = (hk("F6"), hk("F7"), hk("F8"));
+        let runs = [(&f7, Some(&f8)), (&f7, None), (&f6, Some(&f7)), (&f6, Some(&f6))];
+        assert_eq!(meaning(&runs, &combo(&f7)), (HotkeyAction::Stop, vec![0, 1]), "stopping goes before pausing");
+        assert_eq!(meaning(&runs, &combo(&f8)), (HotkeyAction::Pause, vec![0]));
+        assert_eq!(meaning(&runs, &combo(&f6)), (HotkeyAction::Stop, vec![2, 3]));
+        assert!(meaning(&runs, &combo(&hk("F9"))).1.is_empty());
+    }
+
+    #[test]
+    fn the_question_about_risky_steps_is_asked_in_the_language_of_the_app() {
+        let mut texts = TrayLabels::default();
+        texts.permissions.insert("perm.input".into(), "마우스와 키보드".into());
+        let report = RiskReport {
+            score: 40,
+            level: autoflow_engine::risk::RiskLevel::Medium,
+            findings: Vec::new(),
+            needs_confirm: true,
+            permissions: vec!["perm.input".into(), "perm.new".into()],
+        };
+        let q = risk_question(&texts, "Mail {score}", &report);
+        assert!(q.starts_with("“Mail {score}” includes steps") && q.contains("40/100") && q.contains("마우스와 키보드, perm.new"), "{q}");
+    }
 }

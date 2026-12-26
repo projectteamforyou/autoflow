@@ -9,7 +9,9 @@ import { Icon } from "../../components/Icon";
 import { Field, Seg } from "../../components/ui";
 import { tp, useLocale, useT, weekOrder, weekdayName } from "../../i18n";
 import { isoToLocalInput, localInputToIso } from "../../lib/datetime";
+import { tryInvoke } from "../../lib/native";
 import { cronProblem } from "../../lib/triggers";
+import { platform } from "../../platform";
 import { PAIR } from "./fields";
 
 type ScheduleTrigger = Extract<Trigger, { type: "schedule" }>;
@@ -20,6 +22,35 @@ const PRESETS = { daily: EVERY_DAY, weekdays: [1, 2, 3, 4, 5], weekend: [0, 6] }
 const UNITS = { minutes: 60_000, hours: 3_600_000, days: 86_400_000 };
 type Unit = keyof typeof UNITS;
 const unitOf = (ms: number): Unit => (ms % UNITS.days === 0 ? "days" : ms % UNITS.hours === 0 ? "hours" : "minutes");
+
+/** Shorter apart, Android starts a schedule only with exact alarms (Scheduler.kt `MIN_PERIODIC_MS`). */
+const SHORT_MS = 15 * 60_000;
+
+/** Android 14+ keeps exact alarms off until they are allowed: "every day at 9" may then come hours late, without a word. */
+function ExactTimes({ trigger }: { trigger: ScheduleTrigger }) {
+  const t = useT();
+  const [denied, setDenied] = useState(false);
+  const refresh = async () => {
+    const r = await tryInvoke("permissions_status", {});
+    const detail = r.ok && Array.isArray(r.value) ? r.value.find((p) => p?.permission === "batteryOptimization")?.detail : undefined;
+    setDenied(/exactAlarms=denied/.test(detail ?? ""));
+  };
+  useEffect(() => {
+    if (platform !== "android") return;
+    void refresh();
+    const back = () => document.visibilityState === "visible" && void refresh();
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, []);
+  const short = !!trigger.everyMs && trigger.everyMs < SHORT_MS;
+  if (!denied || !(trigger.cron || trigger.startAt || short)) return null;
+  return (
+    <div className="callout warn small stack-sm" role="status">
+      <div><Icon name="TriangleAlert" size={16} /> {t(short ? "trigger.schedule.short" : "trigger.schedule.late")}</div>
+      <div><button type="button" className="btn sm" onClick={() => void tryInvoke("permission_request", { permission: "exactAlarm" }).then(refresh)}>{t("trigger.schedule.allowExact")}</button></div>
+    </div>
+  );
+}
 
 export function ScheduleEditor({ trigger: tr, onChange }: { trigger: ScheduleTrigger; onChange: (t: Trigger) => void }) {
   const t = useT();
@@ -132,6 +163,7 @@ export function ScheduleEditor({ trigger: tr, onChange }: { trigger: ScheduleTri
           </div>
         </div>
       )}
+      <ExactTimes trigger={tr} />
       {/* Optional active window. The picker works in local time; the flow stores UTC instants. */}
       <div className="grid" style={PAIR}>
         <Field label={t("editor.startAt")}>

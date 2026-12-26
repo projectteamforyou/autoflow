@@ -44,7 +44,7 @@ impl Outbox {
             std::thread::sleep(PAUSE);
         });
         if let Err(e) = started {
-            eprintln!("autoflow: run events cannot be sent: {e}");
+            crate::crash::note(&format!("run events cannot be sent: {e}"));
         }
     }
 

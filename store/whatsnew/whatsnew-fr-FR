@@ -1,10 +1,11 @@
-AutoFlow 1.5.7
-• Android : ouvrez l’app et touchez ▶ Démarrer sur la barre
-• Android : relancez sur place avec ▶
-• Android : accessibilité activée, vous continuez directement avec votre flux
-• L’accueil mobile commence par vos flux
-• Les flux de tableau affichent leurs colonnes
-• La première touche choisie remplace celle proposée
-• Windows : clic là où est la souris, F6 pour lancer et arrêter
-• Tableau changé, bons champs
-• Planifications manquées dans l’historique
+AutoFlow 1.5.8
+• Répétez tout un enregistrement, changez sa vitesse
+• Facile : balayages, touches maintenues, attente par endroit
+• Android : plus d’appuis manqués à l’enregistrement
+• Android : plusieurs endroits en une fois
+• Les échecs planifiés disent pourquoi
+• Android : volume bas peut arrêter
+• Pro : sélection de plusieurs étapes
+• Windows : l’arrêt marche toujours
+• Restauration annulable
+• 5 000 exécutions conservées

@@ -1,5 +1,5 @@
 import {
-  Activity, AppWindow, ArrowDownUp, ArrowLeft, BadgeCheck, Bell, Bolt, Book, BookOpen, Boxes, Bug, Check, ChevronDown, ChevronRight, ChevronUp, CircleHelp, Clipboard, Cloud, CloudOff,
+  Activity, AppWindow, ArrowDownUp, ArrowLeft, Scissors, BadgeCheck, Bell, Bolt, Book, BookOpen, Boxes, Bug, Check, ChevronDown, ChevronRight, ChevronUp, CircleHelp, Clipboard, Cloud, CloudOff,
   Command, Copy, CornerDownRight, Cpu, Download, ExternalLink, Eye, FileJson, FileText, FlaskConical, Gamepad2, GitBranch, Globe, GripVertical, Hand, History, Home, Hourglass,
   Image, Info, Keyboard, Languages, Layers, LayoutGrid, LayoutTemplate, ListOrdered, Lock, LogOut, Map, MessageCircleQuestion, Monitor, Moon, MousePointer2, MousePointerClick,
   Move, OctagonX, PanelsTopLeft, Pause, Pen, Play, Plus, Pointer, Radio, Repeat, RotateCcw, Save, ScanSearch, ScanText, ScrollText, Search, Send, Settings, Share2, Shield,
@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 
 const ICONS: Record<string, LucideIcon> = {
-  Activity, AppWindow, ArrowDownUp, ArrowLeft, BadgeCheck, Bell, Bolt, Book, BookOpen, Boxes, Bug, Check, ChevronDown, ChevronRight, ChevronUp, CircleHelp, Clipboard, Cloud, CloudOff,
+  Activity, AppWindow, ArrowDownUp, ArrowLeft, Scissors, BadgeCheck, Bell, Bolt, Book, BookOpen, Boxes, Bug, Check, ChevronDown, ChevronRight, ChevronUp, CircleHelp, Clipboard, Cloud, CloudOff,
   Command, Copy, CornerDownRight, Cpu, Download, ExternalLink, Eye, FileJson, FileText, FlaskConical, Gamepad2, GitBranch, Globe, GripVertical, Hand, History, Home, Hourglass,
   Image, Info, Keyboard, Languages, Layers, LayoutGrid, LayoutTemplate, ListOrdered, Lock, LogOut, Map, MessageCircleQuestion, Monitor, Moon, MousePointer2, MousePointerClick,
   Move, OctagonX, PanelsTopLeft, Pause, Pen, Play, Plus, Pointer, Radio, Repeat, RotateCcw, Save, ScanSearch, ScanText, ScrollText, Search, Send, Settings, Share2, Shield,

@@ -223,6 +223,7 @@ export function FlowCard({ id, actions, select }: { id: string; actions?: ReactN
   if (!flow) return null;
   return (
     <div
+      data-flow-id={id}
       className={`card hover flow-card${select?.checked ? " selected" : ""}`}
       style={{ cursor: "pointer" }}
       // The whole card answers, not only its name or the small box. Keyboards use those.

@@ -71,8 +71,11 @@ object BridgeEvents {
     fun permission(permission: String, granted: Boolean) = emit(buildJsonObject { put("kind", "permission"); put("permission", permission); put("granted", granted) })
     fun recording(event: JsonObject) = emit(buildJsonObject { put("kind", "recording"); put("event", event) })
     fun profileActivated(profileId: String?) = emit(buildJsonObject { put("kind", "profileActivated"); put("profileId", profileId?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull) })
-    fun pointPicked(x: Int, y: Int, screen: JsonObject) {
-        val event = buildJsonObject { put("kind", "pointPicked"); put("x", x); put("y", y); put("screen", screen) }
+    /** The recording was ended over the other app: the page takes it over. */
+    fun recordingEnded() = emit(buildJsonObject { put("kind", "recordingEnded") })
+    /** [picked]: the answer of `pick_point`. */
+    fun pointPicked(picked: JsonObject) {
+        val event = JsonObject(picked + ("kind" to kotlinx.serialization.json.JsonPrimitive("pointPicked")))
         synchronized(this) { keptPoint = if (page == null) event to SystemClock.elapsedRealtime() else null }
         emit(event)
     }

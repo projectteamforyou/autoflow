@@ -17,7 +17,8 @@ use ::windows::Win32::System::Threading::GetCurrentProcessId;
 use ::windows::Win32::UI::Input::Ime::ImmGetDefaultIMEWnd;
 use ::windows::Win32::UI::Input::KeyboardAndMouse::GetKeyboardLayout;
 use ::windows::Win32::UI::WindowsAndMessaging::{
-    GetAncestor, GetForegroundWindow, GetWindowThreadProcessId, SendMessageTimeoutW, WindowFromPoint, GA_ROOT, SMTO_ABORTIFHUNG,
+    GetAncestor, GetClassNameW, GetForegroundWindow, GetWindowThreadProcessId, SendMessageTimeoutW, WindowFromPoint, GA_ROOT,
+    SMTO_ABORTIFHUNG,
 };
 use regex::Regex;
 use std::collections::{HashMap, HashSet};
@@ -184,6 +185,25 @@ fn picture(x: i32, y: i32) -> Option<ClickLook> {
     Some(ClickLook { png, dx: x - l, dy: y - t, on_miss: LookMiss::Point })
 }
 
+fn on_taskbar(x: i32, y: i32) -> bool {
+    let mut class = [0u16; 64];
+    // SAFETY: plain queries; the buffer is valid for the call.
+    let n = unsafe { GetClassNameW(GetAncestor(WindowFromPoint(POINT { x, y }), GA_ROOT), &mut class) };
+    n > 0 && matches!(super::from_wide(&class).as_str(), "Shell_TrayWnd" | "Shell_SecondaryTrayWnd")
+}
+
+/// AutoFlow's window is out of the way while recording: who ends it there clicked it on the taskbar first. That click is
+/// not part of the macro.
+fn drop_way_back(events: &mut Vec<RecordedEvent>, on_taskbar: &dyn Fn(i32, i32) -> bool) {
+    let last = events.iter().rposition(|e| matches!(e, RecordedEvent::MouseDown { .. } | RecordedEvent::KeyDown { .. }));
+    if let Some(i) = last.filter(|i| matches!(&events[*i], RecordedEvent::MouseDown { x, y, .. } if on_taskbar(*x, *y))) {
+        events.truncate(i);
+    }
+}
+
+/// Longest recording, in events (about two hours of a key held down).
+const MAX_EVENTS: usize = 200_000;
+
 /// A running recording.
 pub struct Recorder {
     worker: Option<JoinHandle<Vec<RecordedEvent>>>,
@@ -192,11 +212,18 @@ pub struct Recorder {
 
 impl Recorder {
     /// Installs the hooks and starts recording. `skip_own`: leave out input into this process's own windows.
-    /// `looks`: keep a small picture of what each click hit.
+    /// `looks`: keep a small picture of what each click hit. `on_full`: called once when [`MAX_EVENTS`] are there and
+    /// nothing more is recorded; the owner should end the recording then.
     ///
     /// # Errors
     /// Fails when the hooks cannot be installed.
-    pub fn start(mask_sensitive: bool, skip_own: bool, looks: bool, on_event: RecordCallback) -> Result<Self, String> {
+    pub fn start(
+        mask_sensitive: bool,
+        skip_own: bool,
+        looks: bool,
+        on_event: RecordCallback,
+        on_full: Arc<dyn Fn() + Send + Sync>,
+    ) -> Result<Self, String> {
         let (tx, rx) = mpsc::channel::<(u64, RawEvent)>();
         let start = Instant::now();
         let worker = std::thread::Builder::new()
@@ -285,7 +312,8 @@ impl Recorder {
                     };
                     let _ignored = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| on_event(&ev)));
                     out.push(ev);
-                    if out.len() > 200_000 {
+                    if out.len() >= MAX_EVENTS {
+                        on_full();
                         break;
                     }
                 }
@@ -300,7 +328,11 @@ impl Recorder {
     pub fn stop(mut self) -> (Vec<RecordedEvent>, ScreenInfo) {
         // Dropping the sink drops its sender, which ends the worker loop.
         hooks::remove_sink(SINK);
-        let events = self.worker.take().and_then(|w| w.join().ok()).unwrap_or_default();
+        let mut events = self.worker.take().and_then(|w| w.join().ok()).unwrap_or_default();
+        // SAFETY: plain query.
+        if own_window(unsafe { GetForegroundWindow() }) {
+            drop_way_back(&mut events, &on_taskbar);
+        }
         (events, self.screen)
     }
 }
@@ -310,5 +342,23 @@ impl Drop for Recorder {
         if self.worker.is_some() {
             hooks::remove_sink(SINK);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_click_that_brought_autoflow_back_is_left_out() {
+        let down = |y| RecordedEvent::MouseDown { t: 0, x: 5, y, button: MouseButton::Left, display_id: None, look: None, name: None };
+        let up = |y| RecordedEvent::MouseUp { t: 1, x: 5, y, button: MouseButton::Left, display_id: None };
+        let kept = |mut events: Vec<RecordedEvent>| {
+            drop_way_back(&mut events, &|_, y| y > 1000);
+            events.len()
+        };
+        assert_eq!(kept(vec![down(10), up(10), down(1060), up(1060)]), 2);
+        assert_eq!(kept(vec![down(1060), up(1060), down(10), up(10)]), 4);
+        assert_eq!(kept(Vec::new()), 0);
     }
 }

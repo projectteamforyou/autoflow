@@ -18,7 +18,10 @@ export interface SurfaceUsage {
   visits: number;
   downloads: number;
   events: Record<string, number>;
-  /** Funnel steps as a share of first opens (0..1), null when there were no first opens. */
+  /**
+   * Funnel steps as a share of first opens (0..1), null when there were no first opens. Never for "came back": whoever
+   * comes back in a week mostly began before it, and the share went past 100 %.
+   */
   funnel: { step: (typeof FUNNEL)[number]; count: number; rate: number | null }[];
   sessions: { bucket: (typeof BUCKETS)[number]; count: number; share: number | null }[];
   sessionsTotal: number;
@@ -51,7 +54,7 @@ export function summarize(rows: readonly DailyRow[]): { surfaces: SurfaceUsage[]
     const events: Record<string, number> = {};
     for (const [k, v] of total) if (k.startsWith(`ev_${surface}_`)) events[k.slice(`ev_${surface}_`.length)] = v;
     const opens = events.first_open ?? 0;
-    const funnel = FUNNEL.map((step) => ({ step, count: events[step] ?? 0, rate: opens > 0 ? (events[step] ?? 0) / opens : null }));
+    const funnel = FUNNEL.map((step) => ({ step, count: events[step] ?? 0, rate: opens > 0 && !step.startsWith("return_") ? (events[step] ?? 0) / opens : null }));
     const sessionCounts = BUCKETS.map((b) => get(`sess_${surface}_${b}`));
     const sessionsTotal = sessionCounts.reduce((a, b) => a + b, 0);
     const ok = events.run_ok ?? 0;

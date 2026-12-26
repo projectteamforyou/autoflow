@@ -307,7 +307,7 @@ impl InputBackend for MockBackend {
                 InputAction::Ocr { .. } => result = Value::Str(String::new()),
                 _ => {}
             }
-            let at = self.clock.as_ref().map_or_else(|| crate::engine::Clock::now(&crate::engine::RealClock), |c| c.now());
+            let at = self.clock.as_ref().map_or_else(|| crate::engine::Clock::now(&crate::engine::RealClock::default()), |c| c.now());
             st.effects.push(MockEffect { at, action: action.clone(), points });
             if st.effects.len() > 5000 {
                 let excess = st.effects.len() - 5000;

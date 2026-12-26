@@ -21,6 +21,7 @@
 //!   (and the foreground app matches), the final key is swallowed and the platform deletes the
 //!   rest of the abbreviation with Backspace before typing the expansion.
 
+use crate::gesture::app_key;
 use crate::input_profile::{Gesture, InputOutput, InputProfile, InputSource, LayerMode, Mapping, MediaAction, RepeatMode, WheelDirection};
 use crate::keys::{canonical_key, is_modifier};
 use crate::schema::{KeyAction, Modifier, MouseButton};
@@ -101,11 +102,15 @@ pub enum RemapAction {
         button: MouseButton,
         /// Action.
         action: ButtonAction,
+        /// Physically held modifiers to release first (and restore after).
+        release: Vec<Modifier>,
     },
     /// Type literal text.
     Text {
         /// Text.
         text: String,
+        /// Physically held modifiers to release first (and restore after): a line break would be Ctrl+Enter.
+        release: Vec<Modifier>,
     },
     /// Delete `backspaces` characters, then type the interpolated `template`.
     Expand {
@@ -222,8 +227,8 @@ fn press_style(out: &InputOutput, release: &[Modifier]) -> Option<RemapAction> {
         InputOutput::Key { key, modifiers } => {
             RemapAction::Key { key: key.clone(), modifiers: modifiers.clone(), action: KeyAction::Press, release: release.to_vec() }
         }
-        InputOutput::Mouse { button } => RemapAction::Mouse { button: *button, action: ButtonAction::Click },
-        InputOutput::Text { text } => RemapAction::Text { text: text.clone() },
+        InputOutput::Mouse { button } => RemapAction::Mouse { button: *button, action: ButtonAction::Click, release: release.to_vec() },
+        InputOutput::Text { text } => RemapAction::Text { text: text.clone(), release: release.to_vec() },
         InputOutput::Launch { app } => RemapAction::Launch { app: app.clone() },
         InputOutput::Flow { flow_id } => RemapAction::Flow { flow_id: flow_id.clone() },
         InputOutput::Media { action } => RemapAction::Media { action: *action },
@@ -352,6 +357,7 @@ impl Remapper {
         self.used();
         let release: Vec<Modifier> = match &m.to {
             InputOutput::Key { modifiers, .. } => held_mods.iter().copied().filter(|h| !modifiers.contains(h)).collect(),
+            InputOutput::Text { .. } | InputOutput::Mouse { .. } => held_mods.to_vec(),
             _ => Vec::new(),
         };
         let mut actions = Vec::new();
@@ -401,8 +407,8 @@ impl Remapper {
                         });
                     }
                     InputOutput::Mouse { button } => {
-                        actions.push(RemapAction::Mouse { button: *button, action: ButtonAction::Down });
-                        pressed.on_release.push(RemapAction::Mouse { button: *button, action: ButtonAction::Up });
+                        actions.push(RemapAction::Mouse { button: *button, action: ButtonAction::Down, release: release.clone() });
+                        pressed.on_release.push(RemapAction::Mouse { button: *button, action: ButtonAction::Up, release });
                     }
                     other => actions.extend(press_style(other, &release)),
                 },
@@ -489,9 +495,9 @@ impl Remapper {
             self.buffer.drain(..drop);
         }
         let Some(p) = &self.profile else { return Decision::pass() };
-        let app = self.app.as_deref().map(str::to_lowercase);
+        let app = self.app.as_deref().map(app_key);
         let hit = p.text_expansions.iter().find(|t| {
-            let app_ok = t.apps.is_empty() || app.as_ref().is_some_and(|a| t.apps.iter().any(|x| x.to_lowercase() == *a));
+            let app_ok = t.apps.is_empty() || app.as_ref().is_some_and(|a| t.apps.iter().any(|x| app_key(x) == *a));
             app_ok && self.buffer.ends_with(&t.abbreviation)
         });
         if let Some(t) = hit {
@@ -557,7 +563,7 @@ impl Remapper {
                 self.last_up.insert(button, now);
                 match pending.single {
                     Some(m) => actions.extend(self.tap(&m)),
-                    None => actions.push(RemapAction::Mouse { button, action: ButtonAction::Click }),
+                    None => actions.push(RemapAction::Mouse { button, action: ButtonAction::Click, release: Vec::new() }),
                 }
             }
             return Decision::swallow(actions);
@@ -874,7 +880,7 @@ mod tests {
         )));
         assert!(r.handle(&RemapInput::MouseDown { button: MouseButton::X1 }, 0).swallow);
         let d = r.handle(&RemapInput::MouseUp { button: MouseButton::X1 }, 100);
-        assert_eq!(d.actions, vec![RemapAction::Mouse { button: MouseButton::X1, action: ButtonAction::Click }]);
+        assert_eq!(d.actions, vec![RemapAction::Mouse { button: MouseButton::X1, action: ButtonAction::Click, release: vec![] }]);
         r.handle(&RemapInput::MouseDown { button: MouseButton::X1 }, 1000);
         let d = r.handle(&RemapInput::MouseUp { button: MouseButton::X1 }, 1600);
         assert!(matches!(&d.actions[0], RemapAction::Key { key, action: KeyAction::Press, .. } if key == "F5"));
@@ -900,11 +906,47 @@ mod tests {
             let d = r.handle(&RemapInput::MouseDown { button: MouseButton::X1 }, at);
             r.handle(&RemapInput::MouseUp { button: MouseButton::X1 }, at + 20);
             match d.actions.as_slice() {
-                [RemapAction::Text { text }] => text.clone(),
+                [RemapAction::Text { text, .. }] => text.clone(),
                 other => panic!("{other:?}"),
             }
         };
         // Third press: a new single, not another double; far apart: singles.
         assert_eq!([press(0), press(200), press(400), press(5000), press(9000)], ["one", "two", "one", "one", "one"]);
+    }
+
+    #[test]
+    fn text_and_clicks_are_made_without_the_modifiers_of_their_shortcut() {
+        let ctrl = |k: &str, id: &str, to: InputOutput| {
+            mapping(id, InputSource::Key { key: k.into(), modifiers: vec![Modifier::Ctrl] }, to, RepeatMode::None)
+        };
+        let mut r = base(vec![
+            ctrl("e", "t", InputOutput::Text { text: "a\nb".into() }),
+            ctrl("q", "m", InputOutput::Mouse { button: MouseButton::Left }),
+        ]);
+        let chord =
+            |k: &str| RemapInput::KeyDown { key: k.into(), symbol: None, numpad: None, text: None, modifiers: vec![Modifier::Ctrl] };
+        assert_eq!(r.handle(&chord("e"), 0).actions, [RemapAction::Text { text: "a\nb".into(), release: vec![Modifier::Ctrl] }]);
+        for (input, action) in [(chord("q"), ButtonAction::Down), (RemapInput::KeyUp { key: "q".into() }, ButtonAction::Up)] {
+            let want = RemapAction::Mouse { button: MouseButton::Left, action, release: vec![Modifier::Ctrl] };
+            assert_eq!(r.handle(&input, 1).actions, [want]);
+        }
+    }
+
+    #[test]
+    fn expansions_know_their_app_by_any_of_its_names() {
+        for (named, running, expands) in [
+            ("notepad", "notepad.exe", true),
+            ("Notepad.EXE", "notepad.exe", true),
+            ("C:\\Windows\\notepad.exe", "Notepad.exe", true),
+            ("wordpad", "notepad.exe", false),
+        ] {
+            let x = TextExpansion { id: "x".into(), abbreviation: "zz".into(), text: "Hello".into(), apps: vec![named.into()] };
+            let mut r = Remapper::new();
+            r.set_profile(Some(profile(vec![Layer { id: "base".into(), name: "Base".into(), mappings: vec![] }], vec![x])));
+            r.set_app(Some(running.into()));
+            r.handle(&down("z", Some("z")), 0);
+            r.handle(&RemapInput::KeyUp { key: "z".into() }, 1);
+            assert_eq!(r.handle(&down("z", Some("z")), 2).swallow, expands, "{named} in {running}");
+        }
     }
 }

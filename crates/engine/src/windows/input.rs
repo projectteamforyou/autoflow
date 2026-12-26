@@ -250,23 +250,33 @@ pub fn move_to(x: i32, y: i32) -> Result<(), BackendError> {
     send(&[mouse(ax, ay, 0, MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK)])
 }
 
-/// Moves smoothly over `duration_ms` (≈ 100 Hz), honouring stop requests.
-pub fn glide_to(from: (i32, i32), to: (i32, i32), duration_ms: u64, control: &RunControl) -> Result<(), BackendError> {
-    let steps = (duration_ms / 10).clamp(1, 2000);
-    for i in 1..=steps {
+/// What to do about a pause in the middle of an action: waits it out, or fails when the run is stopped meanwhile.
+pub type Hold<'a> = &'a mut dyn FnMut() -> Result<(), BackendError>;
+
+/// Moves smoothly over `duration_ms` (≈ 100 Hz), honouring stop requests and standing still during a pause. Where the
+/// pointer is follows from the time that passed: pauses between the moves that take a little longer do not add up.
+pub fn glide_to(from: (i32, i32), to: (i32, i32), duration_ms: u64, control: &RunControl, hold: Hold<'_>) -> Result<(), BackendError> {
+    let whole = Duration::from_millis(duration_ms);
+    let mut start = Instant::now();
+    loop {
+        if control.is_paused() {
+            let since = Instant::now();
+            hold()?;
+            start += since.elapsed();
+        }
         if control.interrupted() {
             return Err(BackendError::aborted());
         }
-        #[allow(clippy::cast_precision_loss)]
-        let f = i as f64 / steps as f64;
+        let passed = start.elapsed();
+        if passed >= whole {
+            return move_to(to.0, to.1);
+        }
+        let f = passed.as_secs_f64() / whole.as_secs_f64();
         #[allow(clippy::cast_possible_truncation)]
         let p = |a: i32, b: i32| (f64::from(a) + (f64::from(b) - f64::from(a)) * f).round() as i32;
         move_to(p(from.0, to.0), p(from.1, to.1))?;
-        if i < steps {
-            pause(duration_ms / steps, control)?;
-        }
+        pause_for((whole - passed).min(Duration::from_millis(10)), control)?;
     }
-    Ok(())
 }
 
 /// The user (or a Keyforge profile) swapped the left and right mouse buttons.
@@ -360,18 +370,46 @@ impl Drop for HeldGuard {
     }
 }
 
-/// Clicks `clicks` times (optionally holding for `hold_ms`) with modifiers held.
-pub fn click(btn: MouseButton, clicks: u32, hold_ms: u64, modifiers: &[Modifier], control: &RunControl) -> Result<(), BackendError> {
+/// With less than this left of a button being held, a pause waits for its end: let go of and pressed again, a short
+/// press would be two clicks.
+const SHORT_HOLD: Duration = Duration::from_millis(1000);
+
+/// Clicks `clicks` times (optionally holding for `hold_ms`) with modifiers held. A pause during a long hold lets go of
+/// everything; afterwards the button is pressed again (at `at`, when the click has a place) for the rest of the time.
+pub fn click(
+    btn: MouseButton,
+    clicks: u32,
+    hold_ms: u64,
+    modifiers: &[Modifier],
+    at: Option<(i32, i32)>,
+    control: &RunControl,
+    hold: Hold<'_>,
+) -> Result<(), BackendError> {
     modifiers_transition(modifiers, false)?;
-    let mod_guard = HeldGuard::new(None, modifiers);
+    let mut mod_guard = HeldGuard::new(None, modifiers);
     for i in 0..clicks.max(1) {
         if control.interrupted() {
             return Err(BackendError::aborted());
         }
         button(btn, false)?;
-        let guard = HeldGuard::new(Some(btn), &[]);
-        if hold_ms > 0 {
-            pause(hold_ms, control)?;
+        let mut guard = HeldGuard::new(Some(btn), &[]);
+        let mut left = Duration::from_millis(hold_ms);
+        while !left.is_zero() {
+            if left > SHORT_HOLD && control.is_paused() {
+                guard.release()?;
+                mod_guard.release()?;
+                hold()?;
+                if let Some((x, y)) = at {
+                    move_to(x, y)?;
+                }
+                modifiers_transition(modifiers, false)?;
+                mod_guard = HeldGuard::new(None, modifiers);
+                button(btn, false)?;
+                guard = HeldGuard::new(Some(btn), &[]);
+            }
+            let since = Instant::now();
+            pause_for(left.min(Duration::from_millis(crate::engine::SLICE_MS)), control)?;
+            left = left.saturating_sub(since.elapsed());
         }
         guard.release()?;
         if i + 1 < clicks {
@@ -407,9 +445,13 @@ pub fn wheel(dx: i64, dy: i64) -> Result<(), BackendError> {
 /// Waits `ms`, returning [`BackendError::aborted`] as soon as the run is stopped or the step's
 /// deadline passes.
 pub fn pause(ms: u64, control: &RunControl) -> Result<(), BackendError> {
-    let deadline = std::time::Instant::now() + Duration::from_millis(ms);
+    pause_for(Duration::from_millis(ms), control)
+}
+
+fn pause_for(time: Duration, control: &RunControl) -> Result<(), BackendError> {
+    let deadline = Instant::now() + time;
     loop {
-        let now = std::time::Instant::now();
+        let now = Instant::now();
         if now >= deadline {
             return Ok(());
         }

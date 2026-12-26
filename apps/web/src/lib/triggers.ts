@@ -34,16 +34,22 @@ export function startsHere(flow: Pick<Flow, "trigger" | "hotkeys" | "targets">, 
 /**
  * Android: what of this flow only works through the AutoFlow accessibility service — key presses (a hotkey
  * trigger or a start hotkey), the app in front (an app trigger) and, once the app is closed, charging, Wi-Fi and the
- * like (the service keeps the process alive that listens). `triggers_sync` registers them anyway,
+ * like (the service keeps the process alive that listens); and whatever starts it, its taps ("taps", also those of the
+ * flows it calls). `triggers_sync` registers them anyway,
  * so without the service they silently never fire. Empty = nothing needs it.
  */
-export function needsAccessibility(flow: Pick<Flow, "trigger" | "hotkeys">): Array<"hotkey" | "appEvent" | "deviceEvent"> {
-  const out: Array<"hotkey" | "appEvent" | "deviceEvent"> = [];
+export function needsAccessibility(flow: Pick<Flow, "trigger" | "hotkeys" | "steps">, called: readonly Pick<Flow, "steps">[] = []): Array<"hotkey" | "appEvent" | "deviceEvent" | "taps"> {
+  const out: Array<"hotkey" | "appEvent" | "deviceEvent" | "taps"> = [];
   if (flow.trigger.type === "hotkey" || flow.hotkeys.start) out.push("hotkey");
   if (flow.trigger.type === "appEvent") out.push("appEvent");
   if (flow.trigger.type === "deviceEvent" && flow.trigger.event !== "bootCompleted") out.push("deviceEvent");
+  if (flow.trigger.type !== "manual" && drivesInput([flow, ...called])) out.push("taps");
   return out;
 }
+
+/** Android: this flow taps and may start while nobody holds the phone, which then has to be on and unlocked. */
+export const needsUnlocked = (flow: Pick<Flow, "trigger" | "steps">, called: readonly Pick<Flow, "steps">[] = []): boolean =>
+  ["schedule", "deviceEvent", "notification"].includes(flow.trigger.type) && drivesInput([flow, ...called]);
 
 /** Steps the Android app can only perform through its accessibility service (taps, swipes, keys, typing, Back/Home). */
 const ANDROID_INPUT_STEPS = new Set<Step["type"]>(["click", "drag", "scroll", "key", "type", "androidGlobal"]);
@@ -114,6 +120,8 @@ export function hotkeyConflicts(flows: Flow[], opts: { paused?: readonly string[
     for (const a of uses) {
       for (const b of uses) {
         if (a.flow.id === b.flow.id) continue;
+        // One key may stop (or pause) several flows: it acts on those that run.
+        if (a.role === b.role && (a.role === "stop" || a.role === "pause")) continue;
         // Two app-scoped triggers for different apps can never fire at the same time.
         if (a.app !== undefined && b.app !== undefined && a.app !== b.app) continue;
         (out[a.flow.id] ??= []).push({ combo: hotkeyToString(a.hotkey), role: a.role, otherFlowId: b.flow.id, otherFlowName: b.flow.name, otherRole: b.role });

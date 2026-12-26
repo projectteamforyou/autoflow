@@ -13,7 +13,7 @@ import { MemoryTokenBucket } from "../src/lib/rate-limit.js";
 import { rateLimitIp } from "../src/lib/http.js";
 import { createLogger } from "../src/logger.js";
 import { ResendMailer, fireAndForget, type MailMessage } from "../src/mail/mailer.js";
-import { MAIL_TEXTS, accountDeletedMessage, passwordChangedMessage, passwordResetMessage, verifyEmailMessage } from "../src/mail/templates.js";
+import { MAIL_TEXTS, accountDeletedMessage, passwordChangedMessage, passwordResetMessage, purchaseMessage, verifyEmailMessage } from "../src/mail/templates.js";
 import { b64, makeApp, sampleFlow, useTestDb } from "./helpers.js";
 
 const db = useTestDb();
@@ -254,7 +254,7 @@ describe("mail", () => {
     const link = "https://autoflowmacro.com/app/verify-email#token=afv_x";
     const subjects = new Set<string>();
     for (const l of LOCALE_CODES) {
-      const all: MailMessage[] = [verifyEmailMessage("a@example.com", link, l), passwordResetMessage("a@example.com", link, 60, l), passwordChangedMessage("a@example.com", l), accountDeletedMessage("a@example.com", l)];
+      const all: MailMessage[] = [verifyEmailMessage("a@example.com", link, l), passwordResetMessage("a@example.com", link, 60, l), passwordChangedMessage("a@example.com", l), accountDeletedMessage("a@example.com", l), purchaseMessage("a@example.com", { orderId: "o-1", period: "year", amount: 7999, currency: "USD", validUntil: new Date("2027-12-26T00:00:00Z"), licenseKey: "AFB-TEST" }, l)];
       for (const m of all) {
         expect(m.subject).toMatch(/^[^\r\n]*AutoFlow[^\r\n]*$/);
         expect(m.text).not.toContain("undefined");
@@ -263,9 +263,11 @@ describe("mail", () => {
       // The link stands alone on its line, so mail programs cannot swallow punctuation into it.
       for (const m of all.slice(0, 2)) expect(m.text.split("\n")).toContain(link);
       expect(all[1]!.text).toContain("60");
+      expect(all[4]!.text).toContain("AFB-TEST");
+      expect(all[4]!.text).toContain("79.99");
       expect(all[0]!.text).toContain(MAIL_TEXTS.en.verify.intro);
     }
-    expect(subjects.size).toBe(LOCALE_CODES.length * 4);
+    expect(subjects.size).toBe(LOCALE_CODES.length * 5);
     expect(verifyEmailMessage("a@example.com", link, "__proto__").subject).toBe(verifyEmailMessage("a@example.com", link, "en").subject);
   });
 
