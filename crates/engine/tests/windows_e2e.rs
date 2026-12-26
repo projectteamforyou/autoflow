@@ -167,6 +167,7 @@ fn types_and_clicks_through_sendinput() {
         Arc::new(move |_| {
             r2.fetch_add(1, Ordering::SeqCst);
         }),
+        Arc::new(|| ()),
     )
     .expect("hooks");
 
@@ -327,4 +328,121 @@ fn stop_works_while_the_target_window_is_not_responding() {
     hung.join().unwrap();
     assert_eq!(result.status, RunStatus::Stopped, "{:?}", result.error);
     assert!(took < Duration::from_secs(3), "Stop took {took:?}");
+}
+
+/// Keys as a hand presses them (no AutoFlow marker).
+fn hand(vk: u8, up: bool) {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{keybd_event, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP};
+    unsafe { keybd_event(vk, 0, if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) }, 0) };
+}
+
+fn is_down(vk: i32) -> bool {
+    let state = unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState(vk) };
+    state < 0
+}
+
+fn spawn_flow(steps: serde_json::Value) -> (autoflow_engine::RunHandle, std::thread::JoinHandle<autoflow_engine::RunResult>) {
+    let flow = parse_flow(&json!({
+        "schemaVersion": "1.0", "id": "e2e", "name": "e2e", "steps": steps, "limits": { "countdownMs": 0 },
+        "createdAt": "2026-10-19T00:00:00.000Z", "updatedAt": "2026-10-19T00:00:00.000Z"
+    }))
+    .expect("flow");
+    FlowRun::new(flow, Box::new(WindowsBackend::new(Arc::new(NoHost))), RunOptions::default()).spawn().expect("thread")
+}
+
+#[test]
+#[ignore = "holds a real mouse button; run explicitly with --ignored"]
+fn a_pause_lets_go_of_a_held_button_and_the_rest_of_the_time_follows() {
+    use autoflow_engine::RunState;
+    let _turn = SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let (run, join) = spawn_flow(json!([
+        { "id": "c", "type": "click", "target": { "kind": "current" }, "button": "middle", "holdMs": 3000 }
+    ]));
+    let wait = |ms| std::thread::sleep(Duration::from_millis(ms));
+    wait(500);
+    assert!(is_down(4), "held");
+    run.pause();
+    wait(400);
+    assert!(!is_down(4), "a pause lets go");
+    wait(3000);
+    assert_eq!(run.state(), RunState::Paused);
+    run.resume();
+    wait(1000);
+    assert!(is_down(4), "held again");
+    wait(2500);
+    assert!(!is_down(4), "only for the time that was left");
+    assert_eq!(join.join().expect("run").status, RunStatus::Completed);
+}
+
+#[test]
+#[ignore = "moves the real pointer; run explicitly with --ignored"]
+fn a_slow_move_stands_still_in_a_pause_and_ends_on_time() {
+    use autoflow_engine::windows::screen::cursor_pos;
+    let _turn = SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let to = |x: i32, y: i32, ms: u64| json!({ "id": format!("m{x}"), "type": "move", "durationMs": ms, "target": { "kind": "point", "x": x, "y": y, "space": "screen" } });
+    let (_, join) = spawn_flow(json!([to(50, 50, 0), to(600, 400, 1000)]));
+    let result = join.join().expect("run");
+    assert!((1000..1100).contains(&result.duration_ms), "{} ms", result.duration_ms);
+    assert_eq!(cursor_pos().expect("pointer"), (600, 400));
+    let (run, join) = spawn_flow(json!([to(50, 50, 0), to(600, 400, 1500)]));
+    std::thread::sleep(Duration::from_millis(500));
+    run.pause();
+    std::thread::sleep(Duration::from_millis(100));
+    let there = cursor_pos().expect("pointer");
+    std::thread::sleep(Duration::from_millis(600));
+    assert_eq!(cursor_pos().expect("pointer"), there);
+    run.resume();
+    let _done = join.join().expect("run");
+    assert_eq!(cursor_pos().expect("pointer"), (600, 400));
+}
+
+/// AutoFlow's own key presses, with the modifiers down at that moment.
+struct Sent(std::sync::Mutex<Vec<(u32, Vec<autoflow_engine::schema::Modifier>)>>);
+impl autoflow_engine::windows::hooks::HookSink for Sent {
+    fn on_event(&self, e: &autoflow_engine::windows::hooks::RawEvent) -> bool {
+        if let autoflow_engine::windows::hooks::RawEvent::Key { vk, down: true, modifiers, ours: true, .. } = e {
+            self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push((*vk, modifiers.clone()));
+        }
+        false
+    }
+}
+
+#[test]
+#[ignore = "installs global keyboard hooks; run explicitly with --ignored"]
+fn a_shortcut_types_its_text_without_its_modifier_and_gives_it_back() {
+    use autoflow_engine::input_profile::parse_profile;
+    use autoflow_engine::windows::{hooks, keyforge::Keyforge};
+    let _turn = SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let profile = parse_profile(&json!({
+        "id": "test", "name": "Test", "createdAt": "2026-10-19T00:00:00.000Z", "updatedAt": "2026-10-19T00:00:00.000Z",
+        "layers": [{ "id": "base", "name": "Base", "mappings": [
+            { "id": "t", "from": { "kind": "key", "key": "e", "modifiers": ["ctrl"] }, "to": { "kind": "text", "text": "a\nb" } }
+        ] }]
+    }))
+    .expect("profile");
+    let kf = Keyforge::start(Arc::new(KfHost)).expect("keyforge");
+    kf.set_remap_foreign_injected(true);
+    kf.apply(vec![profile], true, &[], autoflow_engine::schema::default_stop_hotkey());
+    std::thread::sleep(Duration::from_millis(1200)); // watcher installs the hooks
+    let sent = Arc::new(Sent(std::sync::Mutex::default()));
+    hooks::add_sink("probe", Arc::clone(&sent) as Arc<dyn hooks::HookSink>).expect("hooks");
+    let mut back = Vec::new();
+    hand(0x11, false);
+    for _ in 0..2 {
+        hand(0x45, false);
+        std::thread::sleep(Duration::from_millis(300));
+        hand(0x45, true);
+        back.push(is_down(0x11));
+    }
+    hand(0x11, true);
+    std::thread::sleep(Duration::from_millis(50));
+    let stuck = is_down(0x11);
+    hooks::remove_sink("probe");
+    drop(kf);
+    let sent = sent.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let enters: Vec<_> = sent.iter().filter(|(vk, _)| *vk == 0x0D).collect();
+    assert_eq!(enters.len(), 2, "the hand is still on Ctrl for the second one: {sent:?}");
+    assert!(enters.iter().all(|(_, m)| m.is_empty()), "{sent:?}");
+    assert_eq!(back, [true, true], "Ctrl is given back");
+    assert!(!stuck);
 }

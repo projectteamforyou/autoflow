@@ -145,8 +145,9 @@ paths:
       tags: [auth]
       summary: Sign in with email and password
       description: |
-        Besides the per-IP limit, wrong passwords are limited per account (`429` once the budget is spent,
-        also under parallel requests). Successful logins do not use up that budget.
+        Besides the per-IP limit, wrong passwords are limited per account and address, and per account over all addresses
+        (`429` once the budget is spent, also under parallel requests; an address that signed in to the account in the
+        last 30 days is not held to the second limit). Successful logins do not use up that budget.
       security: []
       requestBody:
         required: true
@@ -1107,6 +1108,10 @@ paths:
                         template: { $ref: "#/components/schemas/TemplateSummary" }
                         pendingReports: { type: integer }
                         reasons: { type: object, additionalProperties: { type: integer } }
+                        notes:
+                          description: What people wrote, newest first (at most ten)
+                          type: array
+                          items: { type: object, properties: { reason: { type: string }, details: { type: string }, createdAt: { type: string, format: date-time } } }
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Error" }
@@ -1219,6 +1224,18 @@ paths:
       responses:
         "204": { description: Deleted }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /v1/admin/shares/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ShortId"
+    delete:
+      tags: [admin]
+      summary: Take down anyone's share link (admin role or deployment operator); recorded in the audit log
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
 
   /v1/ai/providers:
@@ -1538,6 +1555,19 @@ paths:
             application/json:
               schema: { type: object, properties: { orders: { type: array, items: { type: object } } } }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /v1/admin/billing/overview:
+    get:
+      tags: [admin]
+      summary: Accounts, valid licenses and paid orders in numbers (operators only)
+      responses:
+        "200":
+          description: Totals; `paid` is what was charged per currency in minor units (refunds made at the provider are not deducted)
+          content:
+            application/json:
+              schema: { type: object, properties: { accounts: { type: object, additionalProperties: { type: integer } }, paid: { type: array, items: { type: object } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Error" }
 

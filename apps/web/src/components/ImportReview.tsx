@@ -55,6 +55,7 @@ export function ImportReview({ result, onClose, onSaved, keepOff = false }: { re
     saving.current = true;
     try {
       const saved = await saveImportedFlow(flow, { keepOff });
+      if (!saved) return void (saving.current = false);
       onSaved?.();
       navigate(`/flows/${saved.id}`, { replace: true });
     } catch (e) {

@@ -22,7 +22,7 @@ import { authRoutes } from "./routes/auth.js";
 import { deviceRoutes } from "./routes/devices.js";
 import { healthRoutes, metaRoutes } from "./routes/meta.js";
 import { meRoutes } from "./routes/me.js";
-import { shareRoutes } from "./routes/shares.js";
+import { adminShareRoutes, shareRoutes } from "./routes/shares.js";
 import { syncRoutes } from "./routes/sync.js";
 import { adminBillingRoutes, billingRoutes } from "./routes/billing.js";
 
@@ -38,6 +38,7 @@ const DEFAULT_BODY_LIMIT = 64 * 1024;
 export function redactPath(path: string): string {
   return path
     .replace(/^\/v1\/shares\/(?!mine$)[^/]+/, "/v1/shares/:id")
+    .replace(/^\/v1\/admin\/shares\/[^/]+/, "/v1/admin/shares/:id")
     .replace(/^\/v1\/sync\/items\/([^/]+)\/[^/]+/, "/v1/sync/items/$1/:id")
     .slice(0, 200);
 }
@@ -187,6 +188,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route("/v1/atlas", atlasRoutes());
   app.route("/v1/admin/atlas", adminAtlasRoutes());
   app.route("/v1/admin/stats", adminStatsRoutes());
+  app.route("/v1/admin/shares", adminShareRoutes());
   app.route("/v1/shares", shareRoutes());
   app.route("/v1/ai", aiRoutes());
   app.route("/v1/stats", statsRoutes());

@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.SystemClock
 import android.text.InputType
 import android.util.DisplayMetrics
+import android.util.Log
 import android.util.TypedValue
 import android.view.Display
 import android.view.Gravity
@@ -33,6 +34,8 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
+import kotlin.math.abs
+
 /**
  * Recording on Android. Accessibility cannot observe other apps' touches, so while recording a transparent overlay
  * receives each touch, records it (mouseDown/mouseUp with physical px, like the desktop recorder's RecordedEvent) and
@@ -50,6 +53,15 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
     private var t0 = 0L
     private val burst = TouchBurst<Path>()
     private val flush = Runnable { replay(burst.take()) }
+    /** What of a burst is still to be passed on: more touches than one gesture may have. */
+    private val pending = ArrayDeque<List<TouchBurst.Stroke<Path>>>()
+    private var banner: TextView? = null
+    /** Touches of the user that went past the recorder while it passed others on; they are not in the recording. */
+    var missed = 0
+        private set
+    /** Every touch on the screen since the overlay let them through, the replayed ones too. */
+    private var outside = 0
+    private var lastOutside = 0L
     @Volatile var active = false
         private set
 
@@ -63,10 +75,14 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
         }
         BridgeEvents.recording(e)
         // No silent end: the banner goes and AutoFlow comes to the front, as with "Done".
-        if (full) service.main.post {
-            stopOverlay()
-            overlays.openApp()
-        }
+        if (full) service.main.post(::finish)
+    }
+
+    /** Ended here, over the other app: AutoFlow comes back and takes the recording over. */
+    private fun finish() {
+        stopOverlay()
+        BridgeEvents.recordingEnded()
+        overlays.openApp()
     }
 
     /** The screen as it is held now. A game is recorded lying down and the recording ended standing up. */
@@ -82,6 +98,7 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
         overlays.cancelStart()
         synchronized(events) { events.clear() }
         t0 = SystemClock.uptimeMillis()
+        missed = 0
         active = true
         val root = FrameLayout(service)
         val banner = TextView(service).apply {
@@ -90,15 +107,38 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setPadding(overlays.dpx(16), overlays.dpx(8), overlays.dpx(16), overlays.dpx(8))
             background = GradientDrawable().apply { cornerRadius = overlays.dpx(18).toFloat(); setColor(Color.parseColor("#EF4444")) }
-            setOnClickListener {
-                stopOverlay()
-                overlays.openApp()
+            setOnClickListener { finish() }
+            // Dragged off what it covers; a tap ends the recording.
+            var downX = 0f
+            var downY = 0f
+            var fromX = 0f
+            var fromY = 0f
+            var moved = false
+            setOnTouchListener { v, e ->
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; fromX = v.translationX; fromY = v.translationY; moved = false }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = e.rawX - downX
+                        val dy = e.rawY - downY
+                        if (moved || dx * dx + dy * dy > overlays.dpx(8) * overlays.dpx(8)) {
+                            moved = true
+                            val side = maxOf(0, root.width - v.width) / 2f
+                            v.translationX = (fromX + dx).coerceIn(-side, side)
+                            v.translationY = (fromY + dy).coerceIn(-v.top.toFloat(), maxOf(0, root.height - v.bottom).toFloat())
+                        }
+                    }
+                    MotionEvent.ACTION_UP -> if (!moved) v.performClick()
+                }
+                true
             }
         }
+        this.banner = banner
         root.addView(banner, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = overlays.dpx(40) })
         val fingers = LinkedHashMap<Int, Finger>()
+        var ours = false
         root.setOnTouchListener { _, e ->
-            when (e.actionMasked) {
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) ours = cameBack(e)
+            if (!ours) when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     fingers.clear()
                     fingerDown(fingers, e, 0)
@@ -109,12 +149,17 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
                 // The system took the touch over (Back or Home swipe): it was not meant for the app and is not recorded.
                 MotionEvent.ACTION_CANCEL -> {
                     fingers.clear()
-                    if (!burst.isEmpty) service.main.postDelayed(flush, TouchBurst.GAP_MS)
+                    if (!burst.isEmpty) service.main.postDelayed(flush, flushDelay())
+                }
+                // Only told that there was one, not where.
+                MotionEvent.ACTION_OUTSIDE -> if (passing()) {
+                    outside++
+                    lastOutside = SystemClock.uptimeMillis()
                 }
             }
             true
         }
-        val p = overlays.paramsFor(touchable = true)
+        val p = overlays.paramsFor(touchable = true).apply { flags = flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH }
         if (!overlays.add(root, p)) {
             // Without the overlay nothing would ever be recorded, behind an app that says "Recording".
             active = false
@@ -122,6 +167,7 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
         }
         overlay = root
         params = p
+        banner.post { IntArray(2).let { at -> banner.getLocationOnScreen(at); Log.i("AutoFlowRecorder", "recording banner at ${at[0] + banner.width / 2},${at[1] + banner.height / 2}") } }
         watchKeyboard(true)
     }
 
@@ -138,6 +184,7 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
     private fun fingerDown(fingers: MutableMap<Int, Finger>, e: MotionEvent, i: Int) {
         rememberPasswordFields()
         service.main.removeCallbacks(flush)
+        burst.touched(SystemClock.uptimeMillis())
         val x = screenX(e, i)
         val y = screenY(e, i)
         fingers[e.getPointerId(i)] = Finger(SystemClock.uptimeMillis(), x, y, keyboardAt(x, y))
@@ -170,7 +217,8 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
             typing = f.onKeyboard != null && enterTap < 0
             burst.add(f.path, f.downAt, upAt)
         }
-        if (fingers.isEmpty() && !burst.isEmpty) service.main.postDelayed(flush, if (burst.full) 0 else TouchBurst.GAP_MS)
+        if (burst.size >= WAITING_SHOWN) banner?.text = service.getString(R.string.recording_waiting, burst.size)
+        if (fingers.isEmpty() && !burst.isEmpty) service.main.postDelayed(flush, if (burst.full || (keysInBurst && burst.size >= KEYS_AT_ONCE)) 0 else flushDelay())
     }
 
     /* ---------------------------------------------------------------- keyboard */
@@ -200,6 +248,8 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
         if (active && enterTap >= 0) key("Enter", sensitive = false, t = maxOf(enterTap, lastText + 2))
         enterTap = -1
     }
+
+    private fun keyboardOpen() = try { service.windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD } } catch (_: Exception) { false }
 
     /** The on-screen keyboard's bounds when it is under this point. Only its place on the screen is read. */
     private fun keyboardAt(x: Float, y: Float): Rect? = try {
@@ -246,37 +296,130 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
         keysInBurst = false
         val v = overlay ?: return
         val p = params ?: return
-        if (strokes.isEmpty()) return
+        pending.addAll(TouchBurst.gestures(strokes))
+        if (pending.isEmpty()) return
+        outside = 0
         p.flags = p.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         overlays.update(v, p)
-        val restore = Runnable {
-            if (overlay === v) {
-                p.flags = p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
-                overlays.update(v, p)
-            }
-        }
         service.main.postDelayed({
-            if (overlay !== v) return@postDelayed
-            // Whatever happens, the overlay takes touches again: a gesture Android refuses is one tap the app misses.
-            val ok = try {
-                val g = GestureDescription.Builder().apply { strokes.forEach { addStroke(GestureDescription.StrokeDescription(it.path, it.startMs, it.durationMs)) } }.build()
-                service.dispatchGesture(
-                    g,
-                    object : android.accessibilityservice.AccessibilityService.GestureResultCallback() {
-                        override fun onCompleted(d: GestureDescription?) {
-                            restore.run()
-                            service.main.removeCallbacks(enter)
-                            if (enterTap >= 0) service.main.postDelayed(enter, ENTER_WAIT_MS)
+            // The finger was quicker than the change.
+            noteMissed(outside)
+            sendNext(v)
+        }, settle)
+    }
+
+    /** The gesture on its way to the app, until a moment after Android said that it is done. */
+    private var flight: List<TouchBurst.Stroke<Path>> = emptyList()
+    private var flightEnds = 0L
+    /** Those of its touches that landed here instead. */
+    private val back = ArrayList<TouchBurst.Stroke<Path>>()
+    private var resent = 0
+    /** How long the system takes to let touches through; longer once it was seen to be slower. */
+    private var settle = Overlays.WINDOW_SETTLE_MS
+
+    /**
+     * On a busy phone the overlay still takes touches when the gesture arrives: it is our own then, not one of the user's
+     * (it was recorded as one more tap), and the app has not had it.
+     */
+    private fun cameBack(e: MotionEvent): Boolean {
+        if (SystemClock.uptimeMillis() > flightEnds) return false
+        // While it is under way no finger gets here. After it, one tapping the same place in a steady rhythm does.
+        if (flightEnds != Long.MAX_VALUE && e.flags and FROM_ACCESSIBILITY == 0) return false
+        val s = flight.firstOrNull { it !in back && startsAt(it.path, e.rawX, e.rawY) } ?: return false
+        back.add(s)
+        // After its end nobody else looks.
+        if (flightEnds != Long.MAX_VALUE) service.main.post { if (sendAgain()) replay(emptyList()) }
+        return true
+    }
+
+    private fun startsAt(path: Path, x: Float, y: Float): Boolean {
+        val at = path.approximate(1f)
+        return at.size >= 3 && abs(at[1] - x) <= 1.5f && abs(at[2] - y) <= 1.5f
+    }
+
+    /** What came back goes out once more, with more time for the overlay to get out of the way. False when there is nothing to send. */
+    private fun sendAgain(): Boolean {
+        if (back.isEmpty()) return false
+        val again = TouchBurst.gestures(back.toList())
+        back.clear()
+        settle = (settle * 2).coerceAtMost(MAX_SETTLE_MS)
+        if (++resent > MAX_RESENT) return false
+        pending.addAll(0, again)
+        return true
+    }
+
+    /** Typing goes on without the recorder (its text is what is recorded), and nobody types blind for long. */
+    private fun flushDelay() = if (keysInBurst) KEYS_GAP_MS else burst.gap
+
+    private fun passing() = params?.let { it.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE != 0 } == true
+
+    /** [n] touches went to the app without the recorder. The next ones are waited for in their rhythm. */
+    private fun noteMissed(n: Int) {
+        outside = 0
+        if (n <= 0) return
+        // Keys of the keyboard are recorded as text, and a touch that went past does not say whether it was one.
+        if (!keyboardOpen()) missed += n
+        burst.wentPast(lastOutside)
+    }
+
+    /** The overlay takes touches again. */
+    private fun restore(v: FrameLayout) {
+        val p = params ?: return
+        if (overlay !== v) return
+        p.flags = p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        overlays.update(v, p)
+        banner?.setText(R.string.recording_banner)
+    }
+
+    private fun sendNext(v: FrameLayout) {
+        if (overlay !== v) return
+        val strokes = pending.removeFirstOrNull() ?: return restore(v)
+        val sentAt = SystemClock.uptimeMillis()
+        flight = strokes
+        flightEnds = Long.MAX_VALUE
+        back.clear()
+        // Whatever happens, the overlay takes touches again: a gesture Android refuses is one tap the app misses.
+        val ok = try {
+            val g = GestureDescription.Builder().apply { strokes.forEach { addStroke(GestureDescription.StrokeDescription(it.path, it.startMs, it.durationMs)) } }.build()
+            service.dispatchGesture(
+                g,
+                object : android.accessibilityservice.AccessibilityService.GestureResultCallback() {
+                    override fun onCompleted(d: GestureDescription?) {
+                        if (overlay !== v) return
+                        flightEnds = SystemClock.uptimeMillis() + FLIGHT_MS
+                        noteMissed(outside - (strokes.size - back.size))
+                        if (back.isEmpty()) resent = 0
+                        else if (sendAgain()) {
+                            service.main.postDelayed({ sendNext(v) }, settle)
+                            return
                         }
-                        override fun onCancelled(d: GestureDescription?) = restore.run()
-                    },
-                    service.main,
-                )
-            } catch (_: RuntimeException) {
-                false
-            }
-            if (!ok) restore.run()
-        }, Overlays.WINDOW_SETTLE_MS)
+                        if (pending.isNotEmpty()) return sendNext(v)
+                        restore(v)
+                        // The app has the tap only now, and may answer it with text.
+                        if (appTap > 0) appTap = SystemClock.uptimeMillis()
+                        service.main.removeCallbacks(enter)
+                        if (enterTap >= 0) service.main.postDelayed(enter, ENTER_WAIT_MS)
+                    }
+                    // A finger on the screen ends a gesture of ours. What was left goes on once it is still again.
+                    override fun onCancelled(d: GestureDescription?) {
+                        if (overlay !== v) return
+                        flightEnds = 0
+                        val begun = SystemClock.uptimeMillis() - sentAt
+                        noteMissed(outside - strokes.count { it.startMs <= begun })
+                        restore(v)
+                        if (pending.isNotEmpty()) service.main.postDelayed(flush, flushDelay())
+                    }
+                },
+                service.main,
+            )
+        } catch (_: RuntimeException) {
+            false
+        }
+        if (!ok) {
+            flightEnds = 0
+            pending.clear()
+            restore(v)
+        }
     }
 
     /**
@@ -300,7 +443,7 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
         var same = 0
         while (same < new.length && same < old.length && new[same] == old[same]) same++
         // The app put it there because of the tap before (its own suggestion, dial pad or "Paste"): that tap does it again.
-        if (added > 0 && appTap > 0 && SystemClock.uptimeMillis() - appTap in 0..APP_TEXT_MS) {
+        if (added > 0 && appTap > 0 && (passing() || SystemClock.uptimeMillis() - appTap in 0..APP_TEXT_MS)) {
             appTap = 0
             return
         }
@@ -399,6 +542,12 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
         secretFocus = false
         secretFields.clear()
         burst.take()
+        pending.clear()
+        flightEnds = 0
+        back.clear()
+        resent = 0
+        settle = Overlays.WINDOW_SETTLE_MS
+        banner = null
         overlay?.let { overlays.remove(it) }
         overlay = null
         params = null
@@ -411,6 +560,16 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
     }
 
     private companion object {
+        /** So many touches waiting to be passed on are worth a word: the app has not reacted to them yet. */
+        const val WAITING_SHOWN = 4
+        const val KEYS_GAP_MS = 180L
+        /** After Android said that a gesture is done, its last touch may still be on the way. */
+        const val FLIGHT_MS = 150L
+        /** MotionEvent.FLAG_IS_ACCESSIBILITY_EVENT (not in the SDK), set by Android 11 and later. */
+        const val FROM_ACCESSIBILITY = 0x800
+        const val MAX_SETTLE_MS = 400L
+        const val MAX_RESENT = 3
+        const val KEYS_AT_ONCE = 10
         /** android:notificationTimeout in accessibility_service_config.xml. */
         const val IDLE_NOTIFICATION_MS = 100L
         /** How long after its key was tapped an app may take to show a new line. */
@@ -424,37 +583,90 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
 }
 
 /**
- * Touches that follow each other within [GAP_MS], replayed as one gesture with their own timing. Replaying each touch
+ * Touches that follow each other within [gap], replayed as one gesture with their own timing. Replaying each touch
  * by itself made the overlay let touches through for the time of the replay: the second tap of a double tap then went
- * past the recorder, and the app underneath got the two taps too far apart to be a double tap.
+ * past the recorder, and the app underneath got the two taps too far apart to be a double tap. Tapping steadily lost
+ * every other tap the same way, so the wait follows the rhythm, and a long series reaches the app when it is over.
  */
 internal class TouchBurst<P> {
     class Stroke<P>(val path: P, val startMs: Long, val durationMs: Long)
 
     private val strokes = ArrayList<Stroke<P>>()
     private var first = 0L
+    private var lastUp = -1L
+    /** From the last touch to the one after it; 0 while there was none lately. */
+    private var pause = 0L
+
+    val isEmpty: Boolean get() = strokes.isEmpty()
+    val size: Int get() = strokes.size
 
     /** No more room: replay now instead of waiting for another touch. */
-    val isEmpty: Boolean get() = strokes.isEmpty()
+    val full: Boolean get() = strokes.size >= MAX_TOUCHES || strokes.lastOrNull()?.let { it.startMs + it.durationMs >= MAX_BURST_MS } == true
 
-    val full: Boolean get() = strokes.size >= MAX_STROKES || strokes.lastOrNull()?.let { it.startMs + it.durationMs >= MAX_SPAN_MS } == true
+    /** A finger came down. */
+    fun touched(at: Long) {
+        if (lastUp >= 0) pause = (at - lastUp).coerceAtLeast(1)
+    }
+
+    /** One came down that the recorder did not get; when it left the screen is not known. */
+    fun wentPast(at: Long) {
+        touched(at)
+        lastUp = at
+    }
+
+    /**
+     * How long to wait for another touch. The next one of the same rhythm must not come while this one is passed on, which
+     * takes as long as the touch did and a moment more: then it is waited for.
+     */
+    val gap: Long
+        get() {
+            val busy = GAP_MS + PASS_MS + (strokes.lastOrNull()?.durationMs ?: 0)
+            return if (pause in 1..busy) (pause + LATE_MS).coerceIn(GAP_MS, MAX_GAP_MS) else GAP_MS
+        }
 
     fun add(path: P, downAt: Long, upAt: Long) {
         if (strokes.isEmpty()) first = downAt
         // Strokes of one gesture must not overlap: that would be a second finger.
         val free = strokes.lastOrNull()?.let { it.startMs + it.durationMs + 1 } ?: 0
         // The upper bound keeps the gesture within Android's 60 s whatever the pause was.
+        lastUp = upAt
         strokes.add(Stroke(path, (downAt - first).coerceIn(free, free + MAX_SPAN_MS), (upAt - downAt).coerceIn(1, MAX_TOUCH_MS)))
     }
 
     fun take(): List<Stroke<P>> = ArrayList(strokes).also { strokes.clear() }
 
     companion object {
-        /** Longer than the pause inside a quick double tap, short enough that a single tap still feels direct. */
-        const val GAP_MS = 180L
+        /** Longer than the pause in steady tapping (three a second), short enough that a single tap still feels direct. */
+        const val GAP_MS = 300L
+        private const val MAX_GAP_MS = 1_000L
+        /** Until the overlay lets touches through, and takes them again. */
+        private const val PASS_MS = 150L
+        /** The next one may come so much later than the last one did. */
+        private const val LATE_MS = 150L
         private const val MAX_TOUCH_MS = 10_000L
+        private const val MAX_SPAN_MS = 10_000L
+        private const val MAX_TOUCHES = 200
+        private const val MAX_BURST_MS = 60_000L
         /** Android allows 20 strokes and 60 s per gesture. */
         private const val MAX_STROKES = 10
-        private const val MAX_SPAN_MS = 10_000L
+        private const val MAX_GESTURE_MS = 50_000L
+        /** The pauses of a long series are shortened: the app has waited long enough. */
+        private const val SHORT_PAUSE_MS = 80L
+
+        /** [strokes] as gestures Android accepts, one after the other. */
+        fun <P> gestures(strokes: List<Stroke<P>>): List<List<Stroke<P>>> {
+            val out = ArrayList<ArrayList<Stroke<P>>>()
+            var before = 0L
+            var end = 0L
+            for (s in strokes) {
+                val pause = (s.startMs - before).let { if (strokes.size > MAX_STROKES) minOf(it, SHORT_PAUSE_MS) else it }
+                before = s.startMs + s.durationMs
+                val open = out.lastOrNull()?.takeIf { it.size < MAX_STROKES && end + pause + s.durationMs <= MAX_GESTURE_MS }
+                val at = if (open == null) 0 else end + pause
+                (open ?: ArrayList<Stroke<P>>().also(out::add)).add(Stroke(s.path, at, s.durationMs))
+                end = at + s.durationMs
+            }
+            return out
+        }
     }
 }

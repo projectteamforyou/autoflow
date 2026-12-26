@@ -1,7 +1,7 @@
 //! Screen capture (GDI `BitBlt`) in physical pixels, and on-screen template search.
 
 use crate::engine::{BackendError, ErrorCategory, RunControl};
-use crate::imagematch::{find_template, load_png, Gray};
+use crate::imagematch::{find_picture, load_picture};
 use ::windows::Win32::Graphics::Gdi::{
     BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits, ReleaseDC, SelectObject, BITMAPINFO,
     BITMAPINFOHEADER, BI_RGB, CAPTUREBLT, DIB_RGB_COLORS, HGDIOBJ, SRCCOPY,
@@ -124,15 +124,15 @@ pub fn find_on_screen(
     timeout_ms: u64,
     control: &RunControl,
 ) -> Result<Option<(i32, i32)>, BackendError> {
-    let tpl = load_png(template)?;
+    let picture = load_picture(template)?;
+    let tpl = &picture.0;
     let areas = search_areas(region);
     let deadline = Instant::now() + Duration::from_millis(timeout_ms);
     loop {
         let mut best: Option<(i32, i32, f32)> = None;
         for &(x, y, w, h) in &areas {
             let shot = capture(x, y, w, h)?;
-            let img = Gray::from_bgra(shot.w, shot.h, &shot.bgra);
-            if let Some((mx, my, score)) = find_template(&img, &tpl, control)? {
+            if let Some((mx, my, score)) = find_picture(shot.w, shot.h, &shot.bgra, &picture, control)? {
                 if f64::from(score) >= confidence && best.map_or(true, |b| score > b.2) {
                     let cx = x + i32::try_from(mx + tpl.w / 2).unwrap_or(0);
                     let cy = y + i32::try_from(my + tpl.h / 2).unwrap_or(0);

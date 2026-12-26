@@ -69,6 +69,12 @@ export async function deleteShare(db: Db, id: string, ownerId: string): Promise<
   return rows.length === 1;
 }
 
+/** Whoever owns it; says what it was. */
+export async function deleteAnyShare(db: Db, id: string): Promise<{ name: string; views: number } | null> {
+  const rows = await db<{ name: string | null; views: string }[]>`DELETE FROM shares WHERE id = ${id} RETURNING flow->>'name' AS name, views`;
+  return rows[0] ? { name: rows[0].name ?? "", views: Number(rows[0].views) } : null;
+}
+
 /** Newest first. The ids alone: 500 links can hold 128 MB of flows. */
 export async function listOwnerShareIds(db: Db, ownerId: string): Promise<string[]> {
   const rows = await db<{ id: string }[]>`SELECT id FROM shares WHERE owner_id = ${ownerId} ORDER BY created_at DESC, id`;

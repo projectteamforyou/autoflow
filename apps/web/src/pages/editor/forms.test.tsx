@@ -45,7 +45,7 @@ function mount(start: Flow, Form: (p: { flow: Flow; set: (f: Flow) => void }) =>
 }
 const mountStep = (step: Record<string, unknown>, extra: Partial<Flow> = {}) =>
   mount({ ...createFlow({ name: "t" }), ...extra, steps: [{ id: "s", ...step } as Step] }, ({ flow, set }) => (
-    <StepForm step={flow.steps[0]!} flow={flow} issues={[]} onChange={(s: Step) => set({ ...flow, steps: [s] })} onDelete={noop} onDuplicate={noop} onClose={noop} onMove={noop} position={{ first: true, last: true }} onWrap={noop} onRun={noop} onFlow={set} onShortcuts={noop} />
+    <StepForm step={flow.steps[0]!} flow={flow} issues={[]} onChange={(s: Step) => set({ ...flow, steps: [s] })} onDelete={noop} onCopy={() => undefined} onDuplicate={noop} onClose={noop} onMove={noop} position={{ first: true, last: true }} onWrap={noop} onRun={noop} onFlow={set} onShortcuts={noop} />
   ));
 const mountSettings = (f: Partial<Flow>) => mount({ ...createFlow({ name: "t" }), ...f }, ({ flow, set }) => <FlowSettings flow={flow} onChange={set} />);
 

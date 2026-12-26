@@ -126,8 +126,8 @@ class RunService : Service() {
             val text = if (waiting) context.getString(R.string.start_bar_hint) else when (first?.state) {
                 RunState.COUNTDOWN -> context.getString(R.string.run_state_countdown, ((first.countdownMs + 999) / 1000).toInt())
                 RunState.PAUSED -> context.getString(R.string.run_state_paused)
-                // The step in progress (its type, e.g. "tap" or "waitFor"); the Stop action is right below.
-                else -> first?.stepLabel?.takeIf { it.isNotBlank() } ?: context.getString(R.string.run_state_running)
+                // The step in progress (its name, e.g. "Click" or "Wait until"); the Stop action is right below.
+                else -> first?.stepLabel?.let { stepName(context, it) } ?: context.getString(R.string.run_state_running)
             }
             val paused = runs.isNotEmpty() && runs.all { it.state == RunState.PAUSED }
             return NotificationCompat.Builder(context, Notifications.CHANNEL_RUNS)

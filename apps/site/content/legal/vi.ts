@@ -28,17 +28,18 @@ export const privacy: Privacy = {
     account: sec(
       "4. Tài khoản tùy chọn",
       "Nếu bạn tạo tài khoản, chúng tôi xử lý:",
-      ["địa chỉ email — để nhận diện tài khoản, đăng nhập và gửi thông báo thiết yếu (ví dụ đặt lại mật khẩu);", "mã băm mật khẩu tạo bằng thuật toán một chiều hiện đại có muối — chúng tôi không bao giờ lưu hay thấy mật khẩu của bạn;", "mã phiên, thời điểm tạo và ngôn ngữ của tài khoản, cùng tên, nền tảng, phiên bản ứng dụng, thông tin nhận dạng trình duyệt hoặc ứng dụng và lần hoạt động gần nhất của từng thiết bị đã đăng nhập — để giữ an toàn cho dịch vụ."],
+      ["địa chỉ email — để nhận diện tài khoản, đăng nhập và gửi thông báo thiết yếu (ví dụ đặt lại mật khẩu);", "mã băm mật khẩu tạo bằng thuật toán một chiều hiện đại có muối — chúng tôi không bao giờ lưu hay thấy mật khẩu của bạn;", "mục đích sử dụng bạn chọn (cá nhân hoặc công việc) và, nếu bạn có giấy phép Business, ngày hết hạn, khóa giấy phép và đơn hàng;", "mã phiên, thời điểm tạo và ngôn ngữ của tài khoản, cùng tên, nền tảng, phiên bản ứng dụng, thông tin nhận dạng trình duyệt hoặc ứng dụng và lần hoạt động gần nhất của từng thiết bị đã đăng nhập — để giữ an toàn cho dịch vụ."],
       "Chúng tôi chỉ dùng thông tin này để cung cấp tài khoản và đồng bộ. Chúng tôi không gửi email quảng cáo.",
     ),
     sync: sec(
       "5. Đồng bộ mã hóa đầu cuối",
       "Khi bật đồng bộ, mỗi luồng được mã hóa trên thiết bị bằng AES-GCM với khóa không bao giờ rời thiết bị của bạn ở dạng đọc được. Máy chủ chỉ lưu bản mã cùng siêu dữ liệu kỹ thuật cần cho đồng bộ: mã mục, số phiên bản, mã băm nội dung, kích thước và dấu thời gian.",
       "Chúng tôi không thể đọc, quét hay khôi phục nội dung luồng đã đồng bộ. Nếu bạn mất quyền truy cập mọi thiết bị và khóa mã hóa, dữ liệu đã mã hóa không thể khôi phục.",
+      "Nếu bạn chọn “Ghi nhớ trên thiết bị này”, bản thân khóa (không phải cụm mật khẩu) được giữ trong bộ nhớ của ứng dụng trên thiết bị đó ở dạng không thể trích xuất, để đồng bộ tự chạy. Khóa bị xóa khi bạn đăng xuất hoặc tắt tùy chọn này.",
     ),
     atlas: sec(
       "6. Mẫu công khai trên Atlas",
-      "Khi bạn đăng mẫu lên Atlas, mẫu, phần mô tả, tên hiển thị bạn chọn và ngày đăng sẽ được công khai. Trước khi đăng, máy chủ kiểm tra mẫu, tìm lỗi và gắn nhãn rủi ro. Đánh giá và báo cáo bạn gửi được lưu cùng tài khoản để chống lạm dụng.",
+      "Khi bạn đăng mẫu lên Atlas, mẫu, phần mô tả, tên hiển thị bạn chọn và ngày đăng sẽ được công khai. Trước khi đăng, máy chủ kiểm tra mẫu, tìm lỗi và gắn nhãn rủi ro. Đánh giá và báo cáo bạn gửi được lưu cùng tài khoản để chống lạm dụng. Khi bạn thêm mẫu của người khác, chúng tôi chỉ đếm số lượt; ứng dụng không gửi tài khoản của bạn kèm theo.",
       "Bạn có thể gỡ mẫu bất cứ lúc nào. Bản sao người khác đã tải về vẫn nằm trên thiết bị của họ.",
     ),
     share: sec(
@@ -75,7 +76,7 @@ export const privacy: Privacy = {
     processors: sec(
       "13. Bên xử lý dữ liệu",
       "Chúng tôi làm việc với một số ít nhà cung cấp xử lý dữ liệu thay mặt chúng tôi theo nghĩa vụ bảo mật và an toàn trong hợp đồng:",
-      ["**Cloudflare, Inc.** — lưu trữ trang web và ứng dụng web, phân phối nội dung và chống tấn công;", "**Railway Corporation** — lưu trữ API và cơ sở dữ liệu AutoFlow (dữ liệu tài khoản, dữ liệu đồng bộ đã mã hóa, Atlas).", "**Resend, Inc.** — gửi email tài khoản (xác minh địa chỉ, đặt lại mật khẩu, thông báo bảo mật); nhận địa chỉ email của bạn và nội dung các email đó.", "Bản tải được cung cấp từ máy chủ tải xuống của chúng tôi trên **Cloudflare** (dl.autoflowmacro.com: bộ cài Windows và APK Android) và qua **Google Play** (Android); Google Play xử lý dữ liệu theo chính sách riêng của họ.", "**PortOne** (Korea PortOne Inc.) và **NHN KCP Corp.** — thanh toán thẻ bằng won Hàn Quốc cho gói Business; **PayPal** — thanh toán bằng các loại tiền khác. Họ nhận thông tin thanh toán bạn nhập trên trang của họ; chúng tôi nhận kết quả thanh toán (số tiền, trạng thái, mã thanh toán và email tài khoản) và, tùy nhà cung cấp, tên cùng email của người trả tiền, không bao giờ nhận số thẻ đầy đủ của bạn."],
+      ["**Cloudflare, Inc.** — lưu trữ trang web và ứng dụng web, phân phối nội dung và chống tấn công;", "**Railway Corporation** — lưu trữ API và cơ sở dữ liệu AutoFlow (dữ liệu tài khoản, dữ liệu đồng bộ đã mã hóa, Atlas).", "**Resend, Inc.** — gửi email tài khoản (xác minh địa chỉ, đặt lại mật khẩu, thông báo bảo mật, xác nhận mua hàng); nhận địa chỉ email của bạn và nội dung các email đó.", "Bản tải được cung cấp từ máy chủ tải xuống của chúng tôi trên **Cloudflare** (dl.autoflowmacro.com: bộ cài Windows và APK Android) và qua **Google Play** (Android); Google Play xử lý dữ liệu theo chính sách riêng của họ.", "**PortOne** (Korea PortOne Inc.) và **NHN KCP Corp.** — thanh toán thẻ bằng won Hàn Quốc cho gói Business; **PayPal** — thanh toán bằng các loại tiền khác. Họ nhận thông tin thanh toán bạn nhập trên trang của họ; chúng tôi nhận kết quả thanh toán (số tiền, trạng thái, mã thanh toán và email tài khoản) và, tùy nhà cung cấp, tên cùng email của người trả tiền, không bao giờ nhận số thẻ đầy đủ của bạn."],
     ),
     transfers: sec(
       "14. Chuyển dữ liệu ra nước ngoài",

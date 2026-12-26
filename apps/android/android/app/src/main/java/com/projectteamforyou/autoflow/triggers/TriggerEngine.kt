@@ -2,6 +2,7 @@ package com.projectteamforyou.autoflow.triggers
 
 import android.content.Context
 import android.util.Log
+import com.projectteamforyou.autoflow.R
 import com.projectteamforyou.autoflow.a11y.AutoFlowAccessibilityService
 import com.projectteamforyou.autoflow.bridge.BridgeEvents
 import com.projectteamforyou.autoflow.engine.Flow
@@ -220,7 +221,7 @@ object TriggerEngine {
             known.add(flow)
             // A flow made for a PC would only fail here, every hour. It can still be called by another one.
             if (flow.trigger !is Trigger.Manual && !isRunnableOn(flow.steps, Platform.ANDROID)) {
-                failed.add(flow.id to CANNOT_RUN)
+                failed.add(flow.id to context.getString(R.string.trigger_cannot_run))
                 continue
             }
             next[flow.id] = flow
@@ -252,13 +253,11 @@ object TriggerEngine {
         return SyncResult(registered.filter { flows[it]?.trigger !is Trigger.Manual }, failed)
     }
 
-    private const val CANNOT_RUN = "contains steps that cannot run on Android"
-
     private fun unsupportedReason(context: Context, flow: Flow): String? {
-        if (!isRunnableOn(flow.steps, Platform.ANDROID)) return CANNOT_RUN
+        if (!isRunnableOn(flow.steps, Platform.ANDROID)) return context.getString(R.string.trigger_cannot_run)
         return when (val t = flow.trigger) {
             is Trigger.Location -> "location triggers are not available on Android yet"
-            is Trigger.Notification -> if (!DeviceState.notificationListenerEnabled(context)) "needs notification access (Settings › Notifications › Device & app notifications)" else null
+            is Trigger.Notification -> if (!DeviceState.notificationListenerEnabled(context)) context.getString(R.string.trigger_notification_access) else null
             is Trigger.Schedule -> {
                 val cron = t.cron
                 val everyMs = t.everyMs
@@ -266,7 +265,7 @@ object TriggerEngine {
                 cron == null && everyMs == null -> "schedule needs cron or everyMs"
                 cron != null && runCatching { com.projectteamforyou.autoflow.engine.Cron.parse(cron) }.isFailure -> "invalid cron \"$cron\""
                 everyMs != null && everyMs < Scheduler.MIN_PERIODIC_MS && !DeviceState.canScheduleExactAlarms(context) ->
-                    "intervals under 15 minutes need the Alarms & reminders permission"
+                    context.getString(R.string.trigger_exact_alarm)
                 else -> null
                 }
             }

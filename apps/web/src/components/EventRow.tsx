@@ -1,6 +1,7 @@
 import { walkSteps, type Flow, type RunEvent } from "@autoflow/core";
 import { formatDuration, tp, useT } from "../i18n";
 import { stepSentences } from "../lib/runTrace";
+import { runErrorText, stepKind } from "../lib/runErrors";
 
 // Shared by the Practice Canvas and the Ledger; a component module of its own so that opening the
 // Ledger does not load the Canvas page chunk (and the other way round).
@@ -20,13 +21,13 @@ export function EventRow({ e, t0, flow }: { e: RunEvent; t0: number; flow?: Flow
       text = `▶ ${says ? tp(says) : `${t(`step.${e.stepType}`)} ${label}`}`;
       break;
     }
-    case "stepEnd": if (e.ok) return null; text = `✕ ${nameOf(flow, e.stepId)}${e.error ? ` — ${e.error.message}` : ""}`; cls = "err"; break;
+    case "stepEnd": if (e.ok) return null; text = `✕ ${nameOf(flow, e.stepId)}${e.error ? ` — ${runErrorText(e.error.message)}` : ""}`; cls = "err"; break;
     case "breakpoint": text = `● ${t("editor.breakpoint")} ${nameOf(flow, e.stepId)}`; cls = "warn"; break;
     case "log": text = e.message; cls = e.level === "error" ? "err" : e.level === "warn" ? "warn" : ""; break;
     case "var": text = `${e.name} = ${(JSON.stringify(e.value) ?? "").slice(0, 80)}`; break;
-    case "retry": text = `↻ ${t("onError.retry")} #${e.attempt} ${labelOf(flow, e.stepId)}${e.error ? ` — ${e.error}` : ""}`; cls = "warn"; break;
+    case "retry": text = `↻ ${t("onError.retry")} #${e.attempt} ${labelOf(flow, e.stepId)}${e.error ? ` — ${runErrorText(e.error)}` : ""}`; cls = "warn"; break;
     case "timeout": text = `⏱ ${t("errcat.timeout")} (${formatDuration(e.timeoutMs)}) ${labelOf(flow, e.stepId)}`; cls = "warn"; break;
-    case "error": text = `${t(`errcat.${e.error.category}`)}: ${e.error.message}`; cls = "err"; break;
+    case "error": text = `${t(`errcat.${e.error.category}`)}: ${runErrorText(e.error.message)}`; cls = "err"; break;
     default: { const unknown: never = e; text = String((unknown as { type?: unknown }).type ?? ""); }
   }
   return (
@@ -37,9 +38,9 @@ export function EventRow({ e, t0, flow }: { e: RunEvent; t0: number; flow?: Flow
   );
 }
 
-/** Step label when it has one, else its id (for lines that have no step type to show). */
+/** Step label when it has one, else what kind of step it is. */
 function nameOf(flow: Flow | undefined, id: string): string {
-  return labelOf(flow, id).replace(/^· /, "") || id;
+  return labelOf(flow, id).replace(/^· /, "") || stepKind(flow, id);
 }
 
 function labelOf(flow: Flow | undefined, id: string): string {

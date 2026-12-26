@@ -1,10 +1,11 @@
-AutoFlow 1.5.7
-• Android: mở ứng dụng và chạm ▶ Bắt đầu trên thanh nổi
-• Android: chạy lại ngay tại đó bằng ▶
-• Android: bật trợ năng, quay lại và chạy tiếp luồng ngay
-• Trang chủ trên điện thoại bắt đầu bằng luồng của bạn
-• Luồng bảng hiển thị tên cột
-• Phím chọn đầu tiên thay cho phím gợi ý
-• Windows: nhấp tại vị trí chuột, F6 để chạy và dừng
-• Đổi bảng vẫn nhập đúng ô
-• Lịch bị bỏ lỡ có trong lịch sử
+AutoFlow 1.5.8
+• Lặp toàn bộ bản ghi và đổi tốc độ
+• Chế độ dễ: vuốt, giữ phím, chờ riêng từng điểm
+• Android: ghi không còn bỏ sót lần chạm
+• Android: chọn nhiều điểm một lần
+• Lịch chạy lỗi sẽ cho biết lý do
+• Android: nút giảm âm lượng có thể dừng
+• Pro: chọn và sao chép nhiều bước
+• Windows: phím dừng luôn hoạt động
+• Có thể hoàn tác khôi phục
+• Lưu 5.000 lần chạy

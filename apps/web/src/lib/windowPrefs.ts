@@ -19,7 +19,10 @@ function publish(next: WindowPrefs): void {
   subs.forEach((s) => s());
 }
 
-/** Tray texts in the current language (`halt` keeps its `{hotkey}` placeholder). */
+/** What risky steps of a flow use (risk.ts), as the Windows app names it in its question. */
+const PERMISSIONS = ["perm.input", "perm.clipboard", "perm.apps", "perm.browser", "perm.windows", "perm.network", "perm.files", "perm.screen", "perm.notifications"] as const;
+
+/** Texts of the tray, dialogs and notices in the current language; the app fills in their `{placeholders}`. */
 export function trayLabels(): TrayLabels {
   return {
     show: t("tray.show"),
@@ -29,6 +32,22 @@ export function trayLabels(): TrayLabels {
     quit: t("tray.quit"),
     stillRunning: t("tray.stillRunning"),
     stillRunningBody: t("tray.stillRunningBody"),
+    haltName: t("editor.stopHotkey"),
+    approveRisk: t("notice.approveRisk"),
+    approveScreen: t("notice.approveScreen"),
+    approveDisplay: t("notice.approveDisplay"),
+    failed: t("notice.failed"),
+    notStarted: t("notice.notStarted"),
+    someNotStarted: t("notice.someNotStarted"),
+    unknownFlow: t("notice.unknownFlow"),
+    stillPaused: t("notice.stillPaused"),
+    notApproved: t("notice.notApproved"),
+    keyTaken: t("notice.keyTaken"),
+    keyUsedBy: t("notice.keyUsedBy"),
+    keyUsedTwice: t("notice.keyUsedTwice"),
+    recordingFull: t("notice.recordingFull"),
+    recordingFullBody: t("notice.recordingFullBody"),
+    permissions: Object.fromEntries(PERMISSIONS.map((k) => [k, t(k)])),
   };
 }
 

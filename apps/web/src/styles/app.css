@@ -284,6 +284,9 @@ kbd {
 .node-main { display: flex; flex: 1 1 auto; gap: 12px; align-items: flex-start; min-width: 0; outline: none; }
 .node:hover { border-color: var(--af-subtle); }
 .node.selected { border-color: var(--af-primary); box-shadow: 0 0 0 3px rgba(124, 92, 255, .25); }
+.node.drop-before { box-shadow: 0 -3px 0 var(--af-primary); }
+.node.drop-after { box-shadow: 0 3px 0 var(--af-primary); }
+.node.drop-in { border-color: var(--af-primary); box-shadow: inset 0 -3px 0 var(--af-primary); }
 .node.running { border-color: var(--af-accent); box-shadow: 0 0 0 3px rgba(34, 195, 166, .3); }
 .node.disabled { opacity: .5; }
 .node.error { border-color: var(--af-danger); }
@@ -603,7 +606,8 @@ button.badge { cursor: pointer; font-family: inherit; max-width: 100%; }
 .lib-drop-hint { position: sticky; top: 12px; z-index: 6; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 14px; border-radius: 12px; background: var(--af-primary); color: #fff; font-weight: 600; pointer-events: none; }
 .trigger-badge { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
 .trigger-badge .badge { min-width: 0; max-width: 220px; }
-.trigger-badge.off > .badge:first-child { opacity: .6; }
+/* Dashed, not faded: faded text was hard to read (contrast 2.6). */
+.trigger-badge.off > .badge:first-child { background: transparent; border-style: dashed; }
 .trigger-badge .switch { transform: scale(.82); transform-origin: left center; margin-right: -6px; }
 /* Ledger: step rows wrap their badges; slowest-steps rows are name | bar | time | runs | flags. */
 .event.span > div { align-items: center; }
@@ -701,12 +705,16 @@ button.badge { cursor: pointer; font-family: inherit; max-width: 100%; }
   /* One row that is pushed sideways: as four rows the tools stood between a phone and its first flow. */
   .row.wrap.lib-tools { flex-wrap: nowrap; overflow-x: auto; min-width: 0; max-width: calc(100vw - 32px); scrollbar-width: none; overscroll-behavior-x: contain; }
   .lib-tools::-webkit-scrollbar { display: none; }
+  /* Folders and tags: one line to swipe each. Forty of them pushed the flows off the screen. */
+  .row.wrap.lib-chips { flex-wrap: nowrap; overflow-x: auto; min-width: 0; max-width: calc(100vw - 32px); scrollbar-width: none; overscroll-behavior-x: contain; }
+  .lib-chips::-webkit-scrollbar { display: none; }
+  .lib-chips > * { flex: none; }
   .lib-tools > * { flex: none; }
   .lib-tools .seg { flex-wrap: nowrap; }
-  /* Three short tiles in a row: as cards they filled the first screen, and where to click was below it. */
-  .easy-wrap .choice-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .easy-wrap .choice { padding: 10px 3px; justify-items: center; text-align: center; min-width: 0; }
-  .easy-wrap .choice b { font-size: 13.5px; }
+  /* Four short tiles in a row: as cards they filled the first screen, and where to click was below it. */
+  .easy-wrap .choice-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+  .easy-wrap .choice { padding: 10px 1px; justify-items: center; text-align: center; min-width: 0; }
+  .easy-wrap .choice b { font-size: 11.5px; max-width: 100%; overflow-wrap: anywhere; }
   .easy-wrap .what-hint { display: none; }
   .easy-wrap .choice small { display: none; }
   .easy-wrap .btn.pick { order: -1; }

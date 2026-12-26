@@ -62,6 +62,25 @@ test("the command palette scrolls to the chosen row, keeps Tab, counts as a dial
   expect(document.activeElement).toBe(here);
 });
 
+test("the command palette finds settings, deleted flows and the shortcuts by everyday words", () => {
+  show(<Shell>x</Shell>);
+  key(window, "k", { ctrlKey: true });
+  const input = host!.querySelector<HTMLInputElement>("[role=combobox]")!;
+  const find = (q: string) => {
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, q);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    return [...host!.querySelectorAll("[role=option]")].map((x) => x.textContent!.trim());
+  };
+  expect(find("language")).toContain("Settings");
+  expect(find("dark")).toEqual(expect.arrayContaining(["Settings", "Toggle theme"]));
+  expect(find("trash")).toEqual(["Recently deleted"]);
+  expect(find("shortcut")).toEqual(["Keyboard shortcuts"]);
+  expect(key(input, "Enter").defaultPrevented).toBe(true); // or it would press the new dialog's Close
+  expect(host!.querySelector("[role=dialog] h2")!.textContent).toBe("Keyboard shortcuts");
+});
+
 test("the command palette does not open on top of a dialog", () => {
   show(<Shell><Modal title="T" onClose={() => undefined}>body</Modal></Shell>);
   key(window, "k", { ctrlKey: true });

@@ -248,7 +248,11 @@ interface State {
 }
 
 const MAX_VERSIONS = 30;
-const MAX_RUNS = 300;
+export const MAX_RUNS = 5000;
+/** The newest runs keep their events, up to 2,000 each; older ones only what the list and the numbers on Home need. */
+export const DETAILED_RUNS = 300;
+/** kv: every stored run older than those has been slimmed (versions before 1.5.8 kept 300 runs, very old ones all of them). */
+const SLIMMED = "runs:slim";
 const MAX_RUN_EVENTS = 2000;
 let toastSeq = 0;
 let stopTabs: (() => void) | null = null;
@@ -260,6 +264,26 @@ let runsRead = 0;
  * memory: seconds of a blank start on a phone, and enough for Android to close the page.
  */
 const light = (r: RunRecord): RunRecord => (r.events.length ? { ...r, events: [], stored: true } : r);
+/** What stays of a run that is no longer among the newest. */
+const slim = (r: RunRecord): RunRecord => (r.events.length ? { ...r, events: [], dropped: (r.dropped ?? 0) + r.events.length } : r);
+
+/** Runs that are no longer among the newest lose their events, in the database and in the list. Tried again with the next run. */
+async function slimOldRuns(): Promise<void> {
+  const slimmed = new Map<string, RunRecord>();
+  for (const old of useStore.getState().runs.slice(DETAILED_RUNS)) {
+    if (!old.stored) continue;
+    try {
+      const whole = await db.get<RunRecord>("runs", old.id);
+      if (!whole) continue;
+      const small = slim(whole);
+      if (small !== whole) await db.put("runs", small);
+      slimmed.set(old.id, small);
+    } catch (e) {
+      console.warn("AutoFlow: an old run could not be made smaller", e);
+    }
+  }
+  if (slimmed.size) useStore.setState((s) => ({ runs: s.runs.map((r) => (r.stored && slimmed.get(r.id)) || r) }));
+}
 
 export async function runEvents(r: RunRecord): Promise<RunEvent[]> {
   return r.stored ? ((await db.get<RunRecord>("runs", r.id))?.events ?? []) : r.events;
@@ -458,6 +482,7 @@ export const useStore = create<State>((set, get) => ({
     const runs = [trimmed, ...get().runs.filter((x) => x.id !== r.id).map(light)];
     set({ runs: runs.slice(0, MAX_RUNS) });
     for (const old of runs.slice(MAX_RUNS)) await db.delete("runs", old.id).catch(() => undefined); // tried again at the next start
+    await slimOldRuns();
   },
 
   async deleteRun(id) {
@@ -592,22 +617,43 @@ export const useStore = create<State>((set, get) => ({
 async function loadRuns(retentionDays: number): Promise<void> {
   const seq = ++runsRead;
   const cutoff = Date.now() - retentionDays * 86_400_000;
-  const stored = await db.newest<RunRecord>("runs", "startedAt", MAX_RUNS, light).catch((e: unknown) => {
+  const failed = (e: unknown) => {
     console.warn("AutoFlow: the run history could not be read", e);
     return null;
-  });
+  };
+  // The newest first: they are what most screens show. The older ones have no events and are read in one go.
+  const newest = await db.newest<RunRecord>("runs", "startedAt", DETAILED_RUNS, light).catch(failed);
   if (seq !== runsRead) return;
-  if (!stored) return useStore.setState({ runsLoaded: true });
-  const kept = stored.filter((r) => r.startedAt >= cutoff);
+  if (!newest) return useStore.setState({ runsLoaded: true });
+  const kept = newest.filter((r) => r.startedAt >= cutoff);
   // Runs that ended while the history was read are in memory already.
-  useStore.setState((st) => {
-    const here = new Set(st.runs.map((r) => r.id));
-    return { runs: [...st.runs, ...kept.filter((r) => !here.has(r.id))].sort((a, b) => b.startedAt - a.startedAt).slice(0, MAX_RUNS), runsLoaded: true };
-  });
+  const show = (more: RunRecord[], runsLoaded: boolean) =>
+    useStore.setState((st) => {
+      const here = new Set(st.runs.map((r) => r.id));
+      return { runs: [...st.runs, ...more.filter((r) => !here.has(r.id))].sort((a, b) => b.startedAt - a.startedAt).slice(0, MAX_RUNS), runsLoaded };
+    });
+  const all = kept.length < DETAILED_RUNS;
+  show(kept, all);
+  if (!all) {
+    const older = await olderRuns(kept[kept.length - 1]!.startedAt).catch(failed);
+    if (seq !== runsRead) return;
+    const known = new Set(kept.map((r) => r.id));
+    for (const r of (older ?? []).reverse()) if (r.startedAt >= cutoff && !known.has(r.id) && kept.length < MAX_RUNS) kept.push(r);
+    show(kept, true);
+    if (!older) return; // not read, so nothing is known to be too old
+  }
   // Runs past the retention time or the Ledger's limit are dropped in the background. (A schedule that fires
   // every minute stored tens of thousands of them, and every start read them all with their whole event log.)
   const oldest = kept.length === MAX_RUNS ? Math.max(cutoff, kept[kept.length - 1]!.startedAt) : cutoff;
   await db.deleteBelow("runs", "startedAt", oldest).catch((e: unknown) => console.warn("AutoFlow: old runs could not be removed", e));
+}
+
+/** Runs from `at` back, oldest first. Where an earlier version left them whole, one at a time: together they may not fit into memory. */
+async function olderRuns(at: number): Promise<RunRecord[]> {
+  if (await kv.get(SLIMMED)) return db.upTo<RunRecord>("runs", "startedAt", at);
+  const out = await db.shrink<RunRecord>("runs", "startedAt", at, DETAILED_RUNS, MAX_RUNS, slim);
+  await kv.set(SLIMMED, true);
+  return out;
 }
 
 /** Reads again what another tab wrote (lib/tabs.ts). Only the memory of this tab changes; nothing is written back. */
@@ -645,23 +691,34 @@ async function applyTabChanges(changes: TabChange[]): Promise<void> {
 }
 
 /**
- * Validates and stores one flow (plus a version snapshot of `prev` when its steps change); the caller
+ * Validates and stores one flow (plus a version snapshot of `prev` when what it does changes); the caller
  * updates the store. The same check `init` runs when loading (schema + duplicate step ids, nesting depth,
  * step count, scene names): anything saved must load again on the next start, so it is refused up front.
  */
 async function writeFlow(flow: Flow, prev: Flow | undefined, opts: { snapshot?: boolean; note?: string }): Promise<Flow> {
   const parsed = parseFlow({ ...flow, updatedAt: new Date().toISOString(), revision: (prev?.revision ?? flow.revision) + (prev ? 1 : 0) });
   if (!parsed.ok) throw new Error(firstIssue(parsed.issues));
+  // A star, a folder or a tag is no edit: "Updated" and its order stay, and older runs keep their sentences (Ledger).
+  // Sync goes by the content (flowContentHash), not by this date.
+  if (prev && contentOf(prev) === contentOf(parsed.flow)) parsed.flow.updatedAt = prev.updatedAt;
   // A new flow (import, shared link, backup, sync from an older app) gets the same limit update `init` does.
   const next: Flow = prev ? parsed.flow : upgradeEasyLimits(parsed.flow);
   await db.put("flows", next);
-  if (opts.snapshot !== false && prev && JSON.stringify(prev.steps) !== JSON.stringify(next.steps)) {
+  if (opts.snapshot !== false && prev && !sameBehaviour(prev, next)) {
     const v: Version = { key: `${prev.id}:${prev.revision}:${Date.now()}`, flowId: prev.id, at: Date.now(), revision: prev.revision, flow: prev, note: opts.note };
     await db.put("versions", v);
     const all = (await db.byIndex<Version>("versions", "flowId", prev.id)).sort((a, b) => b.at - a.at);
     for (const old of all.slice(MAX_VERSIONS)) await db.delete("versions", old.key);
   }
   return next;
+}
+
+const contentOf = ({ favorite: _f, folder: _d, tags: _t, updatedAt: _u, revision: _r, copyOf: _c, ...rest }: Flow): string => JSON.stringify(rest);
+
+/** Whether two versions of a flow do the same: a new name or color alone makes no version, another schedule, variable or limit does. */
+export function sameBehaviour(a: Flow, b: Flow): boolean {
+  const of = ({ name: _n, description: _d, icon: _i, color: _c, mode: _m, createdAt: _a, ...rest }: Flow) => contentOf(rest as Flow);
+  return a === b || of(a) === of(b);
 }
 
 /** Collects written flows and puts them into the store every 50 (and on `publish`), newest version first. */

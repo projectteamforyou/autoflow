@@ -1,3 +1,4 @@
+import { DEFAULT_LIMITS } from "../src/config.js";
 import { describe, expect, it } from "vitest";
 import { makeApp, useTestDb } from "./helpers.js";
 import { sha256 } from "../src/lib/crypto.js";
@@ -252,8 +253,70 @@ describe("rate limits", () => {
     expect((await t.call("POST", "/v1/auth/login", { body, ip: "203.0.113.10" })).status).toBe(401);
   });
 
+  it("wrong passwords from other addresses do not keep the owner out", async () => {
+    const t = makeApp(db, { limits: { rate: { loginIp: { capacity: 6, refillPerMinute: 1 }, loginAccount: { capacity: 8, refillPerMinute: 0.001 }, loginKnown: { capacity: 1, refillPerMinute: 0.001 } } } });
+    const u = await t.signup();
+    const login = (password: string, ip: string) => t.call("POST", "/v1/auth/login", { body: { email: u.email, password }, ip }).then((r) => r.status);
+    expect(await login(u.password, "192.0.2.50")).toBe(200);
+    // One address uses up its own share, then others use up the account's.
+    for (let i = 0; i < 6; i++) expect(await login("bad password!!", "203.0.113.1")).toBe(401);
+    expect(await login("bad password!!", "203.0.113.1")).toBe(429);
+    expect(await login(u.password, "192.0.2.60")).toBe(200);
+    for (let i = 0; i < 2; i++) expect(await login("bad password!!", `203.0.113.${i + 2}`)).toBe(401);
+    expect(await login(u.password, "198.51.100.1")).toBe(429);
+    // The owner's address has signed in before.
+    expect(await login(u.password, "192.0.2.50")).toBe(200);
+  });
+
+  it("limits new accounts per address, not counting those that were refused", async () => {
+    const t = makeApp(db, { limits: { rate: { signup: { capacity: 2, refillPerMinute: 0.001 } } } });
+    const make = (email: string, password = "a long passphrase!") => t.call("POST", "/v1/auth/signup", { body: { email, password } }).then((r) => r.status);
+    expect(await make("cap1@example.com")).toBe(201);
+    expect(await make("cap1@example.com")).toBe(409);
+    expect(await make("cap2@example.com", "short")).toBe(400);
+    expect(await make("cap2@example.com")).toBe(201);
+    expect(await make("cap3@example.com")).toBe(429);
+  });
+
+  it("does not let one visitor use up the mails of everybody", async () => {
+    const t = makeApp(db, { limits: { rate: { mailIp: DEFAULT_LIMITS.rate.mailIp, mailTotal: { capacity: 20, refillPerMinute: 0.001 } } } });
+    const forgot = (i: number, ip: string) => t.call("POST", "/v1/auth/password/forgot", { ip, body: { email: `flood${i}@example.com` } }).then((r) => r.status);
+    const seen: number[] = [];
+    for (let i = 0; i < 30; i++) seen.push(await forgot(i, "203.0.113.77"));
+    expect(seen.filter((x) => x === 202)).toHaveLength(10);
+    expect(await forgot(99, "203.0.113.78")).toBe(202);
+  });
+
+  it("sends only so many mails to one address, and in all, and refuses nobody for it", async () => {
+    const t = makeApp(db, { limits: { rate: { mailAddress: { capacity: 2, refillPerMinute: 0.001 }, mailTotal: { capacity: 4, refillPerMinute: 0.001 } } } });
+    const u = await t.signup();
+    const sent = (email: string, tag: string) => t.mailer.sent.filter((m) => m.to === email && m.tag === tag).length;
+    const forgot = (email: string) => t.call("POST", "/v1/auth/password/forgot", { body: { email } }).then((r) => r.status);
+    expect([await forgot(u.email), await forgot(u.email), await forgot(u.email)]).toEqual([202, 202, 202]);
+    expect(sent(u.email, "password_reset")).toBe(2);
+    // Failed sign-ups and unknown addresses send nothing and use nothing up.
+    for (let i = 0; i < 9; i++) {
+      await t.call("POST", "/v1/auth/signup", { body: { email: `nobody${i}@example.com`, password: "short" } });
+      await forgot(`nobody${i}@example.com`);
+    }
+    const last = await t.signup();
+    expect(sent(last.email, "verify_email")).toBe(1);
+    // The hour is used up: the account is made all the same, its mail can be asked for later.
+    const late = await t.signup();
+    expect(sent(late.email, "verify_email")).toBe(0);
+    expect((await t.call("GET", "/v1/me", { token: late.token })).status).toBe(200);
+  });
+
+  it("refuses a name that looks like ours", async () => {
+    const t = makeApp(db);
+    const u = await t.signup();
+    const name = (displayName: string) => t.call("PATCH", "/v1/me", { token: u.token, body: { displayName } }).then((r) => r.status);
+    for (const n of ["AutoFlow", "ＡｕｔｏＦｌｏｗ", "Auto-Flow Team", "official", "Admin", "운영자"]) expect(await name(n), n).toBe(400);
+    for (const n of ["Automatic Flo", "Administrator Kim", "민수"]) expect(await name(n), n).toBe(200);
+  });
+
   it("limits login attempts per account across IPs", async () => {
-    const t = makeApp(db, { limits: { rate: { authAccount: { capacity: 2, refillPerMinute: 1 } } } });
+    const t = makeApp(db, { limits: { rate: { loginAccount: { capacity: 2, refillPerMinute: 1 } } } });
     const u = await t.signup();
     for (let i = 0; i < 2; i++) expect((await t.call("POST", "/v1/auth/login", { body: { email: u.email, password: "bad password!!" }, ip: `192.0.2.${i + 1}` })).status).toBe(401);
     const limited = await t.call("POST", "/v1/auth/login", { body: { email: u.email, password: u.password }, ip: "192.0.2.99" });
@@ -261,7 +324,7 @@ describe("rate limits", () => {
   });
 
   it("charges the per-account login bucket only for wrong passwords, so correct logins cannot lock an account", async () => {
-    const t = makeApp(db, { limits: { rate: { authAccount: { capacity: 2, refillPerMinute: 1 } } } });
+    const t = makeApp(db, { limits: { rate: { loginIp: { capacity: 2, refillPerMinute: 1 } } } });
     const u = await t.signup();
     // Many successful logins in a row: none of them spends a token.
     for (let i = 0; i < 5; i++) expect((await t.call("POST", "/v1/auth/login", { body: { email: u.email, password: u.password } })).status).toBe(200);

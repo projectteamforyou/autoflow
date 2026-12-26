@@ -309,12 +309,28 @@ export function runningSync(): Promise<SyncReport> | null {
   return running && running.key === syncSession.key ? running.report : null;
 }
 
+/**
+ * One window at a time: each keeps its own copy of the library, and two that sync at once keep every conflict copy twice.
+ * The turn is held a moment longer, until the other windows have read what changed (lib/tabs.ts).
+ */
+function alone<T>(work: () => Promise<T>): Promise<T> {
+  if (!navigator.locks) return work();
+  return new Promise((resolve, reject) => {
+    navigator.locks
+      .request("af-sync", async () => {
+        await work().then(resolve, reject);
+        await new Promise((r) => setTimeout(r, 500));
+      })
+      .catch(reject);
+  });
+}
+
 /** One sync at a time: asked for again, the one under way answers. Two in parallel uploaded everything twice. */
 export function syncNow(): Promise<SyncReport> {
   const key = syncSession.key;
   if (running && running.key === key) return running.report;
   const before = running?.report.catch(() => undefined);
-  const report = (before ? before.then(syncOnce) : syncOnce()).finally(() => {
+  const report = (before ? before.then(() => alone(syncOnce)) : alone(syncOnce)).finally(() => {
     if (running?.report === report) running = null;
   });
   if (key) running = { key, report };

@@ -3,13 +3,13 @@ import { useNavigate, useParams } from "react-router-dom";
 import { TEMPLATES, TEMPLATE_CATEGORIES, analyzeRisk, explainFlow, importFlow, type Flow, type ImportResult, type Platform, type TemplateCategory } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
-import { Empty, FlowIcon, Modal, SafetyBadge, Seg } from "../components/ui";
+import { Empty, Field, FlowIcon, Modal, SafetyBadge, Seg } from "../components/ui";
 import { forSharing } from "../lib/actions";
 import { goBack } from "../lib/back";
 import { useStore } from "../lib/store";
 import { inLanguage } from "../lib/templateTexts";
-import { api, ApiError, getToken } from "../lib/api";
-import { confirmDialog, promptDialog } from "../lib/dialog";
+import { api, ApiError, auth, getToken } from "../lib/api";
+import { confirmDialog } from "../lib/dialog";
 import { ImportReview } from "../components/ImportReview";
 import { getLocale, tp, useT } from "../i18n";
 import { errorText } from "../lib/errorText";
@@ -299,6 +299,7 @@ function CommunityCard({ item }: { item: CommunityTemplate }) {
   const [installing, setInstalling] = useState(false);
   const [review, setReview] = useState<ImportResult | null>(null);
   const [rating, setRating] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [score, setScore] = useState(item.rating);
   const installIt = async () => {
     if (installing) return;
@@ -324,11 +325,10 @@ function CommunityCard({ item }: { item: CommunityTemplate }) {
       toast("error", errorText(e));
     }
   };
-  const report = async () => {
-    const reason = await promptDialog({ title: t("atlas.report"), input: { label: t("atlas.reportReason"), type: "textarea" } });
-    if (!reason) return;
+  const report = async (reason: string, details: string) => {
+    setReporting(false);
     try {
-      await api(`/v1/atlas/templates/${item.id}/reports`, { method: "POST", json: { reason: "other", details: reason.slice(0, 1000) } });
+      await api(`/v1/atlas/templates/${item.id}/reports`, { method: "POST", json: { reason, details } });
       toast("success", t("atlas.reported"));
     } catch (e) {
       toast("error", errorText(e));
@@ -355,7 +355,7 @@ function CommunityCard({ item }: { item: CommunityTemplate }) {
       </div>
       <div className="row wrap end">
         <button className="btn sm ghost" onClick={async () => ((await getToken()) ? setRating(true) : toast("warning", t("atlas.rateSignIn")))}><Icon name="Star" size={14} /> {t("atlas.rate")}</button>
-        <button className="btn sm ghost" onClick={report}><Icon name="ShieldAlert" size={14} /> {t("atlas.report")}</button>
+        <button className="btn sm ghost" onClick={() => setReporting(true)}><Icon name="ShieldAlert" size={14} /> {t("atlas.report")}</button>
         <button className="btn sm primary" disabled={installing} onClick={() => void installIt()}><Icon name="Download" size={14} /> {t("atlas.install")}</button>
       </div>
       {review && (
@@ -366,6 +366,7 @@ function CommunityCard({ item }: { item: CommunityTemplate }) {
           keepOff
         />
       )}
+      {reporting && <ReportDialog onSend={(reason, details) => void report(reason, details)} onClose={() => setReporting(false)} />}
       {rating && (
         <Modal title={t("atlas.rateTitle", { name: item.name })} icon="Star" onClose={() => setRating(false)}>
           <div className="row" style={{ justifyContent: "center" }} role="group" aria-label={t("atlas.rate")}>
@@ -377,6 +378,26 @@ function CommunityCard({ item }: { item: CommunityTemplate }) {
   );
 }
 
+/** What the server knows as a reason (apps/api db/atlas REPORT_REASONS). */
+const REPORT_REASONS = ["spam", "malicious", "cheating", "inappropriate", "copyright", "broken", "other"] as const;
+
+function ReportDialog({ onSend, onClose }: { onSend: (reason: string, details: string) => void; onClose: () => void }) {
+  const t = useT();
+  const [reason, setReason] = useState<string>("");
+  const [details, setDetails] = useState("");
+  // "Something else" says nothing without words.
+  const ready = !!reason && (reason !== "other" || !!details.trim());
+  return (
+    <Modal title={t("atlas.report")} icon="ShieldAlert" onClose={onClose} footer={<><button className="btn" onClick={onClose}>{t("common.cancel")}</button><button className="btn primary" disabled={!ready} onClick={() => onSend(reason, details.trim())}>{t("atlas.report")}</button></>}>
+      <fieldset className="stack-xs" style={{ border: 0, margin: 0, padding: 0 }}>
+        <legend className="label">{t("atlas.reportReason")}</legend>
+        {REPORT_REASONS.map((r) => <label key={r} className="row"><input type="radio" name="reason" checked={reason === r} onChange={() => setReason(r)} /> {t(`atlas.report.${r}`)}</label>)}
+      </fieldset>
+      <Field label={t("atlas.report.details")}><textarea className="textarea" rows={4} maxLength={1000} value={details} onChange={(e) => setDetails(e.target.value)} /></Field>
+    </Modal>
+  );
+}
+
 function PublishButton({ onPublished }: { onPublished: () => void }) {
   const t = useT();
   const flows = useStore((s) => s.flows);
@@ -384,6 +405,17 @@ function PublishButton({ onPublished }: { onPublished: () => void }) {
   const [open, setOpen] = useState(false);
   const [flowId, setFlowId] = useState("");
   const [category, setCategory] = useState<TemplateCategory>("clicking");
+  /** The author's name as the account has it; unknown while signed out or offline, and then left alone. */
+  const [known, setKnown] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const show = () => {
+    setOpen(true);
+    auth.me().then((u) => {
+      if (!u) return;
+      setKnown(u.displayName ?? "");
+      setName(u.displayName ?? "");
+    }, () => undefined);
+  };
   const publish = async () => {
     const flow = flows.find((f) => f.id === flowId);
     if (!flow) return;
@@ -391,6 +423,7 @@ function PublishButton({ onPublished }: { onPublished: () => void }) {
     const shared = await forSharing(flow);
     if (!shared) return;
     try {
+      if (known !== null && name.trim() !== known) setKnown((await auth.update({ displayName: name.trim() || null })).displayName ?? "");
       await api("/v1/atlas/templates", { method: "POST", json: { flow: shared, category, locale: getLocale() } });
       toast("success", t("atlas.published"));
       onPublished();
@@ -401,7 +434,7 @@ function PublishButton({ onPublished }: { onPublished: () => void }) {
   };
   return (
     <>
-      <button className="btn sm" onClick={() => setOpen(true)} disabled={!flows.length}><Icon name="Upload" size={15} /> {t("atlas.publish")}</button>
+      <button className="btn sm" onClick={show} disabled={!flows.length}><Icon name="Upload" size={15} /> {t("atlas.publish")}</button>
       {open && (
         <Modal title={t("atlas.publish")} icon="Upload" onClose={() => setOpen(false)} footer={<><button className="btn" onClick={() => setOpen(false)}>{t("common.cancel")}</button><button className="btn primary" onClick={publish} disabled={!flowId}>{t("atlas.publish")}</button></>}>
           <p className="small muted">{t("atlas.publishHint")}</p>
@@ -412,6 +445,7 @@ function PublishButton({ onPublished }: { onPublished: () => void }) {
           <select className="select" value={category} onChange={(e) => setCategory(e.target.value as TemplateCategory)} aria-label={t("atlas.category")}>
             {TEMPLATE_CATEGORIES.map((c) => <option key={c} value={c}>{t(`atlas.cat.${c}`)}</option>)}
           </select>
+          {known !== null && <Field label={t("atlas.authorName")} hint={t("atlas.authorNameHint")}><input className="input" maxLength={60} autoComplete="nickname" value={name} onChange={(e) => setName(e.target.value)} /></Field>}
         </Modal>
       )}
     </>

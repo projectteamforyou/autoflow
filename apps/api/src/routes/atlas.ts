@@ -4,7 +4,7 @@ import { z } from "zod";
 import { PLATFORMS, TEMPLATE_CATEGORIES, type TemplateCategory } from "@autoflow/core";
 import type { AppEnv } from "../deps.js";
 import { errors } from "../errors.js";
-import { auditActor, base62Param, enforce, parseJson, parseParams, parseQuery, requireAdmin, requireAuth } from "../lib/http.js";
+import { anonKey, auditActor, base62Param, enforce, parseJson, parseParams, parseQuery, requireAdmin, requireAuth } from "../lib/http.js";
 import { REPORT_REASONS } from "../db/atlas.js";
 import * as atlas from "../services/atlas.js";
 import { LocaleSchema } from "./auth.js";
@@ -94,7 +94,9 @@ export function atlasRoutes() {
     const { id } = parseParams(c, IdParams);
     const viewer = c.get("auth");
     await enforce(deps.limiters.install, viewer ? `install:u:${viewer.user.id}` : `install:ip:${c.get("ipKey")}`);
-    const result = await atlas.install(deps, id, viewer);
+    // Without an account the same address counts once a day: sixty requests made a new template the most popular one.
+    const counts = viewer !== undefined || (await deps.limiters.installOnce.consume(anonKey("install", id, c.get("ipKey")))).allowed;
+    const result = await atlas.install(deps, id, viewer, counts);
     return c.json(result);
   });
 
@@ -133,7 +135,7 @@ export function adminAtlasRoutes() {
     requireAdmin(c);
     const { limit } = parseQuery(c, z.object({ limit: z.coerce.number().int().min(1).max(200).default(50) }));
     const queue = await atlas.moderationQueue(c.get("deps"), limit);
-    return c.json({ queue: queue.map((e) => ({ template: atlas.toSummaryDto(e.template), pendingReports: e.pendingReports, reasons: e.reasons })) });
+    return c.json({ queue: queue.map((e) => ({ template: atlas.toSummaryDto(e.template), pendingReports: e.pendingReports, reasons: e.reasons, notes: e.notes })) });
   });
 
   r.post("/templates/:id/moderate", async (c) => {

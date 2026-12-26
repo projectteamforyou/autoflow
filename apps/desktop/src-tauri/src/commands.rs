@@ -6,12 +6,13 @@
 
 use crate::images;
 use crate::platform;
+use crate::run_window::RunWindow;
 use crate::runs::{self, Origin};
-use crate::state::{emit, lock, AppState};
+use crate::state::{emit, labels, lock, notify_quietly, AppState};
 use crate::triggers;
 use autoflow_engine::bridge::{
-    ActiveRuns, BridgeEvent, DeviceInfo, NativePermission, PermissionStatus, PickedPoint, ProfilesApplied, RecordingResult, RunStarted,
-    SceneCaptured, TriggersSynced, WindowEntry,
+    ActiveRuns, BridgeEvent, DeviceInfo, HotkeyAction, NativePermission, PermissionStatus, PickedPoint, ProfilesApplied, RecordingResult,
+    RunStarted, SceneCaptured, TriggersSynced, WindowEntry,
 };
 use autoflow_engine::display::{on_display, DisplayInfo};
 use autoflow_engine::input_profile::{parse_profile, InputProfile};
@@ -168,12 +169,26 @@ async fn off_ui_thread<T: Send + 'static>(what: &str, work: impl FnOnce() -> T +
     tauri::async_runtime::spawn_blocking(work).await.map_err(|e| format!("{what} failed: {e}"))
 }
 
+/// Text of a notification.
+#[derive(Debug, serde::Deserialize)]
+pub struct Hint {
+    title: String,
+    body: String,
+}
+
+fn capped(text: &str) -> String {
+    text.chars().take(400).collect()
+}
+
 /// `record_start` — a recording left running (the page that started it went away without
 /// `record_stop`) is stopped and replaced; its events are dropped.
 ///
+/// AutoFlow's window makes room for the app that is recorded and comes back with `record_stop`; `hint` (what is going on
+/// and which key ends it, in the app's language) is shown as a notification meanwhile.
+///
 /// `async`: stopping a stale recording joins its worker (see `record_stop`).
 #[tauri::command]
-pub async fn record_start(app: AppHandle, mask_sensitive: bool, looks: Option<bool>) -> Result<(), String> {
+pub async fn record_start(app: AppHandle, mask_sensitive: bool, looks: Option<bool>, hint: Option<Hint>) -> Result<(), String> {
     off_ui_thread("recording", move || {
         let state = app.state::<AppState>();
         let _op = lock(&state.recording_op);
@@ -183,8 +198,22 @@ pub async fn record_start(app: AppHandle, mask_sensitive: bool, looks: Option<bo
         }
         let emitter = app.clone();
         let cb = Arc::new(move |e: &RecordedEvent| emit(&emitter, &BridgeEvent::Recording { event: e.clone() }));
-        let recorder = platform::Recorder::start(mask_sensitive, looks.unwrap_or(false), cb)?;
+        let full_app = app.clone();
+        let on_full = Arc::new(move || {
+            // The page ends a recording on this event, as for the emergency stop.
+            emit(&full_app, &BridgeEvent::Hotkey { action: HotkeyAction::Halt, flow_id: None });
+            let texts = labels(&full_app);
+            notify_quietly(&full_app, &texts.recording_full, &texts.recording_full_body);
+        });
+        let aside = RunWindow::new(&app);
+        aside.engage();
+        // An error lets go of `aside`, which brings the window back.
+        let recorder = platform::Recorder::start(mask_sensitive, looks.unwrap_or(false), cb, on_full)?;
         *lock(&state.recorder) = Some(recorder);
+        let _before = lock(&state.recording_window).replace(aside);
+        if let Some(hint) = hint {
+            notify_quietly(&app, &capped(&hint.title), &capped(&hint.body));
+        }
         Ok(())
     })
     .await?
@@ -200,6 +229,8 @@ pub async fn record_stop(app: AppHandle) -> Result<RecordingResult, String> {
     off_ui_thread("recording", move || {
         let state = app.state::<AppState>();
         let _op = lock(&state.recording_op);
+        // Dropped at the end, when the recorder no longer listens.
+        let _aside = lock(&state.recording_window).take();
         let rec = lock(&state.recorder).take().ok_or("no recording is in progress")?;
         let (events, screen) = rec.stop();
         Ok(RecordingResult { events, screen })
@@ -366,7 +397,7 @@ pub fn spawn_display_watcher(app: AppHandle) {
         }
     });
     if let Err(e) = spawned {
-        eprintln!("autoflow: display watcher unavailable: {e}");
+        crate::crash::note(&format!("display watcher unavailable: {e}"));
     }
 }
 
@@ -471,7 +502,7 @@ fn save_window_prefs(app: &AppHandle) {
     let state = app.state::<AppState>();
     let prefs = lock(&state.window_prefs).clone();
     if let Err(e) = crate::window_prefs::save(&state.window_prefs_path, &prefs) {
-        eprintln!("autoflow: cannot save window preferences: {e}");
+        crate::crash::note(&format!("cannot save window preferences: {e}"));
     }
 }
 

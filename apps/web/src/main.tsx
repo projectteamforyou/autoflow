@@ -51,6 +51,7 @@ async function boot() {
   }
   if (link) void import("./lib/links").then((m) => m.handleIncomingLink(link));
   void import("./lib/stats").then((m) => m.startPresence());
+  void import("./lib/autoSync").then((m) => m.startAutoSync());
   installExternalLinks();
   createRoot(document.getElementById("root")!).render(
     <StrictMode>

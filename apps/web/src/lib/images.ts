@@ -25,7 +25,7 @@ export function sanitizeImageRef(name: string): string {
   const base = name
     .trim()
     .replace(/^.*[\\/]/, "")
-    .replace(/\.png$/i, "")
+    .replace(/\.(png|jpe?g|webp|gif|bmp|avif)$/i, "")
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .replace(/[^A-Za-z0-9_.-]+/g, "_")
@@ -68,6 +68,22 @@ export function checkPngDataUrl(dataUrl: string): ImageProblem | null {
   if (!size || size.width === 0 || size.height === 0) return { key: "editor.image.notPng" };
   if (size.width > IMAGE_MAX_SIDE || size.height > IMAGE_MAX_SIDE) return { key: "editor.image.tooLarge", params: { px: IMAGE_MAX_SIDE } };
   return null;
+}
+
+/** Any picture the browser can show (JPEG, WebP, …) as a PNG; null when it cannot be read. A PNG is passed on untouched. */
+export async function toPng(blob: Blob): Promise<Blob | null> {
+  if (blob.type === "image/png") return blob;
+  try {
+    const bmp = await createImageBitmap(blob);
+    const c = document.createElement("canvas");
+    c.width = bmp.width;
+    c.height = bmp.height;
+    c.getContext("2d")!.drawImage(bmp, 0, 0);
+    bmp.close();
+    return await new Promise((done) => c.toBlob(done, "image/png"));
+  } catch {
+    return null;
+  }
 }
 
 export function readAsDataUrl(file: Blob): Promise<string> {

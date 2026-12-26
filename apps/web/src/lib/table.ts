@@ -199,7 +199,7 @@ const TARGETS = new Set(["resultVar", "similarityVar", "indexVar", "itemVar", "e
 type TextKind = "code" | "text" | "target";
 /** `f` over every text of the steps: an expression, a text that may have {{…}} in it, or the name of a variable that is filled in. */
 function mapTexts<T>(x: T, f: (s: string, kind: TextKind) => string, key = "", type = ""): T {
-  if (typeof x === "string") return f(x, TARGETS.has(key) || (key === "name" && type === "setVar") ? "target" : key === "expr" || key === "list" || (key === "value" && type === "setVar") ? "code" : "text") as T;
+  if (typeof x === "string") return f(x, TARGETS.has(key) || (key === "name" && type === "setVar") || (key === "var" && type === "clipboard") ? "target" : key === "expr" || key === "list" || (key === "value" && type === "setVar") ? "code" : "text") as T;
   if (Array.isArray(x)) return x.map((v) => mapTexts(v, f, key, type) as unknown) as T;
   if (!x || typeof x !== "object") return x;
   const kind = String((x as { type?: unknown }).type ?? type);
@@ -229,6 +229,8 @@ function fillsIn(steps: Step[], name: string): boolean {
   mapTexts(steps, (s, kind) => ((found ||= kind === "target" && s === name), s));
   return found;
 }
+/** A variable of the flow got another name: everything that reads or fills it follows. */
+export const renameVariable = (steps: Step[], from: string, to: string): Step[] => rename(steps, new Map([[from, to]]), true);
 /** The flow's steps without those inside `loopId`. */
 const outside = (steps: Step[], loopId: string): Step[] => updateStep(steps, loopId, (s) => ({ ...s, list: "[]", itemVar: "_", body: [] }) as Step);
 

@@ -1,10 +1,11 @@
-AutoFlow 1.5.7
-• Android: buka aplikasi, ketuk ▶ Mulai di bilah mengambang
-• Android: ulangi langsung di sana dengan ▶
-• Android: nyalakan aksesibilitas, kembali, lalu langsung jalankan alur
-• Beranda ponsel dimulai dari alur Anda
-• Alur tabel menampilkan nama kolom
-• Tombol pertama yang dipilih menggantikan saran
-• Windows: klik di posisi mouse, F6 untuk mulai dan berhenti
-• Tabel diganti, isian tetap benar
-• Jadwal terlewat tercatat di riwayat
+AutoFlow 1.5.8
+• Ulangi seluruh rekaman dan ubah kecepatannya
+• Mode mudah: usap, tahan tombol, jeda tiap titik
+• Android: rekaman tidak lagi melewatkan ketukan
+• Android: pilih beberapa titik sekaligus
+• Jadwal yang gagal memberi tahu sebabnya
+• Android: volume turun bisa menghentikan
+• Pro: pilih dan salin beberapa langkah
+• Windows: tombol berhenti selalu berfungsi
+• Pemulihan cadangan bisa diurungkan
+• 5.000 riwayat disimpan

@@ -54,6 +54,7 @@ export async function saveRecording(r: BridgeResult<"record_stop">, byHotkey = f
   const displays = await invoke("displays_list", {}).catch(() => []);
   const multi = displays.length > 1;
   const steps = eventsToSteps(events, { maskedLabel: t("record.maskedStep"), ...(platform === "windows" ? { keyboard: true, doubleClickMs: DOUBLE_CLICK_MS } : {}), ...(platform === "android" ? androidTouch(r.screen.scale) : {}), ...(multi ? { displays } : { screen: { width: r.screen.width, height: r.screen.height } }) });
+  if (r.missed) useStore.getState().toast("warning", t("record.missed", { n: r.missed }), { label: t("common.ok"), run: () => undefined });
   if (!steps.length) return null;
   const name = t("canvas.recordedName", { date: new Date().toLocaleString() });
   const parts = inParts(steps);

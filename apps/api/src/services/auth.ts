@@ -67,7 +67,18 @@ async function issueSession(deps: AppDeps, userId: string, userAgent: string | n
   return { token, sessionId: s.id, expiresAt };
 }
 
+/**
+ * Whether a mail that a visitor caused may still go out this hour. Asked only right before one is sent, so nothing else
+ * uses the hour up, and whoever asked is not refused for what others did: they can ask for the mail again later.
+ */
+async function mayMail(deps: AppDeps, tag: string): Promise<boolean> {
+  const { allowed } = await deps.limiters.mailTotal.consume("all");
+  if (!allowed) deps.logger.error("mail.hourly_limit", { tag });
+  return allowed;
+}
+
 async function sendVerification(deps: AppDeps, user: User): Promise<void> {
+  if (!(await mayMail(deps, "verify_email"))) return;
   const token = newOpaqueToken("afv");
   await users.insertEmailToken(deps.sql, {
     userId: user.id,
@@ -175,7 +186,7 @@ export async function verifyEmail(deps: AppDeps, token: string): Promise<void> {
 /** Always succeeds from the caller's point of view, so it cannot be used to probe for accounts. */
 export async function requestPasswordReset(deps: AppDeps, email: string): Promise<void> {
   const user = await users.findUserByEmail(deps.sql, normalizeEmail(email));
-  if (!user) return;
+  if (!user || !(await mayMail(deps, "password_reset"))) return;
   const token = newOpaqueToken("afr");
   const ttl = deps.config.limits.tokens.resetTtlMs;
   await users.insertEmailToken(deps.sql, { userId: user.id, purpose: "password_reset", tokenHash: sha256(token), expiresAt: new Date(deps.now().getTime() + ttl) });
@@ -221,6 +232,12 @@ export async function changePassword(deps: AppDeps, auth: AuthContext, currentPa
 
 export async function confirmPassword(auth: AuthContext, password: string): Promise<void> {
   if (!(await verifyPassword(password, auth.user.passwordHash))) throw new ApiError(401, "invalid_credentials", "Password is incorrect");
+}
+
+/** Names that would make a community template look like one of ours (its author is shown next to it). */
+export function isReservedName(name: string): boolean {
+  const plain = name.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  return /autoflow|projectteamforyou|프로젝트팀포유/u.test(plain) || /^(official|admin|administrator|moderator|support|staff|system|공식|관리자|운영자)$/u.test(plain);
 }
 
 export const PASSWORD_MIN = 10;

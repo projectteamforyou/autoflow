@@ -9,7 +9,7 @@ export interface MailMessage {
   subject: string;
   text: string;
   /** Message category, for logs and tests. */
-  tag: "verify_email" | "password_reset" | "password_changed" | "account_deleted";
+  tag: "verify_email" | "password_reset" | "password_changed" | "account_deleted" | "purchase";
 }
 
 export interface Mailer {

@@ -203,6 +203,15 @@ describe("Atlas browsing", () => {
     expect((await t.call("POST", `/v1/atlas/templates/${id}/install`)).json.installs).toBe(2);
   });
 
+  it("counts installs without an account once a day per address and template", async () => {
+    const t = makeApp(db, { limits: { rate: { installOnce: { capacity: 1, refillPerMinute: 1 / 1440 } } } });
+    const a = await t.signup({ verified: true });
+    const id = (await publish(t, a.token, sampleFlow({ name: "Pushed up" }))).json.template.id;
+    const install = (ip: string) => t.call("POST", `/v1/atlas/templates/${id}/install`, { ip });
+    for (let i = 0; i < 5; i++) expect(await install("203.0.113.8")).toMatchObject({ status: 200, json: { installs: 1, flow: { name: "Pushed up" } } });
+    expect((await install("203.0.113.9")).json.installs).toBe(2);
+  });
+
   it("serves official templates from @autoflow/core read-only", async () => {
     const t = makeApp(db);
     const r = await t.call("GET", "/v1/atlas/official");
@@ -292,7 +301,7 @@ describe("Atlas ratings, reports and moderation", () => {
     await db.sql`UPDATE users SET role = 'admin' WHERE id = ${admin.user.id}`;
     const queue = await t.call("GET", "/v1/admin/atlas/queue", { token: admin.token });
     const entry = queue.json.queue.find((e: { template: { id: string } }) => e.template.id === id);
-    expect(entry).toMatchObject({ pendingReports: 2, reasons: { malicious: 1, cheating: 1 } });
+    expect(entry).toMatchObject({ pendingReports: 2, reasons: { malicious: 1, cheating: 1 }, notes: [{ reason: "malicious", details: "clicks buy buttons", createdAt: expect.any(String) }] });
     expect((await t.call("GET", `/v1/atlas/templates/${id}`, { token: admin.token })).status).toBe(200);
 
     expect((await t.call("POST", `/v1/admin/atlas/templates/${id}/moderate`, { token: admin.token, body: { action: "approve" } })).status).toBe(200);

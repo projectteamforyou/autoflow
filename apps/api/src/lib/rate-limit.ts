@@ -109,10 +109,20 @@ export interface Limiters {
   global: RateLimiter;
   authIp: RateLimiter;
   authAccount: RateLimiter;
+  loginIp: RateLimiter;
+  loginAccount: RateLimiter;
+  /** Which addresses have signed in to an account (see routes/auth). */
+  loginKnown: RateLimiter;
+  signup: RateLimiter;
+  mailAddress: RateLimiter;
+  mailIp: RateLimiter;
+  mailTotal: RateLimiter;
   publish: RateLimiter;
   shareIp: RateLimiter;
   relay: RateLimiter;
   install: RateLimiter;
+  /** Which installs without an account count (see routes/atlas). */
+  installOnce: RateLimiter;
   stats: RateLimiter;
   /** Which downloads count (see routes/stats). */
   download: RateLimiter;
@@ -125,10 +135,18 @@ export function createMemoryLimiters(rules: Record<keyof Limiters, RateRule>): L
     global: new MemoryTokenBucket(rules.global),
     authIp: new MemoryTokenBucket(rules.authIp),
     authAccount: new MemoryTokenBucket(rules.authAccount),
+    loginIp: new MemoryTokenBucket(rules.loginIp),
+    loginAccount: new MemoryTokenBucket(rules.loginAccount),
+    loginKnown: new MemoryTokenBucket(rules.loginKnown, Date.now, 20_000),
+    signup: new MemoryTokenBucket(rules.signup),
+    mailAddress: new MemoryTokenBucket(rules.mailAddress),
+    mailIp: new MemoryTokenBucket(rules.mailIp),
+    mailTotal: new MemoryTokenBucket(rules.mailTotal),
     publish: new MemoryTokenBucket(rules.publish),
     shareIp: new MemoryTokenBucket(rules.shareIp),
     relay: new MemoryTokenBucket(rules.relay),
     install: new MemoryTokenBucket(rules.install),
+    installOnce: new MemoryTokenBucket(rules.installOnce, Date.now, 20_000),
     stats: new MemoryTokenBucket(rules.stats),
     download: new MemoryTokenBucket(rules.download, Date.now, 20_000),
     billing: new MemoryTokenBucket(rules.billing),

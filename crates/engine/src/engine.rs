@@ -41,6 +41,8 @@ use std::time::{Duration, Instant};
 
 /// Long waits are sliced so pause, stop and limits are observed within this many ms.
 pub const SLICE_MS: u64 = 100;
+/// End of a wait that is timed exactly: a little more than one tick of the Windows clock. A stop waits for it.
+const FINE_WAIT: Duration = Duration::from_millis(20);
 
 /* ----------------------------------------------------------------- backend */
 
@@ -313,16 +315,64 @@ pub trait Clock: Send + Sync {
     fn instant_after(&self, _at_ms: u64) -> Option<Instant> {
         None
     }
+    /// How much of the time so far the computer slept (which counts against no limit).
+    fn asleep(&self) -> u64 {
+        0
+    }
 }
 
-/// Wall clock; sleeps wake immediately when the run is stopped.
-#[derive(Debug, Default, Clone, Copy)]
-pub struct RealClock;
+/// The time of day at the start of a run, going on evenly from there (`runClock` in engine.ts). With the time of day
+/// itself, a clock that was put right during a run ended it at once or left a "wait for" without an end. Sleeps wake
+/// at once when the run is stopped.
+#[derive(Debug)]
+pub struct RealClock {
+    wall_ms: u64,
+    start: Instant,
+    /// Time awake (ms) at the start, where the system tells.
+    awake: Option<u64>,
+    asleep: AtomicU64,
+}
+
+impl Default for RealClock {
+    fn default() -> Self {
+        let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
+        Self { wall_ms: u64::try_from(ms).unwrap_or(u64::MAX), start: Instant::now(), awake: awake_ms(), asleep: AtomicU64::new(0) }
+    }
+}
+
+/// Milliseconds the computer has been awake (`None`: not known here).
+#[cfg(windows)]
+fn awake_ms() -> Option<u64> {
+    let mut t = 0u64;
+    // SAFETY: `t` is a valid out-param.
+    unsafe { windows::Win32::System::WindowsProgramming::QueryUnbiasedInterruptTime(&mut t) }.as_bool().then_some(t / 10_000)
+}
+
+#[cfg(not(windows))]
+fn awake_ms() -> Option<u64> {
+    None
+}
+
+/// Time slept, from the time that passed and the time awake. Both are read one after the other and the second only to
+/// the clock tick, so a difference below a second is none, and what is known stays until it is clearly more.
+fn slept(known: u64, passed: u64, awake: u64) -> u64 {
+    let now = passed.saturating_sub(awake);
+    if now > known + 1000 {
+        now
+    } else {
+        known
+    }
+}
 
 impl Clock for RealClock {
     fn now(&self) -> u64 {
-        let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
-        u64::try_from(ms).unwrap_or(u64::MAX)
+        self.wall_ms.saturating_add(u64::try_from(self.start.elapsed().as_millis()).unwrap_or(u64::MAX))
+    }
+    fn asleep(&self) -> u64 {
+        let (Some(before), Some(now)) = (self.awake, awake_ms()) else { return 0 };
+        let passed = u64::try_from(self.start.elapsed().as_millis()).unwrap_or(u64::MAX);
+        let ms = slept(self.asleep.load(Ordering::SeqCst), passed, now.saturating_sub(before));
+        self.asleep.fetch_max(ms, Ordering::SeqCst).max(ms)
     }
     fn sleep(&self, ms: u64, control: &RunControl) -> Result<(), Aborted> {
         let deadline = std::time::Instant::now() + Duration::from_millis(ms);
@@ -654,8 +704,25 @@ impl RunControl {
         if self.is_stopped() {
             return true;
         }
-        let _unused = self.cv.wait_timeout(guard, timeout).unwrap_or_else(std::sync::PoisonError::into_inner);
+        self.wait(guard, timeout);
         self.is_stopped()
+    }
+
+    /// Waits up to `timeout` for a change, and otherwise ends on time. A condition variable wakes at the next tick of the
+    /// Windows clock (15.6 ms), so "every 10 ms" was every 15.6 ms. The last stretch is `thread::sleep`, which uses a
+    /// high-resolution timer of its own there (and falls back to an ordinary one).
+    fn wait(&self, guard: MutexGuard<'_, ControlState>, timeout: Duration) {
+        let until = Instant::now() + timeout;
+        if let Some(coarse) = timeout.checked_sub(FINE_WAIT).filter(|c| !c.is_zero()) {
+            let (guard, r) = self.cv.wait_timeout(guard, coarse).unwrap_or_else(std::sync::PoisonError::into_inner);
+            drop(guard);
+            if !r.timed_out() {
+                return;
+            }
+        } else {
+            drop(guard);
+        }
+        std::thread::sleep(until.saturating_duration_since(Instant::now()));
     }
 
     /// Time left until the armed deadline (`None` when nothing is armed, zero once it passed).
@@ -693,7 +760,7 @@ impl RunControl {
             return true;
         }
         let timeout = self.deadline_left().map_or(timeout, |left| left.min(timeout));
-        let _unused = self.cv.wait_timeout(guard, timeout).unwrap_or_else(std::sync::PoisonError::into_inner);
+        self.wait(guard, timeout);
         self.interrupted()
     }
 
@@ -747,7 +814,7 @@ impl RunShared {
             }
             g.paused = true;
             g.state = RunState::Paused;
-            g.paused_at = Some((self.clock.now(), Instant::now()));
+            g.paused_at = Some((self.awake(), Instant::now()));
             self.control.deadline_held.store(true, Ordering::SeqCst);
         }
         self.emit(RunEvent::State { state: RunState::Paused, at: self.clock.now() });
@@ -761,7 +828,7 @@ impl RunShared {
             g.state = RunState::Running;
             g.paused = false;
             if let Some((at, instant)) = g.paused_at.take() {
-                g.paused_ms = g.paused_ms.saturating_add(self.clock.now().saturating_sub(at));
+                g.paused_ms = g.paused_ms.saturating_add(self.awake().saturating_sub(at));
                 if self.control.deadline.load(Ordering::SeqCst) != 0 {
                     let pause = u64::try_from(instant.elapsed().as_nanos()).unwrap_or(u64::MAX / 2);
                     self.control.deadline.fetch_add(pause, Ordering::SeqCst);
@@ -794,10 +861,14 @@ impl RunShared {
         }
         self.control.cv.notify_all();
     }
-    /// The clock without the time spent paused (which counts against no limit).
+    /// The clock without the time the computer slept.
+    fn awake(&self) -> u64 {
+        self.clock.now().saturating_sub(self.clock.asleep())
+    }
+    /// The clock without the time spent paused or asleep (which counts against no limit).
     fn active_now(&self) -> u64 {
         let g = self.control.lock();
-        g.paused_at.map_or_else(|| self.clock.now(), |(at, _)| at).saturating_sub(g.paused_ms)
+        g.paused_at.map_or_else(|| self.awake(), |(at, _)| at).saturating_sub(g.paused_ms)
     }
     fn take_step_once(&self) -> bool {
         std::mem::take(&mut self.control.lock().step_once)
@@ -980,7 +1051,7 @@ pub struct FlowRun {
 impl FlowRun {
     /// Prepares a run. Nothing happens until [`FlowRun::start`] or [`FlowRun::spawn`].
     pub fn new(flow: Flow, backend: Box<dyn InputBackend>, mut opts: RunOptions) -> Self {
-        let clock: Arc<dyn Clock> = opts.clock.take().unwrap_or_else(|| Arc::new(RealClock));
+        let clock: Arc<dyn Clock> = opts.clock.take().unwrap_or_else(|| Arc::new(RealClock::default()));
         let sink = opts.on_event.clone();
         let shared = Arc::new(RunShared { id: new_run_id(), control: RunControl::new(), clock, sink });
         let humanize = flow.humanize.filter(|h| h.offset_px > 0 || h.delay_ms > 0);
@@ -1061,7 +1132,12 @@ impl FlowRun {
         }
         self.started_at = self.now();
         self.shared.set_state(RunState::Running);
-        self.run_top_level(&flow.steps, None)
+        self.run_top_level(&flow.steps, None)?;
+        // Paused during the last step: over only when it goes on, not in front of a "paused" that nobody lifted.
+        if self.shared.control.is_paused() {
+            self.gate()?;
+        }
+        Ok(())
     }
 
     /* ------------------------------------------------------------ internals */
@@ -1540,14 +1616,19 @@ impl FlowRun {
     }
 
     fn sleep(&mut self, ms: u64) -> Flowing {
-        let mut remaining = ms;
-        while remaining > 0 {
-            self.gate()?;
-            let slice = remaining.min(SLICE_MS).min(self.until_deadline());
-            self.shared.clock.sleep(slice, &self.shared.control)?;
-            remaining -= slice;
+        if ms == 0 {
+            return Ok(());
         }
-        Ok(())
+        // Against one end: what each slice takes too long would add up in a long wait.
+        let end = self.active_now().saturating_add(ms);
+        loop {
+            self.gate()?;
+            let left = end.saturating_sub(self.active_now());
+            if left == 0 {
+                return Ok(());
+            }
+            self.shared.clock.sleep(left.min(SLICE_MS).min(self.until_deadline()), &self.shared.control)?;
+        }
     }
 
     fn count_step(&mut self) -> Flowing {
@@ -2285,7 +2366,39 @@ pub fn run_flow(flow: Flow, backend: Box<dyn InputBackend>, opts: RunOptions) ->
 
 #[cfg(test)]
 mod tests {
-    use super::elevated_target_message;
+    use super::{elevated_target_message, slept, Clock, RealClock, RunControl};
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn time_asleep_is_told_from_the_tick_of_the_clock() {
+        assert_eq!(slept(0, 60_000, 59_985), 0);
+        assert_eq!(slept(0, 3_660_000, 60_000), 3_600_000);
+        // Known already: a few ticks more or less change nothing, a second sleep does.
+        assert_eq!(slept(3_600_000, 3_720_016, 120_000), 3_600_000);
+        assert_eq!(slept(3_600_000, 3_720_000, 119_990), 3_600_000);
+        assert_eq!(slept(3_600_000, 5_520_000, 120_000), 5_400_000);
+    }
+
+    #[test]
+    fn waits_end_on_time_and_a_stop_is_seen_soon() {
+        let (clock, c) = (RealClock::default(), RunControl::new());
+        let t = Instant::now();
+        for _ in 0..50 {
+            clock.sleep(10, &c).expect("not stopped");
+        }
+        // A tick of 15.6 ms would make it 780 ms. Wide, for a busy machine.
+        assert!((Duration::from_millis(500)..Duration::from_millis(720)).contains(&t.elapsed()), "{:?}", t.elapsed());
+        let t = Instant::now();
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                std::thread::sleep(Duration::from_millis(30));
+                c.stopped.store(true, std::sync::atomic::Ordering::SeqCst);
+                c.cv.notify_all();
+            });
+            assert!(clock.sleep(5000, &c).is_err());
+        });
+        assert!(t.elapsed() < Duration::from_millis(500), "{:?}", t.elapsed());
+    }
 
     #[test]
     fn the_administrator_message_names_the_app_and_the_way_out() {

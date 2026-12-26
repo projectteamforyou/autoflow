@@ -179,6 +179,16 @@ describe("engine", () => {
     expect((await done).status).toBe("completed");
   });
 
+  it("a pause during the last step holds the end of the run", async () => {
+    const flow = mk([{ id: "v", type: "setVar", name: "n", value: "1" }]);
+    const r: FlowRun = new FlowRun(flow, new SandboxBackend(), { skipCountdown: true, onEvent: (e) => void (e.type === "stepStart" && r.pause()) });
+    const done = r.start();
+    await new Promise((res) => setTimeout(res, 30));
+    expect(r.currentState).toBe("paused");
+    r.resume();
+    expect((await done).status).toBe("completed");
+  });
+
   it("does not count paused time against the run limit or a step's time limit", async () => {
     let now = 0;
     const timers: { at: number; run: () => void }[] = [];

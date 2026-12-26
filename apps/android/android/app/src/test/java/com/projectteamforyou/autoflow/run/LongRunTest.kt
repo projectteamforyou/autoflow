@@ -119,7 +119,7 @@ class LongRunTest {
         val id = start("t", """{"id":"y","type":"type","text":"hello"}""")
         assertFalse("not at once", idleUntil(1500) { results.containsKey(id) })
         assertTrue("but not for ever", idleUntil(6000) { results.containsKey(id) })
-        assertTrue(results[id].toString().contains("no text field is focused"))
+        assertTrue(results[id].toString().contains(app.getString(com.projectteamforyou.autoflow.R.string.err_no_field)))
         c.destroy()
     }
 

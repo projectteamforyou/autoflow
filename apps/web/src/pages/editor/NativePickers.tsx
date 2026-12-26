@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type ClipboardEvent, type ReactNode } from "react";
 import { Icon } from "../../components/Icon";
 import { confirmDialog, promptDialog } from "../../lib/dialog";
-import { IMAGE_MAX_BYTES, IMAGE_MAX_SIDE, checkPngDataUrl, deleteImage, importImage, isValidImageRef, listImages, readAsDataUrl, sanitizeImageRef } from "../../lib/images";
+import { IMAGE_MAX_BYTES, IMAGE_MAX_SIDE, checkPngDataUrl, deleteImage, importImage, isValidImageRef, listImages, readAsDataUrl, sanitizeImageRef, toPng } from "../../lib/images";
 import { distinct, listApps, listWindows } from "../../lib/native";
 import { useT } from "../../i18n";
 import { hasNativeBridge, platform } from "../../platform";
@@ -58,9 +58,10 @@ export function ImageRefField({ value, onChange }: { value: string; onChange: (r
   const stored = refs.includes(value);
   const missing = value !== "" && !stored;
 
-  const add = async (blob: Blob, suggested: string) => {
+  const add = async (given: Blob, suggested: string) => {
     setError(null);
-    if (blob.type !== "image/png") return setError(t("editor.image.notPng"));
+    const blob = await toPng(given);
+    if (!blob) return setError(t("editor.image.unreadable"));
     if (blob.size > IMAGE_MAX_BYTES) return setError(t("editor.image.tooBig", { mb: IMAGE_MAX_BYTES / (1024 * 1024) }));
     let dataUrl: string;
     try {
@@ -117,7 +118,7 @@ export function ImageRefField({ value, onChange }: { value: string; onChange: (r
         <input
           ref={file}
           type="file"
-          accept="image/png"
+          accept="image/*"
           hidden
           onChange={(e) => {
             const f = e.target.files?.[0];

@@ -1,10 +1,11 @@
-AutoFlow 1.5.7
-• Android: abre la app y toca ▶ Iniciar en la barra flotante
-• Android: repite ahí mismo con ▶
-• Android: activa la accesibilidad, vuelve y sigue con tu flujo
-• El inicio en el móvil empieza por tus flujos
-• Los flujos de tabla muestran sus columnas
-• La primera tecla elegida sustituye a la sugerida
-• Windows: clic donde esté el ratón; F6 inicia y detiene
-• Otra tabla, los campos correctos
-• Las programaciones perdidas quedan en el historial
+AutoFlow 1.5.8
+• Repite toda una grabación y cambia su velocidad
+• Fácil: deslizar, teclas mantenidas, espera por lugar
+• Android: la grabación ya no pierde toques
+• Android: elige varios lugares de una vez
+• Las tareas programadas fallidas dicen por qué
+• Android: bajar volumen puede detener
+• Pro: selecciona y copia varios pasos
+• Windows: la tecla de parada siempre funciona
+• Se puede deshacer una restauración
+• 5.000 ejecuciones en el historial

@@ -29,6 +29,8 @@ describe("public stats", () => {
     const t = makeApp(db, { now: c.now });
     const sid = (n: number) => `tab_${String(n).padStart(16, "0")}`;
     expect((await t.call("POST", "/v1/stats/hit", { body: { sid: sid(1), surface: "site", newVisit: true } })).status).toBe(204);
+    // Said again by the same tab: still one visit.
+    await t.call("POST", "/v1/stats/hit", { body: { sid: sid(1), surface: "site", newVisit: true } });
     await t.call("POST", "/v1/stats/hit", { body: { sid: sid(1), surface: "site", newVisit: false } });
     await t.call("POST", "/v1/stats/hit", { body: { sid: sid(2), surface: "app", newVisit: true } });
     let s = (await withFetch(() => Response.json({ version: "9.8.7" }), () => t.call("GET", "/v1/stats"))).json;

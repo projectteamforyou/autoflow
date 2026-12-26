@@ -5,9 +5,10 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 let me: () => Promise<unknown> = async () => null;
+let answer: (path: string) => unknown = () => ({});
 vi.mock("../lib/api", async (orig) => {
   const mod = await orig<typeof import("../lib/api")>();
-  return { ...mod, auth: { ...mod.auth, me: () => me() }, api: async () => ({}) };
+  return { ...mod, auth: { ...mod.auth, me: () => me() }, api: async (path: string) => answer(path) };
 });
 vi.mock("../components/Shell", async (orig) => ({ ...(await orig<object>()), Shell: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));
 vi.mock("./Billing", () => ({ BillingSection: () => null, BillingPolicy: () => null, BusinessInfo: () => null }));
@@ -15,6 +16,7 @@ vi.mock("./Billing", () => ({ BillingSection: () => null, BillingPolicy: () => n
 const { SettingsPage } = await import("./Settings");
 const { ApiError } = await import("../lib/api");
 const { useStore } = await import("../lib/store");
+const { useDialogs } = await import("../lib/dialog");
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let host: HTMLDivElement;
@@ -45,4 +47,25 @@ test("an ended session shows the sign-in form", async () => {
   me = async () => null;
   await show();
   expect(host.querySelector("input[type=email]")).not.toBeNull();
+});
+
+test("deleting an account names the license and the templates that go with it", async () => {
+  me = async () => ({ id: "u1", email: "me@example.com" });
+  answer = (p) => (p.endsWith("/billing/status") ? { entitlement: { active: true, validUntil: "2027-06-01T00:00:00Z" } } : p.endsWith("/mine") ? { templates: [{}, {}] } : {});
+  await show();
+  const ask = async () => {
+    await act(async () => {
+      [...host.querySelectorAll("button")].find((b) => b.textContent!.trim() === "Delete account")!.click();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    const d = useDialogs.getState().stack.at(-1)!;
+    useDialogs.getState().close(d.id, { ok: false });
+    return String(d.body);
+  };
+  const body = await ask();
+  expect(body).toContain("June 1, 2027");
+  expect(body).toContain("Atlas are removed too: 2");
+  // The server cannot be asked: said in general, and deleting stays possible.
+  answer = () => { throw new ApiError(503, "service_unavailable", "x"); };
+  expect(await ask()).toContain("lost with the account");
 });

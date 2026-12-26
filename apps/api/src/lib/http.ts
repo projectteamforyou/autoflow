@@ -1,6 +1,7 @@
 /** Request helpers: typed JSON/query validation, client IP resolution and rate-limit enforcement. */
 import type { Context } from "hono";
 import { getConnInfo } from "@hono/node-server/conninfo";
+import { createHash, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 import { z, type ZodTypeAny } from "zod";
 import { ApiError, errors } from "../errors.js";
@@ -135,6 +136,10 @@ export function rateLimitIp(ip: string): string {
   }
   return `${left.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`;
 }
+
+/** Visitors are told apart by a hash under a key that exists only in this process: no address is kept, not even in memory. */
+const visitorKey = randomBytes(32);
+export const anonKey = (...parts: string[]): string => createHash("sha256").update(visitorKey).update(parts.join("\0")).digest("base64url");
 
 export async function enforce(limiter: RateLimiter, key: string, cost = 1): Promise<void> {
   const r = await limiter.consume(key, cost);

@@ -132,13 +132,36 @@ fn pauses_and_resumes() {
     let (handle, join) = FlowRun::new(
         flow,
         Box::new(MockBackend::new(Platform::Web)),
-        RunOptions { skip_countdown: true, clock: Some(Arc::new(RealClock)), ..RunOptions::default() },
+        RunOptions { skip_countdown: true, clock: Some(Arc::new(RealClock::default())), ..RunOptions::default() },
     )
     .spawn()
     .expect("thread");
     wait_until(|| handle.state() == RunState::Running);
     handle.pause();
     assert_eq!(handle.state(), RunState::Paused);
+    std::thread::sleep(Duration::from_millis(50));
+    assert_eq!(handle.state(), RunState::Paused);
+    handle.resume();
+    assert_eq!(join.join().expect("run thread").status, RunStatus::Completed);
+}
+
+#[test]
+fn a_pause_during_the_last_step_holds_the_end_of_the_run() {
+    let own: Arc<std::sync::OnceLock<autoflow_engine::RunHandle>> = Arc::default();
+    let seen = Arc::clone(&own);
+    let on_event = move |e: &RunEvent| {
+        if let (RunEvent::StepStart { .. }, Some(h)) = (e, seen.get()) {
+            h.pause();
+        }
+    };
+    let run = FlowRun::new(
+        mk(json!([{ "id": "v", "type": "setVar", "name": "n", "value": "1" }])),
+        Box::new(MockBackend::new(Platform::Web)),
+        RunOptions { skip_countdown: true, on_event: Some(Arc::new(on_event)), ..RunOptions::default() },
+    );
+    let _set = own.set(run.handle());
+    let (handle, join) = run.spawn().expect("thread");
+    wait_until(|| handle.state() == RunState::Paused);
     std::thread::sleep(Duration::from_millis(50));
     assert_eq!(handle.state(), RunState::Paused);
     handle.resume();
@@ -587,7 +610,7 @@ fn blocking_run(steps: serde_json::Value) -> (FlowRun, Arc<std::sync::Mutex<Vec<
     let sink = Arc::clone(&events);
     let opts = RunOptions {
         skip_countdown: true,
-        clock: Some(Arc::new(RealClock)),
+        clock: Some(Arc::new(RealClock::default())),
         on_event: Some(Arc::new(move |e: &RunEvent| sink.lock().unwrap().push(e.clone()))),
         ..RunOptions::default()
     };
@@ -848,7 +871,7 @@ fn recorded_run(
     let (handle, join) = FlowRun::new(
         mk(steps),
         Box::new(RecordingBackend(Arc::clone(&log))),
-        RunOptions { skip_countdown: true, debug, clock: Some(Arc::new(RealClock)), ..RunOptions::default() },
+        RunOptions { skip_countdown: true, debug, clock: Some(Arc::new(RealClock::default())), ..RunOptions::default() },
     )
     .spawn()
     .expect("thread");

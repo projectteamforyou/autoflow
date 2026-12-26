@@ -1,15 +1,18 @@
 import { DurationInput, durationText } from "../../components/DurationInput";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { INTERVAL_PRESETS, applyEasy, defaultEasyModel, easyLimits, hotkeyToString, toEasy, type EasyModel, type EasyPoint, type Flow, type LintIssue } from "@autoflow/core";
+import { INTERVAL_PRESETS, SWIPES, applyEasy, defaultEasyModel, easyLimits, hotkeyToString, toEasy, type EasyModel, type EasyPoint, type Flow, type LintIssue } from "@autoflow/core";
 import { Icon } from "../../components/Icon";
-import { Field, Group, HotkeyInput, Seg, keyFromEvent, pressableKeys } from "../../components/ui";
+import { Field, Group, HotkeyInput, Seg, Switch, keyFromEvent, pressableKeys } from "../../components/ui";
 import { formatDuration, useT } from "../../i18n";
 import { hasNativeBridge, platform } from "../../platform";
 import { NumberInput } from "../../components/DraftInput";
 import { AccessibilityCallout } from "../../components/AccessibilityNeeded";
-import { pickOnScreen } from "../../lib/pickPoint";
+import { pickManyOnScreen } from "../../lib/pickPoint";
 import { useStore } from "../../lib/store";
 import { isFresh } from "../../lib/freshFlow";
+
+/** A phone's own key: it works over every app, also when a fast clicker leaves no room to tap the stop button. */
+const VOLUME = { key: "AudioVolumeDown", modifiers: [] };
 
 /** Lint findings about the flow's own hotkeys: shown next to the hotkey fields. */
 const HOTKEY_ISSUES = new Set(["lint.hotkeyNoModifier", "lint.noStopHotkey"]);
@@ -22,24 +25,44 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
   const t = useT();
   const hotkeyErrors = errors.filter((e) => HOTKEY_ISSUES.has(e.key));
   const otherErrors = errors.filter((e) => !HOTKEY_ISSUES.has(e.key));
-  const model = useMemo(() => toEasy(flow), [flow]);
+  /** The interval set last. */
+  const interval = useRef<number>();
+  /** The waits some places have of their own, while the interval is typed: a number on the way to it may be one of them. */
+  const ownWaits = useRef<(number | undefined)[] | null>(null);
+  const model = useMemo(() => toEasy(flow, interval.current), [flow]);
   // The flow holds one kind only. What was set up for the others stays here while the editor is open, so a look at
   // "Keys" and back does not cost the points.
-  const kept = useRef<Partial<Pick<EasyModel, "points" | "atCursor" | "keys" | "text">>>({});
+  const kept = useRef<Partial<Pick<EasyModel, "points" | "atCursor" | "keys" | "text" | "swipe">>>({});
+  /** The pace before "Swipe" slowed it down. */
+  const pace = useRef<number | null>(null);
   const places = useRef<EasyPoint[] | null>(null);
   // Space is only a suggestion in a new flow: the first key chosen takes its place, as the first point does.
   const suggested = useRef(isFresh(flow.id));
   const keptRepeat = useRef<Partial<Record<EasyModel["repeat"]["mode"], EasyModel["repeat"]>>>({});
   const [custom, setCustom] = useState(false);
+  const flows = useStore((s) => s.flows);
+  /** The first of F6 to F10 that no other flow starts with. */
+  const freeKey = useMemo(() => {
+    const used = new Set(flows.filter((f) => f.id !== flow.id).flatMap((f) => [f.hotkeys.start, f.trigger.type === "hotkey" ? f.trigger.hotkey : undefined]).flatMap((h) => (h && !h.modifiers.length ? [h.key] : [])));
+    return { key: ["F6", "F7", "F8", "F9", "F10"].find((k) => !used.has(k)) ?? "F6", modifiers: [] };
+  }, [flows, flow.id]);
   if (!model) return null;
-  const set = (patch: Partial<EasyModel>) => onChange(applyEasy(flow, { ...model, ...patch }));
+  const set = (patch: Partial<EasyModel>) => {
+    if (patch.intervalMs !== undefined) {
+      interval.current = patch.intervalMs;
+      const own = ownWaits.current;
+      if (own?.length === model.points.length) patch = { points: model.points.map((p, i) => ({ ...p, waitMs: own[i] })), ...patch };
+    }
+    onChange(applyEasy(flow, { ...model, ...patch }));
+  };
   const preset = custom ? "custom" : (Object.entries(INTERVAL_PRESETS).find(([, v]) => v === model.intervalMs)?.[0] ?? "custom") as keyof typeof INTERVAL_PRESETS | "custom";
   const kindUi = model.kind === "multiClick" ? "click" : model.kind;
 
   const est = (() => {
     // From click to click (engine.ts waitAfterInput); a button held on purpose comes on top.
-    const held = kindUi === "click" ? model.points.slice(0, model.atCursor ? 1 : undefined).reduce((a, p) => a + p.holdMs * p.clicks, 0) : 0;
-    const per = (model.kind === "keys" ? model.keys.length : model.kind === "text" || model.atCursor ? 1 : model.points.length) * (model.intervalMs + (model.jitterMs ?? 0) / 2) + held;
+    const held = kindUi === "keys" ? model.keys.reduce((a, k) => a + (k.holdMs ?? 0), 0) : kindUi === "swipe" ? (model.swipe?.ms ?? 0) : kindUi === "click" ? model.points.slice(0, model.atCursor ? 1 : undefined).reduce((a, p) => a + p.holdMs * p.clicks, 0) : 0;
+    const longer = model.kind === "multiClick" ? model.points.reduce((a, p) => a + (p.waitMs ?? model.intervalMs) - model.intervalMs, 0) : 0;
+    const per = (model.kind === "keys" ? model.keys.length : model.kind === "text" || model.kind === "swipe" || model.atCursor ? 1 : model.points.length) * (model.intervalMs + (model.jitterMs ?? 0) / 2) + held + longer;
     if (model.repeat.mode === "count") return t("easy.about", { time: formatDuration(per * model.repeat.count) });
     if (model.repeat.mode === "duration") return formatDuration(model.repeat.ms);
     return t("easy.untilStopped");
@@ -54,7 +77,7 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
           <p className="muted small what-hint">{t("easy.whatHint")}</p>
         </div>
         <div className="choice-grid">
-          {(["click", "keys", "text"] as const).map((k) => (
+          {(["click", "swipe", "keys", "text"] as const).map((k) => (
             <button
               key={k}
               className="choice"
@@ -63,6 +86,7 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
                 if (kindUi === k) return;
                 if (kindUi === "click") kept.current = { ...kept.current, points: model.points, atCursor: model.atCursor };
                 else if (kindUi === "keys") kept.current.keys = model.keys;
+                else if (kindUi === "swipe") kept.current.swipe = model.swipe;
                 else kept.current.text = model.text;
                 const points = k === "click" ? kept.current.points ?? model.points : model.points;
                 const keys = k === "keys" ? kept.current.keys ?? model.keys : model.keys;
@@ -71,11 +95,14 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
                   kind: k === "click" && points.length > 1 && !kept.current.atCursor ? "multiClick" : k,
                   points: k === "click" && !points.length ? [{ x: 0.5, y: 0.5, button: "left", clicks: 1, holdMs: 0 }] : points,
                   keys: k === "keys" && !keys.length ? ((suggested.current = true), [{ key: "Space", modifiers: [] }]) : keys,
+                  swipe: k === "swipe" ? kept.current.swipe ?? defaultEasyModel("swipe").swipe : undefined,
+                  // Four swipes a second is no pace to look at anything.
+                  ...(k === "swipe" && model.intervalMs < 500 ? ((pace.current = model.intervalMs), { intervalMs: 2000 }) : kindUi === "swipe" && pace.current !== null && model.intervalMs === 2000 ? { intervalMs: pace.current } : {}),
                   text: k === "text" ? kept.current.text ?? model.text : model.text,
                 });
               }}
             >
-              <Icon name={k === "click" ? "MousePointerClick" : k === "keys" ? "Keyboard" : "Type"} />
+              <Icon name={k === "click" ? "MousePointerClick" : k === "swipe" ? "Hand" : k === "keys" ? "Keyboard" : "Type"} />
               <b>{t(`easy.kind.${k}`)}</b>
               <small>{t(`easy.kind.${k}.desc`)}</small>
             </button>
@@ -83,7 +110,20 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
         </div>
       </section>
 
-      {kindUi === "click" && <PointsSection model={model} set={set} places={places} />}
+      {kindUi === "click" && <PointsSection model={model} set={set} places={places} freeKey={freeKey} />}
+      {kindUi === "swipe" && model.swipe && (
+        <section className="card pad-lg stack">
+          <h2>{t("easy.swipeWay")}</h2>
+          <Seg
+            value={(["up", "down", "left", "right"] as const).find((d) => JSON.stringify(SWIPES[d]) === JSON.stringify({ from: model.swipe!.from, to: model.swipe!.to })) ?? "own"}
+            label={t("easy.swipeWay")}
+            onChange={(d) => d !== "own" && set({ swipe: { from: { ...SWIPES[d].from }, to: { ...SWIPES[d].to }, ms: model.swipe!.ms } })}
+            options={[{ value: "up", label: t("easy.swipe.up") }, { value: "down", label: t("easy.swipe.down") }, { value: "left", label: t("easy.swipe.left") }, { value: "right", label: t("easy.swipe.right") }]}
+          />
+          <p className="hint">{t("easy.swipeHint")}</p>
+          <Field label={t("editor.duration")}><div style={{ width: 220 }}><DurationInput min={50} max={10_000} step={50} value={model.swipe.ms} onChange={(ms) => set({ swipe: { ...model.swipe!, ms } })} aria-label={t("editor.duration")} /></div></Field>
+        </section>
+      )}
       {kindUi === "keys" && <KeysSection model={model} set={set} suggested={suggested} />}
       {kindUi === "text" && (
         <section className="card pad-lg stack">
@@ -113,7 +153,7 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
               { value: "custom", label: t("easy.custom") },
             ]}
           />
-          <div className="easy-interval" style={{ width: 220 }}>
+          <div className="easy-interval" style={{ width: 220 }} onFocus={() => (ownWaits.current ??= model.points.map((p) => p.waitMs))} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && (ownWaits.current = null)}>
             <DurationInput min={10} max={3_600_000} step={100} value={model.intervalMs} onChange={(v) => set({ intervalMs: v })} aria-label={t("easy.intervalMs")} />
           </div>
         </div>
@@ -174,6 +214,11 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
         {platform === "windows" && model.startHotkey && hotkeyToString(model.startHotkey) !== hotkeyToString(model.stopHotkey) && (
           <button className="btn sm" style={{ justifySelf: "start" }} onClick={() => set({ stopHotkey: model.startHotkey! })}><Icon name="Repeat" size={14} /> {t("easy.oneKey", { key: hotkeyToString(model.startHotkey) })}</button>
         )}
+        {platform === "windows" && !model.startHotkey && !model.atCursor && <button className="btn sm" style={{ justifySelf: "start" }} onClick={() => set({ startHotkey: freeKey, stopHotkey: freeKey })}><Icon name="Keyboard" size={14} /> {t("easy.oneKey", { key: freeKey.key })}</button>}
+        {platform === "android" && <div className="row between">
+          <span className="stack-xs"><span className="label">{t("easy.volumeStop")}</span><span className="hint">{t("easy.volumeStopHint")}</span></span>
+          <Switch label={t("easy.volumeStop")} checked={model.stopHotkey.key === VOLUME.key} onChange={(on) => set({ stopHotkey: on ? VOLUME : { key: "Escape", modifiers: ["ctrl", "alt"] } })} />
+        </div>}
         {hotkeyErrors.length > 0 && <LintCallout issues={hotkeyErrors} />}
         <AccessibilityCallout flow={flow} />
       </section>
@@ -182,9 +227,9 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
         <h2>{t("easy.summary")}</h2>
         <div className="summary-line">
           <Icon name="Zap" size={16} />
-          {kindUi === "click" && model.atCursor ? t("easy.sum.cursor") : kindUi === "click" ? t("easy.sum.click", { n: model.points.length }) : kindUi === "keys" ? t("easy.sum.keys", { keys: model.keys.map((k) => hotkeyToString(k)).join(" → ") }) : t("easy.sum.text")}
+          {kindUi === "click" && model.atCursor ? t("easy.sum.cursor") : kindUi === "click" ? t("easy.sum.click", { n: model.points.length }) : kindUi === "keys" ? t("easy.sum.keys", { keys: model.keys.map((k) => hotkeyToString(k)).join(" → ") }) : kindUi === "swipe" ? t("easy.sum.swipe") : t("easy.sum.text")}
           <span className="badge">{t("easy.sum.every", { ms: model.intervalMs >= 1000 ? durationText(model.intervalMs, "s", t) : `${model.intervalMs} ms` })}</span>
-          {model.points.length > 1 && kindUi === "click" && !model.atCursor && <span className="badge">{t("easy.sum.round", { n: model.points.length, time: durationText(model.points.length * model.intervalMs, "s", t) })}</span>}
+          {model.points.length > 1 && kindUi === "click" && !model.atCursor && <span className="badge">{t("easy.sum.round", { n: model.points.length, time: durationText(model.points.reduce((a, p) => a + (p.waitMs ?? model.intervalMs), 0), "s", t) })}</span>}
           <span className="badge">{est}</span>
           <span className="badge err"><Icon name="OctagonX" size={12} /> {platform === "android" ? t("easy.stopButton") : hotkeyToString(model.stopHotkey)}</span>
           {platform !== "android" && <span className="badge">{t("easy.sum.countdown", { s: Math.round(flow.limits.countdownMs / 1000) })}</span>}
@@ -209,7 +254,7 @@ function LintCallout({ issues }: { issues: LintIssue[] }) {
 /** No pointer to follow: a phone, also in its browser. */
 const touchOnly = (): boolean => platform === "android" || (platform !== "windows" && typeof matchMedia === "function" && matchMedia("(hover: none) and (pointer: coarse)").matches);
 
-function PointsSection({ model, set, places }: { model: EasyModel; set: (p: Partial<EasyModel>) => void; /** The places, while "where the mouse is" is chosen: that keeps only one entry. */ places: { current: EasyPoint[] | null } }) {
+function PointsSection({ model, set, places, freeKey }: { freeKey: EasyModel["stopHotkey"]; model: EasyModel; set: (p: Partial<EasyModel>) => void; /** The places, while "where the mouse is" is chosen: that keeps only one entry. */ places: { current: EasyPoint[] | null } }) {
   const t = useT();
   const board = useRef<HTMLDivElement>(null);
   const pressedBoard = useRef(false);
@@ -255,9 +300,9 @@ function PointsSection({ model, set, places }: { model: EasyModel; set: (p: Part
   /** A new clicker starts with a point in the middle nobody chose: the first place chosen takes its seat. */
   const others = pts.length === 1 && pts[0]!.x === 0.5 && pts[0]!.y === 0.5 && pts[0]!.button === "left" && pts[0]!.clicks === 1 && !pts[0]!.holdMs && !pts[0]!.display ? [] : pts;
   const pick = async () => {
-    const at = await pickOnScreen();
-    if (!at) return;
-    const next = [...others, { x: at.x, y: at.y, ...(at.display && !at.display.primary ? { display: at.display.id } : {}), button: "left" as const, clicks: 1 as const, holdMs: 0 }];
+    const picked = await pickManyOnScreen(20 - others.length);
+    if (!picked.length) return;
+    const next = [...others, ...picked.map((at) => ({ x: at.x, y: at.y, ...(at.display && !at.display.primary ? { display: at.display.id } : {}), button: "left" as const, clicks: 1 as const, holdMs: 0 }))];
     set({ points: next, kind: next.length > 1 ? "multiClick" : "click" });
     setSelected(next.length - 1);
   };
@@ -301,13 +346,15 @@ function PointsSection({ model, set, places }: { model: EasyModel; set: (p: Part
           <Icon name="MousePointer2" size={16} />
           <div className="stack-xs">
             <div>{t(platform === "android" ? "cap.current.android" : "easy.cursorHint")}</div>
-            {platform === "windows" && !model.startHotkey && <div><button className="btn sm" onClick={() => set({ startHotkey: { key: "F6", modifiers: [] }, stopHotkey: { key: "F6", modifiers: [] } })}><Icon name="Keyboard" size={14} /> {t("easy.oneKey", { key: "F6" })}</button></div>}
+            {platform === "windows" && !model.startHotkey && <div><button className="btn sm" onClick={() => set({ startHotkey: freeKey, stopHotkey: freeKey })}><Icon name="Keyboard" size={14} /> {t("easy.oneKey", { key: freeKey.key })}</button></div>}
           </div>
         </div>
       )}
       {!model.atCursor && <div
         ref={board}
         className="point-board"
+        // The phone's own shape: on a wide board a place chosen by eye was far off.
+        style={platform === "android" && screen.height > screen.width ? { aspectRatio: `${screen.width} / ${screen.height}`, width: "auto", height: "min(60vh, 460px)", maxWidth: "100%", justifySelf: "center" } : undefined}
         // A click, not a press: a finger that scrolls the page over the board must not add a point.
         onPointerDownCapture={(e) => void (pressedBoard.current = e.target === board.current)}
         onClick={(e) => {
@@ -360,9 +407,23 @@ function PointsSection({ model, set, places }: { model: EasyModel; set: (p: Part
             {t("easy.hold")}
             <span style={{ width: 130 }}><DurationInput hint={false} max={60_000} step={100} value={sel.holdMs} onChange={(v) => setPoint(at, { holdMs: v })} /></span>
           </label>
+          {!model.atCursor && pts.length > 1 && (
+            <label className="row small">
+              {t("easy.waitAfter")}
+              <span style={{ width: 130 }}><DurationInput hint={false} min={10} max={3_600_000} step={100} value={sel.waitMs ?? model.intervalMs} onChange={(v) => setPoint(at, { waitMs: v === model.intervalMs ? undefined : v })} /></span>
+            </label>
+          )}
           {!model.atCursor && <span className="small subtle mono">x {Math.round(sel.x * 100)}% · y {Math.round(sel.y * 100)}%</span>}
           {!model.atCursor && <>
           <span className="grow" />
+          {pts.length > 1 && ([-1, 1] as const).map((d) => (
+            <button key={d} className="btn sm ghost icon" disabled={!pts[selected + d]} title={t(d < 0 ? "easy.earlier" : "easy.later")} aria-label={t(d < 0 ? "easy.earlier" : "easy.later")} onClick={() => {
+              const next = [...pts];
+              [next[selected], next[selected + d]] = [next[selected + d]!, next[selected]!];
+              set({ points: next });
+              setSelected(selected + d);
+            }}><Icon name={d < 0 ? "ArrowLeft" : "ArrowRight"} size={14} /></button>
+          ))}
           <button
             className="btn sm ghost"
             disabled={pts.length <= 1}
@@ -417,6 +478,10 @@ function KeysSection({ model, set, suggested }: { model: EasyModel; set: (p: Par
           <span key={i} className="row" style={{ gap: 4 }}>
             {i > 0 && <Icon name="ChevronRight" size={14} className="subtle" />}
             <span className="keycap">{hotkeyToString(k)}</span>
+            <label className="row small">
+              {t("easy.hold")}
+              <span style={{ width: 120 }}><DurationInput hint={false} max={60_000} step={100} value={k.holdMs ?? 0} onChange={(v) => set({ keys: model.keys.map((x, j) => (j === i ? { key: x.key, modifiers: x.modifiers, ...(v ? { holdMs: v } : {}) } : x)) })} aria-label={`${hotkeyToString(k)}: ${t("easy.hold")}`} /></span>
+            </label>
             <button className="btn ghost icon sm" onClick={() => set({ keys: model.keys.filter((_, j) => j !== i) })} disabled={model.keys.length <= 1} aria-label={t("common.remove")}>
               <Icon name="X" size={13} />
             </button>

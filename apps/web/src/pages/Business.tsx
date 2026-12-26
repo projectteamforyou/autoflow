@@ -11,7 +11,7 @@ import { auth, type User } from "../lib/api";
 import { billingApi, providerForLocale, type BillingConfig } from "../lib/billing";
 import { useLocale, useT } from "../i18n";
 import { BillingSection } from "./Billing";
-import { SignInCard } from "./Admin";
+import { SignInForm } from "../components/SignInForm";
 import { sellsLicenses } from "../lib/licenseSales";
 
 export function BusinessPage() {
@@ -57,7 +57,7 @@ export function BusinessPage() {
         ) : me === null ? (
           <>
             <p className="small muted">{t(sellsLicenses ? "business.signinFirst" : "billing.notInApp")}</p>
-            <SignInCard onSignedIn={setMe} />
+            <SignInForm className="card stack-sm" onSignedIn={setMe} />
           </>
         ) : (
           <BillingSection user={me} onUser={setMe} purchase />

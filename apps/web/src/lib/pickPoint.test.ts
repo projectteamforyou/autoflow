@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { pickOnScreen } from "./pickPoint";
+import { emitLocalBridgeEvent } from "../platform";
+import { announceLatePicks, pickManyOnScreen, pickOnScreen } from "./pickPoint";
 import { useStore } from "./store";
 
 const invoke = vi.hoisted(() => vi.fn());
@@ -34,5 +35,27 @@ describe("pickOnScreen", () => {
       expect(await pickOnScreen()).toBeNull();
     }
     expect(toasts()).toHaveLength(1);
+  });
+
+  test("several places in one go, in their order; an app that picks one gives one", async () => {
+    const screen = { width: 1000, height: 2000, scale: 1 };
+    invoke.mockResolvedValue({ x: 100, y: 200, screen, points: [{ x: 100, y: 200 }, { x: 500, y: 1500 }] });
+    expect(await pickManyOnScreen(5)).toEqual([{ x: 0.1, y: 0.1 }, { x: 0.5, y: 0.75 }]);
+    expect(invoke).toHaveBeenCalledWith("pick_point", { many: true, max: 5 });
+    invoke.mockResolvedValue({ x: 100, y: 200, screen });
+    expect(await pickManyOnScreen(5)).toEqual([{ x: 0.1, y: 0.1 }]);
+    await pickManyOnScreen(1);
+    expect(invoke).toHaveBeenLastCalledWith("pick_point", {});
+    invoke.mockRejectedValue(new Error("point picking was cancelled"));
+    expect(await pickManyOnScreen(5)).toEqual([]);
+    expect(toasts()).toHaveLength(0);
+  });
+
+  test("places picked while the page was gone are all told, and stay on the screen", () => {
+    announceLatePicks();
+    emitLocalBridgeEvent({ kind: "pointPicked", x: 100, y: 200, screen: { width: 1000, height: 2000, scale: 1 }, points: [{ x: 100, y: 200 }, { x: 500, y: 1500 }] });
+    expect(toasts()).toHaveLength(1);
+    expect(toasts()[0]!.text).toContain("1: 10 % / 10 %, 2: 50 % / 75 %");
+    expect(toasts()[0]!.action).toBeTruthy();
   });
 });

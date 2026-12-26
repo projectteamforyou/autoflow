@@ -1,13 +1,16 @@
 //! Keeps the computer awake while a flow runs.
 //!
 //! A flow that mostly waits or watches the screen makes no input of its own, so Windows went to sleep under it at the
-//! idle time-out and the flow stood still until somebody woke the computer. The screen may still turn off, and closing
-//! the lid or choosing "Sleep" still works: only the idle time-out is held off.
+//! idle time-out and the flow stood still until somebody woke the computer. The screen may still turn off, unless
+//! the flow looks at it: a dark or locked screen never shows the picture that is waited for. Closing the lid or choosing
+//! "Sleep" still works: only the idle time-out is held off.
 
 use std::sync::Mutex;
 use windows::core::PWSTR;
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
-use windows::Win32::System::Power::{PowerClearRequest, PowerCreateRequest, PowerRequestSystemRequired, PowerSetRequest};
+use windows::Win32::System::Power::{
+    PowerClearRequest, PowerCreateRequest, PowerRequestDisplayRequired, PowerRequestSystemRequired, PowerSetRequest,
+};
 use windows::Win32::System::SystemServices::POWER_REQUEST_CONTEXT_VERSION;
 use windows::Win32::System::Threading::{POWER_REQUEST_CONTEXT_SIMPLE_STRING, REASON_CONTEXT, REASON_CONTEXT_0};
 
@@ -15,6 +18,8 @@ use windows::Win32::System::Threading::{POWER_REQUEST_CONTEXT_SIMPLE_STRING, REA
 #[derive(Debug)]
 pub struct KeepAwake {
     request: HANDLE,
+    /// The screen stays on as well.
+    screen: bool,
     held: Mutex<bool>,
 }
 
@@ -24,8 +29,8 @@ unsafe impl Send for KeepAwake {}
 unsafe impl Sync for KeepAwake {}
 
 impl KeepAwake {
-    /// `None` when Windows refuses the request: the run goes on without it.
-    pub fn new() -> Option<Self> {
+    /// `screen`: keep the screen on, too. `None` when Windows refuses the request: the run goes on without it.
+    pub fn new(screen: bool) -> Option<Self> {
         // Shown by `powercfg /requests`.
         let mut why: Vec<u16> = "AutoFlow is running a flow\0".encode_utf16().collect();
         let context = REASON_CONTEXT {
@@ -35,7 +40,7 @@ impl KeepAwake {
         };
         // SAFETY: `context` and the string it points to live until the call returns; Windows keeps a copy.
         let request = unsafe { PowerCreateRequest(&context) }.ok()?;
-        Some(Self { request, held: Mutex::new(false) })
+        Some(Self { request, screen, held: Mutex::new(false) })
     }
 
     /// Holds the time-out off, or lets it run again (a paused flow must not keep a computer awake all night).
@@ -47,8 +52,14 @@ impl KeepAwake {
         // SAFETY: `request` is open for as long as `self` lives.
         let done = unsafe {
             if awake {
+                if self.screen {
+                    let _best_effort = PowerSetRequest(self.request, PowerRequestDisplayRequired);
+                }
                 PowerSetRequest(self.request, PowerRequestSystemRequired)
             } else {
+                if self.screen {
+                    let _best_effort = PowerClearRequest(self.request, PowerRequestDisplayRequired);
+                }
                 PowerClearRequest(self.request, PowerRequestSystemRequired)
             }
         };
@@ -72,13 +83,15 @@ mod tests {
 
     #[test]
     fn set_and_cleared_from_any_thread() {
-        let Some(k) = KeepAwake::new() else { return };
-        k.set(true);
-        k.set(true);
-        std::thread::scope(|s| {
-            s.spawn(|| k.set(false));
-        });
-        k.set(true);
-        drop(k);
+        for screen in [false, true] {
+            let Some(k) = KeepAwake::new(screen) else { return };
+            k.set(true);
+            k.set(true);
+            std::thread::scope(|s| {
+                s.spawn(|| k.set(false));
+            });
+            k.set(true);
+            drop(k);
+        }
     }
 }

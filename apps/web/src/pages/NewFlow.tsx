@@ -13,6 +13,7 @@ import { hasNativeBridge, invoke, onBridgeEvent, platform } from "../platform";
 import { dropUntouched, markFresh } from "../lib/freshFlow";
 import { saveRecording } from "../lib/recording";
 import { errorText } from "../lib/errorText";
+import { tryInvoke } from "../lib/native";
 import { requestAccessibility } from "../components/AccessibilityNeeded";
 
 /** /new/:kind — creates a flow and opens it. "record" opens the native recorder or the canvas recorder. */
@@ -117,15 +118,21 @@ function NativeRecorder() {
   const stopping = useRef(false);
 
   const [starting, setStarting] = useState(false);
+  const startingRef = useRef(false);
+  startingRef.current = starting;
   const here = useRef(true);
   useEffect(() => {
     here.current = true;
-    return () => void (here.current = false);
+    return () => {
+      here.current = false;
+      // Android: the bar over the other apps still waits to record.
+      if (platform === "android" && startingRef.current) void tryInvoke("record_stop", {});
+    };
   }, []);
   const start = async () => {
     setStarting(true);
     try {
-      await invoke("record_start", { maskSensitive: mask, ...(platform === "windows" ? { looks } : {}) });
+      await invoke("record_start", { maskSensitive: mask, ...(platform === "windows" ? { looks, hint: { title: t("record.recording"), body: t("record.stopHotkey", { hotkey: hotkeyToString(haltHotkey) }) } } : {}) });
       // Left while it was starting: nothing on screen would say that keys and clicks are being recorded.
       if (!here.current) return void (await invoke("record_stop", {}));
       setCount(0);
@@ -133,7 +140,9 @@ function NativeRecorder() {
     } catch (e) {
       // Android records through the accessibility service: say so in the user's language, with the way to turn it on
       // (the app's own rejection is an English sentence with code "permission").
-      if (platform === "android" && (e as { code?: unknown } | null)?.code === "permission") toast("error", t("record.a11yOff"), { label: t("triggers.a11y.turnOn"), run: () => void requestAccessibility() });
+      const code = platform === "android" ? (e as { code?: unknown } | null)?.code : undefined;
+      if (code === "user") return; // ✕ on the bar
+      if (code === "permission") toast("error", t("record.a11yOff"), { label: t("triggers.a11y.turnOn"), run: () => void requestAccessibility() });
       else toast("error", errorText(e));
     } finally {
       setStarting(false);
@@ -146,7 +155,7 @@ function NativeRecorder() {
       const f = await saveRecording(await invoke("record_stop", {}), byHotkey);
       if (!f) return leaving ? undefined : toast("info", t("canvas.recordEmpty"));
       if (leaving) toast("success", t("canvas.recordingSaved", { name: f.name }));
-      else navigate(`/flows/${f.id}`, { replace: true });
+      else navigate(`/flows/${f.id}?step=__flow`, { replace: true });
     } catch (e) {
       toast("error", errorText(e));
     } finally {
@@ -174,6 +183,8 @@ function NativeRecorder() {
     if (!recording) return;
     return onBridgeEvent((e) => {
       if (e.kind === "recording") setCount((c) => c + 1);
+      // Finished over the other app: no second Stop here.
+      else if (e.kind === "recordingEnded") void stopRef.current();
       else if (e.kind === "hotkey" && e.action === "halt") void stopRef.current(true);
     });
   }, [recording]);
@@ -184,11 +195,13 @@ function NativeRecorder() {
         <div className="card pad-lg stack">
           <div className="tile-icon" style={{ background: "#EF4444" }}><Icon name="Radio" /></div>
           <h1>{recording ? t("record.recording") : t("record.title")}</h1>
-          <p className="muted">{recording ? t("record.recordingBody", { n: count }) : t("record.body")}</p>
-          {recording && <p className="small muted" role="status"><Icon name="Keyboard" size={14} /> {t("record.stopHotkey", { hotkey: hotkeyToString(haltHotkey) })}</p>}
+          <p className="muted">{recording ? t("record.recordingBody", { n: count }) : t(platform !== "android" ? "record.body" : starting ? "record.android.waiting" : "record.android.body")}</p>
+          {recording && platform === "android" && <p className="small muted" role="status">{t("record.android.finish")}</p>}
+          {recording && platform !== "android" && <p className="small muted" role="status"><Icon name="Keyboard" size={14} /> {t("record.stopHotkey", { hotkey: hotkeyToString(haltHotkey) })}</p>}
           <div className="callout warn small"><Icon name="Lock" size={16} /> {t("record.privacy")}</div>
           {/* Android masks password fields always (the only sensitive fields there): the switch would do nothing. */}
           {platform !== "android" && <div className="row between"><span className="label">{t("record.mask")}</span><Switch checked={mask} onChange={setMask} label={t("record.mask")} /></div>}
+          {platform === "windows" && !recording && <p className="hint">{t("record.aside", { hotkey: hotkeyToString(haltHotkey) })}</p>}
           {platform === "windows" && (
             <div className="stack-xs">
               <div className="row between"><span className="label">{t("record.looks")}</span><Switch checked={looks} onChange={setLooks} label={t("record.looks")} /></div>
@@ -200,6 +213,7 @@ function NativeRecorder() {
           ) : (
             <button className="btn primary lg" disabled={starting} onClick={() => void start()}><Icon name="Radio" size={16} /> {t("record.start")}</button>
           )}
+          {starting && platform === "android" && <button className="btn" onClick={() => void tryInvoke("record_stop", {})}>{t("common.cancel")}</button>}
         </div>
       </div>
     </Shell>

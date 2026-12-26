@@ -7,11 +7,10 @@
  *   GET  /download/:p    → counts a download (not crawlers, prefetches or repeats) and redirects to the installer
  * Nothing personal is stored: no IP, no user id, no user agent — only a random id per tab.
  */
-import { createHash, randomBytes } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../deps.js";
-import { enforce, parseJson, parseParams, parseQuery, requireAdmin } from "../lib/http.js";
+import { anonKey, enforce, parseJson, parseParams, parseQuery, requireAdmin } from "../lib/http.js";
 import { retryOnDrop } from "../db/client.js";
 import { within } from "../lib/within.js";
 import * as stats from "../db/stats.js";
@@ -138,10 +137,6 @@ export const isBot = (userAgent: string | undefined): boolean => userAgent !== u
 /** The browser fetches ahead of a click that may never come (Chromium: Sec-Purpose, older ones and Safari: Purpose). */
 const isPrefetch = (c: Context<AppEnv>): boolean => ["sec-purpose", "purpose", "x-moz"].some((h) => /\bprefetch\b/i.test(c.req.header(h) ?? ""));
 
-/** Repeats are told apart by a hash under a key that exists only in this process: no address is kept, not even in memory. */
-const visitorKey = randomBytes(32);
-const downloadKey = (platform: string, ip: string) => createHash("sha256").update(visitorKey).update(`${platform}\0${ip}`).digest("base64url");
-
 export function statsRoutes() {
   const r = new Hono<AppEnv>();
 
@@ -167,9 +162,10 @@ export function statsRoutes() {
     await enforce(deps.limiters.stats, `stats:${c.get("ipKey")}`);
     const body = await parseJson(c, z.object({ sid: Sid, surface: z.enum(["site", "app", "windows", "android"]), newVisit: z.boolean().default(false) }));
     await count(async () => {
-      if (body.newVisit) await stats.increment(deps.sql, "visits_total", `visits_${body.surface}`);
       // Repeating a ping is harmless: the second run finds no quiet stretch left to close.
-      await retryOnDrop(() => stats.touchPresence(deps.sql, body.sid, body.surface));
+      const first = await retryOnDrop(() => stats.touchPresence(deps.sql, body.sid, body.surface));
+      // A tab that is online already said so before: one visit, however often it is announced.
+      if (body.newVisit && first) await stats.increment(deps.sql, "visits_total", `visits_${body.surface}`);
     });
     return c.body(null, 204);
   });
@@ -200,7 +196,7 @@ export function statsRoutes() {
     // checkers, download managers probing) is not a download, nor is a crawler or a prefetch. One person clicking twice,
     // or a download manager opening several connections, is one download.
     const counts = c.req.method !== "HEAD" && !isBot(c.req.header("user-agent")) && !isPrefetch(c);
-    const ok = counts && (await Promise.resolve(deps.limiters.download.consume(downloadKey(platform, c.get("ipKey")))).then((x) => x.allowed).catch(() => false));
+    const ok = counts && (await Promise.resolve(deps.limiters.download.consume(anonKey("download", platform, c.get("ipKey")))).then((x) => x.allowed).catch(() => false));
     if (ok) await count(() => stats.increment(deps.sql, `downloads_${platform}`), DOWNLOAD_WAIT_MS).catch(() => undefined);
     c.header("Cache-Control", "no-store");
     return c.redirect(await downloadTarget(platform, deps.now().getTime()), 302);

@@ -242,6 +242,47 @@ export async function listOrders(db: Db, opts: { limit: number; offset?: number;
   return rows.map(mapOrder);
 }
 
+export interface PaidTotal {
+  currency: Currency;
+  orders: number;
+  amount: number;
+  orders30: number;
+  amount30: number;
+}
+
+/** Paid orders by currency: all of them, and those since `since`. */
+export async function paidTotals(db: Db, since: Date): Promise<PaidTotal[]> {
+  const rows = await db<{ currency: Currency; orders: number; amount: string; orders30: number; amount30: string }[]>`
+    SELECT currency, count(*)::int AS orders, sum(amount)::bigint AS amount,
+           count(*) FILTER (WHERE paid_at > ${since})::int AS orders30, COALESCE(sum(amount) FILTER (WHERE paid_at > ${since}), 0)::bigint AS amount30
+    FROM orders WHERE status = 'paid' GROUP BY currency ORDER BY currency`;
+  return rows.map((r) => ({ ...r, amount: Number(r.amount), amount30: Number(r.amount30) }));
+}
+
+export interface AccountTotals {
+  total: number;
+  verified: number;
+  new7: number;
+  new30: number;
+  business: number;
+  /** Accounts with something in Sync. */
+  syncing: number;
+  /** Business licenses that are valid now, bought or granted. */
+  licensed: number;
+}
+
+export async function accountTotals(db: Db, now: Date): Promise<AccountTotals> {
+  const ago = (days: number) => new Date(now.getTime() - days * 86_400_000);
+  const [r] = await db<AccountTotals[]>`
+    SELECT count(*)::int AS total, count(email_verified_at)::int AS verified,
+           count(*) FILTER (WHERE created_at > ${ago(7)})::int AS new7, count(*) FILTER (WHERE created_at > ${ago(30)})::int AS new30,
+           count(*) FILTER (WHERE usage_type = 'business')::int AS business,
+           (SELECT count(DISTINCT user_id)::int FROM items WHERE NOT deleted) AS syncing,
+           (SELECT count(*)::int FROM entitlements WHERE valid_until > ${now}) AS licensed
+    FROM users`;
+  return r!;
+}
+
 /* ------------------------------------------------------------- entitlements */
 
 export interface Entitlement {

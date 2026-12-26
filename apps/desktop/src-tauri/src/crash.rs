@@ -12,11 +12,14 @@
 //! - on the main thread, where a panic always ends the app, tells the person what happened and what
 //!   to do next before the process goes away.
 //!
+//! Smaller problems that nobody is told about go to `autoflow.log` ([`note`]).
+//!
 //! Panics on run threads are caught and reported as a failed run (`runs.rs`); they are only logged.
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::time::Instant;
 
 /// Where panics are logged (`None` until [`install`]).
 static LOG_PATH: Mutex<Option<PathBuf>> = Mutex::new(None);
@@ -69,6 +72,33 @@ pub fn append(path: &Path, text: &str) -> std::io::Result<()> {
     let too_big = std::fs::metadata(path).is_ok_and(|m| m.len() > MAX_LOG_BYTES);
     let mut f = std::fs::OpenOptions::new().create(true).write(true).append(!too_big).truncate(too_big).open(path)?;
     f.write_all(text.as_bytes())
+}
+
+/// Writes a problem nobody is told about otherwise (a hotkey that could not be registered, a setting that was not saved)
+/// to `autoflow.log` beside `crash.log`: the release build has no console. The same problem again within ten minutes is
+/// left out.
+pub fn note(text: &str) {
+    static LAST: Mutex<Vec<(String, Instant)>> = Mutex::new(Vec::new());
+    eprintln!("autoflow: {text}");
+    {
+        let mut last = LAST.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        last.retain(|(_, at)| at.elapsed() < QUIET);
+        if last.iter().any(|(t, _)| t == text) {
+            return;
+        }
+        last.push((text.to_owned(), Instant::now()));
+    }
+    let log = LOG_PATH.lock().ok().and_then(|p| p.clone());
+    if let Some(path) = log.map(|p| p.with_file_name("autoflow.log")) {
+        let _logged = append(&path, &note_line(&chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string(), text));
+    }
+}
+
+/// How long the same problem is not written again.
+const QUIET: std::time::Duration = std::time::Duration::from_secs(600);
+
+fn note_line(time: &str, text: &str) -> String {
+    format!("[{time}] {}\n", text.replace(['\r', '\n'], " "))
 }
 
 /// Sets where panics are logged (the app data folder, once Tauri resolved it).
@@ -144,5 +174,18 @@ mod tests {
     #[test]
     fn the_early_log_folder_is_named_after_the_app() {
         assert!(default_log_dir("com.example.app").ends_with("com.example.app"));
+    }
+
+    #[test]
+    fn problems_are_written_down_once() {
+        let dir = std::env::temp_dir().join(format!("autoflow-note-{}", std::process::id()));
+        set_log_dir(&dir);
+        note("the tray icon\nis missing");
+        note("the tray icon\nis missing");
+        note("a hotkey is taken");
+        let log = std::fs::read_to_string(dir.join("autoflow.log")).expect("written");
+        let _cleaned = std::fs::remove_dir_all(&dir);
+        assert_eq!(log.lines().filter(|l| l.ends_with(" the tray icon is missing")).count(), 1, "{log}");
+        assert!(log.lines().any(|l| l.ends_with(" a hotkey is taken")), "{log}");
     }
 }

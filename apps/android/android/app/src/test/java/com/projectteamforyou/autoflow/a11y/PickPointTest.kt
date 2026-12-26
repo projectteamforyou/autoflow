@@ -237,4 +237,61 @@ class PickPointTest {
         assertEquals("permission", c.code)
         assertFalse(bar in windows())
     }
+
+    @Test
+    fun `several places in one go, numbered, with undo and a correction`() {
+        val page = open()
+        val c = RecordedCall("pick_point", """{"many":true,"max":3}""")
+        Thread { plugin().invoke("pick_point", c) }.start()
+        assertTrue(idleUntil { bar() != null })
+        button(R.string.pick_point_start)!!.performClick()
+        val v = crosshair()!!
+        fun tapAt(x: Float, y: Float, toX: Float = x, toY: Float = y) { touch(v, MotionEvent.ACTION_DOWN, x, y); touch(v, MotionEvent.ACTION_MOVE, toX, toY); touch(v, MotionEvent.ACTION_UP, toX, toY) }
+        fun done(n: Int) = windows().firstNotNullOfOrNull { w -> (w as? ViewGroup)?.let { findText(it, service.getString(R.string.pick_done, n)) } }
+        assertFalse("nothing to take yet", done(0)!!.isEnabled)
+        tapAt(50f, 60f)
+        tapAt(150f, 200f)
+        button(R.string.pick_undo)!!.performClick()
+        tapAt(200f, 300f)
+        tapAt(52f, 61f, 90f, 100f) // the first one again: moved
+        tapAt(250f, 100f)
+        tapAt(20f, 400f) // no fourth
+        assertEquals(0, c.answers.size)
+        done(3)!!.performClick()
+        assertTrue(idleUntil { c.answers.isNotEmpty() && page.points.isNotEmpty() })
+        val want = listOf(90 to 100, 200 to 300, 250 to 100)
+        fun of(o: JSONObject) = o.getJSONArray("points").let { a -> (0 until a.length()).map { a.getJSONObject(it).let { p -> p.getInt("x") to p.getInt("y") } } }
+        assertEquals(want, of(c.value as JSONObject))
+        assertEquals("a page that comes later gets them all", want, of(page.points.single()))
+        assertEquals(90, (c.value as JSONObject).getInt("x"))
+        assertFalse(service.overlays.takesTouches)
+    }
+
+    private fun findText(v: View, text: String): Button? =
+        if (v is Button && v.text.toString() == text) v else (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { findText(g.getChildAt(it), text) } }
+
+    @Test
+    fun `recording begins with Record on the bar, over the other app`() {
+        open()
+        val rec = service.overlays.recorder
+        fun start() = RecordedCall("record_start").also { c -> Thread { plugin().invoke("record_start", c) }.start(); assertTrue(idleUntil { button(R.string.record_bar_start) != null }) }
+        val first = start()
+        assertTrue("AutoFlow is out of the way", idleUntil { shadowOf(activity!!.get()).isTaskMovedToBack() })
+        assertFalse("not yet", rec.active)
+        assertEquals(0, first.answers.size)
+        button(R.string.record_bar_start)!!.performClick()
+        assertTrue(idleUntil { advance(20); first.answers.isNotEmpty() })
+        assertTrue(rec.active)
+        rec.stop()
+        // ✕ on the bar, and Cancel in the app.
+        for (inApp in listOf(false, true)) {
+            val c = start()
+            if (inApp) plugin().invoke("record_stop", RecordedCall("record_stop"))
+            else windows().firstNotNullOf { findText(it, "✕") }.performClick()
+            assertTrue(idleUntil { advance(20); c.answers.isNotEmpty() })
+            assertEquals("user", c.code)
+            assertFalse(rec.active)
+            assertEquals(null, button(R.string.record_bar_start))
+        }
+    }
 }

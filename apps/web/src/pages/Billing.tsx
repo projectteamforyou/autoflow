@@ -19,7 +19,7 @@ import {
   type PlanStatus,
 } from "@autoflow/core";
 import { Shell } from "../components/Shell";
-import { SignInCard } from "./Admin";
+import { SignInForm } from "../components/SignInForm";
 import { Icon } from "../components/Icon";
 import { EditionNote } from "../components/Edition";
 import { sellsLicenses } from "../lib/licenseSales";
@@ -478,7 +478,7 @@ export function BillingReturnPage() {
           </div>
           {state.kind === "ok" && state.licenseKey && <IssuedKey licenseKey={state.licenseKey} />}
           {/* Signed out on return (expired session, other browser): sign in here and confirm the same payment. */}
-          {state.kind === "signin" && <SignInCard onSignedIn={() => void run()} />}
+          {state.kind === "signin" && <SignInForm className="card stack-sm" onSignedIn={() => void run()} />}
           <div className="row wrap">
             {(state.kind === "pending" || (state.kind === "error" && state.retry)) && <button className="btn" onClick={() => void run()}><Icon name="RotateCcw" size={15} /> {t("billing.retry")}</button>}
             <Link className="btn primary" to="/settings">{t("billing.backToSettings")}</Link>

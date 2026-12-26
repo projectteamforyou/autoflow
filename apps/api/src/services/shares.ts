@@ -4,6 +4,7 @@ import { ApiError, errors } from "../errors.js";
 import type { AppDeps, AuthContext } from "../deps.js";
 import * as shares from "../db/shares.js";
 import type { Share, ShareSummary } from "../db/shares.js";
+import { insertAudit, type AuditActor } from "../db/billing.js";
 import { lockUser } from "../db/users.js";
 import { base62Id } from "../lib/crypto.js";
 import { vetFlow } from "./atlas.js";
@@ -83,6 +84,16 @@ export async function view(deps: AppDeps, id: string, count = true): Promise<Sha
 
 export async function remove(deps: AppDeps, auth: AuthContext, id: string): Promise<void> {
   if (!(await shares.deleteShare(deps.sql, id, auth.user.id))) throw errors.notFound("Share");
+}
+
+/** The audit entry commits with the deletion. It names the flow: afterwards nothing else says what the link was. */
+export async function takeDown(deps: AppDeps, actor: AuditActor, id: string): Promise<void> {
+  await deps.sql.begin(async (tx) => {
+    const gone = await shares.deleteAnyShare(tx, id);
+    if (!gone) throw errors.notFound("Share");
+    await insertAudit(tx, { ...actor, action: "share.remove", target: id, details: gone });
+  });
+  deps.logger.info("share.taken_down", { adminId: actor.actorId });
 }
 
 export async function mine(deps: AppDeps, auth: AuthContext): Promise<ShareSummary[]> {

@@ -116,6 +116,38 @@ export const db = {
       };
     });
   },
+  /** Every record whose `index` value is at most `value`, lowest first, in one read. */
+  async upTo<T>(store: StoreName, index: string, value: IDBValidKey): Promise<T[]> {
+    return wrap((await tx(store, "readonly")).index(index).getAll(IDBKeyRange.upperBound(value))) as Promise<T[]>;
+  },
+  /**
+   * The same, one record at a time from the highest down and storing what `map` makes of it, for records too large to be
+   * read together. The first `skip` of the whole index stay as they are (and are left out), and it ends after `limit`.
+   */
+  async shrink<T>(store: StoreName, index: string, value: IDBValidKey, skip: number, limit: number, map: (v: T) => T): Promise<T[]> {
+    const d = await open();
+    return new Promise((resolve, reject) => {
+      const out: T[] = [];
+      const t = d.transaction(store, "readwrite");
+      const all = t.objectStore(store).index(index);
+      t.oncomplete = () => resolve(out.reverse());
+      t.onabort = t.onerror = () => reject(t.error);
+      const above = all.count(IDBKeyRange.lowerBound(value, true));
+      above.onsuccess = () => {
+        let left = skip - above.result;
+        const req = all.openCursor(IDBKeyRange.upperBound(value), "prev");
+        req.onsuccess = () => {
+          const c = req.result;
+          if (!c || out.length >= limit) return;
+          if (left-- > 0) return c.continue();
+          const next = map(c.value as T);
+          if (next !== c.value) c.update(next);
+          out.push(next);
+          c.continue();
+        };
+      };
+    });
+  },
   /** Deletes every record whose `index` value is below `value`, in one transaction (their contents are not read). */
   async deleteBelow(store: StoreName, index: string, value: IDBValidKey): Promise<void> {
     await write(store, (s) => {

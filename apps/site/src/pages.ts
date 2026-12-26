@@ -65,9 +65,11 @@ export function editionLine(ctx: Ctx) {
 export function ctaRow(ctx: Ctx, withWeb = true) {
   const { t } = ctx;
   return html`<div class="cta-row">
+${withWeb ? `<a class="btn btn-primary" href="${LINKS.app}" data-apple hidden>${icon("browser", 18)}<span>${esc(t.cta.web)}</span></a>` : ""}
 ${dlLink(LINKS.windows, `${brand("windows", 18)}<span>${esc(t.cta.windows)}</span>`, "btn btn-primary", "windows")}
 ${dlLink(LINKS.android, `${brand("android", 18)}<span>${esc(t.cta.android)}</span>`, "btn btn-secondary", "android")}
 </div>
+${withWeb ? `<p class="apple-note" data-apple hidden>${esc(t.cta.apple)}</p>` : ""}
 ${editionLine(ctx)}
 ${withWeb ? `<div class="hero-sub"><a class="text-link" href="${LINKS.app}">${esc(t.cta.webLong)}${icon("arrow", 16)}</a><span>${esc(t.cta.note)}</span></div>` : ""}
 <div class="play-band">${playBadge(ctx)}<span class="play-band-text">${esc(t.cta.playBanner)}</span></div>`;
@@ -399,7 +401,7 @@ function download(ctx: Ctx): PageOut {
 <div class="grid-3">
 <article class="card feature card-glow"><span class="tile">${brand("windows", 18)}</span><h2 class="h2">${esc(d.windows.h2)}</h2><p>${esc(d.windows.p)}</p><p class="muted">${esc(d.windows.meta)}<span class="dl-ver" data-version hidden> · ${esc(d.latest)} <b></b></span></p><div class="cta-row">${dlLink(LINKS.windows, `${icon("download", 18)}<span>${esc(t.cta.windows)}</span>`, "btn btn-primary", "windows")}</div></article>
 <article class="card feature"><span class="tile">${brand("android", 18)}</span><h2 class="h2">${esc(d.android.h2)}</h2><p>${esc(d.android.p)}</p><p class="muted">${esc(d.android.meta)}</p><div class="cta-row cta-row-android">${playBadge(ctx)}${dlLink(LINKS.android, `${brand("android", 18)}<span>${esc(t.cta.android)}</span>`, "btn btn-secondary", "android")}</div></article>
-<article class="card feature"><span class="tile">${icon("browser", 20)}</span><h2 class="h2">${esc(d.web.h2)}</h2><p>${esc(d.web.p)}</p><p class="muted">${esc(d.web.meta)}</p><div class="cta-row"><a class="btn btn-secondary" href="${LINKS.app}">${icon("arrow", 18)}<span>${esc(t.cta.web)}</span></a></div></article>
+<article class="card feature"><span class="tile">${icon("browser", 20)}</span><h2 class="h2">${esc(d.web.h2)}</h2><p>${esc(d.web.p)}</p><p class="muted">${esc(d.web.meta)}</p><p class="apple-note" data-apple hidden>${esc(t.cta.apple)}</p><div class="cta-row"><a class="btn btn-secondary" href="${LINKS.app}" data-os="web">${icon("arrow", 18)}<span>${esc(t.cta.web)}</span></a></div></article>
 </div>
 <div class="note mt-l">${icon("shield", 18)}<span>${md(d.verify)} <a href="${pagePath(ctx.lang, "changelog")}">${esc(d.releases)}</a></span></div>
 </div></section>

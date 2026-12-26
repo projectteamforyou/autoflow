@@ -5,21 +5,25 @@
  * while the state is unknown.
  */
 import { useEffect } from "react";
-import type { Flow } from "@autoflow/core";
+import { calledFlows, type Flow } from "@autoflow/core";
 import { Icon } from "./Icon";
 import { t, useT } from "../i18n";
-import { confirmDialog } from "../lib/dialog";
+import { confirmDialog, useDialogs } from "../lib/dialog";
 import { useStore } from "../lib/store";
 import { tryInvoke } from "../lib/native";
-import { needsAccessibility } from "../lib/triggers";
+import { askForNotices, useNotices } from "../lib/notices";
+import { armedFlows, needsAccessibility, needsUnlocked, startsHere } from "../lib/triggers";
 import { onBridgeEvent, platform } from "../platform";
 
-/** Re-reads the accessibility state (Android only). */
+/** Re-reads whether the accessibility service and notifications are on (Android only). */
 export async function refreshAccessibility(): Promise<void> {
   if (platform !== "android") return;
   const r = await tryInvoke("permissions_status", {});
-  const row = r.ok && Array.isArray(r.value) ? r.value.find((p) => p?.permission === "accessibility") : undefined;
-  useStore.getState().setAccessibilityOn(row ? !!row.granted : null);
+  const row = (name: string) => (r.ok && Array.isArray(r.value) ? r.value.find((p) => p?.permission === name) : undefined);
+  const a11y = row("accessibility");
+  const notices = row("notifications");
+  useStore.getState().setAccessibilityOn(a11y ? !!a11y.granted : null);
+  useNotices.setState({ on: notices ? !!notices.granted : null });
 }
 
 /** Opens the permission flow: the Android app shows its own disclosure (Play policy), then the system page. */
@@ -59,6 +63,15 @@ async function offerWaitingRun(): Promise<void> {
   }
 }
 
+const startsAlone = (flow: Flow): boolean => flow.trigger.type !== "manual" && startsHere(flow, "android");
+
+/** A flow starts by itself now: its failures can only be told in a notification. Not in the editor, in the middle of a choice. */
+async function askWhenArmed(): Promise<void> {
+  const st = useStore.getState();
+  if (!st.settings.onboarded || st.active || useDialogs.getState().stack.length || /^#\/(flows|new)\/./.test(location.hash)) return;
+  if (armedFlows(st.flows, st.settings.pausedTriggers, "android").some(startsAlone)) await askForNotices();
+}
+
 /** Keeps the store's `accessibilityOn` current: at start, when the app comes back from Settings, and on the service's own events. */
 export function useAccessibilityWatch(ready: boolean): void {
   useEffect(() => {
@@ -67,12 +80,25 @@ export function useAccessibilityWatch(ready: boolean): void {
     const stop = useStore.subscribe((s, before) => s.accessibilityOn !== before.accessibilityOn && offer());
     void refreshAccessibility();
     offer();
+    // A moment later: the page is there, and a question of its own comes first.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const armed = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void askWhenArmed(), 1500);
+    };
+    const stopArmed = useStore.subscribe((s, before) => (s.flows !== before.flows || s.settings !== before.settings) && armed());
+    window.addEventListener("hashchange", armed);
+    armed();
     const onVisible = () => document.visibilityState === "visible" && void refreshAccessibility();
     document.addEventListener("visibilitychange", onVisible);
     const off = onBridgeEvent((e) => {
       if (e.kind === "permission" && e.permission === "accessibility") useStore.getState().setAccessibilityOn(e.granted);
+      if (e.kind === "permission" && e.permission === "notifications") useNotices.setState({ on: e.granted });
     });
     return () => {
+      clearTimeout(timer);
+      stopArmed();
+      window.removeEventListener("hashchange", armed);
       stop();
       document.removeEventListener("visibilitychange", onVisible);
       off();
@@ -80,31 +106,63 @@ export function useAccessibilityWatch(ready: boolean): void {
   }, [ready]);
 }
 
-/** True when this flow has something that cannot fire until the accessibility service is on. */
-export function useNeedsAccessibility(flow: Pick<Flow, "trigger" | "hotkeys">): boolean {
-  const on = useStore((s) => s.accessibilityOn);
-  return platform === "android" && on === false && needsAccessibility(flow).length > 0;
-}
+type Watched = Pick<Flow, "id" | "trigger" | "hotkeys" | "steps">;
 
-/** Compact badge for flow lists. */
-export function AccessibilityBadge({ flow }: { flow: Pick<Flow, "trigger" | "hotkeys"> }) {
+const calledBy = (flow: Watched): Flow[] => {
+  const { flows } = useStore.getState();
+  return calledFlows([flow as Flow], (id) => flows.find((f) => f.id === id));
+};
+
+/** What of this flow does not work until the accessibility service is on: how it starts, or only its taps. */
+function useNeedsAccessibility(flow: Watched): "start" | "taps" | null {
+  const on = useStore((s) => s.accessibilityOn);
+  if (platform !== "android" || on !== false) return null;
+  const needs = needsAccessibility(flow, calledBy(flow));
+  return needs.length === 0 ? null : needs.some((n) => n !== "taps") ? "start" : "taps";
+}
+const WHY = { start: "triggers.a11y.body", taps: "triggers.a11y.taps" };
+
+/** It starts by itself, and nobody would hear that it failed. */
+function useUnheard(flow: Watched): boolean {
+  const on = useNotices((s) => s.on);
+  return platform === "android" && on === false && startsAlone(flow as Flow);
+}
+const allowNotices = () => void tryInvoke("permission_request", { permission: "notifications" });
+
+/** Compact badge for flow lists. One at a time: without the service there is nothing to be told of. */
+export function AccessibilityBadge({ flow }: { flow: Watched }) {
   const t = useT();
-  if (!useNeedsAccessibility(flow)) return null;
+  const needs = useNeedsAccessibility(flow);
+  const unheard = useUnheard(flow);
+  if (!needs && !unheard) return null;
   return (
-    <button type="button" className="badge warn" title={t("triggers.a11y.body")} onClick={() => void requestAccessibility()}>
-      <Icon name="TriangleAlert" size={12} /> <span className="truncate">{t("triggers.a11y.badge")}</span>
+    <button type="button" className="badge warn" title={t(needs ? WHY[needs] : "notif.off")} onClick={() => (needs ? void requestAccessibility() : allowNotices())}>
+      <Icon name="TriangleAlert" size={12} /> <span className="truncate">{t(needs ? "triggers.a11y.badge" : "notif.badge")}</span>
     </button>
   );
 }
 
-/** Callout for the editor's trigger section. */
-export function AccessibilityCallout({ flow }: { flow: Pick<Flow, "trigger" | "hotkeys"> }) {
+/** Callouts for the editor's trigger section. */
+export function AccessibilityCallout({ flow }: { flow: Watched }) {
   const t = useT();
-  if (!useNeedsAccessibility(flow)) return null;
+  const needs = useNeedsAccessibility(flow);
+  const unheard = useUnheard(flow);
+  const unlocked = platform === "android" && needsUnlocked(flow, calledBy(flow));
   return (
-    <div className="callout warn small stack-sm" role="status">
-      <div><Icon name="TriangleAlert" size={16} /> {t("triggers.a11y.body")}</div>
-      <div><button type="button" className="btn sm" onClick={() => void requestAccessibility()}>{t("triggers.a11y.turnOn")}</button></div>
-    </div>
+    <>
+      {needs && (
+        <div className="callout warn small stack-sm" role="status">
+          <div><Icon name="TriangleAlert" size={16} /> {t(WHY[needs])}</div>
+          <div><button type="button" className="btn sm" onClick={() => void requestAccessibility()}>{t("triggers.a11y.turnOn")}</button></div>
+        </div>
+      )}
+      {unlocked && <div className="callout info small"><Icon name="Lock" size={16} /> <span>{t("triggers.unlocked")}</span></div>}
+      {unheard && (
+        <div className="callout warn small stack-sm" role="status">
+          <div><Icon name="TriangleAlert" size={16} /> {t("notif.off")}</div>
+          <div><button type="button" className="btn sm" onClick={allowNotices}>{t("notif.allow")}</button></div>
+        </div>
+      )}
+    </>
   );
 }

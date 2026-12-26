@@ -74,7 +74,7 @@ describe("per-account login limit", () => {
   });
 
   it("holds under parallel wrong passwords: at most `capacity` reach the password check", async () => {
-    const t = makeApp(db, { limits: { rate: { authAccount: { capacity: 3, refillPerMinute: 0.001 } } } });
+    const t = makeApp(db, { limits: { rate: { loginAccount: { capacity: 3, refillPerMinute: 0.001 } } } });
     const u = await t.signup();
     const rs = await Promise.all(
       Array.from({ length: 15 }, (_, i) => t.call("POST", "/v1/auth/login", { ip: `203.0.113.${i + 1}`, body: { email: u.email, password: `wrong password number ${i}` } })),
@@ -85,7 +85,7 @@ describe("per-account login limit", () => {
   });
 
   it("does not spend the budget on successful logins, sequential or parallel", async () => {
-    const t = makeApp(db, { limits: { rate: { authAccount: { capacity: 3, refillPerMinute: 0.001 } } } });
+    const t = makeApp(db, { limits: { rate: { loginAccount: { capacity: 3, refillPerMinute: 0.001 } } } });
     const u = await t.signup();
     const login = (password: string) => t.call("POST", "/v1/auth/login", { body: { email: u.email, password } });
     for (let i = 0; i < 6; i++) expect((await login(u.password)).status).toBe(200);

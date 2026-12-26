@@ -17,6 +17,38 @@ export function dropForeignKey(sync: Settings["sync"] | undefined): void {
   if (owner && (owner.accountId !== sync?.accountId || owner.keyCheck !== sync?.keyCheck)) syncSession.key = null;
 }
 
+/**
+ * "Remember on this device": the key itself, not the passphrase, and one the browser hands to nobody (not extractable).
+ * It is of use only to the account and passphrase it was made for, and goes when that account leaves.
+ */
+const REMEMBERED = "sync:key";
+type Remembered = { key: CryptoKey; accountId: string; keyCheck: string };
+
+export async function rememberKey(): Promise<void> {
+  const { key, owner } = syncSession;
+  if (key && owner?.accountId && owner.keyCheck) await kv.set(REMEMBERED, { key, accountId: owner.accountId, keyCheck: owner.keyCheck } satisfies Remembered);
+}
+
+export async function forgetKey(): Promise<void> {
+  await kv.del(REMEMBERED);
+}
+
+/** Unlocks sync with the remembered key. False when this device remembers none for the account that is signed in. */
+export async function recallKey(): Promise<boolean> {
+  const kept = await kv.get<Remembered>(REMEMBERED);
+  if (!kept) return false;
+  const { sync } = useStore.getState().settings;
+  if (kept.accountId !== sync.accountId || kept.keyCheck !== sync.keyCheck) {
+    await forgetKey();
+    return false;
+  }
+  if (!syncSession.key) {
+    syncSession.key = kept.key;
+    syncSession.owner = { accountId: kept.accountId, keyCheck: kept.keyCheck };
+  }
+  return true;
+}
+
 export const SYNC_STATE = "sync:state";
 /** The account that was signed in last. */
 const LAST = "sync:last";
@@ -26,6 +58,7 @@ export type Kept = { state: Record<string, { rev: number; hash: string | null } 
 /** Signed out, or the session ended. `forget`: nothing is kept (the account was deleted, or it is not known whose it is). */
 export async function leaveAccount(forget = false): Promise<void> {
   syncSession.key = null;
+  await forgetKey();
   const { sync } = useStore.getState().settings;
   const state = await kv.get<Kept["state"]>(SYNC_STATE);
   if (sync.accountId) {

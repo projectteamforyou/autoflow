@@ -67,6 +67,20 @@
     });
   });
 
+  /* Download page: the card of this device comes first, and its button is the one that stands out. */
+  function lead(os) {
+    var btn = d.querySelector('#downloads .grid-3 > .card [data-os="' + os + '"]');
+    var card = btn && btn.closest(".card");
+    var first = card && card.parentNode.firstElementChild;
+    if (!card || first === card) return;
+    var old = first.querySelector(".btn-primary");
+    if (old) old.className = old.className.replace("btn-primary", "btn-secondary");
+    btn.className = btn.className.replace("btn-secondary", "btn-primary");
+    card.parentNode.insertBefore(card, first);
+    first.classList.remove("card-glow");
+    card.classList.add("card-glow");
+  }
+
   /* Phones: Android visitors get Google Play first (no "unknown sources" step) and the Windows download second. */
   if (/Android/i.test(navigator.userAgent)) {
     d.querySelectorAll(".cta-row").forEach(function (row) {
@@ -80,15 +94,17 @@
       var band = row.parentNode && row.parentNode.querySelector(".play-band");
       if (band) row.parentNode.insertBefore(band, row);
     });
-    // Download page: the Android card comes before the Windows card (each card has its own CTA row).
-    var andCard = d.querySelector('#downloads .grid-3 > .card [data-os="android"]');
-    andCard = andCard && andCard.closest(".card");
-    if (andCard && andCard.parentNode.firstElementChild !== andCard) {
-      var first = andCard.parentNode.firstElementChild;
-      andCard.parentNode.insertBefore(andCard, first);
-      first.classList.remove("card-glow");
-      andCard.classList.add("card-glow");
-    }
+    lead("android");
+  }
+
+  /* No app for Macs and iPhones: the browser version first, with a word about what it can do. */
+  if (/Macintosh|iPhone|iPad|iPod/.test(navigator.userAgent)) {
+    d.querySelectorAll("[data-apple]").forEach(function (e) {
+      e.hidden = false;
+      var win = e.parentNode.querySelector('.cta-row > [data-os="windows"]');
+      if (win && e.parentNode === win.parentNode) win.className = win.className.replace("btn-primary", "btn-secondary");
+    });
+    lead("web");
   }
 
   /* Download buttons: ask "personal or work?" first (personal is free; work needs a Business license). */

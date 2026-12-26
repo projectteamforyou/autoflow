@@ -136,9 +136,9 @@ mod imp {
         }
     }
 
-    /// Keeps the computer from falling asleep under a run.
-    pub fn keep_awake() -> Option<win::power::KeepAwake> {
-        win::power::KeepAwake::new()
+    /// Keeps the computer from falling asleep under a run, and its screen on (`screen`).
+    pub fn keep_awake(screen: bool) -> Option<win::power::KeepAwake> {
+        win::power::KeepAwake::new(screen)
     }
     /// Secret lookup for `{{secret:name}}`.
     pub fn secret_get(name: &str) -> Option<String> {
@@ -236,8 +236,13 @@ mod imp {
 
     impl Recorder {
         /// Starts recording.
-        pub fn start(mask: bool, looks: bool, cb: Arc<dyn Fn(&RecordedEvent) + Send + Sync>) -> Result<Self, String> {
-            recorder::Recorder::start(mask, true, looks, cb).map(Recorder)
+        pub fn start(
+            mask: bool,
+            looks: bool,
+            cb: Arc<dyn Fn(&RecordedEvent) + Send + Sync>,
+            on_full: Arc<dyn Fn() + Send + Sync>,
+        ) -> Result<Self, String> {
+            recorder::Recorder::start(mask, true, looks, cb, on_full).map(Recorder)
         }
         /// Stops and returns the events.
         pub fn stop(self) -> (Vec<RecordedEvent>, ScreenInfo) {
@@ -348,7 +353,7 @@ mod imp {
         pub fn set(&self, _awake: bool) {}
     }
     /// Never holds anything.
-    pub fn keep_awake() -> Option<KeepAwake> {
+    pub fn keep_awake(_screen: bool) -> Option<KeepAwake> {
         None
     }
     /// In-memory secret (development builds only).
@@ -437,7 +442,12 @@ mod imp {
     pub struct Recorder;
     impl Recorder {
         /// Unsupported.
-        pub fn start(_mask: bool, _looks: bool, _cb: Arc<dyn Fn(&RecordedEvent) + Send + Sync>) -> Result<Self, String> {
+        pub fn start(
+            _mask: bool,
+            _looks: bool,
+            _cb: Arc<dyn Fn(&RecordedEvent) + Send + Sync>,
+            _on_full: Arc<dyn Fn() + Send + Sync>,
+        ) -> Result<Self, String> {
             Err(ONLY_WINDOWS.into())
         }
         /// Nothing recorded.

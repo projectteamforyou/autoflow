@@ -199,7 +199,7 @@ export async function setTemplateStatus(db: Db, id: string, status: TemplateStat
   return rows.length === 1;
 }
 
-/** Counts an install once per signed-in user; anonymous installs always count. Returns the new total. */
+/** Counts an install once per signed-in user; which anonymous ones count is up to the caller. Returns the new total. */
 export async function recordInstall(db: Db, id: string, userId: string | null): Promise<number | null> {
   if (userId) {
     const inserted = await db`
@@ -251,15 +251,20 @@ export interface ModerationEntry {
   template: AtlasTemplate;
   pendingReports: number;
   reasons: Record<string, number>;
+  /** What people wrote, newest first (at most ten). */
+  notes: { reason: ReportReason; details: string; createdAt: string }[];
 }
 
 /** Hidden / pending-review templates and templates with pending reports, most reported first. */
 export async function moderationQueue(db: Db, limit: number): Promise<ModerationEntry[]> {
-  const rows = await db<(TemplateRow & { pending: number; reasons: Record<string, number> | null })[]>`
+  const rows = await db<(TemplateRow & { pending: number; reasons: Record<string, number> | null; notes: ModerationEntry["notes"] | null })[]>`
     SELECT t.id, t.author_id, u.display_name AS author_name, t.name, t.description, t.category, t.locale, t.platforms,
            t.content_hash, t.risk_level, t.risk_score, t.permissions, t.status, t.installs, t.rating_sum, t.rating_count,
            t.created_at, t.updated_at,
-           COALESCE(r.pending, 0)::int AS pending, r.reasons
+           COALESCE(r.pending, 0)::int AS pending, r.reasons,
+           (SELECT jsonb_agg(jsonb_build_object('reason', n.reason, 'details', n.details, 'createdAt', n.created_at) ORDER BY n.created_at DESC)
+              FROM (SELECT reason, details, created_at FROM atlas_reports
+                    WHERE template_id = t.id AND status = 'pending' AND details <> '' ORDER BY created_at DESC LIMIT 10) n) AS notes
     FROM atlas_templates t
     JOIN users u ON u.id = t.author_id
     LEFT JOIN (
@@ -270,7 +275,7 @@ export async function moderationQueue(db: Db, limit: number): Promise<Moderation
     WHERE t.status IN ('hidden', 'pending_review') OR r.pending > 0
     ORDER BY COALESCE(r.pending, 0) DESC, t.created_at ASC
     LIMIT ${limit}`;
-  return rows.map((r) => ({ template: mapTemplate(r), pendingReports: r.pending, reasons: r.reasons ?? {} }));
+  return rows.map((r) => ({ template: mapTemplate(r), pendingReports: r.pending, reasons: r.reasons ?? {}, notes: r.notes ?? [] }));
 }
 
 export async function listUserRatings(db: Db, userId: string): Promise<{ templateId: string; stars: number; updatedAt: Date }[]> {

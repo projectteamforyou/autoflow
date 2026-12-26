@@ -308,7 +308,7 @@ pub fn repair_at_startup(name: &str) {
         value.as_deref().and_then(parse_run_command).is_some_and(|(program, _)| std::path::Path::new(&program).is_file());
     if repair_action(value.as_deref(), startup_approved_on(approved.as_deref()), &exe, registered_exists) == Repair::Rewrite {
         if let Err(e) = reg::set_string(reg::HKCU, reg::RUN, name, &run_command(&exe)) {
-            eprintln!("autoflow: cannot update the start-up registration: {e}");
+            crate::crash::note(&format!("cannot update the start-up registration: {e}"));
         }
     }
 }

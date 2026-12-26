@@ -445,7 +445,9 @@ class AutoFlowNativePlugin : Plugin() {
         // maskSensitive is not needed: on Android only password fields are sensitive, and those are always masked.
         scope.launch {
             try {
-                svc.overlays.recorder.start()
+                val begun = svc.overlays.startRecording()
+                leave()
+                begun.await()
                 ok(call)
             } catch (e: CancellationException) {
                 fail(call, "cancelled", "user")
@@ -460,8 +462,10 @@ class AutoFlowNativePlugin : Plugin() {
         val svc = AutoFlowAccessibilityService.instance
         scope.launch {
             try {
+                svc?.overlays?.cancelRecord()
                 val events = svc?.overlays?.recorder?.stop() ?: emptyList()
-                ok(call, buildJsonObject { put("events", JsonArray(events)); put("screen", DeviceState.screen(context).toJson()) })
+                val missed = svc?.overlays?.recorder?.missed ?: 0
+                ok(call, buildJsonObject { put("events", JsonArray(events)); put("screen", DeviceState.screen(context).toJson()); if (missed > 0) put("missed", missed) })
             } catch (e: CancellationException) {
                 fail(call, "cancelled", "user")
             } catch (e: Exception) {
@@ -473,11 +477,13 @@ class AutoFlowNativePlugin : Plugin() {
     @PluginMethod
     fun pick_point(call: PluginCall) {
         val svc = a11yOrReject(call) ?: return
+        val a = args(call)
+        val max = if (a.bool("many")) ((a["max"] as? JsonPrimitive)?.doubleOrNull?.toInt() ?: MANY_POINTS).coerceIn(2, MANY_POINTS) else 1
         scope.launch {
             try {
                 // Picking goes on in the service when this activity, now in the background, is destroyed: the point then
                 // arrives as an event only (BridgeEvents.pointPicked).
-                val pick = svc.overlays.startPick()
+                val pick = svc.overlays.startPick(max)
                 // Out of the way, so the user can open the app the point is in. Not when nothing could be shown.
                 if (pick.isActive) leave()
                 ok(call, pick.await())
@@ -676,6 +682,8 @@ private const val BAR_FIRST_MS = 250L
 /** Between two looks at what is in front now, and how many. */
 private const val LEFT_MS = 300L
 private const val LEFT_CHECKS = 5
+/** Places in one pick, as many as an easy flow holds. */
+private const val MANY_POINTS = 20
 /** Longest wait before queued run events reach the WebView. */
 private const val EVENT_FLUSH_MS = 50L
 

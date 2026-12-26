@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createFlow, type Flow, type Hotkey } from "@autoflow/core";
-import { armedFlows, comboKey, cronProblem, hasTrigger, hotkeyConflicts, needsAccessibility, startsHere } from "./triggers";
+import { armedFlows, comboKey, cronProblem, hasTrigger, hotkeyConflicts, needsAccessibility, needsUnlocked, startsHere } from "./triggers";
 
 const hk = (key: string, ...modifiers: Hotkey["modifiers"]): Hotkey => ({ key, modifiers });
 const flow = (id: string, patch: Partial<Flow> = {}): Flow => ({ ...createFlow({ name: id, id }), ...patch });
@@ -27,6 +27,21 @@ describe("needsAccessibility (Android)", () => {
     expect(needsAccessibility(flow("d", { hotkeys: { stop: hk("Escape", "ctrl", "alt"), start: hk("F6") } }))).toEqual(["hotkey"]);
     expect(needsAccessibility(flow("e", { trigger: { type: "appEvent", event: "launched", app: "com.x" } as Flow["trigger"], hotkeys: { stop: hk("Escape"), start: hk("F7") } }))).toEqual(["hotkey", "appEvent"]);
   });
+
+  it("a schedule needs it for its taps, also those of a flow it calls, and the phone unlocked", () => {
+    const click = { id: "c", type: "click", target: { kind: "point", x: 0.5, y: 0.5, space: "normalized" }, button: "left", clicks: 1, holdMs: 0, modifiers: [] } as Flow["steps"][number];
+    const daily = { type: "schedule", cron: "0 9 * * *" } as Flow["trigger"];
+    const taps = flow("a", { trigger: daily, steps: [click] });
+    expect(needsAccessibility(taps)).toEqual(["taps"]);
+    expect(needsUnlocked(taps)).toBe(true);
+    const calls = flow("b", { trigger: daily, steps: [{ id: "r", type: "runFlow", flowId: "a" } as Flow["steps"][number]] });
+    expect(needsAccessibility(calls)).toEqual([]);
+    expect(needsAccessibility(calls, [taps])).toEqual(["taps"]);
+    expect(needsUnlocked(calls, [taps])).toBe(true);
+    // Started by hand, or by a key: somebody is there.
+    expect(needsAccessibility(flow("c", { steps: [click] }))).toEqual([]);
+    expect(needsUnlocked(flow("d", { steps: [click], trigger: hotkeyTrigger(hk("F6")) }))).toBe(false);
+  });
 });
 
 describe("hotkeyConflicts", () => {
@@ -52,8 +67,10 @@ describe("hotkeyConflicts", () => {
     const a2 = { ...a, hotkeys: { stop: halt } };
     const b2 = { ...b, hotkeys: { stop: halt } };
     expect(hotkeyConflicts([a2, b2], { emergencyStop: halt })).toEqual({});
-    // The same custom stop key without being the Halt hotkey is a clash like any other.
-    expect(Object.keys(hotkeyConflicts([a2, b2])).sort()).toEqual(["f_a", "f_b"]);
+    // One key may stop several flows: it acts on those that run.
+    expect(hotkeyConflicts([a2, b2])).toEqual({});
+    // But not stop one and start another.
+    expect(Object.keys(hotkeyConflicts([a2, { ...b, trigger: hotkeyTrigger(halt) }])).sort()).toEqual(["f_a", "f_b"]);
   });
 
   it("sees pause/stop hotkeys clashing with another flow's trigger", () => {

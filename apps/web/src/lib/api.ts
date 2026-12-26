@@ -111,6 +111,8 @@ export interface User {
   /** Operator of this deployment: sees the Admin page. */
   isAdmin?: boolean;
   createdAt?: string;
+  /** Shown as the author of one's community templates. */
+  displayName?: string | null;
 }
 
 /** Window event: the account changed outside the page that shows it (email verified through a link, session ended). */
@@ -159,7 +161,7 @@ export const auth = {
       await setToken(null);
     }
   },
-  async update(patch: { usageType?: "personal" | "business" }): Promise<User> {
+  async update(patch: { usageType?: "personal" | "business"; displayName?: string | null }): Promise<User> {
     return (await api<{ user: User }>("/v1/me", { method: "PATCH", json: patch })).user;
   },
   async resendVerification(): Promise<void> {

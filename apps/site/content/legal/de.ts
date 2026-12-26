@@ -28,17 +28,18 @@ export const privacy: Privacy = {
     account: sec(
       "4. Optionales Konto",
       "Wenn Sie ein Konto anlegen, verarbeiten wir:",
-      ["Ihre E-Mail-Adresse, um Ihr Konto zu identifizieren, Sie anzumelden und notwendige Servicenachrichten (z. B. zum Zurücksetzen des Passworts) zu senden;", "einen Passwort-Hash, erzeugt mit einem modernen, gesalzenen Einwegverfahren – Ihr Passwort selbst speichern oder sehen wir nie;", "Sitzungstoken, Erstellungszeitpunkt und Sprache des Kontos sowie für jedes angemeldete Gerät Name, Plattform, App-Version, Browser- oder App-Kennung und letzte Aktivität, um den Dienst abzusichern."],
+      ["Ihre E-Mail-Adresse, um Ihr Konto zu identifizieren, Sie anzumelden und notwendige Servicenachrichten (z. B. zum Zurücksetzen des Passworts) zu senden;", "einen Passwort-Hash, erzeugt mit einem modernen, gesalzenen Einwegverfahren – Ihr Passwort selbst speichern oder sehen wir nie;", "die gewählte Nutzungsart (privat oder beruflich) und bei einer Business-Lizenz deren Enddatum, Lizenzschlüssel und Bestellungen;", "Sitzungstoken, Erstellungszeitpunkt und Sprache des Kontos sowie für jedes angemeldete Gerät Name, Plattform, App-Version, Browser- oder App-Kennung und letzte Aktivität, um den Dienst abzusichern."],
       "Diese Daten nutzen wir ausschließlich für Konto und Sync. Wir versenden keine Werbe-E-Mails.",
     ),
     sync: sec(
       "5. Ende-zu-Ende-verschlüsselter Sync",
       "Bei aktiviertem Sync wird jeder Flow auf Ihrem Gerät mit AES-GCM verschlüsselt – mit einem Schlüssel, der Ihre Geräte nie in lesbarer Form verlässt. Unser Server speichert nur den Chiffretext und die für den Sync nötigen technischen Metadaten: Eintragskennung, Revisionsnummer, Inhalts-Hash, Größe und Zeitstempel.",
       "Wir können den Inhalt synchronisierter Flows weder lesen noch durchsuchen noch wiederherstellen. Verlieren Sie den Zugriff auf alle Geräte und Ihren Schlüssel, lassen sich die verschlüsselten Daten nicht wiederherstellen.",
+      "Wählen Sie „Auf diesem Gerät merken“, wird der Schlüssel selbst (nicht Ihre Passphrase) in nicht auslesbarer Form im App-Speicher dieses Geräts aufbewahrt, damit der Sync von selbst laufen kann. Er wird gelöscht, wenn Sie sich abmelden oder dies ausschalten.",
     ),
     atlas: sec(
       "6. Öffentliche Atlas-Vorlagen",
-      "Veröffentlichen Sie eine Vorlage in Atlas, werden die Vorlage, ihre Beschreibung, Ihr gewählter Anzeigename und das Veröffentlichungsdatum öffentlich. Vor der Veröffentlichung validiert der Server die Vorlage, prüft sie auf Fehler und vergibt ein Risikolabel. Bewertungen und Meldungen, die Sie abgeben, werden zur Missbrauchsabwehr mit Ihrem Konto gespeichert.",
+      "Veröffentlichen Sie eine Vorlage in Atlas, werden die Vorlage, ihre Beschreibung, Ihr gewählter Anzeigename und das Veröffentlichungsdatum öffentlich. Vor der Veröffentlichung validiert der Server die Vorlage, prüft sie auf Fehler und vergibt ein Risikolabel. Bewertungen und Meldungen, die Sie abgeben, werden zur Missbrauchsabwehr mit Ihrem Konto gespeichert. Wenn Sie eine fremde Vorlage hinzufügen, wird das nur gezählt; die App übermittelt dabei Ihr Konto nicht.",
       "Sie können Vorlagen jederzeit zurückziehen. Kopien, die andere bereits heruntergeladen haben, verbleiben auf deren Geräten.",
     ),
     share: sec(
@@ -75,7 +76,7 @@ export const privacy: Privacy = {
     processors: sec(
       "13. Auftragsverarbeiter",
       "Wir arbeiten mit wenigen Dienstleistern, die Daten in unserem Auftrag und unter vertraglichen Vertraulichkeits- und Sicherheitspflichten verarbeiten:",
-      ["**Cloudflare, Inc.** – Hosting der Website und der Web-App, Content-Auslieferung und Angriffsschutz;", "**Railway Corporation** – Hosting der AutoFlow-API und Datenbank (Kontodaten, verschlüsselte Sync-Daten, Atlas).", "**Resend, Inc.** – Versand von Konto-E-Mails (Adressbestätigung, Passwort-Zurücksetzung, Sicherheitshinweise); erhält Ihre E-Mail-Adresse und den Inhalt dieser E-Mails.", "Downloads erfolgen über unseren Download-Server bei **Cloudflare** (dl.autoflowmacro.com: Windows-Installer und Android-APK) und über **Google Play** (Android); Google Play verarbeitet Ihre Daten nach seinen eigenen Datenschutzbestimmungen.", "**PortOne** (Korea PortOne Inc.) und **NHN KCP Corp.** – Kartenzahlungen in koreanischen Won für den Business-Tarif; **PayPal** – Zahlungen in anderen Währungen. Sie erhalten die Zahlungsdaten, die Sie auf ihren Seiten eingeben; wir erhalten das Zahlungsergebnis (Betrag, Status, Zahlungs-ID und die E-Mail-Adresse Ihres Kontos) und je nach Anbieter Name und E-Mail-Adresse der zahlenden Person, niemals Ihre vollständige Kartennummer."],
+      ["**Cloudflare, Inc.** – Hosting der Website und der Web-App, Content-Auslieferung und Angriffsschutz;", "**Railway Corporation** – Hosting der AutoFlow-API und Datenbank (Kontodaten, verschlüsselte Sync-Daten, Atlas).", "**Resend, Inc.** – Versand von Konto-E-Mails (Adressbestätigung, Passwort-Zurücksetzung, Sicherheitshinweise, Kaufbestätigung); erhält Ihre E-Mail-Adresse und den Inhalt dieser E-Mails.", "Downloads erfolgen über unseren Download-Server bei **Cloudflare** (dl.autoflowmacro.com: Windows-Installer und Android-APK) und über **Google Play** (Android); Google Play verarbeitet Ihre Daten nach seinen eigenen Datenschutzbestimmungen.", "**PortOne** (Korea PortOne Inc.) und **NHN KCP Corp.** – Kartenzahlungen in koreanischen Won für den Business-Tarif; **PayPal** – Zahlungen in anderen Währungen. Sie erhalten die Zahlungsdaten, die Sie auf ihren Seiten eingeben; wir erhalten das Zahlungsergebnis (Betrag, Status, Zahlungs-ID und die E-Mail-Adresse Ihres Kontos) und je nach Anbieter Name und E-Mail-Adresse der zahlenden Person, niemals Ihre vollständige Kartennummer."],
     ),
     transfers: sec(
       "14. Internationale Übermittlungen",

@@ -28,17 +28,18 @@ export const privacy: Privacy = {
     account: sec(
       "4. Optional account",
       "If you create an account, we process:",
-      ["your email address, to identify your account, sign you in and send essential service messages (for example password reset);", "a password hash created with a modern, salted one-way algorithm — we never store or see your password itself;", "session tokens, the account’s creation time and language, and for each signed-in device its name, platform, app version, browser or app identifier and last activity, to keep the service secure."],
+      ["your email address, to identify your account, sign you in and send essential service messages (for example password reset);", "a password hash created with a modern, salted one-way algorithm — we never store or see your password itself;", "the usage type you choose (personal or work) and, if you hold a Business license, its end date, license keys and orders;", "session tokens, the account’s creation time and language, and for each signed-in device its name, platform, app version, browser or app identifier and last activity, to keep the service secure."],
       "We use this information only to provide the account and sync service. We do not send marketing email.",
     ),
     sync: sec(
       "5. End-to-end encrypted sync",
       "When sync is on, each flow is encrypted on your device with AES-GCM using a key that never leaves your devices in readable form. Our server stores only the ciphertext together with technical metadata needed for sync: an item identifier, revision number, content hash, size and timestamps.",
       "We cannot read, scan or recover the contents of synced flows. If you lose access to all of your devices and your encryption key, the encrypted data cannot be restored.",
+      "If you choose “Remember on this device”, the key itself (not your passphrase) is kept in the app’s storage on that device, in a form that apps cannot read out, so that sync can run by itself. It is deleted when you sign out or switch this off.",
     ),
     atlas: sec(
       "6. Atlas public templates",
-      "If you publish a template to Atlas, the template, its description, your chosen display name and the publication date become public. Before publication the server validates the template, checks it for errors and assigns a risk label. Ratings and reports you submit are stored with your account so we can prevent abuse.",
+      "If you publish a template to Atlas, the template, its description, your chosen display name and the publication date become public. Before publication the server validates the template, checks it for errors and assigns a risk label. Ratings and reports you submit are stored with your account so we can prevent abuse. Adding someone’s template is only counted; the app does not send your account with it.",
       "You can unpublish your templates at any time. Copies that others already downloaded remain on their devices.",
     ),
     share: sec(
@@ -75,7 +76,7 @@ export const privacy: Privacy = {
     processors: sec(
       "13. Service providers",
       "We use a small number of providers that process data on our behalf under contractual confidentiality and security obligations:",
-      ["**Cloudflare, Inc.** — website and web app hosting, content delivery and attack protection;", "**Railway Corporation** — hosting of the AutoFlow API and database (account data, encrypted sync data, Atlas).", "**Resend, Inc.** — delivery of account emails (address verification, password reset, security notices); it receives your email address and the content of those emails.", "Downloads are provided from our download server on **Cloudflare** (dl.autoflowmacro.com: Windows installers and the Android APK) and through **Google Play** (Android); Google Play processes your data under its own privacy policy.", "**PortOne** (Korea PortOne Inc.) and **NHN KCP Corp.** — card payments in Korean won for the Business plan; **PayPal** — payments in other currencies. They receive the payment details you enter on their pages; we receive the payment result (amount, status, payment ID and your account email) and, depending on the provider, the payer’s name and email address, never your full card number."],
+      ["**Cloudflare, Inc.** — website and web app hosting, content delivery and attack protection;", "**Railway Corporation** — hosting of the AutoFlow API and database (account data, encrypted sync data, Atlas).", "**Resend, Inc.** — delivery of account emails (address verification, password reset, security notices, purchase confirmation); it receives your email address and the content of those emails.", "Downloads are provided from our download server on **Cloudflare** (dl.autoflowmacro.com: Windows installers and the Android APK) and through **Google Play** (Android); Google Play processes your data under its own privacy policy.", "**PortOne** (Korea PortOne Inc.) and **NHN KCP Corp.** — card payments in Korean won for the Business plan; **PayPal** — payments in other currencies. They receive the payment details you enter on their pages; we receive the payment result (amount, status, payment ID and your account email) and, depending on the provider, the payer’s name and email address, never your full card number."],
     ),
     transfers: sec(
       "14. International transfers",

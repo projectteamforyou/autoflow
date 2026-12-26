@@ -9,6 +9,7 @@ import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import android.view.KeyEvent
@@ -194,7 +195,7 @@ class AutoFlowAccessibilityService : AccessibilityService() {
 
     fun onRunsChanged() {
         main.post {
-            if (::overlays.isInitialized) overlays.setHaltVisible(RunManager.hasStartedRuns(), keepScreenOn = RunManager.keepsScreenOn())
+            if (::overlays.isInitialized) overlays.setHaltVisible(RunManager.hasStartedRuns(), keepScreenOn = RunManager.keepsScreenOn(), paused = RunManager.allPaused())
             // Running flows' stop/pause hotkeys and the emergency stop need key events only while something runs.
             updateKeyFiltering()
         }
@@ -227,8 +228,11 @@ class AutoFlowAccessibilityService : AccessibilityService() {
     fun protectedReason(): String? {
         val pkg = frontPackage()
         val cls = if (pkg == foregroundPackage) foregroundClass else null
-        return ProtectedScreens.reason(pkg, cls, keyguardLocked())
+        return ProtectedScreens.reason(pkg, cls, keyguardLocked()) ?: if (screenOff()) "the screen is off" else null
     }
+
+    /** A phone without a lock is not "locked" then, but its taps land nowhere, and the run ended as if they had. */
+    private fun screenOff(): Boolean = getSystemService(PowerManager::class.java)?.isInteractive == false
 
     fun guardPackage(pkg: String) {
         ProtectedScreens.reason(pkg, null, false)?.let {
@@ -257,11 +261,12 @@ class AutoFlowAccessibilityService : AccessibilityService() {
     private suspend fun dispatch(gesture: GestureDescription, points: List<Pair<Float, Float>>, paused: () -> Boolean, again: Int = 0) {
         var left = again
         while (true) {
-            while (paused()) delay(PAUSE_POLL_MS)
+            // While the user records or picks a place this one would be taken for theirs.
+            while (paused() || overlays.takesTouches) delay(PAUSE_POLL_MS)
             try {
                 // Not waited for inside: a paused run must not hold up the others.
                 val sent = gestures.withLock {
-                    if (paused()) return@withLock false
+                    if (paused() || overlays.takesTouches) return@withLock false
                     guardProtectedScreen()
                     overlays.withHaltClear(points) { send(gesture) }
                     true

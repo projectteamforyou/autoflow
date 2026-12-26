@@ -1,7 +1,7 @@
 /**
  * Step catalog for the Pro editor palette: category, icon, color and a factory with sensible defaults.
  */
-import { newId, type Step, type StepType } from "@autoflow/core";
+import { newId, walkSteps, type Flow, type Step, type StepType, type VariableDef } from "@autoflow/core";
 
 export type StepCategory = "input" | "timing" | "logic" | "data" | "apps" | "system" | "vision";
 
@@ -58,15 +58,31 @@ export const STEP_WORDS: Partial<Record<StepType, string>> = {
   move: "mouse cursor hover pointer 마우스 커서 이동",
   drag: "swipe slide mouse 스와이프 밀기 끌기 마우스",
   scroll: "wheel mouse 휠 스크롤 마우스",
-  key: "press keyboard hotkey shortcut enter 키보드 단축키 엔터",
+  key: "press hold down release keyboard hotkey shortcut enter 길게 누르기 키보드 단축키 엔터",
   type: "text write input paste keyboard 글자 입력 문자 타자 키보드",
-  wait: "pause sleep delay timer 멈춤 지연 대기 쉬기 초",
+  wait: "pause sleep delay timer random seconds 멈춤 지연 대기 쉬기 초 랜덤 무작위",
   waitFor: "until pause sleep delay 기다리기 대기 까지",
   if: "condition branch else when 조건 만약 분기",
   loop: "repeat for while each row excel table csv 반복 엑셀 표 행 루프",
   setVar: "variable calculate count number excel csv 변수 계산 숫자 카운터 엑셀",
   stop: "end exit finish quit 종료 끝내기 중지",
-  notify: "message alert toast 알림 메시지",
+  notify: "message alert toast sound beep alarm done 알림 메시지 소리 알람",
+  confirm: "ask question dialog yes no message box 질문 묻기 확인 창",
+  ocr: "read text screen recognize wait for text 글자 읽기 인식 화면 텍스트",
+  findImage: "wait for image picture icon screenshot search 이미지 그림 아이콘 찾기 대기",
+  pixelCheck: "color colour screen 색 색상 픽셀",
+  waitForPixel: "color colour wait until screen 색 색상 픽셀 기다리기",
+  matchScene: "screen screenshot compare picture 화면 비교 장면",
+  http: "api json web request webhook get post download 웹 요청 제이슨",
+  file: "folder read write save append csv text 폴더 파일 저장 읽기 쓰기",
+  clipboard: "copy paste 복사 붙여넣기 클립보드",
+  launchApp: "open start program run exe shutdown command 프로그램 실행 열기 앱 종료 명령",
+  openUrl: "web site link browser page 웹 사이트 링크 브라우저",
+  window: "focus minimize maximize close resize move 창 최소화 최대화 닫기 크기",
+  androidGlobal: "home back recent apps screenshot lock notifications 홈 뒤로 최근 앱 화면 캡처 잠금",
+  log: "comment note print debug 메모 주석 기록",
+  group: "folder comment section organize 묶기 폴더 정리",
+  try: "error catch retry fail 오류 실패 재시도 예외",
   runFlow: "macro call sub 매크로 호출 플로우",
 };
 export const STEP_BY_TYPE = Object.fromEntries(STEP_META.map((m) => [m.type, m])) as Record<StepType, StepMeta>;
@@ -280,4 +296,144 @@ export function retargetGoto(root: Step[], from: string, to: string): Step[] {
   const copy = structuredClone(root);
   walk(copy);
   return hit ? copy : root;
+}
+
+/* ------------------------------------------------- the whole flow: repeat and speed */
+
+export type Repeat = { mode: "once" } | { mode: "count"; count: number } | { mode: "forever" };
+
+/** A plain repeat around everything, as [repeatAll] makes it. One with a counter, a pause or remarks of its own is the user's step. */
+function outerLoop(root: Step[]): Extract<Step, { type: "loop" }> | null {
+  const s = root.length === 1 ? root[0]! : undefined;
+  if (s?.type !== "loop" || (s.mode !== "count" && s.mode !== "forever")) return null;
+  return s.disabled || s.label !== undefined || s.indexVar || s.cooldownMs || s.onError || s.breakpoint || s.stepTimeoutMs !== undefined ? null : s;
+}
+
+/** How often the whole flow runs. */
+export function repeatOf(root: Step[]): Repeat {
+  const l = outerLoop(root);
+  return !l ? { mode: "once" } : l.mode === "forever" ? { mode: "forever" } : { mode: "count", count: l.count ?? 1 };
+}
+
+/** "Jump to step" reaches top-level steps only: put into a loop, such a step could no longer be jumped to. */
+export function hasJumps(root: Step[]): boolean {
+  let hit = false;
+  walkSteps(root, (s) => void (hit ||= s.onError?.strategy === "goto"));
+  return hit;
+}
+
+/** Repeats all steps, or takes that repeat away again. The steps keep their ids. */
+export function repeatAll(root: Step[], r: Repeat): Step[] {
+  const l = outerLoop(root);
+  const body = l ? l.body : root;
+  if (r.mode === "once") return l ? body : root;
+  const how = r.mode === "forever" ? { mode: "forever" as const } : { mode: "count" as const, count: r.count };
+  return [{ id: l?.id ?? newId(), type: "loop", ...how, body }];
+}
+
+/** About how long one pass takes: the waits and movements that are written down, and a moment for every step. */
+export function roughTime(list: Step[], variables: readonly VariableDef[] = [], unknownRows = 1): number {
+  const rows = (s: Extract<Step, { type: "forEach" }>): number => {
+    const v = variables.find((x) => x.name === s.list.trim())?.initial;
+    return Array.isArray(v) ? v.length : Number(/^\s*range\(\s*(\d+)\s*\)\s*$/.exec(s.list)?.[1] ?? unknownRows);
+  };
+  return list.reduce((a, s) => {
+    if (s.disabled) return a;
+    const own = s.type === "wait" ? s.ms + s.jitterMs / 2 : s.type === "drag" || s.type === "move" ? s.durationMs : s.type === "click" ? s.holdMs * s.clicks : s.type === "type" ? s.text.length * s.perCharDelayMs : 0;
+    const inside = childLists(s).map((l) => roughTime(l, variables, unknownRows));
+    const times = s.type === "loop" && s.mode === "count" ? s.count ?? 1 : s.type === "forEach" ? rows(s) : 1;
+    return a + own + times * ((s.type === "loop" ? s.cooldownMs ?? 0 : 0) + s.type === "if" ? Math.max(0, ...inside) : (inside[0] ?? 0));
+  }, 0);
+}
+
+/** Limits that let the repeat finish; only ever raised (as in Easy mode). "Until stopped" keeps its time limit. */
+export function repeatLimits(limits: Flow["limits"], steps: Step[], variables: readonly VariableDef[] = [], perPass = 0): Flow["limits"] {
+  const r = repeatOf(steps);
+  if (r.mode === "once") return limits;
+  const most = 100_000_000;
+  const out = { ...limits, maxActions: most, maxIterations: Math.max(limits.maxIterations, 10_000_000) };
+  if (r.mode === "count") {
+    let n = 0;
+    walkSteps(steps, () => void n++);
+    out.maxDurationMs = Math.min(7 * 86_400_000, Math.max(limits.maxDurationMs, r.count * perPass, Math.ceil((roughTime(steps, variables, 2000) + r.count * n * 100) * 1.25 + 60_000)));
+  }
+  return out;
+}
+
+const LONGEST_MS = 86_400_000;
+
+/** Plays everything `factor` times as fast: waits, mouse movements and drags. Time limits and held buttons stay as they are. */
+export function changeSpeed(root: Step[], factor: number): Step[] {
+  const f = (ms: number) => Math.min(LONGEST_MS, Math.round(ms / factor));
+  return mapTree(root, (list) =>
+    list.map((s) =>
+      s.type === "wait" ? { ...s, ms: f(s.ms), jitterMs: f(s.jitterMs) } : s.type === "move" || s.type === "drag" ? { ...s, durationMs: f(s.durationMs) } : s,
+    ),
+  );
+}
+
+/** Steps whose name, description or everyday words hold every word that was typed. */
+export function stepMatches(m: StepMeta, query: string, names: string[]): boolean {
+  const all = [...names, m.type, STEP_WORDS[m.type] ?? ""].join(" ").toLowerCase();
+  const q = query.trim().toLowerCase();
+  return all.includes(q) || q.split(/\s+/).every((w) => all.includes(w));
+}
+
+/* ------------------------------------------------- several steps at once, in and out of containers */
+
+/** The steps from `a` to `b` in one list, in order; only `b` when they are not siblings. */
+export function siblingRange(root: Step[], a: string, b: string): string[] {
+  const from = locate(root, a);
+  const to = locate(root, b);
+  if (!from || !to || from.parentId !== to.parentId || from.slot !== to.slot) return to ? [b] : [];
+  const [lo, hi] = from.index < to.index ? [from.index, to.index] : [to.index, from.index];
+  return siblingsAt(root, to).slice(lo, hi + 1).map((s) => s.id);
+}
+
+/** Puts neighbouring steps of one list into one new container (see {@link wrapStep}). */
+export function wrapSteps(root: Step[], ids: string[], kind: WrapKind): { steps: Step[]; wrapperId?: string } {
+  let r = wrapStep(root, ids[0]!, kind);
+  if (!r.wrapperId) return { steps: root };
+  const parent = r.wrapperId;
+  const top = locate(root, ids[0]!)?.parentId === null;
+  ids.slice(1).forEach((id, i) => {
+    const moved = moveStep(r.steps, id, { parentId: parent, slot: "body", index: i + 1 });
+    r = { steps: top ? retargetGoto(moved, id, parent) : moved, wrapperId: parent };
+  });
+  return r;
+}
+
+/** Takes a repeat, a group or a "try" away and leaves its steps where it stood. */
+export function unwrapStep(root: Step[], id: string): Step[] {
+  const loc = locate(root, id);
+  const s = loc && siblingsAt(root, loc)[loc.index];
+  if (!s || (s.type !== "loop" && s.type !== "forEach" && s.type !== "group" && s.type !== "try")) return root;
+  let steps = removeStep(root, id).steps;
+  s.body.forEach((x, i) => (steps = insertStep(steps, { ...loc, index: loc.index + i }, x)));
+  return loc.parentId === null && s.body[0] ? retargetGoto(steps, id, s.body[0].id) : steps;
+}
+
+const SLOTS: Record<string, Slot[]> = { if: ["then", "else"], try: ["body", "catch"], loop: ["body"], forEach: ["body"], group: ["body"] };
+
+/**
+ * Where a step goes when it is moved up or down by one: past its neighbour, into a neighbour that is open, or out of
+ * its container at the edge. Without a mouse (a phone, a keyboard) there was no other way in or out. Null: nowhere.
+ */
+export function placeBeside(root: Step[], id: string, dir: -1 | 1, isCollapsed: (s: Step) => boolean): Location | null {
+  const loc = locate(root, id);
+  if (!loc) return null;
+  const list = siblingsAt(root, loc);
+  const next = list[loc.index + dir];
+  if (next) {
+    if (!isContainer(next) || isCollapsed(next)) return { ...loc, index: dir < 0 ? loc.index - 1 : loc.index + 2 };
+    const slots = SLOTS[next.type]!;
+    const slot = dir < 0 ? slots.at(-1)! : slots[0]!;
+    return { parentId: next.id, slot, index: dir < 0 ? (listOf(next, slot)?.length ?? 0) : 0 };
+  }
+  if (loc.parentId === null) return null;
+  const parent = locate(root, loc.parentId)!;
+  const slots = SLOTS[siblingsAt(root, parent)[parent.index]!.type]!;
+  const other = slots[slots.indexOf(loc.slot) + dir];
+  if (other) return { parentId: loc.parentId, slot: other, index: dir < 0 ? siblingsAt(root, { parentId: loc.parentId, slot: other }).length : 0 };
+  return { ...parent, index: dir < 0 ? parent.index : parent.index + 1 };
 }

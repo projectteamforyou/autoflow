@@ -1,10 +1,11 @@
-AutoFlow 1.5.7
-• Android: open any app and tap ▶ Start on the floating bar
-• Android: tap Start again to repeat, without going back to AutoFlow
-• Android: after switching on accessibility, go straight on to run your flow
-• Home on phones begins with your flows
-• Table flows show their columns by name
-• The first key you choose replaces the suggested one
-• Windows: click where the mouse is, start and stop with F6
-• A changed table keeps the right form fields
-• Missed schedules are in the history
+AutoFlow 1.5.8
+• Repeat a whole recording and change its speed
+• Easy mode: swipes, held keys, a wait after each place
+• Android: recording no longer misses taps
+• Android: pick several places in one go
+• Failed schedules tell you why
+• Android: volume down can stop a flow
+• Pro: select, move and copy several steps
+• Windows: stop keys always work
+• Restoring a backup can be undone
+• 5,000 runs are kept in the history

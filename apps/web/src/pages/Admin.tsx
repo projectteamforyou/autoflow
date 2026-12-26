@@ -10,9 +10,10 @@ import { Icon } from "../components/Icon";
 import { Empty, Field, Group, Modal, SafetyBadge, Seg, Switch, download } from "../components/ui";
 import { api, auth, type User } from "../lib/api";
 import { useStore } from "../lib/store";
-import { getLocale, tp, useLocale, useT } from "../i18n";
+import { formatNumber, getLocale, tp, useLocale, useT } from "../i18n";
 import { errorText } from "../lib/errorText";
 import { confirmDialog } from "../lib/dialog";
+import { SignInForm } from "../components/SignInForm";
 import { UsageCard } from "./AdminUsage";
 
 interface SecretView {
@@ -43,6 +44,7 @@ interface Lookup {
   user: { email: string; usageType: string; emailVerified: boolean };
   status: string;
   entitlement: { validUntil: string } | null;
+  orders?: AdminOrder[];
 }
 
 interface AuditEntry {
@@ -74,16 +76,18 @@ export function AdminPage() {
         ) : !me?.isAdmin ? (
           <>
             <Empty icon="Shield" title={t("admin.forbidden")} />
-            {me ? <ClaimCard onClaimed={setMe} /> : <SignInCard onSignedIn={setMe} />}
+            {me ? <ClaimCard onClaimed={setMe} /> : <SignInForm className="card stack-sm" onSignedIn={setMe} />}
           </>
         ) : (
           <>
+            <OverviewCard />
             <UsageCard />
             <KeysCard />
             <EntitlementCard />
             <LicenseKeysCard />
             <OrdersCard />
             <ReportsCard />
+            <SharesCard />
             <AuditCard />
           </>
         )}
@@ -134,35 +138,6 @@ function usePaged<T extends { id: string }>(path: string, field: string) {
 function MoreButton({ more }: { more: (() => void) | null }) {
   const t = useT();
   return more && <div className="row" style={{ justifyContent: "center" }}><button className="btn sm" onClick={more}>{t("atlas.showMore")}</button></div>;
-}
-
-/** Sign in (or create the operator account) right here, so /admin works on a fresh browser. */
-export function SignInCard({ onSignedIn }: { onSignedIn: (u: User) => void }) {
-  const t = useT();
-  const toast = useStore((s) => s.toast);
-  const [mode, setMode] = useState<"login" | "signup">("login");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      onSignedIn(mode === "login" ? await auth.login(email, password) : await auth.signup(email, password));
-    } catch (err) {
-      toast("error", errorText(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <form className="card stack-sm" onSubmit={submit}>
-      <Seg value={mode} onChange={setMode} options={[{ value: "login", label: t("account.login") }, { value: "signup", label: t("account.signup") }]} />
-      <Field label={t("account.email")}><input className="input" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-      <Field label={t("account.password")} hint={mode === "signup" ? t("account.passwordHint") : undefined}><input className="input" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} required minLength={mode === "signup" ? 10 : 1} value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
-      <div className="row end"><button className="btn primary" disabled={busy}>{busy ? t("common.loading") : mode === "login" ? t("account.login") : t("account.signup")}</button></div>
-    </form>
-  );
 }
 
 /** Operator bootstrap when no mail provider is configured: the server's ADMIN_SETUP_CODE proves ownership. */
@@ -348,6 +323,7 @@ function EntitlementCard() {
             <button className="btn primary" onClick={() => void change(found.user.email, "grant")}>{t("admin.grant")}</button>
             <button className="btn danger" onClick={() => void change(found.user.email, "revoke")}>{t("admin.revoke")}</button>
           </div>
+          {!!found.orders?.length && <><b className="small">{t("admin.orders")}</b><OrderTable orders={found.orders} /></>}
         </div>
       )}
     </section>
@@ -476,9 +452,41 @@ function LicenseKeysCard() {
   );
 }
 
-function OrdersCard() {
+function OrderTable({ orders }: { orders: AdminOrder[] }) {
   const t = useT();
   const loc = useLocale();
+  return (
+    <div style={{ overflowX: "auto" }}>
+      <table className="table small">
+        <thead>
+          <tr>
+            <th scope="col">{t("table.date")}</th>
+            <th scope="col">{t("table.buyer")}</th>
+            <th scope="col">{t("table.provider")}</th>
+            <th scope="col">{t("table.period")}</th>
+            <th scope="col">{t("table.amount")}</th>
+            <th scope="col">{t("table.status")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {orders.map((o) => (
+            <tr key={o.id}>
+              <td>{when(o.createdAt)}</td>
+              <td>{o.buyerEmail}</td>
+              <td>{o.provider}</td>
+              <td>{t(`billing.period.${o.period}`)}</td>
+              <td>{formatPrice(o.amount, o.currency, loc)}</td>
+              <td><span className={`badge ${o.status === "paid" ? "ok" : o.status === "failed" ? "err" : ""}`} title={o.failureReason ?? undefined}>{t(`billing.order.status.${o.status}`)}</span>{o.failureReason && <div className="small mono muted">{o.failureReason}</div>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function OrdersCard() {
+  const t = useT();
   const [status, setStatus] = useState("");
   const { items: orders, error, load, more } = usePaged<AdminOrder>(`/v1/admin/billing/orders${status ? `?status=${status}` : ""}`, "orders");
   return (
@@ -500,32 +508,7 @@ function OrdersCard() {
       ) : !orders.length ? (
         <p className="muted small">{t("admin.noOrders")}</p>
       ) : (
-        <div style={{ overflowX: "auto" }}>
-          <table className="table small">
-            <thead>
-              <tr>
-                <th scope="col">{t("table.date")}</th>
-                <th scope="col">{t("table.buyer")}</th>
-                <th scope="col">{t("table.provider")}</th>
-                <th scope="col">{t("table.period")}</th>
-                <th scope="col">{t("table.amount")}</th>
-                <th scope="col">{t("table.status")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {orders.map((o) => (
-                <tr key={o.id}>
-                  <td>{when(o.createdAt)}</td>
-                  <td>{o.buyerEmail}</td>
-                  <td>{o.provider}</td>
-                  <td>{t(`billing.period.${o.period}`)}</td>
-                  <td>{formatPrice(o.amount, o.currency, loc)}</td>
-                  <td><span className={`badge ${o.status === "paid" ? "ok" : o.status === "failed" ? "err" : ""}`} title={o.failureReason ?? undefined}>{t(`billing.order.status.${o.status}`)}</span>{o.failureReason && <div className="small mono muted">{o.failureReason}</div>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <OrderTable orders={orders} />
       )}
       <MoreButton more={more} />
     </section>
@@ -537,6 +520,93 @@ interface QueueEntry {
   pendingReports: number;
   /** Reason → how many said so. */
   reasons: Record<string, number>;
+  notes?: { reason: string; details: string; createdAt: string }[];
+}
+
+/** A link that is passed around cannot be reported in the app: the operator gets it by mail and pastes it here. */
+function SharesCard() {
+  const t = useT();
+  const toast = useStore((s) => s.toast);
+  const [link, setLink] = useState("");
+  const [look, setLook] = useState<{ id: string; flow: Flow } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const open = async () => {
+    const id = /(?:^|\/s\/)([0-9A-Za-z]{10})\/?$/.exec(link.trim())?.[1];
+    if (!id) return toast("error", t("admin.shares.bad"));
+    setBusy(true);
+    try {
+      setLook({ id, flow: (await api<{ share: { flow: Flow } }>(`/v1/shares/${id}`)).share.flow });
+    } catch (e) {
+      toast("error", errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async (id: string) => {
+    setBusy(true);
+    try {
+      await api(`/v1/admin/shares/${id}`, { method: "DELETE" });
+      setLook(null);
+      setLink("");
+      toast("success", t("admin.reports.done"));
+    } catch (e) {
+      toast("error", errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="card stack-sm">
+      <h3><Icon name="Link" size={16} /> {t("admin.shares")}</h3>
+      <form className="row wrap" onSubmit={(e) => { e.preventDefault(); void open(); }}>
+        <input className="input grow" required placeholder={t("admin.shares.link")} aria-label={t("admin.shares.link")} value={link} onChange={(e) => setLink(e.target.value)} />
+        <button className="btn" disabled={busy}><Icon name="Search" size={15} /> {t("admin.lookup")}</button>
+      </form>
+      {look && (
+        <Modal wide title={look.flow.name} icon="Link" onClose={() => setLook(null)} footer={<><button className="btn" onClick={() => setLook(null)}>{t("common.cancel")}</button><button className="btn danger" disabled={busy} onClick={() => void remove(look.id)}>{t("admin.reports.remove")}</button></>}>
+          <p className="small muted">{t("admin.shares.body")}</p>
+          <div className="stack-xs small">{explainFlow(look.flow).map((l, i) => <div key={i} style={{ paddingLeft: l.depth * 16 }}>{tp(l.phrase)}</div>)}</div>
+        </Modal>
+      )}
+    </section>
+  );
+}
+
+interface Overview {
+  accounts: { total: number; verified: number; new7: number; new30: number; business: number; syncing: number; licensed: number };
+  paid: { currency: Currency; orders: number; amount: number; amount30: number }[];
+}
+
+/** The deployment in numbers. The usage card below counts devices and visits, not accounts. */
+function OverviewCard() {
+  const t = useT();
+  const loc = useLocale();
+  const [data, setData] = useState<Overview | null>(null);
+  const [error, setError] = useState("");
+  const load = useCallback(() => {
+    setError("");
+    api<Overview>("/v1/admin/billing/overview").then(setData, (e) => setError(errorText(e)));
+  }, []);
+  useEffect(load, [load]);
+  return (
+    <section className="card stack-sm">
+      <h3><Icon name="User" size={16} /> {t("admin.overview")}</h3>
+      {error ? <LoadError text={error} retry={load} /> : !data?.accounts ? <p className="muted small">{t("common.loading")}</p> : (
+        <>
+          <dl className="grid cols-3 small" style={{ margin: 0 }}>
+            {(["total", "new7", "new30", "verified", "syncing", "business", "licensed"] as const).map((k) => <div key={k}><dt className="muted">{t(`admin.overview.${k}`)}</dt><dd style={{ margin: 0 }}><b>{formatNumber(data.accounts[k])}</b></dd></div>)}
+            {data.paid.map((p) => (
+              <div key={p.currency}>
+                <dt className="muted">{t("admin.overview.paid", { currency: p.currency })}</dt>
+                <dd style={{ margin: 0 }}><b>{formatNumber(p.orders)} · {formatPrice(p.amount, p.currency, loc)}</b> <span className="muted">({t("admin.overview.paid30", { amount: formatPrice(p.amount30, p.currency, loc) })})</span></dd>
+              </div>
+            ))}
+          </dl>
+          {data.paid.length > 0 && <p className="hint">{t("admin.overview.note")}</p>}
+        </>
+      )}
+    </section>
+  );
 }
 
 /** Community templates people have reported, those the reports have taken down, and risky ones that wait to be published. */
@@ -581,7 +651,8 @@ function ReportsCard() {
           <div className="grow" style={{ minWidth: 0, flexBasis: 220 }}>
             <b>{e.template.name}</b> <span className="muted">{e.template.author.name} · {e.template.status}</span> <SafetyBadge level={e.template.risk.level} />
             {e.template.description && <div>{e.template.description}</div>}
-            <div className="muted">{e.pendingReports ? t("admin.reports.count", { n: e.pendingReports }) : t("admin.reports.waiting")}{Object.entries(e.reasons).map(([r, n]) => ` · ${r} ×${n}`)}</div>
+            <div className="muted">{e.pendingReports ? t("admin.reports.count", { n: e.pendingReports }) : t("admin.reports.waiting")}{Object.entries(e.reasons).map(([r, n]) => ` · ${t(`atlas.report.${r}`)} ×${n}`)}</div>
+            {!!e.notes?.length && <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>{e.notes.map((n, i) => <li key={i} style={{ overflowWrap: "anywhere" }}><span className="muted">{when(n.createdAt)} · {t(`atlas.report.${n.reason}`)}</span> {n.details}</li>)}</ul>}
           </div>
           <div className="row">
             <button className="btn sm ghost" onClick={() => void open(e)}>{t("editor.explain")}</button>
@@ -597,6 +668,15 @@ function ReportsCard() {
       )}
     </section>
   );
+}
+
+/** What the entry says besides who, what and whom: "months: 3 · note: …". Ids are left out, nobody reads them. */
+function auditDetails(details: Record<string, unknown>): string {
+  const text = (v: unknown): string => (Array.isArray(v) ? v.map(text).join(", ") : typeof v === "string" && /^\d{4}-\d\d-\d\dT/.test(v) ? when(v) : String(v));
+  return Object.entries(details)
+    .filter(([k, v]) => v !== null && v !== "" && k !== "userId" && k !== "ids")
+    .map(([k, v]) => `${k}: ${text(v)}`)
+    .join(" · ");
 }
 
 function AuditCard() {
@@ -615,7 +695,7 @@ function AuditCard() {
             <li key={e.id}>
               <span className="muted">{when(e.createdAt)}</span> · {e.actorEmail} · <code>{e.action}</code>
               {e.target ? ` · ${e.target}` : ""}
-              {Array.isArray(e.details.changed) ? ` · ${(e.details.changed as string[]).join(", ")}` : ""}
+              {auditDetails(e.details) && <div className="muted" style={{ overflowWrap: "anywhere" }}>{auditDetails(e.details)}</div>}
             </li>
           ))}
         </ul>

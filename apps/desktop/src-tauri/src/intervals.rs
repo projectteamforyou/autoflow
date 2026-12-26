@@ -72,7 +72,7 @@ impl Intervals {
         }
         self.entries = next;
         if let Err(e) = self.save() {
-            eprintln!("autoflow: cannot save the schedule times: {e}");
+            crate::crash::note(&format!("cannot save the schedule times: {e}"));
         }
     }
 
