@@ -111,12 +111,15 @@ const appPids = async () => (await sh(`pidof ${PKG}`, { allowFail: true })).trim
 
 class Cdp {
   constructor(ws, label) {
-    this.ws = ws;
     this.label = label;
     this.id = 0;
     this.pending = new Map();
     this.closed = false;
     this.onEvent = null;
+    this.bind(ws);
+  }
+  bind(ws) {
+    this.ws = ws;
     ws.addEventListener("message", (ev) => {
       let msg;
       try {
@@ -131,12 +134,16 @@ class Cdp {
       msg.error ? p.reject(new Error(msg.error.message)) : p.resolve(msg.result);
     });
     ws.addEventListener("close", () => {
+      if (this.ws !== ws) return;
       this.closed = true;
       this.pending.forEach((p) => p.reject(new Error("devtools socket closed")));
       this.pending.clear();
     });
   }
   static async connect(url, label) {
+    return new Cdp(await Cdp.open(url), label);
+  }
+  static async open(url) {
     if (typeof WebSocket !== "function") throw new Error("Node 22+ (global WebSocket) is required");
     const ws = new WebSocket(url);
     await new Promise((res, rej) => {
@@ -144,7 +151,22 @@ class Cdp {
       ws.addEventListener("open", () => (clearTimeout(timer), res()), { once: true });
       ws.addEventListener("error", () => (clearTimeout(timer), rej(new Error(`cannot open ${url}`))), { once: true });
     });
-    return new Cdp(ws, label);
+    return ws;
+  }
+  /**
+   * The emulator's adb connection drops now and then, and the DevTools connection with it: back to the very same page.
+   * A page that is gone (the WebView died or was made anew) stays an error.
+   */
+  async revive() {
+    const { pid } = await forwardDevtools();
+    if (+pid !== report.pidAtStart) throw new Error("devtools socket closed: the app's process is another one");
+    const page = (await targets()).find((t) => t.id === this.targetId);
+    if (!page) throw new Error("devtools socket closed: its page is gone");
+    this.ws = null;
+    this.bind(await Cdp.open(page.webSocketDebuggerUrl ?? `ws://127.0.0.1:${PORT}/devtools/page/${page.id}`));
+    this.closed = false;
+    await this.send("Runtime.enable");
+    report.notes.push(`${this.label}: the adb connection dropped; attached to the same page again`);
   }
   send(method, params = {}) {
     if (this.closed) return Promise.reject(new Error("devtools socket closed"));
@@ -156,6 +178,7 @@ class Cdp {
     });
   }
   async eval(fn, arg) {
+    if (this.closed && this.targetId) await this.revive();
     const r = await this.send("Runtime.evaluate", { expression: `(${fn})(${JSON.stringify(arg ?? null)})`, returnByValue: true, awaitPromise: true });
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
     return r.result.value;
@@ -440,8 +463,7 @@ async function accessibilityRoundTrip(ui) {
   await agreeAndOpenSettings(ui);
   await setService(true);
   await waitFor("the app coming back to the front once the service is on", async () => (await inFront()) === PKG, { timeout: 20_000 });
-  await assertOnePage("after the Accessibility round trip");
-  if (ui.cdp.closed) fail("the WebView was replaced during the Accessibility round trip");
+  if ((await assertOnePage("after the Accessibility round trip")).id !== ui.cdp.targetId) fail("the WebView was replaced during the Accessibility round trip");
   await shot("back-with-service");
   await setService(false);
 }
