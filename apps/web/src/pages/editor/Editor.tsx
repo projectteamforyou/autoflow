@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { FlowRun, applyEasy, countSteps, defaultEasyModel, explainFlow, lintFlow, parseFlow, toEasy, type Flow } from "@autoflow/core";
+import { FlowRun, applyEasy, countSteps, defaultEasyModel, explainFlow, lintFlow, parseFlow, stableStringify, toEasy, type Flow } from "@autoflow/core";
 import { Shell } from "../../components/Shell";
 import { Icon, FLOW_ICON_CHOICES } from "../../components/Icon";
 import { Modal, SafetyBadge, Seg } from "../../components/ui";
@@ -30,7 +30,7 @@ import { touched } from "../../lib/freshFlow";
 /** The editor last left, for coming back to it. */
 let left: { id: string; flow: Flow; history: History<Flow> } | null = null;
 /** Nobody changed the flow meanwhile: undoing would otherwise bring back a state that never came before this one. */
-const sameWork = (a: Flow, b: Flow) => JSON.stringify([a.name, a.steps, a.trigger, a.variables, a.limits, a.hotkeys]) === JSON.stringify([b.name, b.steps, b.trigger, b.variables, b.limits, b.hotkeys]);
+const sameWork = (a: Flow, b: Flow) => stableStringify({ ...a, updatedAt: "", revision: 0 }) === stableStringify({ ...b, updatedAt: "", revision: 0 });
 
 export function EditorPage() {
   const { id } = useParams();

@@ -29,6 +29,8 @@ pub struct RunEntry {
     pub flow_id: String,
     /// When it started, Unix time in ms.
     pub started_at: u64,
+    /// Combinations the flow presses itself (as [`crate::triggers::combo`]).
+    pub presses: std::collections::HashSet<String>,
     /// The flow's own stop key, which works for as long as it runs.
     pub stop: Hotkey,
     /// Its pause key.

@@ -1,7 +1,7 @@
 /**
  * Step catalog for the Pro editor palette: category, icon, color and a factory with sensible defaults.
  */
-import { newId, walkSteps, type Flow, type Step, type StepType } from "@autoflow/core";
+import { newId, walkSteps, type Flow, type Step, type StepType, type VariableDef } from "@autoflow/core";
 
 export type StepCategory = "input" | "timing" | "logic" | "data" | "apps" | "system" | "vision";
 
@@ -332,18 +332,22 @@ export function repeatAll(root: Step[], r: Repeat): Step[] {
 }
 
 /** About how long one pass takes: the waits and movements that are written down, and a moment for every step. */
-export function roughTime(list: Step[]): number {
+export function roughTime(list: Step[], variables: readonly VariableDef[] = [], unknownRows = 1): number {
+  const rows = (s: Extract<Step, { type: "forEach" }>): number => {
+    const v = variables.find((x) => x.name === s.list.trim())?.initial;
+    return Array.isArray(v) ? v.length : Number(/^\s*range\(\s*(\d+)\s*\)\s*$/.exec(s.list)?.[1] ?? unknownRows);
+  };
   return list.reduce((a, s) => {
     if (s.disabled) return a;
-    const own = s.type === "wait" ? s.ms + s.jitterMs / 2 : s.type === "drag" || s.type === "move" ? s.durationMs : s.type === "click" ? s.holdMs * s.clicks : 0;
-    const inside = childLists(s).map(roughTime);
-    const times = s.type === "loop" && s.mode === "count" ? s.count ?? 1 : 1;
-    return a + own + times * (s.type === "if" ? Math.max(0, ...inside) : (inside[0] ?? 0));
+    const own = s.type === "wait" ? s.ms + s.jitterMs / 2 : s.type === "drag" || s.type === "move" ? s.durationMs : s.type === "click" ? s.holdMs * s.clicks : s.type === "type" ? s.text.length * s.perCharDelayMs : 0;
+    const inside = childLists(s).map((l) => roughTime(l, variables, unknownRows));
+    const times = s.type === "loop" && s.mode === "count" ? s.count ?? 1 : s.type === "forEach" ? rows(s) : 1;
+    return a + own + times * ((s.type === "loop" ? s.cooldownMs ?? 0 : 0) + s.type === "if" ? Math.max(0, ...inside) : (inside[0] ?? 0));
   }, 0);
 }
 
 /** Limits that let the repeat finish; only ever raised (as in Easy mode). "Until stopped" keeps its time limit. */
-export function repeatLimits(limits: Flow["limits"], steps: Step[]): Flow["limits"] {
+export function repeatLimits(limits: Flow["limits"], steps: Step[], variables: readonly VariableDef[] = [], perPass = 0): Flow["limits"] {
   const r = repeatOf(steps);
   if (r.mode === "once") return limits;
   const most = 100_000_000;
@@ -351,7 +355,7 @@ export function repeatLimits(limits: Flow["limits"], steps: Step[]): Flow["limit
   if (r.mode === "count") {
     let n = 0;
     walkSteps(steps, () => void n++);
-    out.maxDurationMs = Math.min(7 * 86_400_000, Math.max(limits.maxDurationMs, Math.ceil((roughTime(steps) + r.count * n * 100) * 1.25 + 60_000)));
+    out.maxDurationMs = Math.min(7 * 86_400_000, Math.max(limits.maxDurationMs, r.count * perPass, Math.ceil((roughTime(steps, variables, 2000) + r.count * n * 100) * 1.25 + 60_000)));
   }
   return out;
 }

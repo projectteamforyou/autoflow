@@ -141,15 +141,6 @@ export function rateLimitIp(ip: string): string {
 const visitorKey = randomBytes(32);
 export const anonKey = (...parts: string[]): string => createHash("sha256").update(visitorKey).update(parts.join("\0")).digest("base64url");
 
-/** Before a mail that a visitor can cause: the server sends only so many in an hour, whoever asks. */
-export async function enforceMailTotal(c: Context<AppEnv>): Promise<void> {
-  const { limiters, logger } = c.get("deps");
-  const r = await limiters.mailTotal.consume("all");
-  if (r.allowed) return;
-  logger.error("mail.hourly_limit", { path: c.req.path });
-  throw errors.rateLimited(r.retryAfterMs);
-}
-
 export async function enforce(limiter: RateLimiter, key: string, cost = 1): Promise<void> {
   const r = await limiter.consume(key, cost);
   if (!r.allowed) throw errors.rateLimited(r.retryAfterMs);

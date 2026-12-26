@@ -167,6 +167,7 @@ fn try_start(
     let name = flow.name.clone();
     // The approval covers exactly these steps and those of the flows they call (the same snapshot
     // of the library this run resolves `runFlow` against): any edit changes the hash and asks again.
+    let presses = run_keys::presses(&flow, &library);
     let steps_hash = approvals::steps_hash(&flow, &library);
     let remembered = steps_hash.as_deref().is_some_and(|h| approvals::is_approved(&lock(&state.approved), &flow.id, h));
     let (confirm_risk, confirm_screen): (autoflow_engine::engine::RiskApproval, autoflow_engine::engine::ScreenApproval) = match origin {
@@ -260,7 +261,7 @@ fn try_start(
         if prevent_overlap && !dry_run && runs.values().any(|r| r.flow_id == flow_id) {
             return Err(StartError::Skipped(format!("\u{201c}{flow_name}\u{201d} is already running")));
         }
-        runs.insert(id.clone(), RunEntry { handle: run.handle(), flow_id: flow_id.clone(), started_at: unix_ms(), stop, pause });
+        runs.insert(id.clone(), RunEntry { handle: run.handle(), flow_id: flow_id.clone(), started_at: unix_ms(), presses, stop, pause });
     }
     let (app2, id2) = (app.clone(), id.clone());
     let spawned = std::thread::Builder::new().name(format!("autoflow-{id}")).stack_size(8 * 1024 * 1024).spawn(move || {

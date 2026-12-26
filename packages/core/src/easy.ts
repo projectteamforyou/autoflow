@@ -201,8 +201,11 @@ export function applyEasy(flow: Flow, m: EasyModel): Flow {
   };
 }
 
-/** Reads an Easy model back from Pro steps. Returns null when the flow has advanced structure. */
-export function toEasy(flow: Flow): EasyModel | null {
+/**
+ * Reads an Easy model back from Pro steps. Returns null when the flow has advanced structure. `paceMs`: the interval that
+ * was just set, for of two places with different waits nothing else says which one has it.
+ */
+export function toEasy(flow: Flow, paceMs?: number): EasyModel | null {
   // Easy mode rebuilds the steps from its model on every edit, so anything the model cannot hold would be
   // dropped without a word: a disabled step, a label, a time limit, an error policy or a breakpoint keeps
   // the flow in Pro mode instead.
@@ -288,7 +291,7 @@ export function toEasy(flow: Flow): EasyModel | null {
   if (kind === "multiClick") {
     // The pace is the wait most places have, the shorter one of two; the others keep theirs.
     const often = (ms: number) => waits.filter((x) => x === ms).length;
-    const pace = [...waits].sort((a, b) => often(b) - often(a) || a - b)[0]!;
+    const pace = paceMs !== undefined && waits.includes(paceMs) ? paceMs : [...waits].sort((a, b) => often(b) - often(a) || a - b)[0]!;
     interval = pace;
     points.forEach((p, i) => waits[i] !== pace && (p.waitMs = waits[i]!));
   }

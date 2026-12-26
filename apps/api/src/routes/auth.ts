@@ -4,7 +4,7 @@ import { z } from "zod";
 import { LOCALE_CODES, matchLocale, type LocaleCode } from "@autoflow/core";
 import type { AppEnv } from "../deps.js";
 import { ApiError } from "../errors.js";
-import { anonKey, enforce, enforceMailTotal, parseJson, requireAuth } from "../lib/http.js";
+import { anonKey, enforce, parseJson, requireAuth } from "../lib/http.js";
 import * as auth from "../services/auth.js";
 import { listSessions } from "../db/users.js";
 
@@ -46,7 +46,6 @@ export function authRoutes() {
     await enforce(deps.limiters.signup, signupKey);
     let made: Awaited<ReturnType<typeof auth.signup>>;
     try {
-      await enforceMailTotal(c);
       made = await auth.signup(deps, { ...body, locale }, c.req.header("user-agent") ?? null);
     } catch (err) {
       await deps.limiters.signup.refund(signupKey);
@@ -131,7 +130,6 @@ export function authRoutes() {
     const a = requireAuth(c);
     const deps = c.get("deps");
     await enforce(deps.limiters.mailAddress, `verify:${a.user.id}`);
-    if (!a.user.emailVerifiedAt) await enforceMailTotal(c);
     await auth.resendVerification(deps, a);
     return c.json({ sent: a.user.emailVerifiedAt === null }, 202);
   });
@@ -141,9 +139,8 @@ export function authRoutes() {
     await enforce(deps.limiters.authIp, `ip:${c.get("ipKey")}`);
     const { email } = await parseJson(c, ForgotBody);
     await enforce(deps.limiters.mailIp, `ip:${c.get("ipKey")}`);
-    await enforce(deps.limiters.mailAddress, `reset:${auth.normalizeEmail(email)}`);
-    await enforceMailTotal(c);
-    await auth.requestPasswordReset(deps, email);
+    // Enough links are in that inbox. Not said, or whoever knows an email could use this up and its owner were refused.
+    if ((await deps.limiters.mailAddress.consume(`reset:${auth.normalizeEmail(email)}`)).allowed) await auth.requestPasswordReset(deps, email);
     return c.json({ ok: true }, 202);
   });
 

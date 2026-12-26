@@ -206,8 +206,9 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
           <div
             className="row"
             // The steps follow once the name is finished: half-typed ones could be other variables' names.
-            onFocus={() => (naming.current ??= { at: i, was: v.name })}
-            onBlur={() => {
+            onFocus={(e) => e.target.tagName === "INPUT" && (naming.current = { at: i, was: v.name })}
+            onBlur={(e) => {
+              if (e.target.tagName !== "INPUT") return;
               const n = naming.current;
               naming.current = null;
               const now = n && flow.variables[n.at]?.name;
@@ -219,7 +220,7 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
             <select className="select" style={{ width: 110 }} value={v.type} disabled={tables.has(v.name)} onChange={(e) => setVars(flow.variables.map((x, j) => (j === i ? retypeVariable(x, e.target.value as VariableDef["type"]) : x)))} aria-label={t("editor.varType")}>
               {(["string", "number", "boolean", "list"] as const).map((ty) => <option key={ty} value={ty}>{t(`editor.varType.${ty}`)}</option>)}
             </select>
-            <button className="btn ghost icon sm" onClick={() => { setBadNames(new Set()); setVars(flow.variables.filter((_, j) => j !== i)); }} aria-label={t("common.remove")}><Icon name="Trash2" size={14} /></button>
+            <button className="btn ghost icon sm" onClick={() => { naming.current = null; setBadNames(new Set()); setVars(flow.variables.filter((_, j) => j !== i)); }} aria-label={t("common.remove")}><Icon name="Trash2" size={14} /></button>
           </div>
           {badNames.has(i) ? <small className="hint" role="alert" style={{ color: "var(--af-danger)" }}>{t("editor.badVarName")}</small> : flow.variables.some((x, j) => j < i && x.name === v.name) && <small className="hint" role="alert" style={{ color: "var(--af-danger)" }}>{t("editor.dupVarName", { name: v.name })}</small>}
           {v.type === "number" ? (
@@ -270,12 +271,14 @@ function Playback({ flow, onChange }: { flow: Flow; onChange: (f: Flow) => void 
   const jumps = r.mode === "once" && hasJumps(flow.steps);
   // Remembered while the settings are open: a look at "until I stop it" does not cost the number.
   const [count, setCount] = useState(r.mode === "count" ? r.count : 10);
+  // What one pass was allowed: steps that wait for something take as long as they take.
+  const perPass = useRef(flow.limits.maxDurationMs / (r.mode === "count" ? r.count : 1));
   const repeat = (next: Repeat) => {
     const steps = repeatAll(flow.steps, next);
-    onChange({ ...flow, steps, limits: repeatLimits(flow.limits, steps) });
+    onChange({ ...flow, steps, limits: repeatLimits(flow.limits, steps, flow.variables, perPass.current) });
   };
   const body = r.mode === "once" ? flow.steps : (flow.steps[0] as { body: Flow["steps"] }).body;
-  const once = roughTime(body);
+  const once = roughTime(body, flow.variables);
   return (
     <>
       <Group label={t("play.repeat")} hint={jumps ? t("play.jumps") : r.mode === "forever" ? t("play.until", { time: formatDuration(flow.limits.maxDurationMs) }) : undefined}>

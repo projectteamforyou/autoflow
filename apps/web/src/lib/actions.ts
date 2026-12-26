@@ -397,7 +397,8 @@ export async function saveImportedFlows(files: Flow[]): Promise<boolean> {
   };
   // The list shows names, not schedules: what starts by itself stays off until the user has seen it. Before they are saved,
   // because the triggers of the library are registered as soon as it changes.
-  const armed = flows.filter((f) => !here.has(f.id) && hasTrigger(f)).map((f) => f.id);
+  const started = (f: Flow) => JSON.stringify([f.trigger, f.hotkeys.start]);
+  const armed = flows.filter((f) => hasTrigger(f) && (!here.has(f.id) || (choice === "replace" && started(here.get(f.id)!) !== started(f)))).map((f) => f.id);
   if (armed.length) await st.setTriggerPaused(armed, true);
   const { count, failed, paused } = await st.importFlows(flows.map(mine), choice);
   if (count) st.toast("success", t("import.many.saved", { n: count }));

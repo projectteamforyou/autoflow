@@ -88,3 +88,19 @@ test("a renamed variable is renamed where it is used", () => {
   const steps: Step[] = [{ id: "s", type: "setVar", name: "who", value: "who + 1" }, { id: "t", type: "type", text: "who {{who}} {{ whole }}", perCharDelayMs: 0 }];
   expect(renameVariable(steps, "who", "person")).toMatchObject([{ name: "person", value: "person + 1" }, { text: "who {{person}} {{ whole }}" }]);
 });
+
+test("a renamed variable is renamed in a clipboard step, too", () => {
+  const steps: Step[] = [{ id: "c", type: "clipboard", op: "get", var: "clip" }, { id: "t", type: "type", text: "{{clip}}", perCharDelayMs: 0 }];
+  expect(renameVariable(steps, "clip", "copied")).toMatchObject([{ var: "copied" }, { text: "{{copied}}" }]);
+});
+
+test("the limits know rows, typing and what one pass was allowed", () => {
+  const f = createFlow({ name: "x" });
+  const rows: Step = { id: "f", type: "forEach", list: "range(200)", itemVar: "i", body: [wait("w", 1000)] };
+  expect(repeatLimits(f.limits, repeatAll([rows], { mode: "count", count: 10 })).maxDurationMs).toBeGreaterThan(2_000_000);
+  expect(roughTime([{ ...rows, list: "people" } as Step], [{ name: "people", type: "list", initial: ["a", "b", "c"] }])).toBe(3000);
+  const typing: Step = { id: "t", type: "type", text: "x".repeat(500), perCharDelayMs: 50 };
+  expect(repeatLimits(f.limits, repeatAll([typing], { mode: "count", count: 100 })).maxDurationMs).toBeGreaterThan(2_500_000);
+  // A step that waits for something: each pass gets what one had.
+  expect(repeatLimits(f.limits, repeatAll([wait("w")], { mode: "count", count: 10 }), [], 600_000).maxDurationMs).toBe(6_000_000);
+});

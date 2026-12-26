@@ -25,7 +25,11 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
   const t = useT();
   const hotkeyErrors = errors.filter((e) => HOTKEY_ISSUES.has(e.key));
   const otherErrors = errors.filter((e) => !HOTKEY_ISSUES.has(e.key));
-  const model = useMemo(() => toEasy(flow), [flow]);
+  /** The interval set last. */
+  const interval = useRef<number>();
+  /** The waits some places have of their own, while the interval is typed: a number on the way to it may be one of them. */
+  const ownWaits = useRef<(number | undefined)[] | null>(null);
+  const model = useMemo(() => toEasy(flow, interval.current), [flow]);
   // The flow holds one kind only. What was set up for the others stays here while the editor is open, so a look at
   // "Keys" and back does not cost the points.
   const kept = useRef<Partial<Pick<EasyModel, "points" | "atCursor" | "keys" | "text" | "swipe">>>({});
@@ -43,7 +47,14 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
     return { key: ["F6", "F7", "F8", "F9", "F10"].find((k) => !used.has(k)) ?? "F6", modifiers: [] };
   }, [flows, flow.id]);
   if (!model) return null;
-  const set = (patch: Partial<EasyModel>) => onChange(applyEasy(flow, { ...model, ...patch }));
+  const set = (patch: Partial<EasyModel>) => {
+    if (patch.intervalMs !== undefined) {
+      interval.current = patch.intervalMs;
+      const own = ownWaits.current;
+      if (own?.length === model.points.length) patch = { points: model.points.map((p, i) => ({ ...p, waitMs: own[i] })), ...patch };
+    }
+    onChange(applyEasy(flow, { ...model, ...patch }));
+  };
   const preset = custom ? "custom" : (Object.entries(INTERVAL_PRESETS).find(([, v]) => v === model.intervalMs)?.[0] ?? "custom") as keyof typeof INTERVAL_PRESETS | "custom";
   const kindUi = model.kind === "multiClick" ? "click" : model.kind;
 
@@ -142,7 +153,7 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
               { value: "custom", label: t("easy.custom") },
             ]}
           />
-          <div className="easy-interval" style={{ width: 220 }}>
+          <div className="easy-interval" style={{ width: 220 }} onFocus={() => (ownWaits.current ??= model.points.map((p) => p.waitMs))} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && (ownWaits.current = null)}>
             <DurationInput min={10} max={3_600_000} step={100} value={model.intervalMs} onChange={(v) => set({ intervalMs: v })} aria-label={t("easy.intervalMs")} />
           </div>
         </div>

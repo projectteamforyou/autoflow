@@ -287,16 +287,24 @@ describe("rate limits", () => {
     expect(await forgot(99, "203.0.113.78")).toBe(202);
   });
 
-  it("sends only so many mails to one address, and in all", async () => {
-    const t = makeApp(db, { limits: { rate: { mailAddress: { capacity: 2, refillPerMinute: 0.001 }, mailTotal: { capacity: 6, refillPerMinute: 0.001 } } } });
+  it("sends only so many mails to one address, and in all, and refuses nobody for it", async () => {
+    const t = makeApp(db, { limits: { rate: { mailAddress: { capacity: 2, refillPerMinute: 0.001 }, mailTotal: { capacity: 4, refillPerMinute: 0.001 } } } });
     const u = await t.signup();
+    const sent = (email: string, tag: string) => t.mailer.sent.filter((m) => m.to === email && m.tag === tag).length;
     const forgot = (email: string) => t.call("POST", "/v1/auth/password/forgot", { body: { email } }).then((r) => r.status);
-    expect([await forgot(u.email), await forgot(u.email), await forgot(u.email)]).toEqual([202, 202, 429]);
-    // Three used (one sign-up, two resets); the same answers for an address without an account.
-    expect([await forgot("ghost-mail@example.com"), await forgot("ghost-mail@example.com"), await forgot("ghost-mail@example.com")]).toEqual([202, 202, 429]);
-    await t.signup();
-    expect(await forgot("someone-else@example.com")).toBe(429);
-    expect((await t.call("POST", "/v1/auth/signup", { body: { email: "cap9@example.com", password: "a long passphrase!" } })).status).toBe(429);
+    expect([await forgot(u.email), await forgot(u.email), await forgot(u.email)]).toEqual([202, 202, 202]);
+    expect(sent(u.email, "password_reset")).toBe(2);
+    // Failed sign-ups and unknown addresses send nothing and use nothing up.
+    for (let i = 0; i < 9; i++) {
+      await t.call("POST", "/v1/auth/signup", { body: { email: `nobody${i}@example.com`, password: "short" } });
+      await forgot(`nobody${i}@example.com`);
+    }
+    const last = await t.signup();
+    expect(sent(last.email, "verify_email")).toBe(1);
+    // The hour is used up: the account is made all the same, its mail can be asked for later.
+    const late = await t.signup();
+    expect(sent(late.email, "verify_email")).toBe(0);
+    expect((await t.call("GET", "/v1/me", { token: late.token })).status).toBe(200);
   });
 
   it("refuses a name that looks like ours", async () => {

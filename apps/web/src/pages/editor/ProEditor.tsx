@@ -150,7 +150,7 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
   useEffect(() => {
     const id = focusNext.current;
     focusNext.current = null;
-    if (!id || (document.activeElement && document.activeElement !== document.body)) return;
+    if (!id || (document.activeElement && document.activeElement !== document.body && !document.activeElement.closest(".canvas-area [data-step-id]"))) return;
     const node = nodeOf(id);
     (node?.querySelector<HTMLElement>(".node-main") ?? node)?.focus?.({ preventScroll: true });
   });
@@ -229,7 +229,9 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
   /** Moves a step one place among its siblings (Alt+arrows and the inspector's buttons). */
   const move = (id: string, dir: -1 | 1) => {
     const to = placeBeside(flow.steps, id, dir, isCollapsed);
-    if (to) setSteps(moveStep(flow.steps, id, to));
+    if (!to) return;
+    setSteps(moveStep(flow.steps, id, to));
+    focusNext.current = id;
   };
   const duplicate = (s: Step) => setSteps(insertStep(flow.steps, afterLoc(flow.steps, s.id), cloneWithNewIds(s)));
   const wrap = (id: string, kind: WrapKind) => {
@@ -246,6 +248,7 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
     const at = loc ?? afterSelected();
     setSteps(fresh.reduce((all, s, i) => insertStep(all, { ...at, index: at.index + i }, s), flow.steps));
     setSelected(fresh.at(-1)!.id);
+    focusNext.current = fresh.at(-1)!.id;
     return true;
   };
   /** Copies these steps; `cut` also takes them away. */

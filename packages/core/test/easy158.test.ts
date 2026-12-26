@@ -42,3 +42,10 @@ describe("Easy: swipes and held keys", () => {
     expect(toEasy(f)).toBeNull();
   });
 });
+
+test("the interval that was just set stays the interval", () => {
+  const at = (x: number, waitMs?: number) => ({ x, y: 0.5, button: "left" as const, clicks: 1 as const, holdMs: 0, ...(waitMs ? { waitMs } : {}) });
+  const f = applyEasy(createFlow({ name: "x" }), { ...defaultEasyModel("click"), kind: "multiClick", intervalMs: 80_000, points: [at(0.1), at(0.2, 5000)] });
+  expect(toEasy(f, 80_000)).toMatchObject({ intervalMs: 80_000, points: [{ x: 0.1 }, { x: 0.2, waitMs: 5000 }] });
+  expect(toEasy(f, 80_000)!.points[0]!.waitMs).toBeUndefined();
+});

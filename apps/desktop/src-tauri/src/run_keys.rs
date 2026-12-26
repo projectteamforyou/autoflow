@@ -9,7 +9,7 @@ use crate::platform::Hotkeys;
 use crate::state::{lock, AppState};
 use crate::triggers::{check_flow_hotkey, combo, with_extra_modifiers};
 use autoflow_engine::keys::canonical_key;
-use autoflow_engine::schema::{Hotkey, Modifier};
+use autoflow_engine::schema::{walk_steps, Flow, Hotkey, Modifier, StepKind};
 use std::collections::{HashMap, HashSet};
 
 /// Hotkey ids of this module; flows with triggers count up from 100.
@@ -66,13 +66,34 @@ fn belongs_to_windows(h: &Hotkey) -> bool {
     }
 }
 
-/// What to register for these keys: first each key itself, then with every further modifier. `taken`: registered already.
-fn plan(keys: &[Hotkey], taken: &HashSet<String>) -> Vec<Wanted> {
+/// The combinations that `flow`, or a flow it calls, presses: Windows takes those for the hotkey, too.
+pub fn presses(flow: &Flow, library: &HashMap<String, Flow>) -> HashSet<String> {
+    let mut out = HashSet::new();
+    let mut seen = HashSet::from([flow.id.as_str()]);
+    let mut todo = vec![flow];
+    while let Some(f) = todo.pop() {
+        walk_steps(&f.steps, &mut |s, _, _| match &s.kind {
+            StepKind::Key { key, modifiers, .. } => {
+                out.insert(combo(&Hotkey { key: key.clone(), modifiers: modifiers.clone() }));
+            }
+            StepKind::RunFlow { flow_id } => todo.extend(library.get(flow_id).filter(|f| seen.insert(f.id.as_str()))),
+            _ => {}
+        });
+    }
+    out
+}
+
+/// What to register for these keys: first each key itself, then with every further modifier. `taken`: registered
+/// already. `own`: what the flows press themselves, which must not stop them; a key that is one of their own does.
+fn plan(keys: &[Hotkey], taken: &HashSet<String>, own: &HashSet<String>) -> Vec<Wanted> {
     let keys: Vec<&Hotkey> = keys.iter().filter(|h| check_flow_hotkey(h).is_ok()).collect();
     let mut seen = taken.clone();
     let mut out = Vec::new();
     let exact = keys.iter().map(|h| ((*h).clone(), combo(h)));
-    let more = keys.iter().flat_map(|h| with_extra_modifiers(h).into_iter().map(|v| (v, combo(h)))).filter(|(v, _)| !belongs_to_windows(v));
+    let more = keys
+        .iter()
+        .flat_map(|h| with_extra_modifiers(h).into_iter().map(|v| (v, combo(h))))
+        .filter(|(v, _)| !belongs_to_windows(v) && !own.contains(&combo(v)));
     for (hotkey, key) in exact.chain(more) {
         let pressed = combo(&hotkey);
         if seen.insert(pressed.clone()) {
@@ -87,7 +108,8 @@ fn plan(keys: &[Hotkey], taken: &HashSet<String>) -> Vec<Wanted> {
 pub fn refresh(state: &AppState, hk: &Hotkeys) -> HashSet<String> {
     let keys: Vec<Hotkey> = lock(&state.runs).values().flat_map(|r| std::iter::once(&r.stop).chain(&r.pause)).cloned().collect();
     let taken = lock(&state.triggers).registered();
-    let wanted = plan(&keys, &taken);
+    let own = lock(&state.runs).values().flat_map(|r| r.presses.iter().cloned()).collect();
+    let wanted = plan(&keys, &taken, &own);
     let (register, unregister) = {
         let mut held = lock(&state.run_keys);
         let gone: Vec<i32> = held.live.iter().filter(|(_, (p, _))| !wanted.iter().any(|w| w.pressed == *p)).map(|(id, _)| *id).collect();
@@ -132,13 +154,13 @@ mod tests {
         Hotkey { key: key.into(), modifiers: modifiers.to_vec() }
     }
     fn pressed(keys: &[Hotkey], taken: &[&Hotkey]) -> Vec<String> {
-        plan(keys, &taken.iter().map(|h| combo(h)).collect()).into_iter().map(|w| w.pressed).collect()
+        plan(keys, &taken.iter().map(|h| combo(h)).collect(), &HashSet::new()).into_iter().map(|w| w.pressed).collect()
     }
 
     #[test]
     fn a_key_works_with_and_without_modifiers_held() {
         let f7 = hk("F7", &[]);
-        let all = plan(std::slice::from_ref(&f7), &HashSet::new());
+        let all = plan(std::slice::from_ref(&f7), &HashSet::new(), &HashSet::new());
         assert_eq!(all.len(), 16);
         assert_eq!(all[0].pressed, combo(&f7));
         assert!(all.iter().all(|w| w.key == combo(&f7)));
@@ -150,7 +172,10 @@ mod tests {
         let (f7, shift_f7) = (hk("F7", &[]), hk("F7", &[Modifier::Shift]));
         // Shift+F7 is a key of its own there: it keeps its meaning.
         assert_eq!(
-            plan(&[f7.clone(), shift_f7.clone()], &HashSet::new()).iter().find(|w| w.pressed == combo(&shift_f7)).map(|w| w.key.clone()),
+            plan(&[f7.clone(), shift_f7.clone()], &HashSet::new(), &HashSet::new())
+                .iter()
+                .find(|w| w.pressed == combo(&shift_f7))
+                .map(|w| w.key.clone()),
             Some(combo(&shift_f7))
         );
         assert_eq!(pressed(&[f7.clone(), f7.clone()], &[]).len(), 16);
@@ -159,6 +184,28 @@ mod tests {
         assert!(!pressed(&[hk("F4", &[])], &[]).contains(&combo(&hk("F4", &[Modifier::Alt]))));
         // A plain letter would swallow typing.
         assert!(pressed(&[hk("a", &[]), hk("a", &[Modifier::Shift])], &[]).is_empty());
+    }
+
+    #[test]
+    fn a_flow_does_not_stop_itself_with_what_it_presses() {
+        let flow = |id: &str, steps: serde_json::Value| {
+            autoflow_engine::schema::parse_flow(&serde_json::json!({
+                "schemaVersion": "1.0", "id": id, "name": id, "steps": steps,
+                "createdAt": "2026-12-21T00:00:00.000Z", "updatedAt": "2026-12-21T00:00:00.000Z"
+            }))
+            .expect("flow")
+        };
+        let menu = serde_json::json!({ "id": "k", "type": "key", "key": "F10", "modifiers": ["shift"] });
+        let called = flow(
+            "b",
+            serde_json::json!([{ "id": "g", "type": "group", "name": "g", "body": [menu] }, { "id": "r", "type": "runFlow", "flowId": "a" }]),
+        );
+        let caller = flow("a", serde_json::json!([{ "id": "r", "type": "runFlow", "flowId": "b" }]));
+        let own = presses(&caller, &HashMap::from([("b".to_owned(), called), ("a".to_owned(), caller.clone())]));
+        let (f10, shift_f10) = (hk("F10", &[]), combo(&hk("F10", &[Modifier::Shift])));
+        assert_eq!(own, HashSet::from([shift_f10.clone()]));
+        let all = plan(std::slice::from_ref(&f10), &HashSet::new(), &own);
+        assert!(all.len() == 15 && all[0].pressed == combo(&f10) && all.iter().all(|w| w.pressed != shift_f10));
     }
 
     #[test]
@@ -199,7 +246,14 @@ mod tests {
         }))
         .expect("flow");
         let run = FlowRun::new(flow, Box::new(MockBackend::new(Platform::Windows)), RunOptions::default());
-        let entry = RunEntry { handle: run.handle(), flow_id: "f".into(), started_at: 0, stop: hk("F7", &[]), pause: None };
+        let entry = RunEntry {
+            handle: run.handle(),
+            flow_id: "f".into(),
+            started_at: 0,
+            presses: HashSet::new(),
+            stop: hk("F7", &[]),
+            pause: None,
+        };
         lock(&state.runs).insert("r".into(), entry);
         assert!(refresh(&state, &service).is_empty());
         for with in [None, Some(0x10), Some(0x11), Some(0x12)] {
