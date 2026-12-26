@@ -52,6 +52,14 @@ class RecorderTest {
         e.recycle()
     }
     private fun tap(x: Float, y: Float) { touch(MotionEvent.ACTION_DOWN, x, y); advance(40); touch(MotionEvent.ACTION_UP, x, y) }
+    /** A touch as Android delivers those of an accessibility service. */
+    private fun ours(x: Float, y: Float) = listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP).forEach { action ->
+        val pp = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_FINGER })
+        val pc = arrayOf(MotionEvent.PointerCoords().apply { this.x = x; this.y = y; pressure = 1f; size = 1f })
+        val e = MotionEvent.obtain(0, uptime(), action, 1, pp, pc, 0, 0, 1f, 1f, 0, 0, 0x1002, 0x800)
+        root.dispatchTouchEvent(e)
+        e.recycle()
+    }
     private fun fingers(action: Int, vararg at: Triple<Int, Float, Float>) {
         val pp = at.map { p -> MotionEvent.PointerProperties().apply { id = p.first; toolType = MotionEvent.TOOL_TYPE_FINGER } }.toTypedArray()
         val pc = at.map { p -> MotionEvent.PointerCoords().apply { x = p.second; y = p.third; pressure = 1f; size = 1f } }.toTypedArray()
@@ -88,6 +96,35 @@ class RecorderTest {
         advance(61_000)
         tap(500f, 700f); advance(400)
         assertEquals(2, gestures().size)
+    }
+
+    @Test
+    fun `a tap passed on that comes back is not recorded again, and goes to the app once more`() {
+        // While it is on its way.
+        tap(300f, 700f); advance(400)
+        assertEquals(1, gestures().size)
+        tap(300f, 700f)
+        gestures().last().callback()!!.onCompleted(null); advance(400)
+        assertEquals("sent again", 2, gestures().size)
+        gestures().last().callback()!!.onCompleted(null)
+        // Just after it was said to be done.
+        advance(50); ours(300f, 700f); advance(600)
+        assertEquals("sent again", 3, gestures().size)
+        gestures().last().callback()!!.onCompleted(null); advance(600)
+        assertEquals(3, gestures().size)
+        // The user's own next tap at that very place counts.
+        tap(300f, 700f); advance(600)
+        assertEquals(4, gestures().size)
+        assertEquals(4, recorded().size)
+    }
+
+    @Test
+    fun `a gesture that always comes back does not go round forever, and another touch meanwhile is the user's`() {
+        tap(300f, 700f); advance(400)
+        repeat(4) { tap(300f, 700f); gestures().last().callback()!!.onCompleted(null); advance(700) }
+        assertEquals("three more tries", 4, gestures().size)
+        tap(500f, 900f); advance(700)
+        assertTrue(recorded().any { "\"x\":500" in it })
     }
 
     @Test
