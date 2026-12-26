@@ -179,7 +179,8 @@ class OverAppsTest {
         assertTrue(answerTaps { ends.isNotEmpty() })
         assertTrue(ends[0], "\"status\":\"failed\"" in ends[0] && "\"category\":\"permission\"" in ends[0])
         assertEquals(0, gestures().size)
-        assertTrue(texts().toString(), app.getString(R.string.err_screen_off) in texts())
+        // The end is said to the page first, then to the user.
+        assertTrue(idleUntil { app.getString(R.string.err_screen_off) in texts() })
     }
 
     @Test
