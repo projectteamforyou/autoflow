@@ -404,7 +404,7 @@ pub fn active(app: &AppHandle) -> ActiveRuns {
 fn refresh_keys(app: &AppHandle, begun: Option<(&str, &str)>) {
     let state = app.state::<AppState>();
     let refused = match lock(&state.hotkeys).as_ref() {
-        Some(hk) => run_keys::refresh(&state, hk),
+        Some(hk) => run_keys::refresh(state.for_run_keys(), hk),
         None => return,
     };
     let Some((flow_id, name)) = begun.filter(|_| !refused.is_empty()) else { return };

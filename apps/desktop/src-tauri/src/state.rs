@@ -129,6 +129,13 @@ impl AppState {
     }
 }
 
+impl AppState {
+    /// What decides about the keys of running flows.
+    pub fn for_run_keys(&self) -> crate::run_keys::Shared<'_> {
+        crate::run_keys::Shared { runs: &self.runs, triggers: &self.triggers, run_keys: &self.run_keys }
+    }
+}
+
 /// Sends a bridge event to the web app (best effort).
 pub fn emit(app: &AppHandle, event: &BridgeEvent) {
     let _ignored = app.emit(BRIDGE_EVENT, event);

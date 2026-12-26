@@ -6,11 +6,12 @@
 //! down (a flow that holds Shift+W, a hand on Ctrl): Windows wants the modifiers of a hotkey to match exactly.
 
 use crate::platform::Hotkeys;
-use crate::state::{lock, AppState};
-use crate::triggers::{check_flow_hotkey, combo, with_extra_modifiers};
+use crate::state::{lock, RunEntry};
+use crate::triggers::{check_flow_hotkey, combo, with_extra_modifiers, TriggerTable};
 use autoflow_engine::keys::canonical_key;
 use autoflow_engine::schema::{walk_steps, Flow, Hotkey, Modifier, StepKind};
 use std::collections::{HashMap, HashSet};
+use std::sync::Mutex;
 
 /// Hotkey ids of this module; flows with triggers count up from 100.
 const FIRST_ID: i32 = 20_000;
@@ -103,15 +104,24 @@ fn plan(keys: &[Hotkey], taken: &HashSet<String>, own: &HashSet<String>) -> Vec<
     out
 }
 
+/// What of the app decides about the keys. Not the whole `AppState`: with its menu items a test program needs the
+/// manifest that only the app has, and does not start on Windows.
+#[derive(Clone, Copy)]
+pub struct Shared<'a> {
+    pub runs: &'a Mutex<HashMap<String, RunEntry>>,
+    pub triggers: &'a Mutex<TriggerTable>,
+    pub run_keys: &'a Mutex<RunKeys>,
+}
+
 /// Brings the registered keys in line with the runs under way. Called with the hotkey service locked, never on its own
 /// thread. Returns the keys (as [`combo`]) that another app holds.
-pub fn refresh(state: &AppState, hk: &Hotkeys) -> HashSet<String> {
-    let keys: Vec<Hotkey> = lock(&state.runs).values().flat_map(|r| std::iter::once(&r.stop).chain(&r.pause)).cloned().collect();
-    let taken = lock(&state.triggers).registered();
-    let own = lock(&state.runs).values().flat_map(|r| r.presses.iter().cloned()).collect();
+pub fn refresh(state: Shared<'_>, hk: &Hotkeys) -> HashSet<String> {
+    let keys: Vec<Hotkey> = lock(state.runs).values().flat_map(|r| std::iter::once(&r.stop).chain(&r.pause)).cloned().collect();
+    let taken = lock(state.triggers).registered();
+    let own = lock(state.runs).values().flat_map(|r| r.presses.iter().cloned()).collect();
     let wanted = plan(&keys, &taken, &own);
     let (register, unregister) = {
-        let mut held = lock(&state.run_keys);
+        let mut held = lock(state.run_keys);
         let gone: Vec<i32> = held.live.iter().filter(|(_, (p, _))| !wanted.iter().any(|w| w.pressed == *p)).map(|(id, _)| *id).collect();
         for id in &gone {
             held.live.remove(id);
@@ -133,7 +143,7 @@ pub fn refresh(state: &AppState, hk: &Hotkeys) -> HashSet<String> {
         return HashSet::new();
     }
     let results = hk.update(register, unregister);
-    let mut held = lock(&state.run_keys);
+    let mut held = lock(state.run_keys);
     let mut refused = HashSet::new();
     for (id, r) in results {
         if r.is_err() {
@@ -218,7 +228,6 @@ mod tests {
     #[test]
     #[ignore = "registers global hotkeys and presses keys; run explicitly with --ignored"]
     fn a_running_flow_brings_its_keys_and_gives_them_back() {
-        use crate::state::RunEntry;
         use autoflow_engine::{schema::parse_flow, FlowRun, MockBackend, Platform, RunOptions};
         use std::sync::{mpsc, Arc};
         use std::time::Duration;
@@ -226,8 +235,8 @@ mod tests {
         extern "system" {
             fn keybd_event(vk: u8, scan: u8, flags: u32, extra: usize);
         }
-        let dir = std::env::temp_dir().join(format!("autoflow-run-keys-{}", std::process::id()));
-        let state = AppState::new(dir.join("images"), dir.join("a.json"), dir.join("i.json"), dir.join("w.json"));
+        let (runs, triggers, run_keys) = (Mutex::default(), Mutex::default(), Mutex::default());
+        let state = Shared { runs: &runs, triggers: &triggers, run_keys: &run_keys };
         let (tx, rx) = mpsc::channel();
         let service = Hotkeys::start(Arc::new(move |id| _ = tx.send(id))).expect("hotkeys");
         // SAFETY: plain key events.
@@ -237,7 +246,7 @@ mod tests {
             key(0x76, false);
             key(0x76, true);
             with.into_iter().for_each(|m| key(m, true));
-            rx.recv_timeout(Duration::from_millis(500)).ok().and_then(|id| lock(&state.run_keys).key(id))
+            rx.recv_timeout(Duration::from_millis(500)).ok().and_then(|id| lock(state.run_keys).key(id))
         };
         assert_eq!(press(None), None);
         let flow = parse_flow(&serde_json::json!({
@@ -254,13 +263,13 @@ mod tests {
             stop: hk("F7", &[]),
             pause: None,
         };
-        lock(&state.runs).insert("r".into(), entry);
-        assert!(refresh(&state, &service).is_empty());
+        lock(state.runs).insert("r".into(), entry);
+        assert!(refresh(state, &service).is_empty());
         for with in [None, Some(0x10), Some(0x11), Some(0x12)] {
             assert_eq!(press(with), Some(combo(&hk("F7", &[]))), "{with:?}");
         }
-        lock(&state.runs).clear();
-        refresh(&state, &service);
+        lock(state.runs).clear();
+        refresh(state, &service);
         assert_eq!(press(None), None);
     }
 }

@@ -505,7 +505,7 @@ pub fn sync(app: &AppHandle, flows: &[serde_json::Value], emergency: Hotkey, ges
     }
     if let Some(hk) = hk_guard.as_ref() {
         refresh_app_hotkeys(&state, hk, platform::foreground().map(|(fg, _)| fg).as_deref());
-        run_keys::refresh(&state, hk);
+        run_keys::refresh(state.for_run_keys(), hk);
     }
     drop(hk_guard);
     // Keyforge must never remap the emergency stop that is actually registered now.
@@ -736,7 +736,7 @@ pub fn spawn_watcher(app: AppHandle) {
             let hk = lock(&state.hotkeys);
             if let Some(hk) = hk.as_ref() {
                 if refresh_app_hotkeys(&state, hk, foreground.as_ref().and_then(|f| f.as_deref())) {
-                    run_keys::refresh(&state, hk);
+                    run_keys::refresh(state.for_run_keys(), hk);
                 }
             }
         }
