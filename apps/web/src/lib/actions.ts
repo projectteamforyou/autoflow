@@ -3,7 +3,7 @@
  */
 import type { NavigateFunction } from "react-router-dom";
 import { applyEasy, createFlow, defaultEasyModel, encodeShareCode, exportFlow, sanitizeForSharing, newId, stableStringify, type EasyKind, type Flow, type InputProfile, type Value, type VariableDef } from "@autoflow/core";
-import { hasNativeBridge } from "../platform";
+import { hasNativeBridge, platform } from "../platform";
 import { isFlowRunning, runInCanvas, runNative } from "./runner";
 import { useStore, type Settings } from "./store";
 import { download } from "../components/ui";
@@ -16,7 +16,8 @@ import { formFillFlow, tablesIn, withCsvFile, withoutTableRows, type LiveFile, t
 import { sameProfile } from "./sync";
 import { dropFromTrash } from "./trash";
 import { toastUndo } from "./undoToast";
-import { hasTrigger } from "./triggers";
+import { hasTrigger, startsHere } from "./triggers";
+import { clip } from "./clip";
 import { parseListInitial, showListInitial } from "./variables";
 
 /** What was typed as the variable's own type, or undefined when it cannot be read as one. */
@@ -208,7 +209,7 @@ export function warnUnreadableFlows(): void {
   const bad = st.unreadable;
   if (!bad.length) return;
   for (const u of bad) console.error(`AutoFlow: stored flow ${u.id || "(no id)"}${u.name ? ` "${u.name}"` : ""} could not be loaded: ${u.issue}`);
-  st.toast("warning", bad.length === 1 ? t("flows.unreadable.one", { name: bad[0]!.name || bad[0]!.id || "?", issue: bad[0]!.issue }) : t("flows.unreadable.many", { n: bad.length }), { label: t("flows.unreadable.export"), run: exportUnreadableFlows });
+  st.toast("warning", bad.length === 1 ? t("flows.unreadable.one", { name: bad[0]!.name || bad[0]!.id || "?", issue: /^\S+: Invalid discriminator value|Unrecognized/i.test(bad[0]!.issue) ? t("flows.unreadable.newer") : clip(bad[0]!.issue, 120) }) : t("flows.unreadable.many", { n: bad.length }), { label: t("flows.unreadable.export"), run: exportUnreadableFlows });
 }
 
 /** Downloads the raw stored JSON of the flows that could not be loaded, with the reason for each. */
@@ -230,6 +231,8 @@ export interface RestoreResult {
   failedIssue?: string;
   /** Copies whose triggers were switched off, because the original has them too. */
   paused?: number;
+  /** Flows that will start on their own from now on (a schedule, a hotkey). */
+  armed?: number;
   /** Flows that were here already, just like that: nothing was done with them. */
   same?: number;
   /** The question was closed: nothing was restored. */
@@ -240,7 +243,9 @@ export interface RestoreResult {
 
 /** "Replace / Keep both" for imported flows whose id is already in the library; null when the import is called off. */
 async function askConflict(names: string[], withProfiles = false): Promise<"replace" | "copy" | null> {
-  const body = names.length === 1 ? t("import.conflict.one", { name: names[0]! }) : t(withProfiles ? "import.conflict.mixed" : "import.conflict.many", { n: names.length });
+  // Which ones: with the flows of several people in one file, a number alone is no answer to give.
+  const which = names.slice(0, 5).map((n) => `“${n.trim() || t("flows.new")}”`).join(", ") + (names.length > 5 ? " …" : "");
+  const body = names.length === 1 ? t("import.conflict.one", { name: names[0]! }) : `${which}\n\n${t(withProfiles ? "import.conflict.mixed" : "import.conflict.many", { n: names.length })}`;
   const answer = await chooseDialog({ title: t("import.conflict.title"), body, tone: "warning", confirmLabel: t("import.conflict.replace"), otherLabel: t("import.conflict.keepBoth") });
   return answer && (answer === "main" ? "replace" : "copy");
 }
@@ -296,8 +301,11 @@ export async function restoreBackupFile(file: File): Promise<RestoreResult | nul
     await useStore.getState().updateSettings(otherSettings);
     settings = true;
   }
+  const now = useStore.getState();
+  const ids = new Set(wanted.map((f) => idMap.get(f.id) ?? f.id));
+  const armed = now.flows.filter((f) => ids.has(f.id) && hasTrigger(f) && startsHere(f, platform) && !now.settings.pausedTriggers.includes(f.id)).length;
   const undo = undoRestore(st, wanted.map((f) => idMap.get(f.id) ?? f.id), profileIds, settings ? (Object.keys(otherSettings) as (keyof Settings)[]) : []);
-  return { flows: count, profiles: backup.profiles.length, settings, skipped: backup.skipped, ...(same ? { same } : {}), ...(count || profileIds.length || settings ? { undo } : {}), ...(paused ? { paused } : {}), ...(failed.length ? { failed: failed.length, failedIssue: `${failed[0]!.name}: ${failed[0]!.issue}` } : {}) };
+  return { flows: count, profiles: backup.profiles.length, settings, skipped: backup.skipped, ...(same ? { same } : {}), ...(count || profileIds.length || settings ? { undo } : {}), ...(paused ? { paused } : {}), ...(armed ? { armed } : {}), ...(failed.length ? { failed: failed.length, failedIssue: `${failed[0]!.name}: ${failed[0]!.issue}` } : {}) };
 }
 
 /** Puts back what was there `before`. A flow or profile that was changed after the restore stays: that is newer work. */
@@ -341,7 +349,7 @@ export function toastRestored(r: Omit<RestoreResult, "settings"> & { settings?: 
   if (r.same && !r.undo && !r.failed) return;
   const undo = r.undo;
   const text = r.profiles ? t("import.restoredProfiles", { n: r.flows, p: r.profiles }) : t("import.restored", { n: r.flows });
-  const said = r.settings ? `${text} ${t("import.settings.applied")}` : text;
+  const said = [text, r.armed && t("import.armed", { n: r.armed }), r.settings && t("import.settings.applied")].filter(Boolean).join(" ");
   if (undo) toastUndo("success", said, () => void undo().catch((e: unknown) => useStore.getState().toast("error", errorText(e))), 30_000);
   else useStore.getState().toast("success", said);
   if (r.failed) useStore.getState().toast("error", t("import.someFailed", { n: r.failed, issue: r.failedIssue ?? "" }));

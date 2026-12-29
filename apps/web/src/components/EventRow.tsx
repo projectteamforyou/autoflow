@@ -24,7 +24,7 @@ export function EventRow({ e, t0, flow }: { e: RunEvent; t0: number; flow?: Flow
     case "stepEnd": if (e.ok) return null; text = `✕ ${nameOf(flow, e.stepId)}${e.error ? ` — ${runErrorText(e.error.message)}` : ""}`; cls = "err"; break;
     case "breakpoint": text = `● ${t("editor.breakpoint")} ${nameOf(flow, e.stepId)}`; cls = "warn"; break;
     case "log": text = e.message; cls = e.level === "error" ? "err" : e.level === "warn" ? "warn" : ""; break;
-    case "var": text = `${e.name} = ${(JSON.stringify(e.value) ?? "").slice(0, 80)}`; break;
+    case "var": text = `${e.name} = ${(JSON.stringify(e.value) ?? "").replace(/\\t/g, " · ").slice(0, 80)}`; break;
     case "retry": text = `↻ ${t("onError.retry")} #${e.attempt} ${labelOf(flow, e.stepId)}${e.error ? ` — ${runErrorText(e.error)}` : ""}`; cls = "warn"; break;
     case "timeout": text = `⏱ ${t("errcat.timeout")} (${formatDuration(e.timeoutMs)}) ${labelOf(flow, e.stepId)}`; cls = "warn"; break;
     case "error": text = `${t(`errcat.${e.error.category}`)}: ${runErrorText(e.error.message)}`; cls = "err"; break;

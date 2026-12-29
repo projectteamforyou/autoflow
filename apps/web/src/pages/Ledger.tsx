@@ -75,7 +75,7 @@ export function LedgerPage() {
           </div>
         </div>
         {list.length === 0 ? (
-          <div className="card"><Empty icon="History" title={!ready ? t("common.loading") : runs.length ? t("common.noResults") : t("ledger.empty")} body={runs.length || !ready ? undefined : t("ledger.emptyBody")} /></div>
+          <div className="card"><Empty icon="History" title={!ready ? t("common.loading") : runs.length ? t("common.noResults") : t("ledger.empty")} body={runs.length || !ready ? undefined : t("ledger.emptyBody")} action={!runs.length && ready ? <button className="btn primary" onClick={() => navigate("/flows")}><Icon name="Workflow" size={16} /> {t("nav.flows")}</button> : undefined} /></div>
         ) : (
           <div className="card" style={{ padding: 0, overflowX: "auto" }}>
             <table className="table">
@@ -199,7 +199,7 @@ function RunDetail({ run, flow }: { run: RunRecord; flow?: Flow }) {
               {run.error.stepId && <span className="small muted">{t("ledger.atStep", { id: nameStep({ stepId: run.error.stepId, stepType: folded.spans.find((s) => s.stepId === run.error!.stepId)?.stepType ?? "" }, labels, says, t, flow) })}</span>}
               {run.reason !== "interrupted" && <div className="small">{run.reason === "missed" ? t(run.platform === "windows" ? "run.missed.windows" : "run.missed.android", { setting: t("settings.autostart") }) : t(`errhelp.${run.error.category}`)}</div>}
               {flow && (
-                <div className="row">
+                <div className="row wrap">
                   <button className="btn sm" onClick={() => openStep(run.error?.stepId)}><Icon name="Pen" size={14} /> {t("ledger.fix")}</button>
                   <button className="btn sm ghost" onClick={() => navigate(`/canvas?flow=${flow.id}`)}><Icon name="Target" size={14} /> {t("editor.practice")}</button>
                 </div>

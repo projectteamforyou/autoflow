@@ -716,7 +716,7 @@ try {
     await chooser.setFiles({ name: dl.suggestedFilename(), mimeType: "application/json", buffer });
     // Flows that are here unchanged are skipped without a question; only the deleted one comes back.
     await dialog("Apply the settings from this backup?").getByRole("button", { name: "Keep mine" }).click();
-    await toast("Restored 1 flow from the backup.").first().waitFor();
+    await toast("Imported 1 flow from the file.").first().waitFor();
     const after = await idb("flows");
     const restored = after.find((f) => f.name === "Form Lab");
     assert(restored?.folder === "Work", `the restored flow should be back in its folder, got ${JSON.stringify(restored?.folder)}`);

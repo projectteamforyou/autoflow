@@ -1,7 +1,7 @@
 import { DurationInput } from "../../components/DurationInput";
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { PLATFORMS, TRIGGER_CAPABILITIES, analyzeRiskWithCalls, describeDisplay, type Flow, type OnMissingDisplay, type Trigger, type VariableDef } from "@autoflow/core";
+import { PLATFORMS, TRIGGER_CAPABILITIES, analyzeRiskWithCalls, describeDisplay, hotkeyToString, type Flow, type OnMissingDisplay, type Trigger, type VariableDef } from "@autoflow/core";
 import { Icon } from "../../components/Icon";
 import { Field, Group, HotkeyInput, Seg, Switch } from "../../components/ui";
 import { DraftInput, DraftTextarea, parseNumberDraft, NumberInput } from "../../components/DraftInput";
@@ -13,10 +13,11 @@ import { PAIR, VarNameInput } from "./fields";
 import { AppInput } from "./NativePickers";
 import { GestureEditor } from "./GestureEditor";
 import { ScheduleEditor } from "./ScheduleEditor";
+import { TableButton, tableLoops } from "./TableButton";
 import { AccessibilityCallout } from "../../components/AccessibilityNeeded";
 import { changeSpeed, hasJumps, repeatAll, repeatLimits, repeatOf, roughTime, type Repeat } from "../../lib/steps";
 import { useStore } from "../../lib/store";
-import { needsLines, parseLines, renameVariable, showLines, tablesIn } from "../../lib/table";
+import { columnsOf, needsLines, parseLines, renameVariable, showLines, tablesIn } from "../../lib/table";
 import { nextVariableName, parseListInitial, retypeVariable, showListInitial } from "../../lib/variables";
 
 const TRIGGERS: Trigger["type"][] = ["manual", "hotkey", "gesture", "schedule", "appEvent", "deviceEvent", "location", "notification"];
@@ -41,6 +42,7 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
   const [badNames, setBadNames] = useState<ReadonlySet<number>>(() => new Set());
   const tr = flow.trigger;
   const library = useStore((s) => s.flows);
+  const halt = hotkeyToString(useStore((s) => s.settings.haltHotkey));
   // Includes the flows this one calls: the same report the pre-run approval shows.
   const risk = analyzeRiskWithCalls(flow, (id) => library.find((f) => f.id === id));
   // A look at another kind of trigger and back keeps what was set up.
@@ -57,6 +59,12 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
   return (
     <div className="stack">
       <h2 className="h3"><Icon name="Settings" size={16} /> {t("editor.flowSettings")}</h2>
+      {/* First of all: whoever fills a form from Excel each morning comes here for this alone. */}
+      {tableLoops(flow).slice(0, 3).map((s) => (
+        <Group key={s.id} label={t("table.cells")} hint={columnsOf(s).map((c) => c.title ?? c.name).join(", ")}>
+          <TableButton step={s} flow={flow} onFlow={onChange} />
+        </Group>
+      ))}
       {flow.steps.length > 0 && <Playback flow={flow} onChange={onChange} />}
       <Field label={t("editor.description")}>
         <textarea className="textarea" rows={3} value={flow.description} maxLength={4000} onChange={(e) => onChange({ ...flow, description: e.target.value })} />
@@ -128,7 +136,7 @@ export function FlowSettings({ flow, onChange }: { flow: Flow; onChange: (f: Flo
 
       <div className="divider" />
       <h2 className="h3"><Icon name="Shield" size={16} /> {t("editor.guardrails")}</h2>
-      <Group label={t("editor.stopHotkey")} hint={t("easy.stopHotkeyHint")}>
+      <Group label={t("easy.stopHotkey")} hint={t("easy.stopHotkeyHint", { halt })}>
         <HotkeyInput value={flow.hotkeys.stop} onChange={(h) => h && onChange({ ...flow, hotkeys: { ...flow.hotkeys, stop: h } })} />
       </Group>
       <Group label={t("easy.startHotkey")}>

@@ -97,7 +97,7 @@ export function FleetPage() {
             <h2 className="h3"><Icon name="Lock" size={16} /> {t("fleet.permissions")}</h2>
             {error && <div className="callout err small">{error}</div>}
             {perms.map((p) => (
-              <div key={p.permission} className="row">
+              <div key={p.permission} className="row perm-row">
                 <span className={`badge ${p.granted ? "ok" : "warn"}`}>{p.granted ? t("fleet.granted") : t("fleet.notGranted")}</span>
                 <div className="grow">
                   <b>{t(`perm.native.${p.permission}`)}</b>
@@ -115,7 +115,7 @@ export function FleetPage() {
               </div>
             ))}
             {showExactAlarm && (
-              <div className="row">
+              <div className="row perm-row">
                 {exactGranted !== null && <span className={`badge ${exactGranted ? "ok" : "warn"}`}>{exactGranted ? t("fleet.granted") : t("fleet.notGranted")}</span>}
                 <div className="grow">
                   <b>{t("perm.native.exactAlarm")}</b>

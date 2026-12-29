@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { FlowRun, applyEasy, countSteps, defaultEasyModel, explainFlow, lintFlow, parseFlow, stableStringify, toEasy, type Flow } from "@autoflow/core";
 import { Shell } from "../../components/Shell";
 import { Icon, FLOW_ICON_CHOICES } from "../../components/Icon";
-import { Modal, SafetyBadge, Seg } from "../../components/ui";
+import { Empty, Modal, SafetyBadge, Seg } from "../../components/ui";
 import { sameBehaviour, useStore, type Version } from "../../lib/store";
 import { clip } from "../../lib/clip";
 import { goBack } from "../../lib/back";
@@ -325,7 +325,7 @@ function EditorInner() {
     return (
       <Shell title={<h1>{t("editor.notFound")}</h1>}>
         <div className="page">
-          <button className="btn" onClick={() => navigate("/flows")}><Icon name="ArrowLeft" size={16} /> {t("nav.flows")}</button>
+          <div className="card"><Empty icon="Workflow" title={t("editor.notFound")} body={t("editor.notFoundBody")} action={<button className="btn primary" onClick={() => navigate("/flows")}><Icon name="ArrowLeft" size={16} /> {t("nav.flows")}</button>} /></div>
         </div>
       </Shell>
     );
@@ -401,9 +401,9 @@ function EditorInner() {
           <div className="wide-only">
             {extras.map((x) => <button key={x.icon} className="btn sm ghost icon" onClick={x.run} title={x.title ?? x.label} aria-label={x.label}><Icon name={x.icon} size={15} /></button>)}
           </div>
-          {/* A phone keeps the bar short: they took two more rows above the first thing to do. */}
-          <button className="btn sm ghost icon phone-only" onClick={() => setPanel("more")} title={t("nav.more")} aria-label={t("nav.more")}><Icon name="Menu" size={15} /></button>
-          <button className="btn sm" onClick={() => void mayLeave().then((ok) => ok && navigate(`/canvas?flow=${flow.id}`))} title={t("editor.practice")}><Icon name="Target" size={15} /> <span className="lbl">{t("editor.practice")}</span></button>
+          {/* One button with words instead of six pictures in a row that nobody could tell apart; a phone also needs the space. */}
+          <button className="btn sm ghost icon phone-only" onClick={() => setPanel("more")} title={t("nav.more")} aria-label={t("nav.more")} aria-haspopup="dialog"><Icon name="Ellipsis" size={15} /></button>
+          <button className="btn sm" onClick={() => void mayLeave().then((ok) => ok && navigate(`/canvas?flow=${flow.id}`))} title={t("editor.practice")}><Icon name="Target" size={15} /> <span className="lbl-mid">{t("editor.practice")}</span></button>
           <button
             className="btn sm primary"
             disabled={errors > 0}
@@ -417,9 +417,9 @@ function EditorInner() {
     >
       {flow.mode === "easy" && easyOk ? <EasyEditor flow={flow} onChange={update} errors={lint.filter((l) => l.severity === "error")} /> : <ProEditor flow={flow} onChange={update} lint={lint} revealStep={stepParam} onRunPartial={(id, mode) => void runPartial(id, mode)} onShortcuts={() => setPanel("shortcuts")} />}
       {panel === "more" && (
-        <Modal title={t("nav.more")} icon="Menu" onClose={() => setPanel(null)}>
+        <Modal title={t("nav.more")} icon="Ellipsis" onClose={() => setPanel(null)}>
           <div className="stack-xs">
-            {[...extras.filter((x) => x.icon !== "Keyboard"), { icon: "Palette", label: t("editor.icon"), run: () => setPanel("icon") }].map((x) => <button key={x.icon} className="nav-link" onClick={() => { setPanel(null); x.run(); }}><Icon name={x.icon} /> {x.label}</button>)}
+            {[...extras.filter((x) => x.icon !== "Keyboard" || platform !== "android"), { icon: "Palette", label: t("editor.icon"), run: () => setPanel("icon") }].map((x) => <button key={x.icon} className="nav-link" onClick={() => { setPanel(null); x.run(); }}><Icon name={x.icon} /> {x.label}</button>)}
           </div>
         </Modal>
       )}

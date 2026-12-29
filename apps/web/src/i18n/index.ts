@@ -118,8 +118,10 @@ export function weekOrder(): number[] {
 /** Core writes times as "30m 5s": in the user's own units. */
 function localTimes(p: Phrase): Phrase {
   const units: Record<string, string> = { h: "duration.h", m: "duration.m", s: "duration.s" };
-  const params = p.params && Object.fromEntries(Object.entries(p.params).map(([k, v]) => [k, (k === "s" || k === "j" || k === "every") && /^\d+(\.\d+)?(ms|[hms])( \d+[ms])*$/.test(String(v)) ? String(v).replace(/([\d.]+)(ms|[hms])/g, (_, n: string, u: string) => (u === "ms" ? `${n} ms` : t(units[u]!, { n }))) : v]));
+  const params = p.params && Object.fromEntries(Object.entries(p.params).map(([k, v]) => [k, (k === "s" || k === "j" || k === "every") && /^\d+(\.\d+)?(ms|[hms])( \d+[ms])*$/.test(String(v)) ? String(v).replace(/([\d.]+)(ms|[hms])/g, (_, n: string, u: string) => (u === "ms" ? formatDuration(Number(n)) : t(units[u]!, { n }))) : v]));
   const nested = p.nested && Object.fromEntries(Object.entries(p.nested).map(([k, v]) => [k, localTimes(v)]));
+  // "Press Enter ×1" says no more than "Press Enter".
+  if (p.key === "explain.key.press" && Number(p.params?.n) === 1) p = { ...p, key: "explain.key.pressOnce" };
   return { ...p, ...(params && { params }), ...(nested && { nested }) };
 }
 
@@ -172,17 +174,20 @@ function unitFormat(): Record<"millisecond" | "second" | "minute" | "hour", Intl
 /** "250 ms", "2.5 s", "3 min 20 s", "2 h 5 min" — with the units of the current language (a Korean summary read "3 min 20 s"). */
 export function formatDuration(ms: number): string {
   const u = unitFormat();
-  if (ms < 1000) return u ? u.millisecond.format(ms) : `${ms} ms`;
+  // Vietnamese has no short form of its own ("100 mili giây").
+  if (ms < 1000) return u && current !== "vi" ? u.millisecond.format(ms) : `${ms} ms`;
   const s = ms / 1000;
   if (s < 60) {
     const v = s < 10 ? Number(s.toFixed(1)) : Math.round(s);
     return u ? u.second.format(v) : `${s < 10 ? s.toFixed(1) : v} s`;
   }
-  // Rounded once, so 119.6 s is "2 min 0 s", never "1 min 60 s".
+  // Rounded once, so 119.6 s is "2 min", never "1 min 60 s".
   const total = Math.round(s);
   const m = Math.floor(total / 60);
-  if (m < 60) return u ? `${u.minute.format(m)} ${u.second.format(total % 60)}` : `${m} min ${total % 60} s`;
-  return u ? `${u.hour.format(Math.floor(m / 60))} ${u.minute.format(m % 60)}` : `${Math.floor(m / 60)} h ${m % 60} min`;
+  // "10 min", not "10 min 0 s".
+  const two = (a: string, b: string, rest: number) => (rest ? `${a} ${b}` : a);
+  if (m < 60) return two(u ? u.minute.format(m) : `${m} min`, u ? u.second.format(total % 60) : `${total % 60} s`, total % 60);
+  return two(u ? u.hour.format(Math.floor(m / 60)) : `${Math.floor(m / 60)} h`, u ? u.minute.format(m % 60) : `${m % 60} min`, m % 60);
 }
 
 // Creating an Intl formatter costs far more than using one: a Library of 500 cards built one per card per render.

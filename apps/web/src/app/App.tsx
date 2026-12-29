@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, type ComponentType } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { calledFlows, hotkeyToString } from "@autoflow/core";
 import { useStore } from "../lib/store";
@@ -11,7 +11,7 @@ import { invoke, hasNativeBridge, onBridgeEvent, platform } from "../platform";
 import { startQuick } from "../lib/quick";
 import { RECORD_KEY, armedFlows } from "../lib/triggers";
 import { errorText } from "../lib/errorText";
-import { t } from "../i18n";
+import { t, useLocale } from "../i18n";
 import { applyProfiles, profileLibrary, wasApplied } from "../lib/keyforgeApply";
 import { Home } from "../pages/Home";
 import { Library } from "../pages/Library";
@@ -186,6 +186,32 @@ function Effects() {
   return null;
 }
 
+/**
+ * The screen's name in the tab and for a screen reader. Every screen was called "AutoFlow", and opening a flow said
+ * nothing at all to someone who cannot see it.
+ */
+export function ScreenName() {
+  const { pathname } = useLocation();
+  const locale = useLocale();
+  const first = useRef(true);
+  const [name, setName] = useState("");
+  useEffect(() => {
+    let tries = 0;
+    // The screen may still be loading.
+    const id = setInterval(() => {
+      const text = (document.querySelector(".topbar-title :is(h1, h2)") ?? document.querySelector(".onboard h1"))?.textContent?.trim();
+      if (!text && ++tries < 50) return;
+      clearInterval(id);
+      document.title = text ? `${text} – AutoFlow` : "AutoFlow";
+      // The first one is read with the page.
+      if (!first.current && text) setName(text);
+      first.current = false;
+    }, 100);
+    return () => clearInterval(id);
+  }, [pathname, locale]);
+  return <div className="sr-only" role="status">{name}</div>;
+}
+
 /** The routes inside the error boundary; the boundary resets when the path changes. */
 function Screens() {
   const loc = useLocation();
@@ -226,6 +252,7 @@ export function App() {
     <HashRouter>
       <Effects />
       <Screens />
+      <ScreenName />
       <PulseBar />
       <Toasts />
       <DialogHost />

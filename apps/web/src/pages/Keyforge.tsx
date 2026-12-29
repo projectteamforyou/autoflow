@@ -1,5 +1,5 @@
 import { DurationInput } from "../components/DurationInput";
-import { applyProfiles } from "../lib/keyforgeApply";
+import { applyProfiles, useKeyforgeState, type KeyforgeState } from "../lib/keyforgeApply";
 import { clearPendingProfile, parkPendingProfile } from "../lib/pendingEdit";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -12,6 +12,7 @@ import { confirmDialog, promptDialog } from "../lib/dialog";
 import { getLocale, useT } from "../i18n";
 import { hasNativeBridge } from "../platform";
 import { errorText } from "../lib/errorText";
+import { AppInput } from "./editor/NativePickers";
 
 const PROFILE_FORMAT = "autoflow.profile";
 
@@ -22,6 +23,8 @@ export function KeyforgePage() {
   const profiles = useStore((s) => s.profiles);
   const save = useStore((s) => s.saveProfile);
   const profile = profiles.find((p) => p.id === id);
+  const here = useKeyforgeState();
+  const waiting = hasNativeBridge && here.applied === false;
 
   const create = async () => {
     const p = createProfile(t("keyforge.newProfile"), newId("p"));
@@ -67,7 +70,7 @@ export function KeyforgePage() {
   if (profile) return <ProfileEditor key={profile.id} profile={profile} onApply={apply} />;
 
   return (
-    <Shell title={<h2>{t("nav.keyforge")}</h2>} actions={<div className="row">{hasNativeBridge && profiles.length > 0 && <button className="btn sm" onClick={apply}><Icon name="Zap" size={15} /> {t("keyforge.apply")}</button>}<button className="btn sm" onClick={() => void open()}><Icon name="Upload" size={15} /> {t("keyforge.import")}</button><button className="btn sm primary" onClick={create}><Icon name="Plus" size={15} /> {t("keyforge.create")}</button></div>}>
+    <Shell title={<h2>{t("nav.keyforge")}</h2>} actions={<div className="row"><button className="btn sm" onClick={() => void open()}><Icon name="Upload" size={15} /> {t("keyforge.import")}</button><button className="btn sm primary" onClick={create}><Icon name="Plus" size={15} /> {t("keyforge.create")}</button></div>}>
       <div className="page">
         <div className="page-head">
           <div>
@@ -78,6 +81,7 @@ export function KeyforgePage() {
         {!hasNativeBridge && (
           <div className="callout info small"><Icon name="Info" size={16} /> {t("keyforge.webNote")}</div>
         )}
+        {waiting && profiles.some((p) => p.enabled) && <NotApplied onApply={apply} />}
         {profiles.length === 0 ? (
           <div className="card">
             <Empty icon="Keyboard" title={t("keyforge.empty")} body={t("keyforge.emptyBody")} action={<button className="btn primary" onClick={create}><Icon name="Plus" size={16} /> {t("keyforge.create")}</button>} />
@@ -94,12 +98,12 @@ export function KeyforgePage() {
                       <b className="truncate" style={{ display: "block" }}>{p.name}</b>
                       <span className="small muted">{p.rules.length ? p.rules.map((r) => ruleLabel(r, t)).join(" · ") : t("keyforge.default")}</span>
                     </div>
-                    <span className={`badge ${p.enabled ? "ok" : ""}`}>{p.enabled ? t("common.on") : t("common.off")}</span>
+                    <ProfileState profile={p} here={here} />
                   </div>
                   <div className="meta">
                     <span className="badge">{t("keyforge.mappingsN", { n: p.layers.reduce((a, l) => a + l.mappings.length, 0) })}</span>
-                    <span className="badge">{t("keyforge.expansionsN", { n: p.textExpansions.length })}</span>
-                    <span className="badge">{t("keyforge.priorityN", { n: p.priority })}</span>
+                    {p.textExpansions.length > 0 && <span className="badge">{t("keyforge.expansionsN", { n: p.textExpansions.length })}</span>}
+                    {profiles.length > 1 && <span className="badge">{t("keyforge.priorityN", { n: p.priority })}</span>}
                     {conflicts.length > 0 && <span className="badge warn">{t("keyforge.conflictsN", { n: conflicts.length })}</span>}
                   </div>
                 </div>
@@ -109,6 +113,26 @@ export function KeyforgePage() {
         )}
       </div>
     </Shell>
+  );
+}
+
+/** Whether a profile changes keys right now. "On" alone was also shown for profiles that nobody had applied yet. */
+function ProfileState({ profile: p, here }: { profile: InputProfile; here: KeyforgeState }) {
+  const t = useT();
+  if (!p.enabled) return <span className="badge">{t("common.off")}</span>;
+  if (!hasNativeBridge || here.applied === null) return <span className="badge ok">{t("common.on")}</span>;
+  if (!here.applied) return <span className="badge warn">{t("keyforge.state.waiting")}</span>;
+  return here.active === p.id ? <span className="badge ok"><Icon name="Check" size={12} /> {t("keyforge.state.active")}</span> : <span className="badge" title={t("keyforge.state.idleHint")}>{t("keyforge.state.idle")}</span>;
+}
+
+function NotApplied({ onApply }: { onApply: () => void }) {
+  const t = useT();
+  return (
+    <div className="callout warn" role="status" style={{ alignItems: "center", flexWrap: "wrap" }}>
+      <Icon name="Info" size={16} />
+      <span className="grow small" style={{ flexBasis: 200, minWidth: 0 }}>{t("keyforge.notApplied")}</span>
+      <button className="btn sm primary" onClick={onApply}><Icon name="Zap" size={15} /> {t("keyforge.apply")}</button>
+    </div>
   );
 }
 
@@ -192,6 +216,14 @@ export function withoutInvalid(p: InputProfile, saved?: InputProfile): InputProf
   return null;
 }
 
+/** What is missing, in words: "textExpansions.0.abbreviation: String must contain at least 2 character(s)" helped nobody. */
+function invalidText(p: InputProfile, path: (string | number)[], t: (k: string, p?: Record<string, string | number>) => string): string | null {
+  const [list, at, field] = path;
+  if (list === "textExpansions" && field === "abbreviation") return t("keyforge.invalid.abbr", { abbr: p.textExpansions[Number(at)]?.abbreviation || "—" });
+  if (list === "rules") return t(p.rules[Number(at)]?.kind === "app" ? "keyforge.rule.appMissing" : "keyforge.invalid.time");
+  return null;
+}
+
 function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: () => void }) {
   const t = useT();
   const navigate = useNavigate();
@@ -203,6 +235,10 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
   const [tab, setTab] = useState<"keys" | "mouse" | "text" | "rules">("keys");
   const [pressed, setPressed] = useState<string | null>(null);
   const [testOut, setTestOut] = useState<string>("");
+  /** The mapping just added: its key field listens at once, so "click Caps, press Ctrl" is all there is to it. */
+  const fresh = useRef<string | null>(null);
+  const here = useKeyforgeState();
+  const waiting = hasNativeBridge && here.applied === false;
   const layer = p.layers.find((l) => l.id === layerId) ?? p.layers[0]!;
   const flowHotkeys = flows.flatMap((f) => [...(f.trigger.type === "hotkey" ? [{ flowId: f.id, hotkey: f.trigger.hotkey }] : []), ...(f.hotkeys.start ? [{ flowId: f.id, hotkey: f.hotkeys.start }] : [])]);
   const conflicts = useMemo(() => findConflicts(p, flowHotkeys), [p, flowHotkeys]);
@@ -216,9 +252,8 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
   const invalid = useMemo(() => {
     const r = InputProfileSchema.safeParse(p);
     if (r.success) return null;
-    const i = r.error.issues[0]!;
-    return `${i.path.join(".")}: ${i.message}`;
-  }, [p]);
+    return invalidText(p, r.error.issues[0]!.path, t) ?? `${r.error.issues[0]!.path.join(".")}: ${r.error.issues[0]!.message}`;
+  }, [p, t]);
   // What this editor saved last, to tell its own saves from those of another tab or a sync.
   const own = useRef(contentOf(profile));
   useEffect(() => {
@@ -309,7 +344,7 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
       if (!h) return;
       setPressed(h.key.toUpperCase());
       const m = layer.mappings.find((x) => x.enabled && x.from.kind === "key" && sourceKey(x.from) === sourceKey({ kind: "key", key: h.key, modifiers: h.modifiers }));
-      setTestOut(`${hotkeyToString(h)} → ${m ? outputLabel(m.to, t, flows, p.layers) : t("keyforge.passThrough")}`);
+      setTestOut(`${hotkeyToString(h)} → ${m ? outputLabel(m.to, t, flows, p.layers.map((l) => ({ id: l.id, name: layerName(l, t) }))) : t("keyforge.passThrough")}`);
     };
     const up = () => setPressed(null);
     window.addEventListener("keydown", down);
@@ -328,14 +363,17 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
     setLayerId(layers[0]!.id);
   };
   /** A key that is already mapped leads to its row; another entry for it would only be "mapped twice". */
-  const pickKey = (key: string) => {
-    const known = layer.mappings.find((m) => m.from.kind === "key" && !m.from.modifiers.length && m.from.key.toUpperCase() === key.toUpperCase());
-    if (!known) return addMapping({ kind: "key", key, modifiers: [] });
+  const pick = (from: InputSource) => {
+    const known = layer.mappings.find((m) => sourceKey(m.from) === sourceKey(from));
+    if (!known) return addMapping(from);
     const row = document.getElementById(`map-${known.id}`);
     row?.scrollIntoView?.({ block: "center" });
     row?.querySelector("select")?.focus({ preventScroll: true });
   };
-  const addMapping = (from: InputSource) => setLayer([...layer.mappings, { id: newId("m"), from, to: { kind: "key", key: "Escape", modifiers: [] }, repeat: "none", repeatMs: 100, enabled: true }]);
+  const addMapping = (from: InputSource) => {
+    fresh.current = newId("m");
+    setLayer([...layer.mappings, { id: fresh.current, from, to: { kind: "key", key: "Escape", modifiers: [] }, repeat: "none", repeatMs: 100, enabled: true }]);
+  };
 
   return (
     <Shell
@@ -348,14 +386,14 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
             navigate("/keyforge");
           }} aria-label={t("common.back")}><Icon name="ArrowLeft" size={16} /></button>
           <input className="input" style={{ maxWidth: 280, height: 32 }} value={p.name} onChange={(e) => setP({ ...p, name: e.target.value.slice(0, 80) })} onBlur={() => { if (!p.name.trim()) setP({ ...p, name: t("keyforge.newProfile") }); }} aria-label={t("editor.name")} />
-          <Switch checked={p.enabled} onChange={(v) => setP({ ...p, enabled: v })} label={t("common.on")} />
+          <Switch checked={p.enabled} onChange={(v) => setP({ ...p, enabled: v })} label={t("keyforge.use")} />
+          {!conflicts.length && !invalid && <span className="wide-only"><ProfileState profile={p} here={here} /></span>}
         </div>
       }
       actions={
         <div className="row">
           {conflicts.length > 0 && <span className="badge warn">{t("keyforge.conflictsN", { n: conflicts.length })}</span>}
           {invalid && <span className="badge err" title={invalid}>{t("editor.notSaved", { issue: invalid })}</span>}
-          {hasNativeBridge && <button className="btn sm primary" disabled={!!invalid} onClick={() => void applyNow()}><Icon name="Zap" size={15} /> {t("keyforge.apply")}</button>}
           <button className="btn sm ghost" disabled={!!invalid} title={t("flows.export")} aria-label={t("flows.export")} onClick={() => download(`${p.name.replace(/[^\p{L}\p{N}_-]+/gu, "-").slice(0, 60) || "keyforge"}.json`, JSON.stringify({ format: PROFILE_FORMAT, version: 1, profile: pRef.current }, null, 2))}><Icon name="Download" size={15} /></button>
           <button className="btn sm ghost" disabled={!!invalid} title={t("flows.duplicate")} aria-label={t("flows.duplicate")} onClick={async () => {
             const copy = { ...structuredClone(pRef.current), id: newId("p"), name: t("flow.copyName", { name: p.name }).slice(0, 80), enabled: false };
@@ -385,6 +423,7 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
           )}
         </div>
 
+        {waiting && p.enabled && !invalid && <NotApplied onApply={() => void applyNow()} />}
         {conflicts.length > 0 && (
           <div className="callout warn small">
             <Icon name="ShieldAlert" size={16} />
@@ -406,7 +445,7 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
                   <div key={i} className="kb-row">
                     {row.map((k, j) => (
                       !k.k ? <div key={j} className="kb-key none" /> :
-                      <div key={j} className={`kb-key ${k.w ?? ""}${mappedKeys.has(k.k.toUpperCase()) ? " mapped" : ""}${pressed === k.k.toUpperCase() ? " pressed" : ""}`} onClick={() => pickKey(k.k!)} style={{ cursor: "pointer" }}>
+                      <div key={j} className={`kb-key ${k.w ?? ""}${mappedKeys.has(k.k.toUpperCase()) ? " mapped" : ""}${pressed === k.k.toUpperCase() ? " pressed" : ""}`} onClick={() => pick({ kind: "key", key: k.k!, modifiers: [] })} style={{ cursor: "pointer" }}>
                         {k.label ?? k.k}
                       </div>
                     ))}
@@ -417,8 +456,8 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
               </div>
               <p className="hint">{t("keyforge.keyboardHint")}</p>
             </div>
-            <MappingTable mappings={layer.mappings.filter((m) => m.from.kind === "key")} all={layer.mappings} onChange={setLayer} flows={flows.map((f) => ({ id: f.id, name: f.name }))} layers={p.layers.map((l) => ({ id: l.id, name: l.name }))} />
-            <AddKeyMapping onAdd={addMapping} />
+            <MappingTable mappings={layer.mappings.filter((m) => m.from.kind === "key")} all={layer.mappings} onChange={setLayer} flows={flows.map((f) => ({ id: f.id, name: f.name }))} layers={p.layers.map((l) => ({ id: l.id, name: layerName(l, t) }))} fresh={fresh} />
+            <AddKeyMapping onAdd={pick} />
           </>
         )}
 
@@ -427,10 +466,16 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
             <div className="grid cols-2">
               <div className="card stack">
                 <h2 className="h3">{t("keyforge.buttons")}</h2>
-                <MouseDiagram mappings={layer.mappings} onPick={(button) => addMapping({ kind: "mouse", button, gesture: "single" })} />
+                <MouseDiagram mappings={layer.mappings} onPick={(button) => pick({ kind: "mouse", button, gesture: "single" })} />
+                {/* The picture is for the mouse; these are also for the keyboard and a screen reader. */}
+                <div className="row wrap" role="group" aria-label={t("keyforge.buttons")}>
+                  {(["left", "right", "middle", "x1", "x2"] as const).map((b) => (
+                    <button key={b} className="btn sm" onClick={() => pick({ kind: "mouse", button: b, gesture: "single" })}><Icon name="MousePointerClick" size={14} /> {t(`button.${b}`)}</button>
+                  ))}
+                </div>
                 <div className="row wrap">
                   {(["up", "down", "left", "right"] as const).map((d) => (
-                    <button key={d} className="btn sm" onClick={() => addMapping({ kind: "wheel", direction: d })}><Icon name="ArrowDownUp" size={14} /> {t(`keyforge.wheel.${d}`)}</button>
+                    <button key={d} className="btn sm" onClick={() => pick({ kind: "wheel", direction: d })}><Icon name="ArrowDownUp" size={14} /> {t(`keyforge.wheel.${d}`)}</button>
                   ))}
                 </div>
               </div>
@@ -446,7 +491,7 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
                 <div className="callout small"><Icon name="Cpu" size={16} /> {t("keyforge.vendorNote")}</div>
               </div>
             </div>
-            <MappingTable mappings={layer.mappings.filter((m) => m.from.kind !== "key")} all={layer.mappings} onChange={setLayer} flows={flows.map((f) => ({ id: f.id, name: f.name }))} layers={p.layers.map((l) => ({ id: l.id, name: l.name }))} />
+            <MappingTable mappings={layer.mappings.filter((m) => m.from.kind !== "key")} all={layer.mappings} onChange={setLayer} flows={flows.map((f) => ({ id: f.id, name: f.name }))} layers={p.layers.map((l) => ({ id: l.id, name: layerName(l, t) }))} fresh={fresh} />
           </>
         )}
 
@@ -462,7 +507,7 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
                 <button className="btn ghost icon sm" onClick={() => setP({ ...p, textExpansions: p.textExpansions.filter((_, j) => j !== i) })} aria-label={t("common.remove")}><Icon name="Trash2" size={14} /></button>
               </div>
             ))}
-            <button className="btn sm" onClick={() => setP({ ...p, textExpansions: [...p.textExpansions, { id: newId("x"), abbreviation: freeAbbreviation(p), text: "", apps: [] }] })}><Icon name="Plus" size={14} /> {t("keyforge.addExpansion")}</button>
+            <button className="btn sm" style={{ justifySelf: "start" }} onClick={() => setP({ ...p, textExpansions: [...p.textExpansions, { id: newId("x"), abbreviation: freeAbbreviation(p), text: "", apps: [] }] })}><Icon name="Plus" size={14} /> {t("keyforge.addExpansion")}</button>
           </div>
         )}
 
@@ -476,7 +521,7 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
             {p.rules.map((r, i) => (
               <div key={i} className="row wrap">
                 <span className="badge">{t(`keyforge.rule.${r.kind}`)}</span>
-                {r.kind === "app" && <input className="input mono" placeholder="chrome.exe" aria-invalid={!r.app.trim() || undefined} value={r.app} onChange={(e) => setP({ ...p, rules: p.rules.map((x, j) => (j === i ? { ...r, app: e.target.value } : x)) })} aria-label={t("keyforge.rule.app")} />}
+                {r.kind === "app" && <div className="stack-xs" style={{ flex: "0 1 340px", minWidth: 0 }}><AppInput placeholder="chrome.exe" label={t("keyforge.rule.app")} value={r.app} onChange={(app) => setP({ ...p, rules: p.rules.map((x, j) => (j === i ? { ...r, app } : x)) })} />{!r.app.trim() && <small className="hint" role="alert" style={{ color: "var(--af-danger)" }}>{t("keyforge.rule.appMissing")}</small>}</div>}
                 {/* Offered until 1.3.9, but no version can tell devices apart: such a profile never became active. */}
                 {r.kind === "device" && <span className="small grow" style={{ color: "var(--af-danger)" }}>{t("keyforge.rule.deviceOff", { name: r.name })}</span>}
                 {r.kind === "time" && (
@@ -490,8 +535,8 @@ function ProfileEditor({ profile, onApply }: { profile: InputProfile; onApply: (
               </div>
             ))}
             <div className="row wrap">
-              <button className="btn sm" onClick={() => setP({ ...p, rules: [...p.rules, { kind: "app", app: "game.exe" }] })}><Icon name="AppWindow" size={14} /> {t("keyforge.rule.app")}</button>
-              <button className="btn sm" onClick={() => setP({ ...p, rules: [...p.rules, { kind: "time", from: "09:00", to: "18:00", days: [1, 2, 3, 4, 5] }] })}><Icon name="Timer" size={14} /> {t("keyforge.rule.time")}</button>
+              <button className="btn sm" onClick={() => setP({ ...p, rules: [...p.rules, { kind: "app", app: "" }] })}><Icon name="Plus" size={14} /> {t("keyforge.rule.app")}</button>
+              <button className="btn sm" onClick={() => setP({ ...p, rules: [...p.rules, { kind: "time", from: "09:00", to: "18:00", days: [1, 2, 3, 4, 5] }] })}><Icon name="Plus" size={14} /> {t("keyforge.rule.time")}</button>
             </div>
           </div>
         )}
@@ -528,8 +573,10 @@ function sourceLabel(s: InputSource, t: (k: string) => string): string {
   return t(`keyforge.wheel.${s.direction}`);
 }
 
-function MappingTable({ mappings, all, onChange, flows, layers }: { mappings: Mapping[]; all: Mapping[]; onChange: (m: Mapping[]) => void; flows: { id: string; name: string }[]; layers: { id: string; name: string }[] }) {
+function MappingTable({ mappings, all, onChange, flows, layers, fresh }: { fresh: { current: string | null }; mappings: Mapping[]; all: Mapping[]; onChange: (m: Mapping[]) => void; flows: { id: string; name: string }[]; layers: { id: string; name: string }[] }) {
   const t = useT();
+  // Only the row that appears now listens, not the same row when the table is shown again.
+  useEffect(() => void (fresh.current = null));
   if (!mappings.length) return null;
   const upd = (id: string, patch: Partial<Mapping>) => onChange(all.map((m) => (m.id === id ? ({ ...m, ...patch } as Mapping) : m)));
   return (
@@ -556,7 +603,7 @@ function MappingTable({ mappings, all, onChange, flows, layers }: { mappings: Ma
                   }} aria-label={t("keyforge.to")}>
                     {["key", "mouse", "text", "launch", "flow", "media", "layer", "disabled"].map((k) => <option key={k} value={k}>{t(`keyforge.out.${k}`)}</option>)}
                   </select>
-                  {m.to.kind === "key" && <HotkeyInput value={{ key: m.to.key, modifiers: m.to.modifiers }} onChange={(h) => h && upd(m.id, { to: { kind: "key", key: h.key, modifiers: h.modifiers } })} />}
+                  {m.to.kind === "key" && <HotkeyInput listen={fresh.current === m.id} value={{ key: m.to.key, modifiers: m.to.modifiers }} onChange={(h) => h && upd(m.id, { to: { kind: "key", key: h.key, modifiers: h.modifiers } })} />}
                   {m.to.kind === "mouse" && (
                     <select className="select" style={{ width: "auto", height: 30 }} value={m.to.button} onChange={(e) => upd(m.id, { to: { kind: "mouse", button: e.target.value as "left" } })} aria-label={t("keyforge.out.mouse")}>
                       {["left", "right", "middle", "x1", "x2"].map((b) => <option key={b} value={b}>{t(`button.${b}`)}</option>)}
@@ -633,7 +680,7 @@ function AddKeyMapping({ onAdd }: { onAdd: (s: InputSource) => void }) {
   return (
     <div className="row">
       <span className="label">{t("keyforge.addCombo")}</span>
-      <HotkeyInput onChange={(h) => h && onAdd({ kind: "key", key: h.key, modifiers: h.modifiers })} />
+      <HotkeyInput empty={t("keyforge.pressKeys")} onChange={(h) => h && onAdd({ kind: "key", key: h.key, modifiers: h.modifiers })} />
     </div>
   );
 }
