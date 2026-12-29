@@ -187,8 +187,8 @@
   "home.quick.keyforge.desc": "Профили Keyforge для каждого приложения",
   "trial.chip": "Пробный режим",
   "trial.install": "Скачать приложение",
-  "trial.title": "Вы пробуете AutoFlow в браузере",
-  "trial.body": "Здесь сценарии выполняются на Practice Canvas — безопасном виртуальном экране. Чтобы автоматизировать настоящий ПК или телефон, установите бесплатное приложение (личная версия).",
+  "trial.title": "Вы работаете с AutoFlow прямо в браузере",
+  "trial.body": "Здесь можно создавать сценарии и репетировать их на безопасном виртуальном экране (Practice Canvas). Чтобы автоматизировать настоящий компьютер или телефон, установите бесплатное приложение: для Windows, а на Android — из Google Play.",
   "trial.windows": "Скачать для Windows",
   "trial.android": "Скачать для Android",
   "trial.more": "Все загрузки",
@@ -1425,7 +1425,7 @@
   "settings.apiUrlInvalid": "Введите полный адрес http(s), например https://api.example.com",
   "import.restoredProfiles": "Из копии восстановлено сценариев: {n}, профилей Keyforge: {p}.",
   "share.copyManually": "Не удалось скопировать в буфер обмена — скопируйте ссылку ниже вручную.",
-  "trial.play": "Также в Google Play",
+  "trial.play": "Установить из Google Play",
   "common.dismiss": "Скрыть",
   "settings.copyright": "© Copyright 2026, {brand}. Все права защищены.",
   "admin.revoked": "Право доступа отозвано.",
@@ -2203,5 +2203,6 @@
   "settings.restoreClipboard": "Возвращать буфер обмена после запуска",
   "settings.restoreClipboardHint": "Вернётся то, что вы скопировали раньше. Не включайте, если вам нужно скопированное сценарием.",
   "quick.noPins": "Главный экран этого телефона не позволяет приложениям добавлять ярлыки.",
-  "tray.run": "Запустить"
+  "tray.run": "Запустить",
+  "trial.apk": "Установить из файла APK"
 }

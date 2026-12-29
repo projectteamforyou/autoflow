@@ -40,7 +40,12 @@ function DownloadButton({ href, className, children }: { href: string; className
   const t = useT();
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
-  const download = () => { setOpen(false); window.location.href = href; };
+  const download = () => {
+    setOpen(false);
+    // The store opens beside the page (on a phone: the Play app); a file downloads in place.
+    if (href === PLAY_URL) window.open(href, "_blank", "noopener");
+    else window.location.href = href;
+  };
   return (
     <>
       <a className={className} href={href} onClick={(e) => { e.preventDefault(); setOpen(true); }}>{children}</a>
@@ -66,7 +71,7 @@ export function TrialHero() {
   if (hasNativeBridge) return null;
   const os = detectOs();
   const win = <DownloadButton key="w" className={`btn ${os === "android" ? "" : "primary"}`} href={links.windows}><Icon name="Download" size={16} /> {t("trial.windows")}</DownloadButton>;
-  const and = <DownloadButton key="a" className={`btn ${os === "android" ? "primary" : ""}`} href={links.android}><Icon name="Smartphone" size={16} /> {t("trial.android")}</DownloadButton>;
+  const and = <DownloadButton key="a" className={`btn ${os === "android" ? "primary" : ""}`} href={PLAY_URL}><Icon name="Smartphone" size={16} /> {t("trial.play")}</DownloadButton>;
   return (
     <section className="trial-hero" aria-label={t("trial.title")}>
       <div className="trial-hero-text">
@@ -82,7 +87,7 @@ export function TrialHero() {
       <div className="trial-hero-cta">
         {os === "android" ? [and, win] : [win, and]}
         <a className="text-link small" href={links.page} target="_blank" rel="noopener">{t("trial.more")} <Icon name="ExternalLink" size={13} /></a>
-        <a className="text-link small" href={PLAY_URL} target="_blank" rel="noopener">{t("trial.play")} <Icon name="ExternalLink" size={13} /></a>
+        <DownloadButton className="text-link small" href={links.android}>{t("trial.apk")}</DownloadButton>
       </div>
     </section>
   );
@@ -109,7 +114,7 @@ export function TrialAfterRun() {
     <div className="callout info trial-after" role="status">
       <Icon name="Sparkles" size={16} />
       <div className="grow small">{t("trial.afterRun")}</div>
-      <DownloadButton className="btn sm primary" href={os === "android" ? links.android : links.windows}><Icon name="Download" size={14} /> {os === "android" ? t("trial.android") : t("trial.windows")}</DownloadButton>
+      <DownloadButton className="btn sm primary" href={os === "android" ? PLAY_URL : links.windows}><Icon name="Download" size={14} /> {os === "android" ? t("trial.play") : t("trial.windows")}</DownloadButton>
     </div>
   );
 }
@@ -124,7 +129,8 @@ export function LicensedDownloads() {
       <b>{t("business.downloadNow")}</b>
       <div className="row wrap">
         <a className="btn primary" href={links.windows}><Icon name="Download" size={16} /> {t("trial.windows")}</a>
-        <a className="btn" href={links.android}><Icon name="Smartphone" size={16} /> {t("trial.android")}</a>
+        <a className="btn" href={PLAY_URL} target="_blank" rel="noopener"><Icon name="Smartphone" size={16} /> {t("trial.play")}</a>
+        <a className="text-link small" href={links.android}>{t("trial.apk")}</a>
       </div>
     </div>
   );

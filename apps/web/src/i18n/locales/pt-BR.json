@@ -187,8 +187,8 @@
   "home.quick.keyforge.desc": "Perfis Keyforge por app",
   "trial.chip": "Modo de teste",
   "trial.install": "Baixar o app",
-  "trial.title": "Você está testando o AutoFlow no navegador",
-  "trial.body": "Aqui os fluxos rodam no Practice Canvas, uma tela virtual segura. Para automatizar seu PC ou celular de verdade, instale o app gratuito (edição pessoal).",
+  "trial.title": "Você está usando o AutoFlow direto na web",
+  "trial.body": "Aqui você cria fluxos e ensaia em uma tela virtual segura (Practice Canvas). Para automatizar seu PC ou telefone de verdade, instale o aplicativo gratuito: para Windows ou, no Android, pelo Google Play.",
   "trial.windows": "Baixar para Windows",
   "trial.android": "Baixar para Android",
   "trial.more": "Todos os downloads",
@@ -1425,7 +1425,7 @@
   "settings.apiUrlInvalid": "Informe um endereço http(s) completo, ex.: https://api.example.com",
   "import.restoredProfiles": "{n} fluxos e {p} perfis do Keyforge restaurados do backup.",
   "share.copyManually": "Falha ao copiar para a área de transferência — copie o link abaixo manualmente.",
-  "trial.play": "Também no Google Play",
+  "trial.play": "Instalar pelo Google Play",
   "common.dismiss": "Dispensar",
   "settings.copyright": "© Copyright 2026, {brand}. Todos os direitos reservados.",
   "admin.revoked": "Direito de uso revogado.",
@@ -2203,5 +2203,6 @@
   "settings.restoreClipboard": "Restaurar a área de transferência após a execução",
   "settings.restoreClipboardHint": "O que você tinha copiado antes volta. Deixe desligado se usa o que um fluxo copiou.",
   "quick.noPins": "A tela inicial deste telefone não permite que aplicativos adicionem atalhos.",
-  "tray.run": "Executar"
+  "tray.run": "Executar",
+  "trial.apk": "Instalar pelo arquivo APK"
 }

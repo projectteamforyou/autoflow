@@ -187,8 +187,8 @@
   "home.quick.keyforge.desc": "每个应用的Keyforge配置",
   "trial.chip": "体验模式",
   "trial.install": "获取应用",
-  "trial.title": "你正在浏览器中体验 AutoFlow",
-  "trial.body": "在这里，流程只在安全的虚拟屏幕（Practice Canvas）上运行。要自动化你真正的电脑或手机，请安装免费应用（个人版）。",
+  "trial.title": "您可以直接在网页上使用 AutoFlow",
+  "trial.body": "您可以在此制作流程，并在安全的虚拟屏幕（Practice Canvas）上练习。要自动化真实的电脑或手机，请安装免费应用：电脑用 Windows 版，手机从 Google Play 安装。",
   "trial.windows": "下载 Windows 版",
   "trial.android": "下载 Android 版",
   "trial.more": "全部下载",
@@ -1415,7 +1415,7 @@
   "settings.apiUrlInvalid": "请输入完整的 http(s) 地址，例如 https://api.example.com",
   "import.restoredProfiles": "已从备份恢复 {n} 个流程和 {p} 个 Keyforge 配置。",
   "share.copyManually": "复制到剪贴板失败，请手动复制下方链接。",
-  "trial.play": "也可在 Google Play 获取",
+  "trial.play": "从 Google Play 安装",
   "common.dismiss": "关闭",
   "settings.copyright": "© Copyright 2026, {brand}. All rights reserved.",
   "admin.revoked": "已撤销使用权。",
@@ -2192,5 +2192,6 @@
   "settings.restoreClipboard": "运行后恢复剪贴板",
   "settings.restoreClipboardHint": "恢复运行前复制的内容。若要使用流程复制的内容，请保持关闭。",
   "quick.noPins": "此手机的主屏幕不允许应用添加快捷方式。",
-  "tray.run": "运行"
+  "tray.run": "运行",
+  "trial.apk": "改用 APK 文件安装"
 }

@@ -187,8 +187,8 @@
   "home.quick.keyforge.desc": "Profils Keyforge par application",
   "trial.chip": "Mode essai",
   "trial.install": "Obtenir l’app",
-  "trial.title": "Vous essayez AutoFlow dans le navigateur",
-  "trial.body": "Ici, les flux s’exécutent sur le Practice Canvas, un écran virtuel sans risque. Pour automatiser votre vrai PC ou téléphone, installez l’app gratuite (édition personnelle).",
+  "trial.title": "Vous utilisez AutoFlow directement sur le web",
+  "trial.body": "Ici, vous créez vos flux et les répétez sur un écran virtuel sûr (Practice Canvas). Pour automatiser votre vrai PC ou téléphone, installez l’application gratuite : pour Windows, ou sur Android depuis Google Play.",
   "trial.windows": "Télécharger pour Windows",
   "trial.android": "Télécharger pour Android",
   "trial.more": "Tous les téléchargements",
@@ -1425,7 +1425,7 @@
   "settings.apiUrlInvalid": "Saisissez une adresse http(s) complète, p. ex. https://api.example.com",
   "import.restoredProfiles": "{n} flux et {p} profils Keyforge restaurés depuis la sauvegarde.",
   "share.copyManually": "La copie dans le presse-papiers a échoué : copiez vous-même le lien ci-dessous.",
-  "trial.play": "Aussi sur Google Play",
+  "trial.play": "Installer depuis Google Play",
   "common.dismiss": "Ignorer",
   "settings.copyright": "© Copyright 2026, {brand}. Tous droits réservés.",
   "admin.revoked": "Droit d'utilisation révoqué.",
@@ -2203,5 +2203,6 @@
   "settings.restoreClipboard": "Rétablir le presse-papiers après l’exécution",
   "settings.restoreClipboardHint": "Ce que vous aviez copié revient. Laissez désactivé si vous utilisez ce qu’un flux a copié.",
   "quick.noPins": "L’écran d’accueil de ce téléphone ne permet pas aux applications d’ajouter des raccourcis.",
-  "tray.run": "Exécuter"
+  "tray.run": "Exécuter",
+  "trial.apk": "Installer plutôt le fichier APK"
 }

@@ -85,24 +85,25 @@
   if (/Android/i.test(navigator.userAgent)) {
     d.querySelectorAll(".cta-row").forEach(function (row) {
       var win = row.querySelector('[data-os="windows"]');
-      var and = row.querySelector('[data-os="android"]');
-      if (win && and) {
-        row.insertBefore(and, win);
-        and.className = and.className.replace("btn-secondary", "btn-primary");
+      var play = row.querySelector(".play-badge");
+      if (win && play) {
+        row.insertBefore(play, win);
         win.className = win.className.replace("btn-primary", "btn-secondary");
       }
-      var band = row.parentNode && row.parentNode.querySelector(".play-band");
-      if (band) row.parentNode.insertBefore(band, row);
     });
     lead("android");
   }
 
   /* No app for Macs and iPhones: the browser version first, with a word about what it can do. */
   if (/Macintosh|iPhone|iPad|iPod/.test(navigator.userAgent)) {
-    d.querySelectorAll("[data-apple]").forEach(function (e) {
-      e.hidden = false;
-      var win = e.parentNode.querySelector('.cta-row > [data-os="windows"]');
-      if (win && e.parentNode === win.parentNode) win.className = win.className.replace("btn-primary", "btn-secondary");
+    d.querySelectorAll("[data-apple]").forEach(function (e) { e.hidden = false; });
+    d.querySelectorAll(".cta-row").forEach(function (row) {
+      var win = row.querySelector('[data-os="windows"]');
+      var web = row.querySelector('[data-os="web"]');
+      if (!win || !web) return;
+      row.insertBefore(web, win);
+      win.className = win.className.replace("btn-primary", "btn-secondary");
+      web.className = web.className.replace("btn-secondary", "btn-primary");
     });
     lead("web");
   }

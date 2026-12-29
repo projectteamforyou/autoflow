@@ -187,8 +187,8 @@
   "home.quick.keyforge.desc": "アプリごとのKeyforgeプロファイル",
   "trial.chip": "体験モード",
   "trial.install": "アプリを入手",
-  "trial.title": "いまはブラウザで AutoFlow を体験中です",
-  "trial.body": "ここではフローは安全な仮想画面（Practice Canvas）でのみ実行されます。実際の PC やスマホを自動化するには、無料アプリ（個人用）をインストールしてください。",
+  "trial.title": "インストールなしで Web から使えます",
+  "trial.body": "ここではフローを作り、安全な仮想画面（Practice Canvas）で練習できます。実際の PC やスマホを自動化するには無料アプリをインストールしてください。PC は Windows 版、スマホは Google Play からです。",
   "trial.windows": "Windows 版をダウンロード",
   "trial.android": "Android 版をダウンロード",
   "trial.more": "すべてのダウンロード",
@@ -1415,7 +1415,7 @@
   "settings.apiUrlInvalid": "http(s) で始まる完全なアドレスを入力してください。例: https://api.example.com",
   "import.restoredProfiles": "バックアップからフロー {n} 件と Keyforge プロファイル {p} 件を復元しました。",
   "share.copyManually": "クリップボードへのコピーに失敗しました。下のリンクを手動でコピーしてください。",
-  "trial.play": "Google Play でも入手できます",
+  "trial.play": "Google Play からインストール",
   "common.dismiss": "閉じる",
   "settings.copyright": "© Copyright 2026, {brand}. All rights reserved.",
   "admin.revoked": "利用権を取り消しました。",
@@ -2192,5 +2192,6 @@
   "settings.restoreClipboard": "実行後にクリップボードを元に戻す",
   "settings.restoreClipboardHint": "実行前にコピーしていた内容が戻ります。フローがコピーした内容を使う場合はオフにしてください。",
   "quick.noPins": "この端末のホーム画面では、アプリからショートカットを追加できません。",
-  "tray.run": "実行"
+  "tray.run": "実行",
+  "trial.apk": "APK ファイルで直接インストール"
 }

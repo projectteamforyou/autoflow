@@ -187,8 +187,8 @@
   "home.quick.keyforge.desc": "Perfiles de Keyforge por app",
   "trial.chip": "Modo de prueba",
   "trial.install": "Obtener la app",
-  "trial.title": "Estás probando AutoFlow en el navegador",
-  "trial.body": "Aquí los flujos se ejecutan en el Practice Canvas, una pantalla virtual segura. Para automatizar tu PC o tu teléfono de verdad, instala la app gratuita (edición personal).",
+  "trial.title": "Estás usando AutoFlow directamente en la web",
+  "trial.body": "Aquí creas flujos y los ensayas en una pantalla virtual segura (Practice Canvas). Para automatizar tu PC o teléfono de verdad, instala la aplicación gratuita: para Windows o, en Android, desde Google Play.",
   "trial.windows": "Descargar para Windows",
   "trial.android": "Descargar para Android",
   "trial.more": "Todas las descargas",
@@ -1425,7 +1425,7 @@
   "settings.apiUrlInvalid": "Introduce una dirección http(s) completa, p. ej. https://api.example.com",
   "import.restoredProfiles": "Se restauraron {n} flujos y {p} perfiles de Keyforge desde la copia.",
   "share.copyManually": "No se pudo copiar al portapapeles: copia el enlace de abajo tú mismo.",
-  "trial.play": "También en Google Play",
+  "trial.play": "Instalar desde Google Play",
   "common.dismiss": "Descartar",
   "settings.copyright": "© Copyright 2026, {brand}. Todos los derechos reservados.",
   "admin.revoked": "Derecho de uso revocado.",
@@ -2203,5 +2203,6 @@
   "settings.restoreClipboard": "Restaurar el portapapeles tras la ejecución",
   "settings.restoreClipboardHint": "Vuelve lo que habías copiado antes. Déjalo desactivado si usas lo que copió un flujo.",
   "quick.noPins": "La pantalla de inicio de este teléfono no permite que las aplicaciones añadan accesos directos.",
-  "tray.run": "Ejecutar"
+  "tray.run": "Ejecutar",
+  "trial.apk": "Instalar el archivo APK"
 }

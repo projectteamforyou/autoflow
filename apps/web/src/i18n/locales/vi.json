@@ -187,8 +187,8 @@
   "home.quick.keyforge.desc": "Hồ sơ Keyforge theo ứng dụng",
   "trial.chip": "Chế độ dùng thử",
   "trial.install": "Tải ứng dụng",
-  "trial.title": "Bạn đang dùng thử AutoFlow trên trình duyệt",
-  "trial.body": "Tại đây, luồng chỉ chạy trên Practice Canvas, một màn hình ảo an toàn. Để tự động hóa máy tính hoặc điện thoại thật, hãy cài ứng dụng miễn phí (bản cá nhân).",
+  "trial.title": "Bạn đang dùng AutoFlow ngay trên web",
+  "trial.body": "Tại đây bạn tạo luồng và tập chạy trên màn hình ảo an toàn (Practice Canvas). Để tự động hóa PC hoặc điện thoại thật, hãy cài ứng dụng miễn phí: cho Windows, hoặc trên Android từ Google Play.",
   "trial.windows": "Tải cho Windows",
   "trial.android": "Tải cho Android",
   "trial.more": "Tất cả bản tải",
@@ -1415,7 +1415,7 @@
   "settings.apiUrlInvalid": "Nhập địa chỉ http(s) đầy đủ, ví dụ https://api.example.com",
   "import.restoredProfiles": "Đã khôi phục {n} luồng và {p} hồ sơ Keyforge từ bản sao lưu.",
   "share.copyManually": "Không sao chép được vào bảng tạm — hãy tự sao chép liên kết bên dưới.",
-  "trial.play": "Cũng có trên Google Play",
+  "trial.play": "Cài từ Google Play",
   "common.dismiss": "Bỏ qua",
   "settings.copyright": "© Copyright 2026, {brand}. Bảo lưu mọi quyền.",
   "admin.revoked": "Đã thu hồi quyền sử dụng.",
@@ -2192,5 +2192,6 @@
   "settings.restoreClipboard": "Khôi phục bảng nhớ tạm sau khi chạy",
   "settings.restoreClipboardHint": "Nội dung bạn đã sao chép trước đó sẽ trở lại. Hãy tắt nếu bạn dùng nội dung luồng sao chép.",
   "quick.noPins": "Màn hình chính của điện thoại này không cho phép ứng dụng thêm lối tắt.",
-  "tray.run": "Chạy"
+  "tray.run": "Chạy",
+  "trial.apk": "Cài bằng tệp APK"
 }

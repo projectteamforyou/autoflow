@@ -187,8 +187,8 @@
   "home.quick.keyforge.desc": "Keyforge-Profile pro App",
   "trial.chip": "Testmodus",
   "trial.install": "App holen",
-  "trial.title": "Du testest AutoFlow im Browser",
-  "trial.body": "Hier laufen Flows auf dem Practice Canvas, einem sicheren virtuellen Bildschirm. Um deinen echten PC oder dein Handy zu automatisieren, installiere die kostenlose App (Personal Edition).",
+  "trial.title": "Sie nutzen AutoFlow direkt im Web",
+  "trial.body": "Hier bauen und proben Sie Flows auf einem sicheren virtuellen Bildschirm (Practice Canvas). Um Ihren echten PC oder Ihr Telefon zu automatisieren, installieren Sie die kostenlose App: für Windows oder auf Android über Google Play.",
   "trial.windows": "Für Windows laden",
   "trial.android": "Für Android laden",
   "trial.more": "Alle Downloads",
@@ -1425,7 +1425,7 @@
   "settings.apiUrlInvalid": "Gib eine vollständige http(s)-Adresse ein, z. B. https://api.example.com",
   "import.restoredProfiles": "{n} Flows und {p} Keyforge-Profile aus dem Backup wiederhergestellt.",
   "share.copyManually": "Kopieren in die Zwischenablage fehlgeschlagen – kopiere den Link unten selbst.",
-  "trial.play": "Auch bei Google Play",
+  "trial.play": "Bei Google Play installieren",
   "common.dismiss": "Schließen",
   "settings.copyright": "© Copyright 2026, {brand}. Alle Rechte vorbehalten.",
   "admin.revoked": "Berechtigung entzogen.",
@@ -2203,5 +2203,6 @@
   "settings.restoreClipboard": "Zwischenablage nach dem Lauf zurücksetzen",
   "settings.restoreClipboardHint": "Was Sie vorher kopiert hatten, ist wieder da. Lassen Sie es aus, wenn Sie nutzen, was ein Flow kopiert hat.",
   "quick.noPins": "Der Startbildschirm dieses Telefons lässt keine Verknüpfungen durch Apps zu.",
-  "tray.run": "Ausführen"
+  "tray.run": "Ausführen",
+  "trial.apk": "Stattdessen die APK-Datei installieren"
 }

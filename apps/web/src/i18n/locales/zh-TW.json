@@ -187,8 +187,8 @@
   "home.quick.keyforge.desc": "每個應用的 Keyforge 配置檔",
   "trial.chip": "體驗模式",
   "trial.install": "取得 App",
-  "trial.title": "你正在瀏覽器中體驗 AutoFlow",
-  "trial.body": "在這裡，流程只會在安全的虛擬螢幕（Practice Canvas）上執行。若要自動化你真正的電腦或手機，請安裝免費 App（個人版）。",
+  "trial.title": "您可以直接在網頁上使用 AutoFlow",
+  "trial.body": "您可以在此製作流程，並在安全的虛擬螢幕（Practice Canvas）上練習。要自動化真實的電腦或手機，請安裝免費應用程式：電腦用 Windows 版，手機從 Google Play 安裝。",
   "trial.windows": "下載 Windows 版",
   "trial.android": "下載 Android 版",
   "trial.more": "所有下載",
@@ -1415,7 +1415,7 @@
   "settings.apiUrlInvalid": "請輸入完整的 http(s) 位址，例如 https://api.example.com",
   "import.restoredProfiles": "已從備份還原 {n} 個流程與 {p} 個 Keyforge 設定檔。",
   "share.copyManually": "複製到剪貼簿失敗，請手動複製下方連結。",
-  "trial.play": "也可在 Google Play 取得",
+  "trial.play": "從 Google Play 安裝",
   "common.dismiss": "關閉",
   "settings.copyright": "© Copyright 2026, {brand}. All rights reserved.",
   "admin.revoked": "已撤銷使用權。",
@@ -2192,5 +2192,6 @@
   "settings.restoreClipboard": "執行後還原剪貼簿",
   "settings.restoreClipboardHint": "還原執行前複製的內容。若要使用流程複製的內容，請保持關閉。",
   "quick.noPins": "此手機的主畫面不允許應用程式加入捷徑。",
-  "tray.run": "執行"
+  "tray.run": "執行",
+  "trial.apk": "改用 APK 檔案安裝"
 }

@@ -669,11 +669,16 @@ ul { margin: 0; padding: 0; }
 .play-badge:hover { transform: translateY(-1px); }
 .play-badge img { width: 162px; height: auto; display: block; }
 .play-badge-lg img { width: 186px; }
-.play-band { display: inline-flex; align-items: center; gap: 14px; margin: 22px auto 0; padding: 8px 18px 8px 8px; border-radius: 999px; border: 1px solid var(--af-border-strong); background: color-mix(in srgb, var(--af-surface) 78%, transparent); }
-.play-band-text { font-size: 14px; font-weight: 600; color: var(--af-text); }
-.page-hero .play-band { margin-top: 18px; }
+/* The artwork has empty space above and below: as high as the buttons beside it. */
+.play-badge-btn img { height: 66px; width: auto; margin: -7px 0; }
+.cta-row { align-items: center; }
+.cta-row .text-link, .hero-sub .text-link { margin: 0; font-weight: 500; color: var(--af-muted); text-decoration: underline; text-underline-offset: 3px; }
+.cta-how { max-width: 620px; margin: 16px auto 0; font-size: 15px; line-height: 1.6; color: var(--af-text); }
+.page-hero .cta-how { margin-left: 0; }
+.final .cta-how { color: #E6E6F5; }
+.final .hero-sub .text-link { color: #fff; }
 .cta-row-android { align-items: center; }
-@media (max-width: 420px) { .play-band { gap: 10px; padding-right: 12px; } .play-badge img { width: 140px; } }
+@media (max-width: 420px) { .play-badge:not(.play-badge-btn) img { width: 140px; } }
 
 /* Real screens (scripts/app-shots.mjs): the window of the PC with the phone in front of its lower right corner. */
 .shots { position: relative; max-width: 1040px; margin: 0 auto; padding: 0 clamp(0px, 7vw, 90px) clamp(28px, 6vw, 72px) 0; }

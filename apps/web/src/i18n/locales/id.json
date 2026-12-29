@@ -187,8 +187,8 @@
   "home.quick.keyforge.desc": "Profil Keyforge per aplikasi",
   "trial.chip": "Mode uji coba",
   "trial.install": "Dapatkan aplikasi",
-  "trial.title": "Anda sedang mencoba AutoFlow di browser",
-  "trial.body": "Di sini, alur hanya berjalan di Practice Canvas, layar virtual yang aman. Untuk mengotomatiskan PC atau ponsel sungguhan, pasang aplikasi gratis (edisi pribadi).",
+  "trial.title": "Anda memakai AutoFlow langsung di web",
+  "trial.body": "Di sini Anda membuat alur dan berlatih di layar virtual yang aman (Practice Canvas). Untuk mengotomatiskan PC atau ponsel sungguhan, instal aplikasi gratis: untuk Windows, atau di Android dari Google Play.",
   "trial.windows": "Unduh untuk Windows",
   "trial.android": "Unduh untuk Android",
   "trial.more": "Semua unduhan",
@@ -1415,7 +1415,7 @@
   "settings.apiUrlInvalid": "Masukkan alamat http(s) lengkap, mis. https://api.example.com",
   "import.restoredProfiles": "{n} alur dan {p} profil Keyforge dipulihkan dari cadangan.",
   "share.copyManually": "Gagal menyalin ke papan klip — salin sendiri tautan di bawah.",
-  "trial.play": "Juga di Google Play",
+  "trial.play": "Instal dari Google Play",
   "common.dismiss": "Tutup",
   "settings.copyright": "© Copyright 2026, {brand}. Hak cipta dilindungi undang-undang.",
   "admin.revoked": "Hak akses dicabut.",
@@ -2192,5 +2192,6 @@
   "settings.restoreClipboard": "Kembalikan papan klip setelah dijalankan",
   "settings.restoreClipboardHint": "Yang Anda salin sebelumnya kembali lagi. Biarkan mati jika Anda memakai hasil salinan alur.",
   "quick.noPins": "Layar utama ponsel ini tidak mengizinkan aplikasi menambahkan pintasan.",
-  "tray.run": "Jalankan"
+  "tray.run": "Jalankan",
+  "trial.apk": "Instal lewat file APK"
 }
