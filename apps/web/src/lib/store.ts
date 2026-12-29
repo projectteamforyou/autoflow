@@ -52,6 +52,8 @@ export interface Settings {
   countdownMs: number;
   maxDurationMs: number;
   haltHotkey: Hotkey;
+  /** Windows: starts and ends a recording from any app. */
+  recordHotkey?: Hotkey;
   onboarded: boolean;
   apiUrl: string;
   reduceMotion: boolean;

@@ -1,6 +1,6 @@
 import { SITE_URL } from "../lib/site";
 import { useCallback, useEffect, useState, useRef } from "react";
-import { LOCALES, importFlow, type LocaleCode } from "@autoflow/core";
+import { LOCALES, hotkeyToString, importFlow, type LocaleCode } from "@autoflow/core";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
 import { Field, Group, HotkeyInput, Seg, Switch, download, pickFile } from "../components/ui";
@@ -19,7 +19,7 @@ import { GestureSettingsCard } from "./GestureSettingsCard";
 import { isImeKey } from "../lib/ime";
 import { formatNumber, formatRelative, getLocale, setLocale, useLocale, useT } from "../i18n";
 import { usePublicStats } from "../lib/stats";
-import { hasNativeBridge, invoke, shell } from "../platform";
+import { hasNativeBridge, invoke, platform, shell } from "../platform";
 import { tryInvoke } from "../lib/native";
 import { hasWindowPrefs, setWindowPrefs, useWindowPrefs } from "../lib/windowPrefs";
 import type { WindowPrefs } from "@autoflow/core";
@@ -79,6 +79,19 @@ export function SettingsPage() {
               }}
             />
           </Field>
+          {platform === "windows" && (
+            <Field label={t("settings.recordKey")} hint={t("settings.recordKeyHint")}>
+              <HotkeyInput
+                allowClear
+                value={s.recordHotkey}
+                onChange={(h) => {
+                  if (h && !h.modifiers.some((m) => m !== "shift") && !/^F([1-9]|1[0-9]|2[0-4])$/i.test(h.key)) return useStore.getState().toast("error", t("settings.haltNeedsModifier"));
+                  if (h && hotkeyToString(h) === hotkeyToString(s.haltHotkey)) return useStore.getState().toast("error", t("settings.recordKeySame"));
+                  void update({ recordHotkey: h });
+                }}
+              />
+            </Field>
+          )}
           <div className="grid cols-2">
             <Field label={t("editor.countdown")}>
               <div className="input-group"><NumberInput className="input" min={0} max={60} value={s.countdownMs / 1000} onChange={(v) => void update({ countdownMs: Math.round(v * 1000) })} /><span className="small muted">{t("duration.unit.s")}</span></div>
@@ -247,6 +260,10 @@ function WindowSection() {
         <Seg value={prefs.closeAction} onChange={(closeAction) => set({ closeAction })} options={[{ value: "tray", label: t("settings.closeAction.tray"), icon: "EyeOff" }, { value: "quit", label: t("settings.closeAction.quit"), icon: "X" }]} />
       </Group>
       <div className="row between"><span className="label">{t("settings.minimizeToTray")}</span><Switch checked={prefs.minimizeToTray} onChange={(v) => set({ minimizeToTray: v })} label={t("settings.minimizeToTray")} /></div>
+      <div className="stack-xs">
+        <div className="row between"><span className="label">{t("settings.restoreClipboard")}</span><Switch checked={prefs.restoreClipboard === true} onChange={(v) => set({ restoreClipboard: v })} label={t("settings.restoreClipboard")} /></div>
+        <p className="hint">{t("settings.restoreClipboardHint")}</p>
+      </div>
       <div className="row between"><span className="label">{t("settings.alwaysOnTop")}</span><Switch checked={prefs.alwaysOnTop} onChange={(v) => set({ alwaysOnTop: v })} label={t("settings.alwaysOnTop")} /></div>
     </section>
   );

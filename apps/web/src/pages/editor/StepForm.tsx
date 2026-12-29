@@ -590,7 +590,13 @@ const ELEMENT_ROLES = ["button", "checkbox", "radiobutton", "edit", "combobox", 
 
 export function TargetEditor({ target, onChange }: { target: Target; onChange: (t: Target) => void }) {
   const t = useT();
-  const kinds: Target["kind"][] = ["point", "current", "region", "element", "image"];
+  const kinds: Target["kind"][] = ["point", "current", "region", "element", "image", "calc"];
+  /** Beside a picture is a kind of its own only in the flow. */
+  const picture = target.kind === "image" || target.kind === "near" ? target : null;
+  const setPicture = (p: Partial<Extract<Target, { kind: "near" }>>) => {
+    const { dx = 0, dy = 0, ...rest } = { ...picture!, ...p } as Extract<Target, { kind: "near" }>;
+    onChange(dx || dy ? { ...rest, kind: "near", dx, dy } : { ...rest, kind: "image" });
+  };
   const pick = async () => {
     const at = await pickOnScreen();
     if (at) onChange({ kind: "point", x: at.x, y: at.y, space: "normalized", ...(at.display ? { display: at.display.primary ? "primary" : at.display.id } : {}) });
@@ -599,9 +605,9 @@ export function TargetEditor({ target, onChange }: { target: Target; onChange: (
     <div className="card stack-sm" style={{ padding: 12, background: "var(--af-bg-2)" }}>
       <div className="row between">
         <span className="label">{t("editor.target")}</span>
-        <select className="select" style={{ width: "auto", height: 30 }} value={target.kind} onChange={(e) => {
+        <select className="select" style={{ width: "auto", height: 30 }} value={picture ? "image" : target.kind} onChange={(e) => {
           const k = e.target.value as Target["kind"];
-          onChange(k === "point" ? { kind: "point", x: 0.5, y: 0.5, space: "normalized" } : k === "current" ? { kind: "current" } : k === "region" ? { kind: "region", x: 0.4, y: 0.4, w: 0.2, h: 0.2, space: "normalized", pick: "center" } : k === "element" ? { kind: "element", selector: {} } : { kind: "image", ref: "", confidence: 0.9 });
+          onChange(k === "point" ? { kind: "point", x: 0.5, y: 0.5, space: "normalized" } : k === "current" ? { kind: "current" } : k === "region" ? { kind: "region", x: 0.4, y: 0.4, w: 0.2, h: 0.2, space: "normalized", pick: "center" } : k === "element" ? { kind: "element", selector: {} } : k === "calc" ? { kind: "calc", x: "found[0]", y: "found[1]", space: "screen" } : { kind: "image", ref: "", confidence: 0.9 });
         }} aria-label={t("editor.target")}>
           {kinds.map((k) => <option key={k} value={k}>{t(`targetKind.${k}`)}</option>)}
         </select>
@@ -643,11 +649,31 @@ export function TargetEditor({ target, onChange }: { target: Target; onChange: (
           <datalist id="element-roles">{ELEMENT_ROLES.map((r) => <option key={r} value={r} />)}</datalist>
         </div>
       )}
-      {target.kind === "image" && (
+      {picture && (
         <>
-          <ImageRefField value={target.ref} onChange={(ref) => onChange({ ...target, ref })} />
-          <Num label={t("editor.confidence")} value={Math.round(target.confidence * 100)} min={50} max={100} suffix="%" onChange={(v) => onChange({ ...target, confidence: v / 100 })} />
-          <DisplayPicker value={target.display} onChange={(display) => onChange({ ...target, display })} label={t("display.scope")} />
+          <ImageRefField value={picture.ref} onChange={(ref) => setPicture({ ref })} />
+          <Num label={t("editor.confidence")} value={Math.round(picture.confidence * 100)} min={50} max={100} suffix="%" onChange={(v) => setPicture({ confidence: v / 100 })} />
+          <Group label={t("editor.beside")} hint={t("editor.besideHint")}>
+            <div className="grid" style={COORDS}>
+              <Num label={t("editor.besideX")} value={picture.kind === "near" ? picture.dx : 0} min={-5000} max={5000} suffix="px" onChange={(v) => setPicture({ dx: Math.round(v) })} />
+              <Num label={t("editor.besideY")} value={picture.kind === "near" ? picture.dy : 0} min={-5000} max={5000} suffix="px" onChange={(v) => setPicture({ dy: Math.round(v) })} />
+            </div>
+          </Group>
+          <DisplayPicker value={picture.display} onChange={(display) => setPicture({ display })} label={t("display.scope")} />
+        </>
+      )}
+      {target.kind === "calc" && (
+        <>
+          <div className="grid" style={COORDS}>
+            {(["x", "y"] as const).map((k) => (
+              <Field key={k} label={k} error={checkExpr(target[k])}>
+                <input className={`input mono${checkExpr(target[k]) ? " invalid" : ""}`} value={target[k]} maxLength={2000} spellCheck={false} onChange={(e) => onChange({ ...target, [k]: e.target.value })} />
+              </Field>
+            ))}
+          </div>
+          <p className="hint">{t("editor.calcHint")}</p>
+          <Seg value={target.space} onChange={(space) => onChange({ ...target, space })} options={[{ value: "screen", label: t("editor.space.screen") }, { value: "display", label: t("editor.space.display") }, { value: "normalized", label: "0–1" }]} />
+          {target.space !== "screen" && <DisplayPicker value={target.display} onChange={(display) => onChange({ ...target, display })} />}
         </>
       )}
       {target.kind === "current" && <p className="hint">{t("editor.currentHint")}</p>}

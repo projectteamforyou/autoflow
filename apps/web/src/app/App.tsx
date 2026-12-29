@@ -1,13 +1,14 @@
-import { Suspense, lazy, useEffect, useMemo, type ComponentType } from "react";
-import { HashRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Suspense, lazy, useEffect, useMemo, useRef, type ComponentType } from "react";
+import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { calledFlows, hotkeyToString } from "@autoflow/core";
 import { useStore } from "../lib/store";
 import { applyTheme, DialogHost, PulseBar, Toasts } from "../components/Shell";
 import { keyFromEvent, withoutNumpad } from "../components/ui";
-import { rescueRecording } from "../lib/recording";
+import { recorderOpen, rescueRecording } from "../lib/recording";
 import { attachRunBridge, haltAll, pauseRun, resumeRun, stopRun } from "../lib/runner";
 import { isTypingTarget } from "../pages/editor/Shortcuts";
-import { invoke, hasNativeBridge, platform } from "../platform";
+import { invoke, hasNativeBridge, onBridgeEvent, platform } from "../platform";
+import { startQuick } from "../lib/quick";
 import { armedFlows } from "../lib/triggers";
 import { errorText } from "../lib/errorText";
 import { applyProfiles, profileLibrary, wasApplied } from "../lib/keyforgeApply";
@@ -129,7 +130,7 @@ function Effects() {
       // Flows the armed ones call ("run flow") go along: a schedule that fires must be able to resolve them.
       const armed = armedFlows(flows, paused, platform);
       const called = calledFlows(armed, (id) => flows.find((f) => f.id === id));
-      void invoke("triggers_sync", { flows: armed, emergencyStop: settings.haltHotkey, gestures: settings.gestures, known: flows.map((f) => f.id), ...(called.length ? { library: called } : {}) })
+      void invoke("triggers_sync", { flows: armed, emergencyStop: settings.haltHotkey, gestures: settings.gestures, known: flows.map((f) => f.id), ...(platform === "windows" && settings.recordHotkey ? { recordKey: settings.recordHotkey } : {}), ...(called.length ? { library: called } : {}) })
         .then((r) => {
           const st = useStore.getState();
           // Toast only what is newly failing (this runs after every library edit); the Library badge shows the reason for as long as it lasts.
@@ -149,7 +150,13 @@ function Effects() {
         });
     }, 800);
     return () => clearTimeout(id);
-  }, [flows, paused, settings.haltHotkey, settings.gestures, ready]);
+  }, [flows, paused, settings.haltHotkey, settings.recordHotkey, settings.gestures, ready]);
+  const navigate = useNavigate();
+  const go = useRef(navigate);
+  go.current = navigate;
+  useEffect(() => (ready ? startQuick((to) => go.current(to)) : undefined), [ready]);
+  // The recording key, pressed in another app: the recorder page hears it itself while it is open.
+  useEffect(() => onBridgeEvent((e) => void (e.kind === "hotkey" && e.action === "record" && !recorderOpen() && go.current("/new/record?now=1"))), []);
   // Keyforge: profiles the user applied on this device come back after a restart and follow every edit
   // (a deleted or disabled profile is switched off natively). Never applied here → nothing is sent.
   const profiles = useStore((s) => s.profiles);

@@ -81,6 +81,8 @@ export function sanitizeBackupSettings(raw: unknown): Partial<Settings> {
   if (maxDuration !== undefined) out.maxDurationMs = Math.round(maxDuration);
   const halt = Hotkey.safeParse(r.haltHotkey);
   if (halt.success) out.haltHotkey = halt.data;
+  const rec = Hotkey.safeParse(r.recordHotkey);
+  if (rec.success) out.recordHotkey = rec.data;
   if (typeof r.reduceMotion === "boolean") out.reduceMotion = r.reduceMotion;
   const speed = num(r.canvasSpeed, 0.25, 8);
   if (speed !== undefined) out.canvasSpeed = speed;

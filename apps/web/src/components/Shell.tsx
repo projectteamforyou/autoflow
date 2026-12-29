@@ -1,6 +1,7 @@
 import { useCallback, memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { LOCALES, hotkeyToString, walkSteps, type LocaleCode } from "@autoflow/core";
+import { SuspendedNote } from "./Suspended";
 import { Icon } from "./Icon";
 import { Modal } from "./ui";
 import { StudioPromoLink } from "./StudioPromo";
@@ -173,6 +174,7 @@ export function Shell({ children, flush, title, actions, dense }: { children: Re
             <ThemeToggle />
           </div>
         </header>
+        <SuspendedNote />
         <main id="main" tabIndex={-1} className={`content${flush ? " flush" : ""}`}>{children}</main>
       </div>
       <MobileNav open={more} onMore={openMore} />

@@ -204,7 +204,8 @@ export interface BridgeCommands {
   image_list: [Record<string, never>, string[]];
   /**
    * Takes a picture of a part of the screen, in px of that monitor, and stores it like `image_import`. AutoFlow's own
-   * window is out of the way meanwhile. Android needs screen capture (code "permission" without it). Since 1.6.
+   * window is out of the way meanwhile. An empty `ref` only answers the picture, without the limits of the store; a region
+   * without width and height is the whole screen. Android needs screen capture (code "permission" without it; "user": ✕). Since 1.6.
    */
   image_capture: [{ ref: string; region: Rect; displayId?: string }, { width: number; height: number; dataUrl: string }];
   /** The flows offered outside the app (favourites first, at most 10): tray menu, launcher shortcuts, Quick Settings tile. Since 1.6. */

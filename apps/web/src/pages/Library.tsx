@@ -1,3 +1,5 @@
+import { platform } from "../platform";
+import { makeShortcut } from "../lib/quick";
 import { useDeferredValue, useMemo, useRef, useState, type DragEvent, useEffect } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { clip } from "../lib/clip";
@@ -479,6 +481,7 @@ export function Library() {
             { id: "move", icon: "FolderInput", label: t("flows.folder.move"), run: () => setMoving([menuFlow]) },
             { id: "share", icon: "Share2", label: t("flows.share"), run: () => void shareLink(menuFlow) },
             { id: "export", icon: "Download", label: t("flows.export"), run: () => void exportToFile(menuFlow) },
+            ...(platform === "web" ? [] : [{ id: "shortcut", icon: "ExternalLink", label: t(platform === "windows" ? "quick.desktop" : "quick.homeScreen"), run: () => void makeShortcut(menuFlow) }]),
             { id: "delete", icon: "Trash2", label: t("common.delete"), danger: true, run: () => void removeMany([menuFlow]) },
           ]}
         />

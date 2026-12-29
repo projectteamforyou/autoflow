@@ -47,6 +47,8 @@ export function trayLabels(): TrayLabels {
     keyUsedTwice: t("notice.keyUsedTwice"),
     recordingFull: t("notice.recordingFull"),
     recordingFullBody: t("notice.recordingFullBody"),
+    run: t("flows.run"),
+    suspend: t("tray.suspend"),
     permissions: Object.fromEntries(PERMISSIONS.map((k) => [k, t(k)])),
   };
 }

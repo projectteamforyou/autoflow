@@ -9,8 +9,10 @@ import { DraftInput, NumberInput, parseNumberDraft } from "../../components/Draf
 import { Field, Group, Range, Seg, Switch } from "../../components/ui";
 import { COORDS, HexInput, PAIR, VarField } from "./fields";
 import { Icon } from "../../components/Icon";
-import { hasNativeBridge } from "../../platform";
+import { hasNativeBridge, platform } from "../../platform";
 import { pickOnScreen } from "../../lib/pickPoint";
+import { joinWindow, splitWindow, type WindowCond } from "../../lib/windowCond";
+import { AppInput } from "./NativePickers";
 import { useDisplays } from "../../lib/displays";
 import { useT } from "../../i18n";
 
@@ -124,9 +126,28 @@ export function ConditionEditor({ value, onChange, flow }: { value: Condition; o
   const scenes = flow.scenes ?? [];
   const sc = value.scene;
   const px = value.pixel;
+  const { window: win, rest } = splitWindow(value.expr);
+  const setWin = (w: WindowCond | undefined, r = rest) => onChange({ ...value, expr: joinWindow(w, r) });
   return (
     <div className="stack-sm">
-      <ExprField value={value.expr} onChange={(expr) => onChange({ ...value, expr })} />
+      <ExprField value={rest} onChange={(expr) => setWin(win, expr)} />
+      <div className="row between">
+        <span className="label">{t("cond.useWindow")}</span>
+        <Switch checked={!!win} onChange={(on) => setWin(on ? { how: "active", match: platform === "android" ? "" : "notepad.exe" } : undefined)} label={t("cond.useWindow")} />
+      </div>
+      {win && (
+        <div className="card stack-sm" style={{ padding: 12, background: "var(--af-bg-2)" }}>
+          <Field label={t("cond.windowMatch")} hint={t(platform === "android" ? "cond.windowHint.android" : "cond.windowHint")} error={win.match.trim() ? null : t("cond.windowEmpty")}>
+            <AppInput label={t("cond.windowMatch")} value={win.match} onChange={(match) => setWin({ ...win, match })} />
+          </Field>
+          <Seg
+            label={t("cond.useWindow")}
+            value={`${win.how}${win.not ? "-not" : ""}`}
+            onChange={(v) => setWin({ match: win.match, how: v.startsWith("open") ? "open" : "active", ...(v.endsWith("-not") ? { not: true } : {}) })}
+            options={[{ value: "active", label: t("cond.window.active") }, { value: "active-not", label: t("cond.window.activeNot") }, ...(platform === "android" && win.how !== "open" ? [] : [{ value: "open", label: t("cond.window.open") }, { value: "open-not", label: t("cond.window.openNot") }])]}
+          />
+        </div>
+      )}
       <div className="row between">
         <span className="label">{t("cond.useScene")}</span>
         <Switch checked={!!sc} onChange={(on) => onChange({ ...value, scene: on ? { name: scenes[0]?.name ?? "lobby", minSimilarity: 0.9 } : undefined })} label={t("cond.useScene")} />
