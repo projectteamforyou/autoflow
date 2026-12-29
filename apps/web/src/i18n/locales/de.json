@@ -2160,7 +2160,7 @@
   "record.android.finish": "Tippe zum Beenden auf die rote Leiste über der App oder beende hier.",
   "record.missed": "Berührungen, die für die Aufnahme zu schnell waren und fehlen: {n}. Vergleiche die Schritte mit dem, was du getan hast, oder nimm etwas langsamer neu auf.",
   "pick.lateMany": "Gewählte Stellen, von links und von oben: {list}",
-  "target.near": "Bild {ref}, {dx} px rechts und {dy} px darunter",
+  "target.near": "Stelle {offset} von der Mitte des Bildes „{ref}“",
   "target.calc": "der berechneten Stelle ({x}, {y})",
   "targetKind.calc": "Berechnete Stelle",
   "editor.beside": "Neben dem Bild",
@@ -2204,5 +2204,16 @@
   "settings.restoreClipboardHint": "Was Sie vorher kopiert hatten, ist wieder da. Lassen Sie es aus, wenn Sie nutzen, was ein Flow kopiert hat.",
   "quick.noPins": "Der Startbildschirm dieses Telefons lässt keine Verknüpfungen durch Apps zu.",
   "tray.run": "Ausführen",
-  "trial.apk": "Stattdessen die APK-Datei installieren"
+  "trial.apk": "Stattdessen die APK-Datei installieren",
+  "offset.right": "{n} px rechts",
+  "offset.left": "{n} px links",
+  "offset.down": "{n} px unterhalb",
+  "offset.up": "{n} px oberhalb",
+  "offset.both": "{a} und {b}",
+  "cap.windowOpen.android": "windowOpen() funktioniert nur unter Windows: Android verrät nicht, welche Apps geöffnet sind. windowActive() sagt, welche App im Vordergrund ist.",
+  "lint.windowOpenAndroid": "windowOpen() funktioniert nur unter Windows. Auf Android startet dieser Flow nicht.",
+  "cond.windowActive": "„{match}“ ist vorne",
+  "cond.windowActiveNot": "„{match}“ ist nicht vorne",
+  "cond.windowOpen": "„{match}“ ist offen",
+  "cond.windowOpenNot": "„{match}“ ist nicht offen"
 }

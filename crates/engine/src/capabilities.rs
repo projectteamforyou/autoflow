@@ -2,7 +2,7 @@
 //!
 //! Unsupported steps are blocked before a run starts, never silently skipped.
 
-use crate::schema::{walk_steps, Platform, Step, Target};
+use crate::schema::{walk_steps, ClipboardOp, Platform, Step, StepKind, Target};
 use serde::{Deserialize, Serialize};
 
 /// Support level of a step on a platform.
@@ -94,8 +94,50 @@ pub fn condition_probe_capability(platform: Platform) -> CapabilityNote {
 pub fn target_support(t: &Target, platform: Platform) -> CapabilityNote {
     match (t, platform) {
         (Target::Element { .. }, Platform::Web) => u("cap.element.web"),
-        (Target::Image(_), Platform::Web) => u("cap.native"),
+        (Target::Image(_) | Target::Near { .. }, Platform::Web) => u("cap.native"),
         (Target::Current, Platform::Android) => u("cap.current.android"),
+        _ => S,
+    }
+}
+
+/// The step's own expressions: conditions, values, calculated places and what is written in `{{ }}` (`stepExpressions`).
+pub fn step_expressions(s: &Step) -> Vec<&str> {
+    let mut out: Vec<&str> = s.condition().map(|c| c.expr.as_str()).into_iter().collect();
+    for t in s.targets() {
+        if let Target::Calc { x, y, .. } = t {
+            out.extend([x.as_str(), y.as_str()]);
+        }
+    }
+    let texts: Vec<&str> = match &s.kind {
+        StepKind::SetVar { value: e, .. } | StepKind::ForEach { list: e, .. } => {
+            out.push(e);
+            Vec::new()
+        }
+        StepKind::Type { text: t, .. } | StepKind::Log { message: t, .. } | StepKind::Confirm { message: t, .. } => vec![t],
+        StepKind::OpenUrl { url } => vec![url],
+        StepKind::Notify { title, body } => vec![title, body],
+        StepKind::Clipboard { op: ClipboardOp::Set, value: Some(v), .. } => vec![v],
+        StepKind::LaunchApp { args, .. } => args.iter().map(String::as_str).collect(),
+        StepKind::Window { match_, .. } => match_.title.as_deref().into_iter().collect(),
+        StepKind::Http { url, headers, body, .. } => {
+            std::iter::once(url.as_str()).chain(body.as_deref()).chain(headers.values().map(String::as_str)).collect()
+        }
+        StepKind::File { path, dest, content, .. } => {
+            std::iter::once(path.as_str()).chain(dest.as_deref()).chain(content.as_deref()).collect()
+        }
+        _ => Vec::new(),
+    };
+    out.extend(texts.into_iter().flat_map(crate::expr::placeholders));
+    out
+}
+
+/// `windowActive()` and `windowOpen()` in a step's expressions (`windowSupport`): Android only tells which app is in
+/// front, the browser neither.
+fn window_support(s: &Step, platform: Platform) -> CapabilityNote {
+    let calls = |name: &str| step_expressions(s).iter().any(|e| crate::expr::calls_function(e, name));
+    match platform {
+        Platform::Android if calls("windowOpen") => u("cap.windowOpen.android"),
+        Platform::Web if calls("windowOpen") || calls("windowActive") => l("cap.sandbox"),
         _ => S,
     }
 }
@@ -134,6 +176,10 @@ pub fn compatibility(steps: &[Step], platform: Platform) -> Vec<CompatIssue> {
             if pc.support > worst.support {
                 worst = pc;
             }
+        }
+        let w = window_support(s, platform);
+        if w.support > worst.support {
+            worst = w;
         }
         if worst.support != Support::Supported {
             out.push(CompatIssue {

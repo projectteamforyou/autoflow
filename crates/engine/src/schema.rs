@@ -278,6 +278,29 @@ pub enum Target {
     },
     /// A template image on screen.
     Image(ImageTarget),
+    /// A place that is worked out when the step runs (`CalcTarget` in schema.ts).
+    Calc {
+        /// Expression for the X coordinate.
+        x: String,
+        /// Expression for the Y coordinate.
+        y: String,
+        /// Coordinate space, not `window`.
+        #[serde(default)]
+        space: Space,
+        /// Display the place belongs to.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        display: Option<DisplayRef>,
+    },
+    /// Beside a picture (`NearTarget` in schema.ts).
+    Near {
+        /// The picture.
+        #[serde(flatten)]
+        image: ImageTarget,
+        /// Px to the right of its middle.
+        dx: i64,
+        /// Px below its middle.
+        dy: i64,
+    },
 }
 
 /* ------------------------------------------------------------------- errors */
@@ -1779,6 +1802,22 @@ impl Validator {
                 }
             }
             Target::Image(img) => self.image(path, img),
+            Target::Calc { x, y, space, display } => {
+                self.expr(&format!("{path}.x"), x);
+                self.expr(&format!("{path}.y"), y);
+                if *space == Space::Window {
+                    self.issue(
+                        &format!("{path}.space"),
+                        "Invalid enum value. Expected 'screen' | 'normalized' | 'display', received 'window'",
+                    );
+                }
+                self.display_ref(&format!("{path}.display"), display.as_ref());
+            }
+            Target::Near { image, dx, dy } => {
+                self.image(path, image);
+                self.range_i(&format!("{path}.dx"), *dx, -5000, 5000);
+                self.range_i(&format!("{path}.dy"), *dy, -5000, 5000);
+            }
         }
     }
 

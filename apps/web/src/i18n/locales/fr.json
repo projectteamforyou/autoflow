@@ -2160,7 +2160,7 @@
   "record.android.finish": "Touchez la barre rouge au-dessus de l’app pour terminer, ou arrêtez ici.",
   "record.missed": "Touchers trop rapides pour l’enregistreur et manquants : {n}. Comparez les étapes avec ce que vous avez fait, ou recommencez un peu plus lentement.",
   "pick.lateMany": "Points choisis, depuis la gauche et depuis le haut : {list}",
-  "target.near": "image {ref}, {dx} px à droite et {dy} px plus bas",
+  "target.near": "l’endroit situé {offset} du centre de l’image « {ref} »",
   "target.calc": "l’endroit calculé ({x}, {y})",
   "targetKind.calc": "Endroit calculé",
   "editor.beside": "À côté de l’image",
@@ -2204,5 +2204,16 @@
   "settings.restoreClipboardHint": "Ce que vous aviez copié revient. Laissez désactivé si vous utilisez ce qu’un flux a copié.",
   "quick.noPins": "L’écran d’accueil de ce téléphone ne permet pas aux applications d’ajouter des raccourcis.",
   "tray.run": "Exécuter",
-  "trial.apk": "Installer plutôt le fichier APK"
+  "trial.apk": "Installer plutôt le fichier APK",
+  "offset.right": "{n} px à droite",
+  "offset.left": "{n} px à gauche",
+  "offset.down": "{n} px plus bas",
+  "offset.up": "{n} px plus haut",
+  "offset.both": "{a} et {b}",
+  "cap.windowOpen.android": "windowOpen() ne fonctionne que sous Windows : Android n’indique pas quelles applis sont ouvertes. windowActive() indique l’appli au premier plan.",
+  "lint.windowOpenAndroid": "windowOpen() ne fonctionne que sous Windows. Sur Android, ce flux ne démarre pas.",
+  "cond.windowActive": "« {match} » est au premier plan",
+  "cond.windowActiveNot": "« {match} » n’est pas au premier plan",
+  "cond.windowOpen": "« {match} » est ouverte",
+  "cond.windowOpenNot": "« {match} » n’est pas ouverte"
 }

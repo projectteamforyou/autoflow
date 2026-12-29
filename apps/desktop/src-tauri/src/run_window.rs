@@ -50,13 +50,15 @@ fn reads_screen(s: &Step) -> bool {
             | StepKind::WaitForPixel { .. }
             | StepKind::MatchScene { .. }
     );
-    looks || probes || s.condition().is_some_and(Condition::probes_screen) || s.targets().iter().any(|t| matches!(t, Target::Image(_)))
+    looks || probes || s.condition().is_some_and(Condition::probes_screen) || s.targets().iter().any(|t| matches!(t, Target::Image(_) | Target::Near { .. }))
 }
 
 /// True when an enabled step (or a flow it calls) moves or clicks the pointer, presses keys or reads the screen.
 pub fn uses_screen(flow: &Flow, library: &HashMap<String, Flow>) -> bool {
     any_step(flow, library, &|s| {
         reads_screen(s)
+            // Asked which window is in front, right after "Run" the answer would be AutoFlow.
+            || s.condition().is_some_and(|c| c.expr.contains("windowActive("))
             || matches!(
                 &s.kind,
                 StepKind::Click { .. }

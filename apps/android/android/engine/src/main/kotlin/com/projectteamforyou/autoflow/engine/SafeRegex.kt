@@ -1,7 +1,7 @@
 package com.projectteamforyou.autoflow.engine
 
 /**
- * Linear-time regular expressions for the `matches()` expression function — a port of packages/core/src/safe-regex.ts.
+ * Linear-time regular expressions for the `matches()` and `extract()` expression functions — a port of packages/core/src/safe-regex.ts.
  *
  * Patterns come from shared flows, so they are untrusted input. java.util.regex backtracks: `^(a|a)*$` against
  * "aaaa…b" takes exponential time and would freeze the UI thread. This compiles a pattern into a Thompson NFA and
@@ -19,7 +19,8 @@ package com.projectteamforyou.autoflow.engine
  * flags and \p{…} properties.
  *
  * Matching works on UTF-16 code units, exactly like JavaScript strings, and is a search (unanchored unless the
- * pattern uses ^ / $), the same as `RegExp.prototype.test`.
+ * pattern uses ^ / $), the same as `RegExp.prototype.test`. [SafeRegex.find] tells where the first match and its first
+ * group are.
  */
 class RegexError(message: String) : Exception(message)
 
@@ -37,7 +38,10 @@ private sealed class RAst {
     class Ch(val pred: CharPred) : RAst()
     class Cat(val items: List<RAst>) : RAst()
     class Alt(val items: List<RAst>) : RAst()
-    class Rep(val a: RAst, val min: Int, val max: Int /* -1 = unbounded */) : RAst()
+    /** [group]: has the first ( ) group in it. */
+    class Rep(val a: RAst, val min: Int, val max: Int /* -1 = unbounded */, val lazy: Boolean, val group: Boolean) : RAst()
+    /** The first ( ) group; the others only group. */
+    class Group(val a: RAst) : RAst()
     object Bol : RAst()
     object Eol : RAst()
     class WordB(val negate: Boolean) : RAst()
@@ -64,6 +68,9 @@ private sealed class ClassAtom {
 
 private class RegexParser(private val src: String) {
     private var i = 0
+    /** ( ) groups opened so far. */
+    var groups = 0
+        private set
 
     fun parse(): RAst {
         val ast = alternation()
@@ -94,6 +101,7 @@ private class RegexParser(private val src: String) {
     }
 
     private fun quantified(): RAst {
+        val before = groups
         val atom = atom()
         val c = peek()
         val min: Int
@@ -115,25 +123,31 @@ private class RegexParser(private val src: String) {
             else -> return atom
         }
         i++
-        if (peek() == '?') i++ // lazy: same result for a yes/no test
+        val lazy = peek() == '?' // the same answer for a yes/no test, a shorter match for [SafeRegex.find]
+        if (lazy) i++
         val next = peek()
         if (next == '*' || next == '+' || next == '?') throw RegexError("nothing to repeat")
-        if (atom is RAst.Bol || atom is RAst.Eol || atom is RAst.WordB) throw RegexError("nothing to repeat")
-        return RAst.Rep(atom, min, max)
+        // Also alone in a group: `(^)*` is refused like `^*`.
+        val what = if (atom is RAst.Group) atom.a else atom
+        if (what is RAst.Bol || what is RAst.Eol || what is RAst.WordB) throw RegexError("nothing to repeat")
+        return RAst.Rep(atom, min, max, lazy, group = before == 0 && groups > 0)
     }
 
     private fun atom(): RAst {
         val c = src[i++]
         return when (c) {
             '(' -> {
+                var first = false
                 if (peek() == '?') {
                     if (src.getOrNull(i + 1) != ':') throw RegexError("lookaround and named groups are not supported")
                     i += 2
+                } else {
+                    first = ++groups == 1
                 }
                 val inner = alternation()
                 if (peek() != ')') throw RegexError("unterminated group")
                 i++
-                inner
+                if (first) RAst.Group(inner) else inner
             }
             '.' -> RAst.Ch { x -> !isLineTerminator(x) }
             '^' -> RAst.Bol
@@ -265,6 +279,8 @@ private sealed class Inst {
     class Split(var x: Int, var y: Int) : Inst()
     class Jmp(var x: Int) : Inst()
     class Assert(val kind: Int) : Inst() // BOL / EOL / WORDB / NWORDB
+    /** Only for [SafeRegex.find]: the first group starts (START) or ends (END) here, or a new round of a repetition forgets it (FORGET). */
+    class Save(val what: Int) : Inst()
     object Match : Inst()
 }
 
@@ -273,7 +289,11 @@ private const val EOL = 1
 private const val WORDB = 2
 private const val NWORDB = 3
 
-private class RegexCompiler {
+private const val START = 0
+private const val END = 1
+private const val FORGET = 2
+
+private class RegexCompiler(private val captures: Boolean) {
     val prog = ArrayList<Inst>()
 
     private fun push(i: Inst): Int {
@@ -282,8 +302,26 @@ private class RegexCompiler {
         return prog.size - 1
     }
 
+    /** Another round of a repetition: in JavaScript a group only knows the round it was in last. */
+    private fun round(a: RAst.Rep) {
+        if (captures && a.group) push(Inst.Save(FORGET))
+        emit(a.a)
+    }
+
+    /** Sets where a split goes: into the body first, or past it first when lazy (only `find` tells the difference). */
+    private fun setSplit(split: Int, exit: Int, lazy: Boolean) {
+        val i = prog[split] as Inst.Split
+        i.x = if (lazy) exit else split + 1
+        i.y = if (lazy) split + 1 else exit
+    }
+
     fun emit(a: RAst) {
         when (a) {
+            is RAst.Group -> {
+                if (captures) push(Inst.Save(START))
+                emit(a.a)
+                if (captures) push(Inst.Save(END))
+            }
             RAst.Empty -> return
             is RAst.Ch -> push(Inst.Ch(a.pred))
             RAst.Bol -> push(Inst.Assert(BOL))
@@ -306,7 +344,7 @@ private class RegexCompiler {
             is RAst.Rep -> {
                 for (n in 0 until a.min) {
                     val before = prog.size
-                    emit(a.a)
+                    round(a)
                     // An empty body adds nothing however often it repeats. MAX_PROGRAM never sees it, so nested
                     // counts of an empty group ("((){100}){100}…") would multiply and never end.
                     if (prog.size == before) break
@@ -314,38 +352,53 @@ private class RegexCompiler {
                 if (a.max == -1) {
                     // L: split body, end ; body ; jmp L
                     val split = push(Inst.Split(0, 0))
-                    (prog[split] as Inst.Split).x = prog.size
-                    emit(a.a)
+                    round(a)
                     push(Inst.Jmp(split))
-                    (prog[split] as Inst.Split).y = prog.size
+                    setSplit(split, prog.size, a.lazy)
                     return
                 }
                 val splits = ArrayList<Int>()
                 for (n in a.min until a.max) {
-                    val split = push(Inst.Split(0, 0))
-                    (prog[split] as Inst.Split).x = prog.size
-                    splits.add(split)
-                    emit(a.a)
+                    splits.add(push(Inst.Split(0, 0)))
+                    round(a)
                 }
-                for (s in splits) (prog[s] as Inst.Split).y = prog.size
+                for (s in splits) setSplit(s, prog.size, a.lazy)
             }
         }
     }
 }
 
+/** Where a match is, and where the first group in it (null: that group took no part). */
+class RegexMatch(val start: Int, val end: Int, val group: Pair<Int, Int>?)
+
+private fun compileAst(ast: RAst, captures: Boolean): Array<Inst> {
+    val c = RegexCompiler(captures)
+    c.emit(ast)
+    c.prog.add(Inst.Match)
+    return c.prog.toTypedArray()
+}
+
 /** A compiled pattern; [test] is an unanchored search like `RegExp.prototype.test`. */
-class SafeRegex private constructor(private val prog: Array<Inst>) {
+class SafeRegex private constructor(ast: RAst, /** Whether the pattern has a ( ) group. */ val hasGroup: Boolean) {
+    private val prog = compileAst(ast, captures = false)
+    /** The program that also remembers places. */
+    private val finder by lazy { compileAst(ast, captures = true) }
+
     fun test(subject: String): Boolean = run(prog, subject)
+
+    /**
+     * The first match: the leftmost one, and there the one that `RegExp.prototype.exec` prefers. Throws [RegexError] when
+     * the pattern is too large with what this has to remember.
+     */
+    fun find(subject: String): RegexMatch? = findIn(finder, subject)
 
     companion object {
         /** Compiles a pattern; throws [RegexError] for invalid or unsupported syntax or excessive size. */
         fun compile(pattern: String): SafeRegex {
             if (pattern.length > MAX_PATTERN) throw RegexError("pattern too long")
-            val ast = RegexParser(pattern).parse()
-            val c = RegexCompiler()
-            c.emit(ast)
-            c.prog.add(Inst.Match)
-            return SafeRegex(c.prog.toTypedArray())
+            val parser = RegexParser(pattern)
+            val ast = parser.parse()
+            return SafeRegex(ast, parser.groups > 0)
         }
     }
 }
@@ -393,6 +446,7 @@ private fun run(prog: Array<Inst>, s: String): Boolean {
                 }
                 Inst.Match -> matched = true
                 is Inst.Ch -> list[count++] = pc
+                is Inst.Save -> Unit // not in a program for `test`
             }
         }
         return count
@@ -421,4 +475,114 @@ private fun run(prog: Array<Inst>, s: String): Boolean {
         ccount = ncount
     }
     return false
+}
+
+/**
+ * The same machine, with what each thread remembers: where its match and the first group began and ended. The threads are
+ * in the order in which a backtracking engine would try them, so a match drops the threads behind it, and the ones before
+ * it go on.
+ */
+private fun findIn(prog: Array<Inst>, s: String): RegexMatch? {
+    val n = prog.size
+    // Per thread: the instruction, then start of the match, start and end of the group (-1: none).
+    var clist = IntArray(n * 4)
+    var nlist = IntArray(n * 4)
+    var ccount: Int
+    val mark = IntArray(n) { -1 }
+    /** Second branches still to be looked at, as threads. */
+    val stack = IntArray(n * 4)
+    var best: RegexMatch? = null
+
+    fun wordAt(i: Int) = i >= 0 && i < s.length && isWord(s[i].code)
+
+    /** `add` of [run]: the new length of the list, or -1 - length when Match was reached (then [best] is set). */
+    fun add(list: IntArray, count0: Int, pc0: Int, pos: Int, start0: Int, from0: Int, to0: Int): Int {
+        var count = count0
+        var pc = pc0
+        var start = start0
+        var from = from0
+        var to = to0
+        var sp = 0
+        while (true) {
+            var next = -1
+            if (mark[pc] != pos) {
+                mark[pc] = pos
+                when (val inst = prog[pc]) {
+                    is Inst.Jmp -> next = inst.x
+                    is Inst.Split -> {
+                        stack[sp] = inst.y
+                        stack[sp + 1] = start
+                        stack[sp + 2] = from
+                        stack[sp + 3] = to
+                        sp += 4
+                        next = inst.x
+                    }
+                    is Inst.Save -> {
+                        if (inst.what == START) from = pos
+                        to = if (inst.what == END) pos else -1
+                        next = pc + 1
+                    }
+                    is Inst.Assert -> {
+                        val ok = when (inst.kind) {
+                            BOL -> pos == 0
+                            EOL -> pos == s.length
+                            else -> (wordAt(pos - 1) != wordAt(pos)) == (inst.kind == WORDB)
+                        }
+                        if (ok) next = pc + 1
+                    }
+                    Inst.Match -> {
+                        best = RegexMatch(start, pos, if (to < 0) null else from to to)
+                        return -1 - count
+                    }
+                    is Inst.Ch -> {
+                        val at = count * 4
+                        list[at] = pc
+                        list[at + 1] = start
+                        list[at + 2] = from
+                        list[at + 3] = to
+                        count++
+                    }
+                }
+            }
+            if (next >= 0) {
+                pc = next
+                continue
+            }
+            if (sp == 0) return count
+            sp -= 4
+            pc = stack[sp]
+            start = stack[sp + 1]
+            from = stack[sp + 2]
+            to = stack[sp + 3]
+        }
+    }
+
+    ccount = add(clist, 0, 0, 0, 0, -1, -1)
+    if (ccount < 0) ccount = -1 - ccount
+    var pos = 0
+    while (pos < s.length && (ccount > 0 || best == null)) {
+        var ncount = 0
+        val ch = s[pos].code
+        for (t in 0 until ccount) {
+            val at = t * 4
+            val pc = clist[at]
+            if (!(prog[pc] as Inst.Ch).pred(ch)) continue
+            ncount = add(nlist, ncount, pc + 1, pos + 1, clist[at + 1], clist[at + 2], clist[at + 3])
+            if (ncount < 0) {
+                ncount = -1 - ncount
+                break
+            }
+        }
+        // Nothing found yet: a match may also start here, after every one that started before.
+        if (best == null) {
+            ncount = add(nlist, ncount, 0, pos + 1, pos + 1, -1, -1)
+            if (ncount < 0) ncount = -1 - ncount
+        }
+        val tmp = clist
+        clist = nlist
+        nlist = tmp
+        ccount = ncount
+        pos++
+    }
+    return best
 }

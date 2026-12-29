@@ -2149,7 +2149,7 @@
   "record.android.finish": "Ketuk bilah merah di atas aplikasi untuk selesai, atau hentikan di sini.",
   "record.missed": "Sentuhan yang terlalu cepat bagi perekam dan tidak terekam: {n}. Bandingkan langkahnya dengan yang Anda lakukan, atau rekam lagi sedikit lebih lambat.",
   "pick.lateMany": "Titik yang dipilih, dari kiri dan dari atas: {list}",
-  "target.near": "gambar {ref}, {dx} px ke kanan dan {dy} px ke bawah",
+  "target.near": "tempat {offset} dari tengah gambar “{ref}”",
   "target.calc": "tempat yang dihitung ({x}, {y})",
   "targetKind.calc": "Tempat terhitung",
   "editor.beside": "Di samping gambar",
@@ -2193,5 +2193,16 @@
   "settings.restoreClipboardHint": "Yang Anda salin sebelumnya kembali lagi. Biarkan mati jika Anda memakai hasil salinan alur.",
   "quick.noPins": "Layar utama ponsel ini tidak mengizinkan aplikasi menambahkan pintasan.",
   "tray.run": "Jalankan",
-  "trial.apk": "Instal lewat file APK"
+  "trial.apk": "Instal lewat file APK",
+  "offset.right": "{n} px ke kanan",
+  "offset.left": "{n} px ke kiri",
+  "offset.down": "{n} px ke bawah",
+  "offset.up": "{n} px ke atas",
+  "offset.both": "{a} dan {b}",
+  "cap.windowOpen.android": "windowOpen() hanya berfungsi di Windows: Android tidak memberi tahu aplikasi mana yang terbuka. windowActive() memberi tahu aplikasi mana yang ada di depan.",
+  "lint.windowOpenAndroid": "windowOpen() hanya berfungsi di Windows. Di Android, flow ini tidak akan mulai.",
+  "cond.windowActive": "“{match}” di depan",
+  "cond.windowActiveNot": "“{match}” tidak di depan",
+  "cond.windowOpen": "“{match}” terbuka",
+  "cond.windowOpenNot": "“{match}” tidak terbuka"
 }

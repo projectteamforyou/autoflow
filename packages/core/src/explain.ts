@@ -3,6 +3,7 @@
  * ({ key, params }) that each surface renders in the user's language, plus an
  * English renderer used for logs, exports and as a fallback.
  */
+import { splitWindow } from "./window-cond.js";
 import type { Condition, DisplayRef, Flow, Step, Target, Trigger } from "./schema.js";
 import { cronTime } from "./schedule.js";
 import { hotkeyToString } from "./engine.js";
@@ -51,10 +52,17 @@ export function describeTarget(t: Target): Phrase {
     case "image":
       return p("target.image", { ref: t.ref });
     case "near":
-      return p("target.near", { ref: t.ref, dx: t.dx, dy: t.dy });
+      return t.dx || t.dy ? p("target.near", { ref: t.ref }, { offset: describeOffset(t.dx, t.dy) }) : p("target.image", { ref: t.ref });
     case "calc":
       return p("target.calc", { x: t.x, y: t.y });
   }
+}
+
+/** "40 px to the left and 12 px down": a minus sign says little to a reader. */
+function describeOffset(dx: number, dy: number): Phrase {
+  const a = p(dx < 0 ? "offset.left" : "offset.right", { n: Math.abs(dx) });
+  const b = p(dy < 0 ? "offset.up" : "offset.down", { n: Math.abs(dy) });
+  return !dy ? a : !dx ? b : p("offset.both", {}, { a, b });
 }
 
 /** A condition; plain expressions keep their exact pre-scene wording. */
@@ -62,13 +70,15 @@ export function describeCondition(c: Condition): Phrase {
   const parts: Phrase[] = [];
   if (c.scene) parts.push(p(c.scene.not ? "cond.notScene" : "cond.scene", { name: c.scene.name }));
   if (c.pixel) parts.push(p(c.pixel.not ? "cond.notPixel" : "cond.pixel", { color: c.pixel.color }, { target: describeTarget(c.pixel.at) }));
-  if (!parts.length || (c.expr ?? "true").trim() !== "true") parts.push(p("cond.expr", { expr: c.expr ?? "true" }));
+  const { window: w, rest } = splitWindow(c.expr ?? "true");
+  if (w) parts.push(p(`cond.window${w.how === "open" ? "Open" : "Active"}${w.not ? "Not" : ""}`, { match: w.match }));
+  if (!parts.length || rest.trim() !== "true") parts.push(p("cond.expr", { expr: rest }));
   return parts.reduce((a, b) => p("cond.and", {}, { a, b }));
 }
 
 /** Params for "{expr}" slots: the raw expression for plain conditions, a nested phrase otherwise. */
 function condParams(c: Condition | undefined): [Record<string, string | number>, Record<string, Phrase> | undefined] {
-  if (!c || (!c.scene && !c.pixel)) return [{ expr: c?.expr ?? "" }, undefined];
+  if (!c || (!c.scene && !c.pixel && !splitWindow(c.expr ?? "").window)) return [{ expr: c?.expr ?? "" }, undefined];
   return [{}, { expr: describeCondition(c) }];
 }
 
@@ -255,6 +265,13 @@ export const EXPLAIN_EN: Record<string, string> = {
   "target.region": "area ({x}, {y}) {w}×{h}",
   "target.element": "the “{name}” control",
   "target.image": "the image “{ref}”",
+  "target.near": "the place {offset} from the middle of the image “{ref}”",
+  "target.calc": "the calculated place ({x}, {y})",
+  "offset.right": "{n} px to the right",
+  "offset.left": "{n} px to the left",
+  "offset.down": "{n} px down",
+  "offset.up": "{n} px up",
+  "offset.both": "{a} and {b}",
   "target.onDisplay.normalized": "{x}% across, {y}% down {display}",
   "target.onDisplay.point": "point ({x}, {y}) on {display}",
   "display.primary": "the primary display",

@@ -15,6 +15,10 @@ class FakeBackend(
     private val displayList: List<DisplayInfo>? = null,
     pixels: Map<String, List<String>> = emptyMap(),
     sceneHashes: Map<String, List<String>> = emptyMap(),
+    /** Where the middle of each picture is found, by its reference (null: nowhere). */
+    images: Map<String, List<Pair<Double, Double>?>> = emptyMap(),
+    /** Answers of windowActive() / windowOpen(), keyed "active:name" / "open:name"; null: no windows here. */
+    windows: Map<String, List<Boolean>>? = null,
 ) : Backend {
     data class Effect(val action: InputAction, val points: List<Pair<Int, Int>>)
 
@@ -41,10 +45,15 @@ class FakeBackend(
         else -> Pair(screenInfo.width / 2, screenInfo.height / 2)
     }
 
-    private fun next(map: Map<String, MutableList<String>>, key: String, fallback: String): String {
+    private val images = images.mapValues { it.value.toMutableList() }
+    private val windows = windows?.mapValues { it.value.toMutableList() }
+
+    private fun <T> next(map: Map<String, MutableList<T>>, key: String, fallback: T): T {
         val seq = map[key] ?: return fallback
         return if (seq.size > 1) seq.removeAt(0) else seq.firstOrNull() ?: fallback
     }
+
+    override fun windowIs(q: String, active: Boolean): Boolean? = windows?.let { next(it, "${if (active) "active" else "open"}:$q", false) }
 
     override suspend fun screen(): ScreenInfo = screenInfo
 
@@ -68,7 +77,7 @@ class FakeBackend(
             is InputAction.Notify -> notifications.add(action.title to action.body)
             is InputAction.Http -> result = Value.Str("simulated ${action.method} ${action.url}")
             is InputAction.Ocr -> result = Value.Str("")
-            is InputAction.FindImage -> result = Value.Null
+            is InputAction.FindImage -> result = next(images, action.ref, null)?.let { Value.list(Value.of(it.first), Value.of(it.second)) } ?: Value.Null
             is InputAction.Pixel -> {
                 probes.add(listOf(action.x, action.y))
                 result = Value.Str(next(pixels, "${jsNumberToString(action.x)},${jsNumberToString(action.y)}", "#000000"))

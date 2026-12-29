@@ -369,7 +369,7 @@ private class Reader(val o: JsonObject, val path: String, val issues: MutableLis
 
     fun targetBody(): Target? {
         val spaces = listOf("screen", "window", "normalized", "display")
-        return when (enum("kind", listOf("point", "current", "region", "element", "image"), null)) {
+        return when (enum("kind", listOf("point", "current", "region", "element", "image", "calc", "near"), null)) {
             "point" -> {
                 val x = num("x", min = -COORD, max = COORD); val y = num("y", min = -COORD, max = COORD)
                 val space = enum("space", spaces, "screen")!!
@@ -397,6 +397,17 @@ private class Reader(val o: JsonObject, val path: String, val issues: MutableLis
                 )
             }
             "image" -> imageBody()
+            "calc" -> {
+                val x = expr("x"); val y = expr("y")
+                val space = enum("space", spaces - "window", "screen")!!
+                val display = displayRef("display")
+                if (x != null && y != null) Target.Calc(x, y, space, display) else null
+            }
+            "near" -> {
+                val image = imageBody()
+                val dx = int("dx", null, -5000, 5000); val dy = int("dy", null, -5000, 5000)
+                if (image != null && dx != null && dy != null) Target.Near(image, dx, dy) else null
+            }
             else -> null
         }
     }

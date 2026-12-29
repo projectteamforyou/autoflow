@@ -2149,7 +2149,7 @@
   "record.android.finish": "點按應用程式上方的紅色列即可結束，也可以在這裡停止。",
   "record.missed": "因過快而未錄製到的觸控：{n} 次。請將步驟與您的操作比對，或稍慢一些重新錄製。",
   "pick.lateMany": "已選位置（距左側、距頂端）：{list}",
-  "target.near": "圖片 {ref} 右 {dx} px、下 {dy} px 處",
+  "target.near": "圖片「{ref}」中心{offset}處",
   "target.calc": "計算出的位置（{x}, {y}）",
   "targetKind.calc": "計算出的位置",
   "editor.beside": "點擊圖片旁邊",
@@ -2193,5 +2193,16 @@
   "settings.restoreClipboardHint": "還原執行前複製的內容。若要使用流程複製的內容，請保持關閉。",
   "quick.noPins": "此手機的主畫面不允許應用程式加入捷徑。",
   "tray.run": "執行",
-  "trial.apk": "改用 APK 檔案安裝"
+  "trial.apk": "改用 APK 檔案安裝",
+  "offset.right": "向右 {n} px",
+  "offset.left": "向左 {n} px",
+  "offset.down": "向下 {n} px",
+  "offset.up": "向上 {n} px",
+  "offset.both": "{a}、{b}",
+  "cap.windowOpen.android": "windowOpen() 只能在 Windows 上使用：Android 不會告知哪些應用程式已開啟。可用 windowActive() 查看最前面的應用程式。",
+  "lint.windowOpenAndroid": "windowOpen() 只能在 Windows 上使用。在 Android 上，此流程不會啟動。",
+  "cond.windowActive": "「{match}」在最前面",
+  "cond.windowActiveNot": "「{match}」不在最前面",
+  "cond.windowOpen": "「{match}」已開啟",
+  "cond.windowOpenNot": "「{match}」未開啟"
 }

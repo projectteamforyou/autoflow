@@ -2160,7 +2160,7 @@
   "record.android.finish": "Чтобы закончить, нажмите красную панель над приложением или остановите здесь.",
   "record.missed": "Слишком быстрые касания, которых нет в записи: {n}. Сравните шаги с тем, что вы делали, или запишите ещё раз чуть медленнее.",
   "pick.lateMany": "Выбранные места, слева и сверху: {list}",
-  "target.near": "изображение {ref}, на {dx} px правее и {dy} px ниже",
+  "target.near": "место ({offset} от середины изображения «{ref}»)",
   "target.calc": "вычисленное место ({x}, {y})",
   "targetKind.calc": "Вычисленное место",
   "editor.beside": "Рядом с изображением",
@@ -2204,5 +2204,16 @@
   "settings.restoreClipboardHint": "Вернётся то, что вы скопировали раньше. Не включайте, если вам нужно скопированное сценарием.",
   "quick.noPins": "Главный экран этого телефона не позволяет приложениям добавлять ярлыки.",
   "tray.run": "Запустить",
-  "trial.apk": "Установить из файла APK"
+  "trial.apk": "Установить из файла APK",
+  "offset.right": "{n} px вправо",
+  "offset.left": "{n} px влево",
+  "offset.down": "{n} px вниз",
+  "offset.up": "{n} px вверх",
+  "offset.both": "{a} и {b}",
+  "cap.windowOpen.android": "windowOpen() работает только в Windows: Android не сообщает, какие приложения открыты. windowActive() показывает, какое приложение впереди.",
+  "lint.windowOpenAndroid": "windowOpen() работает только в Windows. На Android этот сценарий не запустится.",
+  "cond.windowActive": "«{match}» впереди",
+  "cond.windowActiveNot": "«{match}» не впереди",
+  "cond.windowOpen": "«{match}» открыто",
+  "cond.windowOpenNot": "«{match}» не открыто"
 }

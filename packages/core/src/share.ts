@@ -67,9 +67,8 @@ export function sanitizeForSharing(flow: Flow): Flow {
         }
       }
     }
-    if (s.type === "findImage") s.target.ref = "";
-    if ("target" in s && s.target && (s.target as { kind: string }).kind === "image") (s.target as { ref: string }).ref = "";
-    if (s.type === "drag") for (const t of [s.from, s.to]) if (t.kind === "image") t.ref = "";
+    const targets = s.type === "drag" ? [s.from, s.to] : "target" in s ? [s.target] : [];
+    for (const t of targets) if (t?.kind === "image" || t?.kind === "near") t.ref = "";
   });
   return copy;
 }

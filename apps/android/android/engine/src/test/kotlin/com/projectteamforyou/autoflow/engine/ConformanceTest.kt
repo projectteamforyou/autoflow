@@ -76,9 +76,14 @@ class ConformanceTest {
             }
             val backend = FakeBackend(
                 platform = Platform.WINDOWS,
+                screenInfo = ScreenInfo(1280, 800, 1.0),
                 displayList = displays(c["displays"]),
                 pixels = script(c["pixels"]),
                 sceneHashes = script(c["sceneHashes"]),
+                images = (c["images"] as? JsonObject)?.mapValues { (_, seq) ->
+                    seq.jsonArray.map { p -> (p as? JsonArray)?.let { it[0].jsonPrimitive.doubleOrNull!! to it[1].jsonPrimitive.doubleOrNull!! } }
+                } ?: emptyMap(),
+                windows = (c["windows"] as? JsonObject)?.mapValues { (_, seq) -> seq.jsonArray.map { it.jsonPrimitive.boolean } },
             )
             (c["failFirst"] as? JsonObject)?.let { ff ->
                 val type = ff["type"]!!.jsonPrimitive.content
@@ -133,6 +138,17 @@ class ConformanceTest {
             )
             assertEquals("$name: targets", norm(e["targets"]!!), norm(targets))
             assertEquals("$name: typed", e["typed"]!!.jsonArray.map { it.jsonPrimitive.content }, backend.typed)
+            e["points"]?.let { want ->
+                val got = JsonArray(backend.effects.flatMap { it.points }.map { (x, y) -> JsonArray(listOf(JsonPrimitive(x), JsonPrimitive(y))) })
+                assertEquals("$name: points", norm(want), norm(got))
+            }
+            e["finds"]?.let { want ->
+                val got = backend.effects.map { it.action }.filterIsInstance<InputAction.FindImage>().map { a ->
+                    val region = a.region?.let { r -> JsonArray(listOf(r.x, r.y, r.w, r.h).map { JsonPrimitive(it) }) } ?: JsonNull
+                    JsonArray(listOf(JsonPrimitive(a.ref), JsonPrimitive(a.confidence), JsonPrimitive(a.timeoutMs), region))
+                }
+                assertEquals("$name: finds", norm(want), norm(JsonArray(got)))
+            }
             e["probes"]?.let { want ->
                 val got = JsonArray(backend.probes.map { p -> JsonArray(p.map { JsonPrimitive(it) }) })
                 assertEquals("$name: probes", norm(want), norm(got))

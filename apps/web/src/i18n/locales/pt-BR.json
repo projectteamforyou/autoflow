@@ -2160,7 +2160,7 @@
   "record.android.finish": "Toque na barra vermelha sobre o app para terminar, ou pare aqui.",
   "record.missed": "Toques rápidos demais para o gravador que faltam: {n}. Compare as etapas com o que você fez ou grave de novo um pouco mais devagar.",
   "pick.lateMany": "Pontos escolhidos, a partir da esquerda e do topo: {list}",
-  "target.near": "imagem {ref}, {dx} px à direita e {dy} px abaixo",
+  "target.near": "o local que fica {offset} do centro da imagem “{ref}”",
   "target.calc": "o local calculado ({x}, {y})",
   "targetKind.calc": "Local calculado",
   "editor.beside": "Ao lado da imagem",
@@ -2204,5 +2204,16 @@
   "settings.restoreClipboardHint": "O que você tinha copiado antes volta. Deixe desligado se usa o que um fluxo copiou.",
   "quick.noPins": "A tela inicial deste telefone não permite que aplicativos adicionem atalhos.",
   "tray.run": "Executar",
-  "trial.apk": "Instalar pelo arquivo APK"
+  "trial.apk": "Instalar pelo arquivo APK",
+  "offset.right": "{n} px à direita",
+  "offset.left": "{n} px à esquerda",
+  "offset.down": "{n} px abaixo",
+  "offset.up": "{n} px acima",
+  "offset.both": "{a} e {b}",
+  "cap.windowOpen.android": "windowOpen() só funciona no Windows: o Android não informa quais apps estão abertos. windowActive() indica qual app está na frente.",
+  "lint.windowOpenAndroid": "windowOpen() só funciona no Windows. No Android, este fluxo não inicia.",
+  "cond.windowActive": "“{match}” está na frente",
+  "cond.windowActiveNot": "“{match}” não está na frente",
+  "cond.windowOpen": "“{match}” está aberta",
+  "cond.windowOpenNot": "“{match}” não está aberta"
 }

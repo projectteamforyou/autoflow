@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { joinWindow, splitWindow, type WindowCond } from "./windowCond";
+import { joinWindow, splitWindow, type WindowCond } from "../src/window-cond.js";
 
 test.each<[WindowCond, string]>([
   [{ how: "active", match: "notepad" }, "true"],

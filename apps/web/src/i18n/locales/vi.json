@@ -2149,7 +2149,7 @@
   "record.android.finish": "Chạm thanh đỏ trên ứng dụng để kết thúc, hoặc dừng tại đây.",
   "record.missed": "Số lần chạm quá nhanh nên không ghi được: {n}. Hãy so các bước với những gì bạn đã làm, hoặc ghi lại chậm hơn một chút.",
   "pick.lateMany": "Vị trí đã chọn, tính từ trái và từ trên: {list}",
-  "target.near": "ảnh {ref}, sang phải {dx} px và xuống {dy} px",
+  "target.near": "vị trí cách giữa hình ảnh “{ref}” {offset}",
   "target.calc": "vị trí tính được ({x}, {y})",
   "targetKind.calc": "Vị trí tính toán",
   "editor.beside": "Bên cạnh ảnh",
@@ -2193,5 +2193,16 @@
   "settings.restoreClipboardHint": "Nội dung bạn đã sao chép trước đó sẽ trở lại. Hãy tắt nếu bạn dùng nội dung luồng sao chép.",
   "quick.noPins": "Màn hình chính của điện thoại này không cho phép ứng dụng thêm lối tắt.",
   "tray.run": "Chạy",
-  "trial.apk": "Cài bằng tệp APK"
+  "trial.apk": "Cài bằng tệp APK",
+  "offset.right": "{n} px sang phải",
+  "offset.left": "{n} px sang trái",
+  "offset.down": "{n} px xuống dưới",
+  "offset.up": "{n} px lên trên",
+  "offset.both": "{a} và {b}",
+  "cap.windowOpen.android": "windowOpen() chỉ hoạt động trên Windows: Android không cho biết ứng dụng nào đang mở. windowActive() cho biết ứng dụng nào đang ở phía trước.",
+  "lint.windowOpenAndroid": "windowOpen() chỉ hoạt động trên Windows. Trên Android, luồng này sẽ không khởi chạy.",
+  "cond.windowActive": "“{match}” ở phía trước",
+  "cond.windowActiveNot": "“{match}” không ở phía trước",
+  "cond.windowOpen": "“{match}” đang mở",
+  "cond.windowOpenNot": "“{match}” không mở"
 }

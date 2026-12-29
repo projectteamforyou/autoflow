@@ -2,7 +2,8 @@
 //!
 //! Used by conditions, `setVar`, `forEach` and `{{ }}` interpolation.
 //!
-//! - No host access: only variables, literals, operators and an allow-list of functions.
+//! - No host access: only variables, literals, operators and an allow-list of functions (`windowActive` / `windowOpen`
+//!   ask the run's backend).
 //! - Values: number, string, boolean, null, arrays.
 //! - Operators: `+ - * / % ! && || == != < <= > >= ?:`, parentheses and `[index]`.
 //! - Bounded: source length, AST depth, evaluation steps, string and list sizes.
@@ -48,7 +49,7 @@ pub struct ExprError {
 }
 
 impl ExprError {
-    fn new(message: impl Into<String>) -> Self {
+    pub(crate) fn new(message: impl Into<String>) -> Self {
         Self { message: message.into(), pos: None }
     }
     fn at(message: impl Into<String>, pos: usize) -> Self {
@@ -223,7 +224,7 @@ pub enum Node {
 }
 
 /// Names of every function callable from expressions.
-pub const FUNCTION_NAMES: [&str; 31] = [
+pub const FUNCTION_NAMES: [&str; 35] = [
     "len",
     "upper",
     "lower",
@@ -255,6 +256,10 @@ pub const FUNCTION_NAMES: [&str; 31] = [
     "push",
     "range",
     "matches",
+    "extract",
+    "json",
+    "windowActive",
+    "windowOpen",
 ];
 
 fn function_name(name: &str) -> Option<&'static str> {
@@ -392,6 +397,9 @@ pub fn parse(src: &str) -> Result<Node, ExprError> {
 
 /* --------------------------------------------------------------- evaluation */
 
+/// Whether a window of a program or title is in front (`true`), or open at all.
+pub type WindowLookup<'a> = &'a dyn Fn(&str, bool) -> bool;
+
 /// Evaluation environment: variables plus a deterministic clock and RNG.
 pub struct ExprEnv<'a> {
     /// Variables in scope.
@@ -400,6 +408,8 @@ pub struct ExprEnv<'a> {
     pub now: &'a dyn Fn() -> f64,
     /// Uniform random number in `[0, 1)`.
     pub random: &'a dyn Fn() -> f64,
+    /// Is a window of this program or title in front (second argument true), or open at all? Only there while a flow runs.
+    pub window: Option<WindowLookup<'a>>,
 }
 
 /// Wall-clock epoch milliseconds.
@@ -518,7 +528,7 @@ fn strict_eq(a: &Value, b: &Value) -> bool {
 }
 
 /// Deepest list nesting a value may have; deeper values are rejected like oversized ones.
-const MAX_LIST_DEPTH: usize = 64;
+pub(crate) const MAX_LIST_DEPTH: usize = 64;
 
 /// Charges every nested element to one shared budget, so a self-nesting list (`v = [v, v]`
 /// repeated) cannot hide 2^n leaves behind a small top-level length. Shared sub-lists are counted
@@ -633,8 +643,17 @@ fn date_arg(args: &[Value], env: &ExprEnv<'_>) -> Result<f64, ExprError> {
     }
 }
 
+/// What a pattern sees of a text (UTF-16 units).
+const MAX_SUBJECT: usize = 10_000;
+
 /// expr.ts `safeRegex`: compiles through [`SafeRegex`] (linear time) and caches a few recent patterns.
 fn compile_pattern(pattern: &str) -> Result<Rc<SafeRegex>, ExprError> {
+    if utf16_len(pattern) > MAX_PATTERN {
+        return Err(ExprError::new("pattern too long"));
+    }
+    if nested_quantifier().is_match(pattern) {
+        return Err(ExprError::new("pattern too complex"));
+    }
     thread_local! {
         static CACHE: RefCell<HashMap<String, Rc<SafeRegex>>> = RefCell::new(HashMap::new());
     }
@@ -867,16 +886,37 @@ fn call(name: &str, a: &[Value], env: &ExprEnv<'_>, steps_left: &mut u32) -> Res
         }
         "matches" => {
             arity(name, a, 2, 2)?;
-            let pattern = s(1)?;
-            if utf16_len(&pattern) > MAX_PATTERN {
-                return Err(ExprError::new("pattern too long"));
-            }
-            if nested_quantifier().is_match(&pattern) {
-                return Err(ExprError::new("pattern too complex"));
-            }
-            let re = compile_pattern(&pattern)?;
+            let re = compile_pattern(&s(1)?)?;
             let subject = utf16(&s(0)?);
-            Value::Bool(re.test(&subject[..subject.len().min(10_000)]))
+            Value::Bool(re.test(&subject[..subject.len().min(MAX_SUBJECT)]))
+        }
+        "extract" => {
+            arity(name, a, 2, 2)?;
+            let re = compile_pattern(&s(1)?)?;
+            let subject = utf16(&s(0)?);
+            let subject = &subject[..subject.len().min(MAX_SUBJECT)];
+            let found = re.find(subject).map_err(|why| ExprError::new(format!("invalid pattern: {why}")))?;
+            let at = found.and_then(|m| if re.has_group() { m.group } else { Some(m.all) });
+            at.map_or(Value::Null, |(from, to)| Value::Str(String::from_utf16_lossy(&subject[from..to])))
+        }
+        "json" => {
+            arity(name, a, 1, 2)?;
+            let text = s(0)?;
+            let path = if a.len() > 1 { s(1)? } else { String::new() };
+            // Reading 1 MB again and again is what costs time here, not the number of calls.
+            let cost = u32::try_from(utf16_len(&text) / 1000).unwrap_or(u32::MAX);
+            *steps_left = steps_left.checked_sub(cost).ok_or_else(|| ExprError::new("expression too expensive"))?;
+            crate::json::json_at(&text, &path)?
+        }
+        "windowActive" | "windowOpen" => {
+            arity(name, a, 1, 1)?;
+            let q = s(0)?;
+            let q = js_trim(&q);
+            if q.is_empty() {
+                return Err(ExprError::new(format!("{name}() needs the name of a program or a part of a window title")));
+            }
+            let window = env.window.ok_or_else(|| ExprError::new(format!("{name}() only works while a flow runs")))?;
+            Value::Bool(window(q, name == "windowActive"))
         }
         other => return Err(ExprError::new(format!("unknown function \"{other}\""))),
     })
@@ -885,12 +925,33 @@ fn call(name: &str, a: &[Value], env: &ExprEnv<'_>, steps_left: &mut u32) -> Res
 struct Evaluator<'e, 'a> {
     env: &'e ExprEnv<'a>,
     steps: u32,
+    /// For a calculated place (`strict` in expr.ts): nothing is no number there. `found[0] + 40` would otherwise click
+    /// at 40 when the picture was not found.
+    strict: bool,
+}
+
+/// Functions that take null for 0.
+const NUMERIC: [&str; 8] = ["num", "round", "floor", "ceil", "abs", "min", "max", "random"];
+
+fn is_nothing(v: &Value) -> bool {
+    match v {
+        Value::Null => true,
+        Value::Str(s) => js_trim(s).is_empty(),
+        _ => false,
+    }
 }
 
 // Left-associative operator chains (`1+1+…`) nest as deep as the 2000-character source
 // allows, so the recursive path (`ev` → `binary` → `ev`) keeps its frames small and moves
 // everything else into non-inlined helpers.
 impl Evaluator<'_, '_> {
+    fn some(&self, vals: &[&Value]) -> Result<(), ExprError> {
+        if self.strict && vals.iter().any(|v| is_nothing(v)) {
+            return Err(ExprError::new("there is no value to calculate with"));
+        }
+        Ok(())
+    }
+
     fn ev(&mut self, n: &Node) -> Result<Value, ExprError> {
         self.steps += 1;
         if self.steps > MAX_STEPS {
@@ -911,6 +972,9 @@ impl Evaluator<'_, '_> {
             "&&" | "||" => Ok(x),
             _ => {
                 let y = self.ev(b)?;
+                if matches!(op, "-" | "*" | "/" | "%") || (op == "+" && !matches!((&x, &y), (Value::Str(_), _) | (_, Value::Str(_)))) {
+                    self.some(&[&x, &y])?;
+                }
                 let mut left = MAX_STEPS.saturating_sub(self.steps);
                 let out = apply_binary(op, x, y, &mut left);
                 self.steps = MAX_STEPS - left;
@@ -935,6 +999,7 @@ impl Evaluator<'_, '_> {
                 if *op == "!" {
                     Ok(Value::Bool(!v.truthy()))
                 } else {
+                    self.some(&[&v])?;
                     guard(Value::Num(-to_num(&v)?))
                 }
             }
@@ -954,6 +1019,9 @@ impl Evaluator<'_, '_> {
                 let mut vals = Vec::with_capacity(args.len());
                 for a in args {
                     vals.push(self.ev(a)?);
+                }
+                if NUMERIC.contains(f) {
+                    self.some(&vals.iter().collect::<Vec<_>>())?;
                 }
                 let mut left = MAX_STEPS.saturating_sub(self.steps);
                 let out = call(f, &vals, self.env, &mut left);
@@ -1032,29 +1100,49 @@ fn apply_binary(op: &str, x: Value, y: Value, steps_left: &mut u32) -> Result<Va
 
 /// Evaluates a parsed tree.
 pub fn evaluate(node: &Node, env: &ExprEnv<'_>) -> Result<Value, ExprError> {
-    Evaluator { env, steps: 0 }.ev(node)
+    Evaluator { env, steps: 0, strict: false }.ev(node)
+}
+
+/// A coordinate of a calculated place (`evalCoord` in expr.ts). Only a number, or a text that is one, will do: `to_num`
+/// would make 0 of nothing at all and the length of a list.
+pub fn eval_coord(src: &str, axis: &str, env: &ExprEnv<'_>) -> Result<f64, ExprError> {
+    let n = match (Evaluator { env, steps: 0, strict: true }).ev(&*parsed(src)?)? {
+        Value::Num(n) => n,
+        Value::Str(s) if !js_trim(&s).is_empty() => crate::value::js_string_to_number(&s),
+        _ => f64::NAN,
+    };
+    if !n.is_finite() {
+        return Err(ExprError::new(format!("the calculated {axis} is not a number")));
+    }
+    // As far as a place in a flow may be (`coord` in schema.ts).
+    if n.abs() > 1_000_000.0 {
+        return Err(ExprError::new(format!("the calculated {axis} is too large")));
+    }
+    Ok(n)
+}
+
+/// Parses, with a small per-thread cache.
+fn parsed(src: &str) -> Result<Rc<Node>, ExprError> {
+    thread_local! {
+        static CACHE: RefCell<HashMap<String, Rc<Node>>> = RefCell::new(HashMap::new());
+    }
+    if let Some(n) = CACHE.with(|c| c.borrow().get(src).cloned()) {
+        return Ok(n);
+    }
+    let n = Rc::new(parse(src)?);
+    CACHE.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.len() > 500 {
+            c.clear();
+        }
+        c.insert(src.to_owned(), Rc::clone(&n));
+    });
+    Ok(n)
 }
 
 /// Parses (with a small per-thread cache) and evaluates an expression.
 pub fn eval_expr(src: &str, env: &ExprEnv<'_>) -> Result<Value, ExprError> {
-    thread_local! {
-        static CACHE: RefCell<HashMap<String, Rc<Node>>> = RefCell::new(HashMap::new());
-    }
-    let cached = CACHE.with(|c| c.borrow().get(src).cloned());
-    let node = if let Some(n) = cached {
-        n
-    } else {
-        let n = Rc::new(parse(src)?);
-        CACHE.with(|c| {
-            let mut c = c.borrow_mut();
-            if c.len() > 500 {
-                c.clear();
-            }
-            c.insert(src.to_owned(), Rc::clone(&n));
-        });
-        n
-    };
-    evaluate(&node, env)
+    evaluate(&*parsed(src)?, env)
 }
 
 /// Returns `None` when the expression parses, or the error message.
@@ -1062,32 +1150,52 @@ pub fn check_expr(src: &str) -> Option<String> {
     parse(src).err().map(|e| e.message)
 }
 
+fn walk_nodes(n: &Node, visit: &mut dyn FnMut(&Node)) {
+    visit(n);
+    match n {
+        Node::Un(_, a) => walk_nodes(a, visit),
+        Node::Bin(_, a, b) | Node::Idx(a, b) => {
+            walk_nodes(a, visit);
+            walk_nodes(b, visit);
+        }
+        Node::Cond(c, a, b) => {
+            walk_nodes(c, visit);
+            walk_nodes(a, visit);
+            walk_nodes(b, visit);
+        }
+        Node::Call(_, items) | Node::List(items) => items.iter().for_each(|i| walk_nodes(i, visit)),
+        Node::Lit(_) | Node::Var(_) => {}
+    }
+}
+
+/// Whether an expression calls a function by this name, without evaluating it.
+pub fn calls_function(src: &str, name: &str) -> bool {
+    if !src.contains(name) {
+        return false;
+    }
+    let mut found = false;
+    if let Ok(n) = parse(src) {
+        walk_nodes(&n, &mut |n| found |= matches!(n, Node::Call(f, _) if *f == name));
+    }
+    found
+}
+
+/// The expressions in the `{{ }}` of a text, without the secrets.
+pub fn placeholders(text: &str) -> Vec<&str> {
+    scan_placeholders(text).into_iter().map(|(_, _, inner)| inner).filter(|i| !i.starts_with("secret:")).collect()
+}
+
 /// Variables referenced by an expression (empty for invalid expressions).
 pub fn referenced_vars(src: &str) -> Vec<String> {
-    fn walk(n: &Node, out: &mut Vec<String>) {
-        match n {
-            Node::Var(name) => {
+    let mut out = Vec::new();
+    if let Ok(n) = parse(src) {
+        walk_nodes(&n, &mut |n| {
+            if let Node::Var(name) = n {
                 if !out.contains(name) {
                     out.push(name.clone());
                 }
             }
-            Node::Un(_, a) => walk(a, out),
-            Node::Bin(_, a, b) | Node::Idx(a, b) => {
-                walk(a, out);
-                walk(b, out);
-            }
-            Node::Cond(c, a, b) => {
-                walk(c, out);
-                walk(a, out);
-                walk(b, out);
-            }
-            Node::Call(_, items) | Node::List(items) => items.iter().for_each(|i| walk(i, out)),
-            Node::Lit(_) => {}
-        }
-    }
-    let mut out = Vec::new();
-    if let Ok(n) = parse(src) {
-        walk(&n, &mut out);
+        });
     }
     out
 }
@@ -1174,7 +1282,7 @@ mod tests {
         let vars = env_vars();
         let now = || 0.0;
         let random = || 0.0;
-        eval_expr(src, &ExprEnv { vars: &vars, now: &now, random: &random })
+        eval_expr(src, &ExprEnv { vars: &vars, now: &now, random: &random, window: None })
     }
 
     #[test]
@@ -1252,7 +1360,7 @@ mod tests {
         let started = std::time::Instant::now();
         let mut failed = None;
         for depth in 0..25 {
-            match eval_expr("[v, v]", &ExprEnv { vars: &vars, now: &now, random: &random }) {
+            match eval_expr("[v, v]", &ExprEnv { vars: &vars, now: &now, random: &random, window: None }) {
                 Ok(v) => vars.insert("v".into(), v),
                 Err(e) => {
                     failed = Some((depth, e.message));

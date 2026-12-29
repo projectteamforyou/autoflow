@@ -229,6 +229,9 @@ class AutoFlowAccessibilityService : AccessibilityService() {
         null
     } ?: foregroundPackage
 
+    /** [frontPackage] for a flow that asks: AutoFlow's own Stop button or start bar over an app is not the app in front. */
+    fun frontApp(): String? = frontPackage().let { if (it == packageName && !MainActivity.onScreen) foregroundPackage else it }
+
     /** Why the screen in front must not be automated; null when it may. */
     fun protectedReason(): String? {
         val pkg = frontPackage()

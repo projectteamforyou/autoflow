@@ -9,6 +9,7 @@ import com.projectteamforyou.autoflow.a11y.AutoFlowAccessibilityService
 import com.projectteamforyou.autoflow.engine.Backend
 import com.projectteamforyou.autoflow.engine.BackendException
 import com.projectteamforyou.autoflow.engine.ErrorCategory
+import com.projectteamforyou.autoflow.engine.FlowRun
 import com.projectteamforyou.autoflow.engine.InputAction
 import com.projectteamforyou.autoflow.engine.Platform
 import com.projectteamforyou.autoflow.engine.ScreenInfo
@@ -21,6 +22,7 @@ import com.projectteamforyou.autoflow.system.ScreenCapture
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -107,10 +109,11 @@ class AndroidBackend(private val context: Context) : Backend {
             }
             is Target.Image -> {
                 // Like Windows: up to 3 s for the template to show up, centre of the best match.
-                val (ix, iy) = findImage(t.ref, t.confidence, 3000, t.region)
+                val (ix, iy) = findImage(t.ref, t.confidence, FlowRun.IMAGE_WAIT_MS, t.region)
                     ?: throw BackendException("image \"${t.ref}\" not found on screen", ErrorCategory.TARGET)
                 ix.toFloat() to iy.toFloat()
             }
+            is Target.Calc, is Target.Near -> throw BackendException("unresolved target", ErrorCategory.INTERNAL) // the engine works these out
             Target.Current -> throw BackendException("Android has no pointer position; pick a point instead", ErrorCategory.UNSUPPORTED)
         }.also { (x, y) ->
             if (x < 0 || y < 0 || x > s.width || y > s.height) {
@@ -211,6 +214,23 @@ class AndroidBackend(private val context: Context) : Backend {
             is InputAction.Window -> throw BackendException("Android has no desktop windows", ErrorCategory.UNSUPPORTED)
         }
         return null
+    }
+
+    /** The name of the app asked about last: it is asked for every 50 ms in a tight wait. */
+    @Volatile private var label: Pair<String, String>? = null
+
+    /**
+     * windowActive(): the package or a part of the name of the app in front, ignoring case. Which other apps are open
+     * Android tells nobody; such flows are stopped before they start, unless another flow calls them.
+     */
+    override fun windowIs(q: String, active: Boolean): Boolean {
+        if (!active) throw BackendException("windowOpen() works only on Windows; Android does not tell which apps are open", ErrorCategory.UNSUPPORTED)
+        // Not on the main thread (RunManager), so waiting for the service that is just being connected blocks nothing.
+        val svc = AutoFlowAccessibilityService.instance ?: runBlocking { a11y() }
+        val pkg = svc.frontApp() ?: return false
+        if (pkg.equals(q, ignoreCase = true)) return true
+        val name = label?.takeIf { it.first == pkg }?.second ?: DeviceState.appLabel(context, pkg).also { label = pkg to it }
+        return name.contains(q, ignoreCase = true)
     }
 
     override suspend fun confirm(message: String): Boolean = ConfirmBroker.ask(context, message)

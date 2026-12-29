@@ -264,7 +264,7 @@ impl WindowsBackend {
                         let i = |v: f64| v.round() as i32;
                         (i(r.x), i(r.y), i(r.w), i(r.h))
                     });
-                    capture::find_on_screen(&path, img.confidence, region, 3000, control)?.ok_or_else(|| {
+                    capture::find_on_screen(&path, img.confidence, region, crate::engine::IMAGE_WAIT_MS, control)?.ok_or_else(|| {
                         BackendError::new(ErrorCategory::Target, format!("image \"{}\" not found on screen", img.reference))
                     })?
                 }
@@ -341,6 +341,10 @@ impl InputBackend for WindowsBackend {
             }
             input::pause(150, control)?;
         }
+    }
+
+    fn window_is(&self, q: &str, active: bool) -> Option<bool> {
+        Some(if active { window::is_active(q) } else { window::is_open(q) })
     }
 
     fn pointer_position(&mut self) -> Option<(f64, f64)> {

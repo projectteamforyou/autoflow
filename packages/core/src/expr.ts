@@ -1,7 +1,7 @@
 /**
  * Safe expression language used by conditions, setVar, forEach and {{ }} interpolation.
  *
- * - No eval / Function, no property access on host objects, no I/O.
+ * - No eval / Function, no property access on host objects, no I/O (windowActive / windowOpen ask the run's backend).
  * - Values: number, string, boolean, null, arrays.
  * - Operators: + - * / % ! && || == != < <= > >= ?: and parentheses; [index] on arrays/strings.
  * - Functions: a fixed allow-list (see FUNCTIONS).
@@ -11,6 +11,7 @@
  */
 
 import { MAX_CELLS, parseTable, type Separator } from "./csv.js";
+import { jsonAt, JsonError } from "./json.js";
 import { compileSafeRegex, MAX_PATTERN, RegexError, type SafeRegex } from "./safe-regex.js";
 
 export type Value = number | string | boolean | null | Value[];
@@ -34,7 +35,7 @@ const MAX_DEPTH = 64;
 const MAX_STEPS = 20_000;
 const MAX_STRING = 1_000_000;
 const SEPARATORS: ReadonlySet<string> = new Set([",", ";", "\t", ""]);
-const MAX_LIST = 100_000;
+export const MAX_LIST = 100_000;
 /**
  * Total characters held by the strings of one list (UTF-16 units). The node and string limits alone
  * still allow 100 000 × 1 MB: engines that copy values (Rust, Kotlin) would exhaust memory where the
@@ -251,8 +252,13 @@ function replaceAll(s: string, from: string, to: string): string {
   return (from === "" ? Array.from(s) : s.split(from)).join(to);
 }
 
+/** What a pattern sees of a text. */
+const MAX_SUBJECT = 10_000;
 const regexCache = new Map<string, SafeRegex>();
 function safeRegex(pattern: string): SafeRegex {
+  if (pattern.length > MAX_PATTERN) throw new ExprError("pattern too long");
+  // Kept for parity with the Rust and Kotlin engines, which reject the same patterns.
+  if (/\([^)]*[+*][^)]*\)[+*{]/.test(pattern)) throw new ExprError("pattern too complex");
   let re = regexCache.get(pattern);
   if (!re) {
     try {
@@ -304,7 +310,7 @@ function eq(a: Value, b: Value, budget: Budget): boolean {
 }
 
 /** Deepest list nesting a value may have; deeper values are rejected like oversized ones. */
-const MAX_LIST_DEPTH = 64;
+export const MAX_LIST_DEPTH = 64;
 
 /**
  * Charges every nested element to one shared budget, so a self-nesting list (`v = [v, v]` repeated)
@@ -335,12 +341,30 @@ export interface ExprEnv {
   /** Deterministic clock and RNG so tests and replays are reproducible. */
   now?: () => number;
   random?: () => number;
+  /** Is a window of this program or title in front (`active`), or open at all? Only there while a flow runs. */
+  window?: (q: string, active: boolean) => boolean;
+  /**
+   * For a calculated place: nothing (null, a blank text) is no number there. `found[0] + 40` would otherwise click at 40
+   * when the picture was not found.
+   */
+  strict?: boolean;
 }
 
 type Fn = (args: Value[], env: ExprEnv, budget: Budget) => Value;
 const arity = (name: string, args: Value[], min: number, max = min) => {
   if (args.length < min || args.length > max) throw new ExprError(`${name}() expects ${min === max ? min : `${min}-${max}`} argument(s)`);
 };
+
+function windowIs(name: string, a: Value[], env: ExprEnv, active: boolean): boolean {
+  arity(name, a, 1);
+  const q = toStr(a[0]!).trim();
+  if (!q) throw new ExprError(`${name}() needs the name of a program or a part of a window title`);
+  if (!env.window) throw new ExprError(`${name}() only works while a flow runs`);
+  return env.window(q, active);
+}
+
+/** Halves of a surrogate pair become U+FFFD, as in the Rust engine, whose texts cannot hold them. */
+export const wellFormed = (s: string): string => s.replace(/\p{Surrogate}/gu, "\uFFFD");
 
 export const FUNCTIONS: Record<string, Fn> = {
   len: (a) => (arity("len", a, 1), Array.isArray(a[0]) ? a[0].length : toStr(a[0]!).length),
@@ -459,18 +483,59 @@ export const FUNCTIONS: Record<string, Fn> = {
    */
   matches: (a) => {
     arity("matches", a, 2);
-    const pattern = toStr(a[1]!);
-    if (pattern.length > MAX_PATTERN) throw new ExprError("pattern too long");
-    // Kept for parity with the Rust and Kotlin engines, which reject the same patterns.
-    if (/\([^)]*[+*][^)]*\)[+*{]/.test(pattern)) throw new ExprError("pattern too complex");
-    return safeRegex(pattern).test(toStr(a[0]!).slice(0, 10_000));
+    return safeRegex(toStr(a[1]!)).test(toStr(a[0]!).slice(0, MAX_SUBJECT));
   },
+  /** The first match of a pattern (see `matches`), or its first ( ) group when it has one; null when there is none. */
+  extract: (a) => {
+    arity("extract", a, 2);
+    const re = safeRegex(toStr(a[1]!));
+    const s = toStr(a[0]!).slice(0, MAX_SUBJECT);
+    try {
+      const m = re.find(s);
+      const at = m && (re.hasGroup ? m.group : [m.start, m.end]);
+      return at ? wellFormed(s.slice(at[0], at[1])) : null;
+    } catch (e) {
+      if (e instanceof RegexError) throw new ExprError(`invalid pattern: ${e.message}`);
+      throw e;
+    }
+  },
+  /**
+   * One thing out of a JSON text (an answer from the web, a file): `json(res, "data.items[0].name")`, the whole of it
+   * without a path. Null when it is not there. An object is given back as the text it is written as.
+   */
+  json: (a, _env, budget) => {
+    arity("json", a, 1, 2);
+    const text = toStr(a[0]!);
+    const path = a.length > 1 ? toStr(a[1]!) : "";
+    if (text.length > MAX_STRING) throw new ExprError("string too large");
+    // Reading 1 MB again and again is what costs time here, not the number of calls.
+    budget.steps += Math.floor(text.length / 1000);
+    if (budget.steps > MAX_STEPS) throw new ExprError("expression too expensive");
+    try {
+      return jsonAt(text, path);
+    } catch (e) {
+      if (e instanceof JsonError) throw new ExprError(e.message);
+      throw e;
+    }
+  },
+  /** Whether the window in front is of this program (`notepad` or `notepad.exe`) or has this in its title. */
+  windowActive: (a, env) => windowIs("windowActive", a, env, true),
+  /** The same for any window on the screen, also behind others or minimized. */
+  windowOpen: (a, env) => windowIs("windowOpen", a, env, false),
 };
 
 export const FUNCTION_NAMES = Object.keys(FUNCTIONS);
 
+/** Functions that take null for 0. */
+const NUMERIC: ReadonlySet<string> = new Set(["num", "round", "floor", "ceil", "abs", "min", "max", "random"]);
+const isNothing = (v: Value): boolean => v === null || (typeof v === "string" && v.trim() === "");
+const NOTHING = "there is no value to calculate with";
+
 export function evaluate(node: Node, env: ExprEnv): Value {
   const budget: Budget = { steps: 0 };
+  const some = (...vs: Value[]): void => {
+    if (env.strict && vs.some(isNothing)) throw new ExprError(NOTHING);
+  };
   const ev = (n: Node): Value => {
     spend(budget);
     switch (n.k) {
@@ -483,6 +548,7 @@ export function evaluate(node: Node, env: ExprEnv): Value {
         return guard(n.items.map(ev));
       case "un": {
         const v = ev(n.a);
+        if (n.op === "-") some(v);
         return n.op === "!" ? !truthy(v) : guard(-toNum(v));
       }
       case "cond":
@@ -494,8 +560,11 @@ export function evaluate(node: Node, env: ExprEnv): Value {
         const s = toStr(a);
         return s[i < 0 ? s.length + i : i] ?? null;
       }
-      case "call":
-        return guard(FUNCTIONS[n.fn]!(n.args.map(ev), env, budget));
+      case "call": {
+        const args = n.args.map(ev);
+        if (NUMERIC.has(n.fn)) some(...args);
+        return guard(FUNCTIONS[n.fn]!(args, env, budget));
+      }
       case "bin": {
         if (n.op === "&&") {
           const a = ev(n.a);
@@ -507,6 +576,7 @@ export function evaluate(node: Node, env: ExprEnv): Value {
         }
         const a = ev(n.a);
         const b = ev(n.b);
+        if (n.op === "-" || n.op === "*" || n.op === "/" || n.op === "%" || (n.op === "+" && typeof a !== "string" && typeof b !== "string")) some(a, b);
         switch (n.op) {
           case "+":
             if (typeof a === "string" || typeof b === "string") return guard(toStr(a) + toStr(b));
@@ -589,40 +659,42 @@ function exprHint(src: string): string | null {
   return null;
 }
 
+/**
+ * A coordinate of a calculated place. Only a number, or a text that is one, will do: `toNum` would make 0 of nothing at
+ * all and the length of a list.
+ */
+export function evalCoord(src: string, axis: "x" | "y", env: ExprEnv): number {
+  const v = evalExpr(src, { ...env, strict: true });
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v) : NaN;
+  if (!Number.isFinite(n)) throw new ExprError(`the calculated ${axis} is not a number`);
+  // As far as a place in a flow may be (`coord` in schema.ts).
+  if (Math.abs(n) > 1_000_000) throw new ExprError(`the calculated ${axis} is too large`);
+  return n;
+}
+
+/** Whether an expression calls a function by this name, without evaluating it. */
+export function callsFunction(src: string, fn: string): boolean {
+  if (!src.includes(fn)) return false;
+  let found = false;
+  try {
+    walkNodes(parse(src), (n) => (found ||= n.k === "call" && n.fn === fn));
+  } catch {
+    /* invalid expressions are reported elsewhere */
+  }
+  return found;
+}
+
+function walkNodes(n: Node, visit: (n: Node) => void): void {
+  visit(n);
+  const next: Node[] = n.k === "un" ? [n.a] : n.k === "bin" ? [n.a, n.b] : n.k === "cond" ? [n.c, n.a, n.b] : n.k === "call" ? n.args : n.k === "idx" ? [n.a, n.i] : n.k === "list" ? n.items : [];
+  for (const c of next) walkNodes(c, visit);
+}
+
 /** Variables referenced by an expression (for lint "unknown variable" warnings). */
 export function referencedVars(src: string): string[] {
   const out = new Set<string>();
-  const walk = (n: Node) => {
-    switch (n.k) {
-      case "var":
-        out.add(n.name);
-        break;
-      case "un":
-        walk(n.a);
-        break;
-      case "bin":
-        walk(n.a);
-        walk(n.b);
-        break;
-      case "cond":
-        walk(n.c);
-        walk(n.a);
-        walk(n.b);
-        break;
-      case "call":
-        n.args.forEach(walk);
-        break;
-      case "idx":
-        walk(n.a);
-        walk(n.i);
-        break;
-      case "list":
-        n.items.forEach(walk);
-        break;
-    }
-  };
   try {
-    walk(parse(src));
+    walkNodes(parse(src), (n) => void (n.k === "var" && out.add(n.name)));
   } catch {
     /* invalid expressions are reported elsewhere */
   }

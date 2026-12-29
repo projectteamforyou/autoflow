@@ -2149,7 +2149,7 @@
   "record.android.finish": "앱 위의 빨간 막대를 누르거나 여기서 중지하면 끝납니다.",
   "record.missed": "너무 빨라서 녹화에 빠진 터치: {n}개. 단계를 실제로 한 일과 비교해 보거나, 조금 더 천천히 다시 녹화하세요.",
   "pick.lateMany": "고른 위치(왼쪽에서, 위에서): {list}",
-  "target.near": "이미지 {ref}에서 오른쪽 {dx}px, 아래 {dy}px",
+  "target.near": "이미지 “{ref}” 가운데에서 {offset} 위치",
   "target.calc": "계산한 위치 ({x}, {y})",
   "targetKind.calc": "계산한 위치",
   "editor.beside": "이미지 옆 클릭",
@@ -2193,5 +2193,16 @@
   "settings.restoreClipboardHint": "실행 전에 복사해 둔 내용이 다시 돌아옵니다. 플로우가 복사한 내용을 쓰려면 꺼 두세요.",
   "quick.noPins": "이 휴대폰의 홈 화면은 앱이 바로 가기를 추가하는 것을 허용하지 않습니다.",
   "tray.run": "실행",
-  "trial.apk": "APK 파일로 직접 설치"
+  "trial.apk": "APK 파일로 직접 설치",
+  "offset.right": "오른쪽으로 {n}px",
+  "offset.left": "왼쪽으로 {n}px",
+  "offset.down": "아래로 {n}px",
+  "offset.up": "위로 {n}px",
+  "offset.both": "{a}, {b}",
+  "cap.windowOpen.android": "windowOpen()은 Windows에서만 동작합니다. Android는 어떤 앱이 열려 있는지 알려 주지 않습니다. 맨 앞에 있는 앱은 windowActive()로 확인할 수 있습니다.",
+  "lint.windowOpenAndroid": "windowOpen()은 Windows에서만 동작합니다. Android에서는 이 플로우가 시작되지 않습니다.",
+  "cond.windowActive": "“{match}” 창이 맨 앞",
+  "cond.windowActiveNot": "“{match}” 창이 맨 앞이 아님",
+  "cond.windowOpen": "“{match}” 창이 열려 있음",
+  "cond.windowOpenNot": "“{match}” 창이 열려 있지 않음"
 }

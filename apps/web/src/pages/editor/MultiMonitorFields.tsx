@@ -4,14 +4,13 @@ import { DurationInput } from "../../components/DurationInput";
  * pixel / scene steps. Kept apart from StepForm so the common step form stays readable.
  */
 import { type ReactNode } from "react";
-import { FUNCTION_NAMES, checkExpr, type Condition, type DisplayRef, type Flow } from "@autoflow/core";
+import { FUNCTION_NAMES, checkExpr, type Condition, type DisplayRef, type Flow, joinWindow, splitWindow, type WindowCond } from "@autoflow/core";
 import { DraftInput, NumberInput, parseNumberDraft } from "../../components/DraftInput";
 import { Field, Group, Range, Seg, Switch } from "../../components/ui";
 import { COORDS, HexInput, PAIR, VarField } from "./fields";
 import { Icon } from "../../components/Icon";
 import { hasNativeBridge, platform } from "../../platform";
 import { pickOnScreen } from "../../lib/pickPoint";
-import { joinWindow, splitWindow, type WindowCond } from "../../lib/windowCond";
 import { AppInput } from "./NativePickers";
 import { useDisplays } from "../../lib/displays";
 import { useT } from "../../i18n";

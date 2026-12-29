@@ -2149,7 +2149,7 @@
   "record.android.finish": "アプリの上の赤いバーをタップするか、ここで停止すると終わります。",
   "record.missed": "速すぎて記録されなかったタッチ: {n}回。ステップを実際の操作と見比べるか、少しゆっくり記録し直してください。",
   "pick.lateMany": "選んだ位置（左から、上から）: {list}",
-  "target.near": "画像 {ref} から右へ {dx}px、下へ {dy}px",
+  "target.near": "画像「{ref}」の中央から{offset}の位置",
   "target.calc": "計算した位置 ({x}, {y})",
   "targetKind.calc": "計算した位置",
   "editor.beside": "画像の横をクリック",
@@ -2193,5 +2193,16 @@
   "settings.restoreClipboardHint": "実行前にコピーしていた内容が戻ります。フローがコピーした内容を使う場合はオフにしてください。",
   "quick.noPins": "この端末のホーム画面では、アプリからショートカットを追加できません。",
   "tray.run": "実行",
-  "trial.apk": "APK ファイルで直接インストール"
+  "trial.apk": "APK ファイルで直接インストール",
+  "offset.right": "右へ{n}px",
+  "offset.left": "左へ{n}px",
+  "offset.down": "下へ{n}px",
+  "offset.up": "上へ{n}px",
+  "offset.both": "{a}、{b}",
+  "cap.windowOpen.android": "windowOpen() は Windows でのみ使えます。Android は、どのアプリが開いているかを教えません。いちばん手前のアプリは windowActive() で確認できます。",
+  "lint.windowOpenAndroid": "windowOpen() は Windows でのみ使えます。Android ではこのフローは開始されません。",
+  "cond.windowActive": "「{match}」が最前面",
+  "cond.windowActiveNot": "「{match}」が最前面でない",
+  "cond.windowOpen": "「{match}」が開いている",
+  "cond.windowOpenNot": "「{match}」が開いていない"
 }

@@ -1,0 +1,1742 @@
+{
+ "windows": {
+  "active": [
+   "notepad",
+   "Shop - Order"
+  ],
+  "open": [
+   "notepad",
+   "notepad.exe",
+   "chrome"
+  ]
+ },
+ "big": [
+  {
+   "$repeat": [
+    " ",
+    999999
+   ]
+  },
+  "1"
+ ],
+ "cases": [
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "data.items[0].name",
+   "expect": {
+    "value": "Kim"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "data.items[1].name",
+   "expect": {
+    "value": "이A"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "data.items[-1].ok",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "data.items[2].name",
+   "expect": {
+    "value": null
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "data.items[-3]",
+   "expect": {
+    "value": null
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "data.items[00].n",
+   "expect": {
+    "value": 3
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "data.items[99999999999999999999]",
+   "expect": {
+    "value": null
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "data.raw",
+   "expect": {
+    "value": "{ \"a\" : [1,\n2] }"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "data.items",
+   "expect": {
+    "value": [
+     "{\"name\":\"Kim\",\"n\":3}",
+     "{\"name\":\"이\\u0041\",\"ok\":true}"
+    ]
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "data.raw.a",
+   "expect": {
+    "value": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "data.none",
+   "expect": {
+    "value": null
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "data.none.x",
+   "expect": {
+    "value": null
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "data.items.length",
+   "expect": {
+    "value": null
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "data[0]",
+   "expect": {
+    "value": null
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "[\"data.x\"]",
+   "expect": {
+    "value": 7
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "['data.x']",
+   "expect": {
+    "value": 7
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "[\"\"]",
+   "expect": {
+    "value": 8
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "data[\"items\"][0][\"name\"]",
+   "expect": {
+    "value": "Kim"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "a",
+   "expect": {
+    "value": 2
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"a\":{\"x\":1},\"a\":[5]}",
+   "p": "a[0]",
+   "expect": {
+    "value": 5
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"a b\":{\"-\":1}}",
+   "p": "a b.-",
+   "expect": {
+    "value": 1
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"constructor\":1}",
+   "p": "constructor",
+   "expect": {
+    "value": 1
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{}",
+   "p": "constructor",
+   "expect": {
+    "value": null
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{}",
+   "p": "__proto__",
+   "expect": {
+    "value": null
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{}",
+   "p": "a",
+   "expect": {
+    "value": null
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "[]",
+   "p": "[0]",
+   "expect": {
+    "value": null
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "5",
+   "p": "a",
+   "expect": {
+    "value": null
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "5",
+   "p": "",
+   "expect": {
+    "value": 5
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": " \t\r\n[ ] ",
+   "p": "",
+   "expect": {
+    "value": []
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "﻿{\"a\":1}",
+   "p": "a",
+   "expect": {
+    "value": 1
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "\"x\"",
+   "p": "",
+   "expect": {
+    "value": "x"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "true",
+   "p": "",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "false",
+   "p": "",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "null",
+   "p": "",
+   "expect": {
+    "value": null
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "-12.5e-1",
+   "p": "",
+   "expect": {
+    "value": -1.25
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "1E+2",
+   "p": "",
+   "expect": {
+    "value": 100
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "0",
+   "p": "",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "0.1234567890123456789012345678901234567890",
+   "p": "",
+   "expect": {
+    "value": 0.12345678901234568
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "1e-400",
+   "p": "",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "1e400",
+   "p": "",
+   "expect": {
+    "error": "number out of range"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "[1,1e400]",
+   "p": "",
+   "expect": {
+    "error": "number out of range"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "[1,1e400]",
+   "p": "[0]",
+   "expect": {
+    "value": 1
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "01",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "1.",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": ".5",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "+1",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "-",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "1e",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "1 2",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "0x10",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "NaN",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "１",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "\"\\\"\\\\\\/\\b\\f\\n\\r\\t\"",
+   "p": "",
+   "expect": {
+    "value": "\"\\/\b\f\n\r\t"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "\"\\ud83d\\ude00\"",
+   "p": "",
+   "expect": {
+    "value": "😀"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "\"\\uD83D\\uDE00😀\"",
+   "p": "",
+   "expect": {
+    "value": "😀😀"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "\"a\\ud83db\"",
+   "p": "",
+   "expect": {
+    "value": "a�b"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "\"\\ude00\\ud83d\"",
+   "p": "",
+   "expect": {
+    "value": "��"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "\"\\ud83d\\ud83d\\ude00\"",
+   "p": "",
+   "expect": {
+    "value": "�😀"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"\\ud83d\":1}",
+   "p": "�",
+   "expect": {
+    "value": 1
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "\"\\u0000\"",
+   "p": "",
+   "expect": {
+    "value": "\u0000"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "\" \"",
+   "p": "",
+   "expect": {
+    "value": " "
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "\"\\u12g4\"",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "\"\\u12",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "\"\\x41\"",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "\"\\",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "\"a\nb\"",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "\"a\u0000\"",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "\"abc",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "'a'",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"a\":1,}",
+   "p": "a",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"a\":1",
+   "p": "a",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"a\":1}}",
+   "p": "a",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "[1,]",
+   "p": "[0]",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "[1 2]",
+   "p": "[0]",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "[,]",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{a:1}",
+   "p": "a",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"a\" 1}",
+   "p": "a",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"a\":}",
+   "p": "a",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{1:1}",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "[1}",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"a\":1]",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "[",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "]",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "}",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": ",",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "tru",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "truefalse",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "nulll",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "True",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "  ",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": " 1",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "<html>",
+   "p": "a",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "// no\n1",
+   "p": "",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "data..items",
+   "expect": {
+    "error": "json() path is not valid"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": ".data",
+   "expect": {
+    "error": "json() path is not valid"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "data.",
+   "expect": {
+    "error": "json() path is not valid"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "data.items[]",
+   "expect": {
+    "error": "json() path is not valid"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "data.items[x]",
+   "expect": {
+    "error": "json() path is not valid"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "data.items[1.5]",
+   "expect": {
+    "error": "json() path is not valid"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "data.items[+1]",
+   "expect": {
+    "error": "json() path is not valid"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "data.items[ 1]",
+   "expect": {
+    "error": "json() path is not valid"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "data.items[１]",
+   "expect": {
+    "error": "json() path is not valid"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "data.items[0",
+   "expect": {
+    "error": "json() path is not valid"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "data.items[0]name",
+   "expect": {
+    "error": "json() path is not valid"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "data.items]",
+   "expect": {
+    "error": "json() path is not valid"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "data.[0]",
+   "expect": {
+    "error": "json() path is not valid"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "{\"data\":{\"items\":[{\"name\":\"Kim\",\"n\":3},{\"name\":\"이\\u0041\",\"ok\":true}],\"none\":null, \"raw\" : { \"a\" : [1,\n2] } },\"data.x\":7,\"\":8,\"a\":1,\"\\u0061\":2}",
+   "p": "[\"data",
+   "expect": {
+    "error": "json() path is not valid"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": "not JSON",
+   "p": "[",
+   "expect": {
+    "error": "json() path is not valid"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": [
+    {
+     "$repeat": [
+      "[",
+      60
+     ]
+    },
+    "1",
+    {
+     "$repeat": [
+      "]",
+      60
+     ]
+    }
+   ],
+   "p": {
+    "$repeat": [
+     "[0]",
+     60
+    ]
+   },
+   "expect": {
+    "value": 1
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": [
+    {
+     "$repeat": [
+      "[",
+      512
+     ]
+    },
+    {
+     "$repeat": [
+      "]",
+      512
+     ]
+    }
+   ],
+   "p": {
+    "$repeat": [
+     "[0]",
+     511
+    ]
+   },
+   "expect": {
+    "value": []
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": [
+    {
+     "$repeat": [
+      "[",
+      512
+     ]
+    },
+    {
+     "$repeat": [
+      "]",
+      512
+     ]
+    }
+   ],
+   "p": "",
+   "expect": {
+    "error": "list too large"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": [
+    {
+     "$repeat": [
+      "[",
+      65
+     ]
+    },
+    {
+     "$repeat": [
+      "]",
+      65
+     ]
+    }
+   ],
+   "p": "",
+   "expect": {
+    "depth": 65
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": [
+    {
+     "$repeat": [
+      "[",
+      66
+     ]
+    },
+    {
+     "$repeat": [
+      "]",
+      66
+     ]
+    }
+   ],
+   "p": "",
+   "expect": {
+    "error": "list too large"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": [
+    {
+     "$repeat": [
+      "[",
+      513
+     ]
+    },
+    {
+     "$repeat": [
+      "]",
+      513
+     ]
+    }
+   ],
+   "p": "[0]",
+   "expect": {
+    "error": "json() text is nested too deeply"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": {
+    "$repeat": [
+     "[",
+     200000
+    ]
+   },
+   "p": "",
+   "expect": {
+    "error": "json() text is nested too deeply"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": [
+    {
+     "$repeat": [
+      "{\"a\":",
+      512
+     ]
+    },
+    "1",
+    {
+     "$repeat": [
+      "}",
+      512
+     ]
+    }
+   ],
+   "p": {
+    "$repeat": [
+     "a.",
+     511
+    ]
+   },
+   "expect": {
+    "error": "json() path is not valid"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": [
+    {
+     "$repeat": [
+      "{\"a\":",
+      512
+     ]
+    },
+    "1",
+    {
+     "$repeat": [
+      "}",
+      512
+     ]
+    }
+   ],
+   "p": [
+    "a",
+    {
+     "$repeat": [
+      ".a",
+      511
+     ]
+    }
+   ],
+   "expect": {
+    "value": 1
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": [
+    "[1",
+    {
+     "$repeat": [
+      ",1",
+      100000
+     ]
+    },
+    "]"
+   ],
+   "p": "",
+   "expect": {
+    "error": "list too large"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": [
+    "[1",
+    {
+     "$repeat": [
+      ",1",
+      100000
+     ]
+    },
+    "]"
+   ],
+   "p": "[-1]",
+   "expect": {
+    "value": 1
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": [
+    "[1",
+    {
+     "$repeat": [
+      ",[1]",
+      50000
+     ]
+    },
+    "]"
+   ],
+   "p": "",
+   "expect": {
+    "error": "list too large"
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": [
+    "\"",
+    {
+     "$repeat": [
+      "x",
+      999998
+     ]
+    },
+    "\""
+   ],
+   "p": "",
+   "expect": {
+    "len": 999998
+   }
+  },
+  {
+   "expr": "json(t, p)",
+   "t": [
+    "\"",
+    {
+     "$repeat": [
+      "x",
+      999999
+     ]
+    },
+    "\""
+   ],
+   "p": "",
+   "expect": {
+    "error": "string too large"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "Order 1234 of 5678",
+   "p": "\\d+",
+   "expect": {
+    "value": "1234"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "Order 1234",
+   "p": "Order (\\d+)",
+   "expect": {
+    "value": "1234"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "Total: 1,234 won",
+   "p": "Total: ([\\d,]+) (won)",
+   "expect": {
+    "value": "1,234"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "id=7;id=8",
+   "p": "(?:id=)(\\d);?$",
+   "expect": {
+    "value": "8"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "id=7",
+   "p": "(?:id)=\\d",
+   "expect": {
+    "value": "id=7"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "abc",
+   "p": "x",
+   "expect": {
+    "value": null
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "",
+   "p": "x",
+   "expect": {
+    "value": null
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "",
+   "p": "",
+   "expect": {
+    "value": ""
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "abc",
+   "p": "",
+   "expect": {
+    "value": ""
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "abc",
+   "p": "$",
+   "expect": {
+    "value": ""
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "xab",
+   "p": "a|ab",
+   "expect": {
+    "value": "a"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "<b>x</b>",
+   "p": "<.+>",
+   "expect": {
+    "value": "<b>x</b>"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "<b>x</b>",
+   "p": "<.+?>",
+   "expect": {
+    "value": "<b>"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "<b>x</b>",
+   "p": "<(.+?)>",
+   "expect": {
+    "value": "b"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "aaa",
+   "p": "a{2,3}?",
+   "expect": {
+    "value": "aa"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "aaa",
+   "p": "a??",
+   "expect": {
+    "value": ""
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "aaab",
+   "p": "a*?b",
+   "expect": {
+    "value": "aaab"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "foobarbaz",
+   "p": "(ba.)$",
+   "expect": {
+    "value": "baz"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "b",
+   "p": "(a)|b",
+   "expect": {
+    "value": null
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "b",
+   "p": "(a*)b",
+   "expect": {
+    "value": ""
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "b",
+   "p": "()b",
+   "expect": {
+    "value": ""
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "ab",
+   "p": "(?:(a)|b)*",
+   "expect": {
+    "value": null
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "ab",
+   "p": "(?:(a)|b)",
+   "expect": {
+    "value": "a"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "abab",
+   "p": "(ab)*",
+   "expect": {
+    "value": "ab"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "12-34",
+   "p": "((\\d)\\d)-",
+   "expect": {
+    "value": "12"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "a(b)",
+   "p": "\\((.)\\)",
+   "expect": {
+    "value": "b"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "ab",
+   "p": "(^)a",
+   "expect": {
+    "value": ""
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "a b",
+   "p": "(\\b)b",
+   "expect": {
+    "value": ""
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "x",
+   "p": "[(]|x",
+   "expect": {
+    "value": "x"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "line1\nline2",
+   "p": "^.+$",
+   "expect": {
+    "value": null
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "line1\nline2",
+   "p": "^.+",
+   "expect": {
+    "value": "line1"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "😀",
+   "p": "^.",
+   "expect": {
+    "value": "�"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "😀",
+   "p": "^(..)$",
+   "expect": {
+    "value": "😀"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "가격: 1500원",
+   "p": "([0-9]+)원",
+   "expect": {
+    "value": "1500"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "a",
+   "p": "(",
+   "expect": {
+    "error": "invalid pattern: unterminated group"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "a",
+   "p": "(^)*",
+   "expect": {
+    "error": "invalid pattern: nothing to repeat"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "a",
+   "p": "(?<n>a)",
+   "expect": {
+    "error": "invalid pattern: lookaround and named groups are not supported"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "a",
+   "p": "(a+)+",
+   "expect": {
+    "error": "pattern too complex"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "a",
+   "p": {
+    "$repeat": [
+     "a",
+     201
+    ]
+   },
+   "expect": {
+    "error": "pattern too long"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "a",
+   "p": "(?:(?:a{100}){51})",
+   "expect": {
+    "error": "invalid pattern: pattern too complex"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": "a",
+   "p": "(?:(a){100}){50}",
+   "expect": {
+    "error": "invalid pattern: pattern too complex"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": [
+    {
+     "$repeat": [
+      "a",
+      9999
+     ]
+    },
+    "b"
+   ],
+   "p": "b",
+   "expect": {
+    "value": "b"
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": [
+    {
+     "$repeat": [
+      "a",
+      10000
+     ]
+    },
+    "b"
+   ],
+   "p": "b",
+   "expect": {
+    "value": null
+   }
+  },
+  {
+   "expr": "extract(t, p)",
+   "t": {
+    "$repeat": [
+     "a",
+     20000
+    ]
+   },
+   "p": "(?:a|a|a?)*b",
+   "expect": {
+    "value": null
+   }
+  },
+  {
+   "expr": "windowActive(\"notepad\")",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "expr": "windowActive(\"  notepad \")",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "expr": "windowActive(\"chrome\")",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "expr": "windowOpen(\"chrome\")",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "expr": "windowOpen(\"Shop - Order\")",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "expr": "windowActive(\"Shop\" + \" - Order\") && !windowOpen(\"x\")",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "expr": "windowActive(\"\")",
+   "expect": {
+    "error": "windowActive() needs the name of a program or a part of a window title"
+   }
+  },
+  {
+   "expr": "windowOpen(\"  \")",
+   "expect": {
+    "error": "windowOpen() needs the name of a program or a part of a window title"
+   }
+  },
+  {
+   "expr": "windowOpen(null)",
+   "expect": {
+    "error": "windowOpen() needs the name of a program or a part of a window title"
+   }
+  },
+  {
+   "expr": "windowActive()",
+   "expect": {
+    "error": "windowActive() expects 1 argument(s)"
+   }
+  },
+  {
+   "expr": "windowOpen(\"a\", \"b\")",
+   "expect": {
+    "error": "windowOpen() expects 1 argument(s)"
+   }
+  },
+  {
+   "expr": "json()",
+   "expect": {
+    "error": "json() expects 1-2 argument(s)"
+   }
+  },
+  {
+   "expr": "json(\"1\", \"\", 1)",
+   "expect": {
+    "error": "json() expects 1-2 argument(s)"
+   }
+  },
+  {
+   "expr": "extract(\"a\")",
+   "expect": {
+    "error": "extract() expects 2 argument(s)"
+   }
+  },
+  {
+   "expr": "json(\"[1,2]\")",
+   "expect": {
+    "value": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "expr": "json(\"[1,2]\", null)",
+   "expect": {
+    "value": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "expr": "json(5)",
+   "expect": {
+    "value": 5
+   }
+  },
+  {
+   "expr": "str(json(\"9007199254740993\"))",
+   "expect": {
+    "value": "9007199254740992"
+   }
+  },
+  {
+   "expr": "str(json(\"-0\"))",
+   "expect": {
+    "value": "0"
+   }
+  },
+  {
+   "expr": "json(true)",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "expr": "json(null)",
+   "expect": {
+    "error": "json() was given a text that is not valid JSON"
+   }
+  },
+  {
+   "expr": "json([5])",
+   "expect": {
+    "value": 5
+   }
+  },
+  {
+   "expr": "json(json(\"{\\\"a\\\":{\\\"b\\\":[7]}}\", \"a\"), \"b\")[0] + 1",
+   "expect": {
+    "value": 8
+   }
+  },
+  {
+   "expr": "extract(12345, \"3.\")",
+   "expect": {
+    "value": "34"
+   }
+  },
+  {
+   "expr": "num(extract(\"Total 1500\", \"\\\\d+\")) + 1",
+   "expect": {
+    "value": 1501
+   }
+  },
+  {
+   "expr": "json(big) + json(big) + json(big) + json(big) + json(big) + json(big) + json(big) + json(big) + json(big) + json(big) + json(big) + json(big) + json(big) + json(big) + json(big) + json(big) + json(big) + json(big) + json(big) + json(big) + json(big) + 1",
+   "expect": {
+    "error": "expression too expensive"
+   }
+  }
+ ]
+}

@@ -208,7 +208,7 @@ fn expand_template(template: &str) -> String {
     vars.insert("clipboard".into(), Value::Str(clipboard::get_text().unwrap_or_default()));
     let now = system_now;
     let random = crate::expr::default_random;
-    interpolate(template, &ExprEnv { vars: &vars, now: &now, random: &random }, None).unwrap_or_else(|_| template.to_owned())
+    interpolate(template, &ExprEnv { vars: &vars, now: &now, random: &random, window: None }, None).unwrap_or_else(|_| template.to_owned())
 }
 
 /// Lets go of (`up`) or presses again the modifiers a hand holds. Alt or Win pressed and let go of with nothing in between
