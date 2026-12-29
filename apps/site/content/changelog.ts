@@ -14,6 +14,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.6.0",
+    date: "2026-12-29",
+    platforms: ["windows", "android", "web"],
+    items: [
+      "Record into a flow you already have: press + between two steps, then Record here.",
+      "Start flows without opening the app: from the tray menu or a desktop shortcut on Windows, from launcher shortcuts or a Quick Settings tile on Android.",
+      "Click beside a picture, for example the box to the right of a label, or at a place worked out by a formula.",
+      "Conditions can ask which window is in front or open.",
+      "Take the picture to look for straight from the screen instead of importing a file.",
+      "Windows: a hotkey that starts and ends a recording from any app, one click to pause all hotkeys and schedules, and your clipboard put back after a run if you want.",
+      "Read values out of JSON and text with json() and extract().",
+      "Android: the bar tells you when a flow was made with the phone turned the other way, and floating buttons no longer overlap or disappear when you turn it.",
+    ],
+  },
+  {
     version: "1.5.8",
     date: "2026-12-26",
     platforms: ["windows", "android", "web"],

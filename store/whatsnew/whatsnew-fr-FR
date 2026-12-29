@@ -1,11 +1,8 @@
-AutoFlow 1.5.8
-• Répétez tout un enregistrement, changez sa vitesse
-• Facile : balayages, touches maintenues, attente par endroit
-• Android : plus d’appuis manqués à l’enregistrement
-• Android : plusieurs endroits en une fois
-• Les échecs planifiés disent pourquoi
-• Android : volume bas peut arrêter
-• Pro : sélection de plusieurs étapes
-• Windows : l’arrêt marche toujours
-• Restauration annulable
-• 5 000 exécutions conservées
+AutoFlow 1.6.0
+• Lancer un flux depuis l’écran d’accueil ou les réglages rapides
+• Enregistrer au milieu d’un flux existant
+• Cliquer à côté d’une image, par ex. le champ près d’un libellé
+• Prendre l’image à chercher directement à l’écran
+• Les conditions vérifient quelle application est devant
+• Un avis si le téléphone est tourné autrement qu’à la création
+• Les boutons flottants restent en place quand vous tournez

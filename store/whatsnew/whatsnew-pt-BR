@@ -1,11 +1,8 @@
-AutoFlow 1.5.8
-• Repita uma gravação inteira e mude a velocidade
-• Fácil: deslizar, teclas seguradas, espera por local
-• Android: a gravação não perde mais toques
-• Android: escolha vários locais de uma vez
-• Agendamentos com falha dizem o motivo
-• Android: volume para baixo pode parar
-• Pro: selecione e copie vários passos
-• Windows: a tecla de parar sempre funciona
-• Restauração pode ser desfeita
-• 5.000 execuções no histórico
+AutoFlow 1.6.0
+• Inicie fluxos pela tela inicial ou pelas configurações rápidas
+• Grave dentro de um fluxo que você já tem
+• Clique ao lado de uma imagem, como o campo junto a um texto
+• Capture da tela a imagem a procurar
+• Condições verificam qual aplicativo está na frente
+• Aviso se o telefone está girado de outro jeito que na criação
+• Os botões flutuantes ficam no lugar ao girar

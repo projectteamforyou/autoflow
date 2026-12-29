@@ -1,11 +1,8 @@
-AutoFlow 1.5.8
-• Lặp toàn bộ bản ghi và đổi tốc độ
-• Chế độ dễ: vuốt, giữ phím, chờ riêng từng điểm
-• Android: ghi không còn bỏ sót lần chạm
-• Android: chọn nhiều điểm một lần
-• Lịch chạy lỗi sẽ cho biết lý do
-• Android: nút giảm âm lượng có thể dừng
-• Pro: chọn và sao chép nhiều bước
-• Windows: phím dừng luôn hoạt động
-• Có thể hoàn tác khôi phục
-• Lưu 5.000 lần chạy
+AutoFlow 1.6.0
+• Chạy luồng từ màn hình chính hoặc ô Cài đặt nhanh
+• Ghi tiếp vào luồng đã có
+• Nhấp bên cạnh ảnh, ví dụ ô nhập cạnh nhãn
+• Lấy ảnh cần tìm ngay từ màn hình
+• Điều kiện kiểm tra ứng dụng nào đang ở phía trước
+• Báo khi điện thoại xoay khác lúc tạo luồng
+• Nút nổi giữ nguyên vị trí khi xoay máy
