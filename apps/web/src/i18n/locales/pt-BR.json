@@ -2201,5 +2201,6 @@
   "settings.recordKeyHint": "Inicia uma gravação em qualquer aplicativo; as mesmas teclas encerram. Vazio: nenhum.",
   "settings.recordKeySame": "Essas teclas já param tudo. Escolha outras.",
   "settings.restoreClipboard": "Restaurar a área de transferência após a execução",
-  "settings.restoreClipboardHint": "O que você tinha copiado antes volta. Deixe desligado se usa o que um fluxo copiou."
+  "settings.restoreClipboardHint": "O que você tinha copiado antes volta. Deixe desligado se usa o que um fluxo copiou.",
+  "quick.noPins": "A tela inicial deste telefone não permite que aplicativos adicionem atalhos."
 }

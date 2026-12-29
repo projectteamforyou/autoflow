@@ -2201,5 +2201,6 @@
   "settings.recordKeyHint": "Démarre un enregistrement depuis n’importe quelle application ; les mêmes touches l’arrêtent. Vide : aucun.",
   "settings.recordKeySame": "Ces touches arrêtent déjà tout. Choisissez-en d’autres.",
   "settings.restoreClipboard": "Rétablir le presse-papiers après l’exécution",
-  "settings.restoreClipboardHint": "Ce que vous aviez copié revient. Laissez désactivé si vous utilisez ce qu’un flux a copié."
+  "settings.restoreClipboardHint": "Ce que vous aviez copié revient. Laissez désactivé si vous utilisez ce qu’un flux a copié.",
+  "quick.noPins": "L’écran d’accueil de ce téléphone ne permet pas aux applications d’ajouter des raccourcis."
 }

@@ -2190,5 +2190,6 @@
   "settings.recordKeyHint": "어느 앱에서든 녹화를 시작하고, 같은 키로 끝냅니다. 비워 두면 쓰지 않습니다.",
   "settings.recordKeySame": "이미 전체 정지에 쓰는 키입니다. 다른 키를 골라 주세요.",
   "settings.restoreClipboard": "실행이 끝나면 클립보드 되돌리기",
-  "settings.restoreClipboardHint": "실행 전에 복사해 둔 내용이 다시 돌아옵니다. 플로우가 복사한 내용을 쓰려면 꺼 두세요."
+  "settings.restoreClipboardHint": "실행 전에 복사해 둔 내용이 다시 돌아옵니다. 플로우가 복사한 내용을 쓰려면 꺼 두세요.",
+  "quick.noPins": "이 휴대폰의 홈 화면은 앱이 바로 가기를 추가하는 것을 허용하지 않습니다."
 }

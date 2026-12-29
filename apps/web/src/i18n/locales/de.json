@@ -2201,5 +2201,6 @@
   "settings.recordKeyHint": "Startet eine Aufzeichnung aus jeder App; dieselben Tasten beenden sie. Leer: keins.",
   "settings.recordKeySame": "Diese Tasten stoppen bereits alles. Bitte andere wählen.",
   "settings.restoreClipboard": "Zwischenablage nach dem Lauf zurücksetzen",
-  "settings.restoreClipboardHint": "Was Sie vorher kopiert hatten, ist wieder da. Lassen Sie es aus, wenn Sie nutzen, was ein Flow kopiert hat."
+  "settings.restoreClipboardHint": "Was Sie vorher kopiert hatten, ist wieder da. Lassen Sie es aus, wenn Sie nutzen, was ein Flow kopiert hat.",
+  "quick.noPins": "Der Startbildschirm dieses Telefons lässt keine Verknüpfungen durch Apps zu."
 }

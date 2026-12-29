@@ -4,9 +4,10 @@
  */
 import { useSyncExternalStore } from "react";
 import type { Flow } from "@autoflow/core";
-import { hasNativeBridge, onBridgeEvent, platform } from "../platform";
+import { hasNativeBridge, invoke, onBridgeEvent, platform } from "../platform";
 import { t } from "../i18n";
 import { startFlow } from "./actions";
+import { errorText } from "./errorText";
 import { tryInvoke } from "./native";
 import { useStore } from "./store";
 
@@ -72,9 +73,12 @@ export function startQuick(navigate: (to: string) => void): () => void {
 
 /** A shortcut on the desktop or the home screen that runs this flow. */
 export async function makeShortcut(f: Flow): Promise<void> {
-  const r = await tryInvoke("flow_shortcut", { flowId: f.id, name: f.name });
   const toast = useStore.getState().toast;
-  if (!r.ok) return toast("error", r.error);
+  try {
+    await invoke("flow_shortcut", { flowId: f.id, name: f.name });
+  } catch (e) {
+    return toast("error", (e as { code?: unknown } | null)?.code === "unsupported" ? t("quick.noPins") : errorText(e));
+  }
   // Android's launcher asks and says the rest itself.
   if (platform === "windows") toast("success", t("quick.shortcutMade", { name: f.name }));
 }

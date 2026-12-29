@@ -2190,5 +2190,6 @@
   "settings.recordKeyHint": "可在任何应用中开始录制，再按一次结束。留空则不使用。",
   "settings.recordKeySame": "这些键已用于全部停止，请选择其他键。",
   "settings.restoreClipboard": "运行后恢复剪贴板",
-  "settings.restoreClipboardHint": "恢复运行前复制的内容。若要使用流程复制的内容，请保持关闭。"
+  "settings.restoreClipboardHint": "恢复运行前复制的内容。若要使用流程复制的内容，请保持关闭。",
+  "quick.noPins": "此手机的主屏幕不允许应用添加快捷方式。"
 }

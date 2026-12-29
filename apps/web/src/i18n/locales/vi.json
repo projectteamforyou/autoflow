@@ -2190,5 +2190,6 @@
   "settings.recordKeyHint": "Bắt đầu ghi từ mọi ứng dụng; nhấn lại để kết thúc. Để trống: không dùng.",
   "settings.recordKeySame": "Các phím này đã dùng để dừng tất cả. Hãy chọn phím khác.",
   "settings.restoreClipboard": "Khôi phục bảng nhớ tạm sau khi chạy",
-  "settings.restoreClipboardHint": "Nội dung bạn đã sao chép trước đó sẽ trở lại. Hãy tắt nếu bạn dùng nội dung luồng sao chép."
+  "settings.restoreClipboardHint": "Nội dung bạn đã sao chép trước đó sẽ trở lại. Hãy tắt nếu bạn dùng nội dung luồng sao chép.",
+  "quick.noPins": "Màn hình chính của điện thoại này không cho phép ứng dụng thêm lối tắt."
 }

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ClipboardEvent, t
 import { Icon } from "../../components/Icon";
 import { confirmDialog, promptDialog } from "../../lib/dialog";
 import { IMAGE_MAX_BYTES, IMAGE_MAX_SIDE, checkPngDataUrl, deleteImage, importImage, isValidImageRef, listImages, readAsDataUrl, sanitizeImageRef, toPng } from "../../lib/images";
-import { distinct, listApps, listWindows } from "../../lib/native";
+import { distinct, listApps, listWindows, tryInvoke } from "../../lib/native";
 import { pickArea } from "../../lib/pickArea";
 import { errorText } from "../../lib/errorText";
 import { CropDialog } from "../../components/CropDialog";
@@ -103,7 +103,10 @@ export function ImageRefField({ value, onChange }: { value: string; onChange: (r
     } catch (e) {
       const code = (e as { code?: unknown } | null)?.code;
       if (code === "user") return; // ✕ on the bar
-      setError(code === "permission" ? t("editor.image.captureOff") : errorText(e));
+      // The bar over the other app needs the accessibility service, the picture needs screen capture.
+      const off = code === "permission" ? await tryInvoke("permissions_status", {}) : null;
+      const noService = off?.ok === true && off.value.some((s) => s.permission === "accessibility" && !s.granted);
+      setError(noService ? t("editor.pickA11yOff") : code === "permission" ? t("editor.image.captureOff") : errorText(e));
     } finally {
       setBusy(false);
     }

@@ -2201,5 +2201,6 @@
   "settings.recordKeyHint": "Inicia una grabación desde cualquier aplicación; las mismas teclas la terminan. Vacío: ninguno.",
   "settings.recordKeySame": "Estas teclas ya detienen todo. Elige otras.",
   "settings.restoreClipboard": "Restaurar el portapapeles tras la ejecución",
-  "settings.restoreClipboardHint": "Vuelve lo que habías copiado antes. Déjalo desactivado si usas lo que copió un flujo."
+  "settings.restoreClipboardHint": "Vuelve lo que habías copiado antes. Déjalo desactivado si usas lo que copió un flujo.",
+  "quick.noPins": "La pantalla de inicio de este teléfono no permite que las aplicaciones añadan accesos directos."
 }

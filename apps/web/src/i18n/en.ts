@@ -2136,4 +2136,5 @@ export const en = {
   "settings.recordKeySame": "These keys already stop everything. Choose others.",
   "settings.restoreClipboard": "Put the clipboard back after a run",
   "settings.restoreClipboardHint": "What you had copied before is there again. Leave this off if you use what a flow copied.",
+  "quick.noPins": "This phone’s home screen does not let apps add shortcuts.",
 } as const;
