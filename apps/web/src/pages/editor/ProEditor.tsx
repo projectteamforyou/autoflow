@@ -406,7 +406,7 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
     <div className={`editor${selected ? " sheet-open" : ""}`}>
       {recordAt && (
         <Modal title={t("record.here")} icon="Radio" onClose={() => setRecordAt(undefined)}>
-          <Recorder onDone={insertRecording} />
+          <Recorder bare onDone={insertRecording} />
         </Modal>
       )}
       <aside className="palette" aria-label={t("editor.palette")}>

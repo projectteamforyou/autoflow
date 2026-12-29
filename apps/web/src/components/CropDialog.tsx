@@ -57,7 +57,7 @@ export function CropDialog({ src, onDone, onClose }: { src: string; onDone: (png
     >
       <p className="muted small">{t("crop.body")}</p>
       <div
-        style={{ position: "relative", width: "fit-content", margin: "0 auto", touchAction: "none", cursor: "crosshair", userSelect: "none", lineHeight: 0 }}
+        style={{ position: "relative", width: "fit-content", margin: "0 auto", overflow: "hidden", touchAction: "none", cursor: "crosshair", userSelect: "none", lineHeight: 0 }}
         onPointerDown={(e) => {
           if (!size.width || e.button !== 0) return;
           e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -70,7 +70,7 @@ export function CropDialog({ src, onDone, onClose }: { src: string; onDone: (png
       >
         <img ref={img} src={src} alt={t("crop.alt")} draggable={false} style={{ maxWidth: "100%", maxHeight: "55vh" }} onLoad={(e) => setSize({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })} />
         {box && size.width > 0 && (
-          <div aria-hidden style={{ position: "absolute", left: pct(box.x, size.width), top: pct(box.y, size.height), width: pct(box.w, size.width), height: pct(box.h, size.height), outline: "2px solid var(--af-accent)", boxShadow: "0 0 0 9999px rgb(0 0 0 / 45%)", clipPath: "inset(-9999px)", pointerEvents: "none" }} />
+          <div aria-hidden style={{ position: "absolute", left: pct(box.x, size.width), top: pct(box.y, size.height), width: pct(box.w, size.width), height: pct(box.h, size.height), outline: "2px solid var(--af-accent)", boxShadow: "0 0 0 9999px rgb(0 0 0 / 45%)", pointerEvents: "none" }} />
         )}
       </div>
       {size.width > 0 && (

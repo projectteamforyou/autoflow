@@ -14,7 +14,7 @@ import { Switch } from "./ui";
  * Records what the person does in other apps. `onDone` gets what was caught; `leaving`: the recorder went off the
  * screen meanwhile. Nothing caught is said here.
  */
-export function Recorder({ onDone, startNow }: { onDone: (rec: Recorded, leaving: boolean) => void | Promise<void>; startNow?: boolean }) {
+export function Recorder({ onDone, startNow, bare }: { /** Inside a dialog that has its own frame and title. */ bare?: boolean; onDone: (rec: Recorded, leaving: boolean) => void | Promise<void>; startNow?: boolean }) {
   const t = useT();
   const toast = useStore((s) => s.toast);
   const [mask, setMask] = useState(true);
@@ -110,9 +110,9 @@ export function Recorder({ onDone, startNow }: { onDone: (rec: Recorded, leaving
   }, [recording]);
 
   return (
-        <div className="card pad-lg stack">
-          <div className="tile-icon" style={{ background: "#EF4444" }}><Icon name="Radio" /></div>
-          <h1>{recording ? t("record.recording") : t("record.title")}</h1>
+        <div className={bare ? "stack" : "card pad-lg stack"}>
+          {!bare && <div className="tile-icon" style={{ background: "#EF4444" }}><Icon name="Radio" /></div>}
+          {bare ? recording && <b role="status">{t("record.recording")}</b> : <h1>{recording ? t("record.recording") : t("record.title")}</h1>}
           <p className="muted">{recording ? t("record.recordingBody", { n: count }) : t(platform !== "android" ? "record.body" : starting ? "record.android.waiting" : "record.android.body")}</p>
           {recording && platform === "android" && <p className="small muted" role="status">{t("record.android.finish")}</p>}
           {recording && platform !== "android" && <p className="small muted" role="status"><Icon name="Keyboard" size={14} /> {t("record.stopHotkey", { hotkey: stopKeys })}</p>}

@@ -7,7 +7,7 @@ export function SuspendedNote() {
   const t = useT();
   if (!useSuspended()) return null;
   return (
-    <div className="callout warn small row between wrap" role="status" style={{ margin: "8px 16px 0" }}>
+    <div className="callout warn small row wrap" role="status" style={{ margin: "8px 16px 0" }}>
       <span><Icon name="Pause" size={16} /> {t("suspended.body")}</span>
       <button className="btn sm" onClick={() => void resume()}>{t("suspended.resume")}</button>
     </div>
