@@ -10,8 +10,8 @@ use ::windows::core::BOOL;
 use ::windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
 use ::windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetForegroundWindow, GetShellWindow, GetWindowRect, IsIconic, IsWindowVisible, IsZoomed, PostMessageW,
-    SetForegroundWindow, SetWindowPos,
-    ShowWindow, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, WM_CLOSE,
+    SetForegroundWindow, SetWindowPos, ShowWindow, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_MAXIMIZE, SW_MINIMIZE,
+    SW_RESTORE, WM_CLOSE,
 };
 use std::time::{Duration, Instant};
 

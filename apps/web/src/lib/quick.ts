@@ -81,8 +81,8 @@ export function startQuick(navigate: (to: string) => void): () => void {
   });
   const un = useStore.subscribe((s, b) => void ((s.flows !== b.flows || s.runs !== b.runs) && sync()));
   sync();
-  void tryInvoke("run_requests", {}).then((r) => r.ok && r.value.forEach(run));
-  if (platform === "windows") void tryInvoke("suspend_get", {}).then((r) => r.ok && setSuspended(r.value));
+  void tryInvoke("run_requests", {}).then((r) => r.ok && Array.isArray(r.value) && r.value.forEach(run));
+  if (platform === "windows") void tryInvoke("suspend_get", {}).then((r) => r.ok && r.value === true && setSuspended(true));
   return () => {
     clearTimeout(timer);
     off();

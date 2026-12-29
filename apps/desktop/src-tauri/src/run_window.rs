@@ -50,7 +50,10 @@ fn reads_screen(s: &Step) -> bool {
             | StepKind::WaitForPixel { .. }
             | StepKind::MatchScene { .. }
     );
-    looks || probes || s.condition().is_some_and(Condition::probes_screen) || s.targets().iter().any(|t| matches!(t, Target::Image(_) | Target::Near { .. }))
+    looks
+        || probes
+        || s.condition().is_some_and(Condition::probes_screen)
+        || s.targets().iter().any(|t| matches!(t, Target::Image(_) | Target::Near { .. }))
 }
 
 /// True when an enabled step (or a flow it calls) moves or clicks the pointer, presses keys or reads the screen.
