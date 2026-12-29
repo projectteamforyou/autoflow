@@ -266,6 +266,24 @@ mod tests {
         assert!(in_title("Order 12 - SHOP", "shop"));
     }
 
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetProcessWindowStation() -> isize;
+        fn GetUserObjectInformationW(object: isize, index: i32, info: *mut [u32; 3], length: u32, needed: *mut u32) -> i32;
+    }
+
+    /// This process has a desktop that somebody can see (not that of a service).
+    fn on_a_screen() -> bool {
+        const UOI_FLAGS: i32 = 1;
+        const WSF_VISIBLE: u32 = 1;
+        // USEROBJECTFLAGS: fInherit, fReserved, dwFlags.
+        let mut flags = [0u32; 3];
+        let mut needed = 0u32;
+        // SAFETY: `flags` has the 12 bytes of USEROBJECTFLAGS; the station's handle needs no closing.
+        let ok = unsafe { GetUserObjectInformationW(GetProcessWindowStation(), UOI_FLAGS, &mut flags, 12, &mut needed) };
+        ok != 0 && flags[2] & WSF_VISIBLE != 0
+    }
+
     #[test]
     fn sees_an_open_window_and_that_it_closed() {
         let title = "AutoFlow window test 7f3a";
@@ -294,7 +312,20 @@ mod tests {
         };
         let exe = std::env::current_exe().expect("exe");
         let (file, stem) = (exe.file_name().unwrap_or_default().to_string_lossy(), exe.file_stem().unwrap_or_default().to_string_lossy());
-        assert!(is_open("WINDOW test 7F3A") && is_open(&file) && is_open(&stem) && is_open(&stem.to_uppercase()));
+        // A runner that is a service may make one, but on a desktop that nobody sees: Windows keeps it hidden, so it is not
+        // "open". Only there, and only when that is what Windows says of this very window.
+        // SAFETY: a plain query on the window of this test.
+        let hidden = !unsafe { IsWindowVisible(hwnd) }.as_bool() || cloaked(hwnd);
+        if hidden && !on_a_screen() {
+            assert!(!is_open(title), "a hidden window is not open");
+            // SAFETY: as above.
+            unsafe { DestroyWindow(hwnd) }.expect("closed");
+            eprintln!("skipped: windows are not shown here");
+            return;
+        }
+        for q in ["WINDOW test 7F3A", &*file, &*stem, &stem.to_uppercase()] {
+            assert!(is_open(q), "{q:?} is open; hidden: {hidden}, on a screen: {}, listed: {:?}", on_a_screen(), titles(50));
+        }
         assert!(!is_open("window test 7f3b"));
         let started = Instant::now();
         for _ in 0..100 {
