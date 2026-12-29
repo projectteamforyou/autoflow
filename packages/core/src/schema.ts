@@ -112,7 +112,27 @@ export const ImageTarget = z.object({
   display: DisplayRef.optional(),
 });
 
-export const Target = z.discriminatedUnion("kind", [PointTarget, CurrentTarget, RegionTarget, ElementTarget, ImageTarget]);
+/**
+ * A place that is worked out when the step runs: `found[0] + 40`. A kind of its own, so that an app from before 1.6
+ * refuses the flow instead of clicking somewhere else.
+ */
+export const CalcTarget = z.object({
+  kind: z.literal("calc"),
+  x: expr,
+  y: expr,
+  /** screen = virtual-desktop px · normalized = 0..1 of the screen (or `display`) · display = px of `display`. */
+  space: z.enum(["screen", "normalized", "display"]).default("screen"),
+  display: DisplayRef.optional(),
+});
+
+/** Beside a picture: `dx`/`dy` px from the middle of where it is found (see {@link CalcTarget} for why it is a kind). */
+export const NearTarget = ImageTarget.extend({
+  kind: z.literal("near"),
+  dx: z.number().int().min(-5000).max(5000),
+  dy: z.number().int().min(-5000).max(5000),
+});
+
+export const Target = z.discriminatedUnion("kind", [PointTarget, CurrentTarget, RegionTarget, ElementTarget, ImageTarget, CalcTarget, NearTarget]);
 export type Target = z.infer<typeof Target>;
 
 /* ------------------------------------------------------------------- errors */

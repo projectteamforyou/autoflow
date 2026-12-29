@@ -2159,5 +2159,7 @@
   "record.android.waiting": "Öffne die App, die du aufnehmen willst, und tippe auf der schwebenden Leiste auf ● Aufnehmen.",
   "record.android.finish": "Tippe zum Beenden auf die rote Leiste über der App oder beende hier.",
   "record.missed": "Berührungen, die für die Aufnahme zu schnell waren und fehlen: {n}. Vergleiche die Schritte mit dem, was du getan hast, oder nimm etwas langsamer neu auf.",
-  "pick.lateMany": "Gewählte Stellen, von links und von oben: {list}"
+  "pick.lateMany": "Gewählte Stellen, von links und von oben: {list}",
+  "target.near": "Bild {ref}, {dx} px rechts und {dy} px darunter",
+  "target.calc": "der berechneten Stelle ({x}, {y})"
 }

@@ -2148,5 +2148,7 @@
   "record.android.waiting": "녹화할 앱을 연 뒤, 떠 있는 막대의 ● 녹화를 누르세요.",
   "record.android.finish": "앱 위의 빨간 막대를 누르거나 여기서 중지하면 끝납니다.",
   "record.missed": "너무 빨라서 녹화에 빠진 터치: {n}개. 단계를 실제로 한 일과 비교해 보거나, 조금 더 천천히 다시 녹화하세요.",
-  "pick.lateMany": "고른 위치(왼쪽에서, 위에서): {list}"
+  "pick.lateMany": "고른 위치(왼쪽에서, 위에서): {list}",
+  "target.near": "이미지 {ref}에서 오른쪽 {dx}px, 아래 {dy}px",
+  "target.calc": "계산한 위치 ({x}, {y})"
 }

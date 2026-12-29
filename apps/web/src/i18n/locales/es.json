@@ -2159,5 +2159,7 @@
   "record.android.waiting": "Abre la app que quieres grabar y toca ● Grabar en la barra flotante.",
   "record.android.finish": "Toca la barra roja sobre la app para terminar, o detén aquí.",
   "record.missed": "Toques demasiado rápidos para la grabadora que faltan: {n}. Compara los pasos con lo que hiciste o graba otra vez un poco más despacio.",
-  "pick.lateMany": "Puntos elegidos, desde la izquierda y desde arriba: {list}"
+  "pick.lateMany": "Puntos elegidos, desde la izquierda y desde arriba: {list}",
+  "target.near": "imagen {ref}, {dx} px a la derecha y {dy} px abajo",
+  "target.calc": "el lugar calculado ({x}, {y})"
 }

@@ -2148,5 +2148,7 @@
   "record.android.waiting": "Mở ứng dụng bạn muốn ghi rồi chạm ● Ghi trên thanh nổi.",
   "record.android.finish": "Chạm thanh đỏ trên ứng dụng để kết thúc, hoặc dừng tại đây.",
   "record.missed": "Số lần chạm quá nhanh nên không ghi được: {n}. Hãy so các bước với những gì bạn đã làm, hoặc ghi lại chậm hơn một chút.",
-  "pick.lateMany": "Vị trí đã chọn, tính từ trái và từ trên: {list}"
+  "pick.lateMany": "Vị trí đã chọn, tính từ trái và từ trên: {list}",
+  "target.near": "ảnh {ref}, sang phải {dx} px và xuống {dy} px",
+  "target.calc": "vị trí tính được ({x}, {y})"
 }

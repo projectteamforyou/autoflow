@@ -2148,5 +2148,7 @@
   "record.android.waiting": "記録したいアプリを開き、浮いているバーの● 記録をタップしてください。",
   "record.android.finish": "アプリの上の赤いバーをタップするか、ここで停止すると終わります。",
   "record.missed": "速すぎて記録されなかったタッチ: {n}回。ステップを実際の操作と見比べるか、少しゆっくり記録し直してください。",
-  "pick.lateMany": "選んだ位置（左から、上から）: {list}"
+  "pick.lateMany": "選んだ位置（左から、上から）: {list}",
+  "target.near": "画像 {ref} から右へ {dx}px、下へ {dy}px",
+  "target.calc": "計算した位置 ({x}, {y})"
 }

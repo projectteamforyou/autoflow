@@ -35,7 +35,7 @@ export type BridgeEvent =
   /** `dropped`: events of this run before this one that were left out, because more came than the page can take. */
   | { kind: "run"; runId: string; event: RunEvent; dropped?: number }
   | { kind: "runEnded"; runId: string; result: RunResult }
-  | { kind: "hotkey"; action: "start" | "pause" | "stop" | "halt"; flowId?: string }
+  | { kind: "hotkey"; action: "start" | "pause" | "stop" | "halt" | /** Windows: the recording key (`triggers_sync.recordKey`). */ "record"; flowId?: string }
   | { kind: "recording"; event: RecordedEvent }
   /** Android: the recording was finished over the other app; `record_stop` has it. */
   | { kind: "recordingEnded" }
@@ -48,6 +48,13 @@ export type BridgeEvent =
   | { kind: "windowPrefs"; prefs: WindowPrefs }
   /** A trigger (hotkey, gesture, schedule, app/device event, Keyforge, notification) started a run. */
   | { kind: "triggerRun"; runId: string; flowId: string; source: TriggerSource | "manual"; /** Android: the start bar offers another run over the other app. */ waiting?: boolean }
+  /**
+   * Someone asked for a flow outside the app: the tray (Windows), a desktop or launcher shortcut, the Quick Settings tile
+   * (Android). The page starts it as its own Run button does, with the same questions.
+   */
+  | { kind: "runRequest"; flowId: string }
+  /** Windows: hotkeys, gestures, schedules and key mappings were suspended or resumed from the tray. */
+  | { kind: "suspended"; on: boolean }
   /** Windows: a mouse gesture was recognized, missed, cancelled or skipped (Settings → Mouse gestures). */
   | { kind: "gesture"; report: GestureReport };
 
@@ -56,6 +63,8 @@ export interface WindowPrefs {
   closeAction: "tray" | "quit";
   minimizeToTray: boolean;
   alwaysOnTop: boolean;
+  /** Since 1.6: what the user had copied is put back when a run that used the clipboard ends. */
+  restoreClipboard?: boolean;
 }
 
 /** Windows: texts of the tray menu, dialogs and notices in the app's language, with their `{placeholders}` (`halt`: `{hotkey}`). */
@@ -83,6 +92,9 @@ export interface TrayLabels {
   keyUsedTwice: string;
   recordingFull: string;
   recordingFullBody: string;
+  /** Since 1.6. `run`: the submenu with the favourites. */
+  run?: string;
+  suspend?: string;
   /** What risky steps use, by permission key ("perm.input"). */
   permissions: Record<string, string>;
 }
@@ -137,7 +149,8 @@ export interface BridgeCommands {
   /** `library`: flows that those call through "run flow" and that have no trigger of their own. */
   /** `gestures` (Windows): mouse gesture settings; `gesturesActive` says whether the gesture hook is watching. */
   /** `known`: every flow id of the library, so that the native side forgets deleted flows. */
-  triggers_sync: [{ flows: Flow[]; emergencyStop: Hotkey; library?: Flow[]; gestures?: GestureSettings; known?: string[] }, { registered: string[]; failed: { flowId: string; reason: string }[]; gesturesActive?: boolean }];
+  /** `recordKey` (Windows, since 1.6): starts and ends a recording from any app (event hotkey "record"). */
+  triggers_sync: [{ recordKey?: Hotkey; flows: Flow[]; emergencyStop: Hotkey; library?: Flow[]; gestures?: GestureSettings; known?: string[] }, { registered: string[]; failed: { flowId: string; reason: string }[]; gesturesActive?: boolean }];
   /**
    * `looks` (Windows): keep a small picture of what each click hit, so the step can find it again. `hint` (Windows): shown as
    * a notification while AutoFlow's window is out of the way, e.g. which key ends the recording.
@@ -189,6 +202,20 @@ export interface BridgeCommands {
   image_import: [{ ref: string; dataUrl: string }, void];
   /** Refs of the stored template images, sorted (Windows + Android). */
   image_list: [Record<string, never>, string[]];
+  /**
+   * Takes a picture of a part of the screen, in px of that monitor, and stores it like `image_import`. AutoFlow's own
+   * window is out of the way meanwhile. Android needs screen capture (code "permission" without it). Since 1.6.
+   */
+  image_capture: [{ ref: string; region: Rect; displayId?: string }, { width: number; height: number; dataUrl: string }];
+  /** The flows offered outside the app (favourites first, at most 10): tray menu, launcher shortcuts, Quick Settings tile. Since 1.6. */
+  quick_sync: [{ flows: { id: string; name: string }[] }, void];
+  /** Flows that were asked for while no page was there to hear `runRequest`; each is answered once. Since 1.6. */
+  run_requests: [Record<string, never>, string[]];
+  /** Puts a shortcut that runs this flow on the desktop (Windows) or the home screen (Android asks the user). Since 1.6. */
+  flow_shortcut: [{ flowId: string; name: string }, void];
+  /** Windows: hotkeys, gestures, schedules and key mappings do nothing while suspended; the emergency stop still works. Since 1.6. */
+  suspend_set: [{ on: boolean }, void];
+  suspend_get: [Record<string, never>, boolean];
   /** Deletes a stored template image; a ref that is not stored is not an error (Windows + Android). */
   image_delete: [{ ref: string }, void];
   /** Windows only: visible titled top-level windows, topmost first, de-duplicated (≤ 200), for window pickers. */

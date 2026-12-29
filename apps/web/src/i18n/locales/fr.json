@@ -2159,5 +2159,7 @@
   "record.android.waiting": "Ouvrez l’app à enregistrer, puis touchez ● Enregistrer sur la barre flottante.",
   "record.android.finish": "Touchez la barre rouge au-dessus de l’app pour terminer, ou arrêtez ici.",
   "record.missed": "Touchers trop rapides pour l’enregistreur et manquants : {n}. Comparez les étapes avec ce que vous avez fait, ou recommencez un peu plus lentement.",
-  "pick.lateMany": "Points choisis, depuis la gauche et depuis le haut : {list}"
+  "pick.lateMany": "Points choisis, depuis la gauche et depuis le haut : {list}",
+  "target.near": "image {ref}, {dx} px à droite et {dy} px plus bas",
+  "target.calc": "l’endroit calculé ({x}, {y})"
 }

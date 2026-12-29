@@ -2094,4 +2094,6 @@ export const en = {
   "record.android.finish": "Tap the red bar over the app to finish, or Stop here.",
   "record.missed": "Touches that were too quick for the recorder and are missing: {n}. Compare the steps with what you did, or record again a little slower.",
   "pick.lateMany": "Picked places, from the left and from the top: {list}",
+  "target.near": "image {ref}, {dx} px right and {dy} px down",
+  "target.calc": "the calculated place ({x}, {y})",
 } as const;

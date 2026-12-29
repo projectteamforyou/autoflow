@@ -2148,5 +2148,7 @@
   "record.android.waiting": "Buka aplikasi yang ingin direkam, lalu ketuk ● Rekam di bilah mengambang.",
   "record.android.finish": "Ketuk bilah merah di atas aplikasi untuk selesai, atau hentikan di sini.",
   "record.missed": "Sentuhan yang terlalu cepat bagi perekam dan tidak terekam: {n}. Bandingkan langkahnya dengan yang Anda lakukan, atau rekam lagi sedikit lebih lambat.",
-  "pick.lateMany": "Titik yang dipilih, dari kiri dan dari atas: {list}"
+  "pick.lateMany": "Titik yang dipilih, dari kiri dan dari atas: {list}",
+  "target.near": "gambar {ref}, {dx} px ke kanan dan {dy} px ke bawah",
+  "target.calc": "tempat yang dihitung ({x}, {y})"
 }

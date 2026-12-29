@@ -50,6 +50,10 @@ export function describeTarget(t: Target): Phrase {
       return p("target.element", { name: t.selector.name ?? t.selector.text ?? t.selector.automationId ?? t.selector.role ?? "?" });
     case "image":
       return p("target.image", { ref: t.ref });
+    case "near":
+      return p("target.near", { ref: t.ref, dx: t.dx, dy: t.dy });
+    case "calc":
+      return p("target.calc", { x: t.x, y: t.y });
   }
 }
 

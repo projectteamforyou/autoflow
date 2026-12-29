@@ -2148,5 +2148,7 @@
   "record.android.waiting": "打开要录制的应用，再点按悬浮条上的 ● 录制。",
   "record.android.finish": "点按应用上方的红色条即可结束，也可以在这里停止。",
   "record.missed": "因过快而未录制到的触摸：{n} 次。请将步骤与您的操作对比，或稍慢一些重新录制。",
-  "pick.lateMany": "已选位置（距左侧、距顶部）：{list}"
+  "pick.lateMany": "已选位置（距左侧、距顶部）：{list}",
+  "target.near": "图片 {ref} 右 {dx} px、下 {dy} px 处",
+  "target.calc": "计算出的位置（{x}, {y}）"
 }
