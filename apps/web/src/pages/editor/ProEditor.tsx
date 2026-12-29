@@ -4,7 +4,7 @@ import { Icon } from "../../components/Icon";
 import { STEP_BY_TYPE, STEP_CATEGORIES, STEP_META, ancestorsOf, childLists, cloneWithNewIds, countNested, insertStep, isContainer, locate, moveStep, placeBeside, removeStep, siblingRange, siblingsAt, stepMatches, unwrapStep, updateStep, visibleStepIds, wrapStep, wrapSteps, type Location, type Slot, type WrapKind } from "../../lib/steps";
 import { copyStep, readCopiedSteps } from "../../lib/stepClipboard";
 import type { PartialMode } from "../../lib/partialRun";
-import { tp, useT } from "../../i18n";
+import { getLocale, tp, useT } from "../../i18n";
 import { hasNativeBridge, platform } from "../../platform";
 import { Recorder } from "../../components/Recorder";
 import { Modal } from "../../components/ui";
@@ -255,7 +255,7 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
       if (f) useStore.getState().toast("info", t("canvas.recordingSaved", { name: f.name }));
       return;
     }
-    const group = { ...STEP_BY_TYPE.group.create(), name: t("record.group", { time: new Date().toLocaleTimeString() }).slice(0, 80), body: rec.steps } as Step;
+    const group = { ...STEP_BY_TYPE.group.create(), name: t("record.group", { time: new Intl.DateTimeFormat(getLocale(), { timeStyle: "short" }).format(new Date()) }).slice(0, 80), body: rec.steps } as Step;
     onChange({ ...now, steps: insertStep(now.steps, at, group), limits: { ...now.limits, maxDurationMs: rec.runLimit(now.limits.maxDurationMs) }, ...(rec.screen.onMissingDisplay && !now.onMissingDisplay ? { onMissingDisplay: rec.screen.onMissingDisplay } : {}) });
     setSelected(group.id);
     focusNext.current = group.id;

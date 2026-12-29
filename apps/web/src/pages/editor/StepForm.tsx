@@ -8,14 +8,13 @@ import { DraftInput, parseNumberDraft, NumberInput } from "../../components/Draf
 import { parseArgs, showArgs } from "../../lib/launchArgs";
 import { pickOnScreen } from "../../lib/pickPoint";
 import { STEP_BY_TYPE, updateStep, type WrapKind } from "../../lib/steps";
-import { columnsOf, liveFileOf, stillUsed, tableOf, withCsvFile, withPastedTable } from "../../lib/table";
-import { TableDialog } from "../../components/TableDialog";
 import type { PartialMode } from "../../lib/partialRun";
 import { useStore } from "../../lib/store";
 import { useT } from "../../i18n";
 import { hasNativeBridge, platform } from "../../platform";
 import { ConditionEditor, DisplayPicker, MatchSceneFields, PixelCheckFields, WaitForPixelFields } from "./MultiMonitorFields";
 import { COORDS, HeadersField, PAIR, UrlField, VarField } from "./fields";
+import { TableButton } from "./TableButton";
 import { AppInput, ImageRefField, WindowMatchFields } from "./NativePickers";
 
 type Props = {
@@ -54,7 +53,6 @@ export function StepForm({ step, flow, issues, onChange, onDelete, onDuplicate, 
         </span>
         <div className="grow">
           <h2 className="h3">{t(`step.${step.type}`)}</h2>
-          <div className="small subtle mono">{step.id}</div>
         </div>
         <button className="btn ghost icon sm" onClick={onClose} aria-label={t("common.close")}><Icon name="X" size={16} /></button>
       </div>
@@ -551,40 +549,6 @@ function LookFields({ look, onChange }: { look: ClickLook; onChange: (look: Clic
 }
 
 /** Pastes a table for this "for each" step, or changes the one it has. */
-function TableButton({ step, flow, onFlow }: { step: Extract<Step, { type: "forEach" }>; flow: Flow; onFlow: (f: Flow) => void }) {
-  const t = useT();
-  const [open, setOpen] = useState(false);
-  const table = tableOf(flow.variables, step);
-  const live = liveFileOf(flow.steps, step);
-  const columns = table || live ? columnsOf(step) : [];
-  const taken = new Set(flow.variables.map((v) => v.name));
-  for (const c of columns) taken.delete(c.name);
-  taken.add(step.itemVar);
-  return (
-    <>
-      <button type="button" className="btn sm" style={{ justifySelf: "start" }} onClick={() => setOpen(true)}><Icon name="Table" size={14} /> {table ? t("editor.table.edit", { n: table.rows.length }) : live ? t("editor.table.live") : t("editor.table.paste")}</button>
-      {open && (
-        <TableDialog
-          initial={table || live ? { rows: table?.rows ?? [], columns } : undefined}
-          live={live ?? undefined}
-          canReadFiles={platform === "windows" || !!live}
-          taken={taken}
-          note={(example) => t("table.use", { example })}
-          confirmLabel={t("table.insert")}
-          onClose={() => setOpen(false)}
-          onDone={(rows, cols, live, absent) => {
-            setOpen(false);
-            const next = live ? withCsvFile(flow, step.id, live, rows.length, cols, absent) : withPastedTable(flow, step.id, rows, cols, absent);
-            onFlow(next);
-            const left = stillUsed(next, step.id, columns, cols);
-            if (left.length) useStore.getState().toast("warning", t("table.stillUsed", { names: left.map((n) => `{{${n}}}`).join(", ") }));
-          }}
-        />
-      )}
-    </>
-  );
-}
-
 /** Kinds of element the Windows engine knows (control_type_id in uia.rs). */
 const ELEMENT_ROLES = ["button", "checkbox", "radiobutton", "edit", "combobox", "link", "menuitem", "tabitem", "listitem", "treeitem", "row", "text", "image", "slider", "spinner", "splitbutton", "document", "pane", "window"];
 

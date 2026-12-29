@@ -120,9 +120,9 @@ export function Recorder({ onDone, startNow, bare }: { /** Inside a dialog that 
           {recording && platform !== "android" && <p className="small muted" role="status"><Icon name="Keyboard" size={14} /> {t("record.stopHotkey", { hotkey: stopKeys })}</p>}
           <div className="callout warn small"><Icon name="Lock" size={16} /> {t("record.privacy")}</div>
           {/* Android masks password fields always (the only sensitive fields there): the switch would do nothing. */}
-          {platform !== "android" && <div className="row between"><span className="label">{t("record.mask")}</span><Switch checked={mask} onChange={setMask} label={t("record.mask")} /></div>}
+          {platform !== "android" && !recording && <div className="row between"><span className="label">{t("record.mask")}</span><Switch checked={mask} onChange={setMask} label={t("record.mask")} /></div>}
           {platform === "windows" && !recording && <p className="hint">{t("record.aside", { hotkey: stopKeys })}</p>}
-          {platform === "windows" && (
+          {platform === "windows" && !recording && (
             <div className="stack-xs">
               <div className="row between"><span className="label">{t("record.looks")}</span><Switch checked={looks} onChange={setLooks} label={t("record.looks")} /></div>
               <p className="hint">{t("record.looksHint")}</p>

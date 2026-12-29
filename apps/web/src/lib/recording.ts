@@ -1,6 +1,6 @@
 import { MAX_TOTAL_STEPS, countSteps, createFlow, eventsToSteps, newId, type BridgeResult, type Flow, type Hotkey, type RecordedEvent, type Step } from "@autoflow/core";
 import { hasNativeBridge, invoke, platform } from "../platform";
-import { t } from "../i18n";
+import { getLocale, t } from "../i18n";
 import { errorText } from "./errorText";
 import { tryInvoke } from "./native";
 import { useStore } from "./store";
@@ -77,7 +77,7 @@ export async function recordedSteps(r: BridgeResult<"record_stop">, stopKey?: Ho
 export async function saveRecording(rec: Recorded): Promise<Flow | null> {
   const { settings, saveFlow } = useStore.getState();
   if (!rec.steps.length) return null;
-  const name = t("canvas.recordedName", { date: new Date().toLocaleString() });
+  const name = t("canvas.recordedName", { date: new Intl.DateTimeFormat(getLocale(), { dateStyle: "short", timeStyle: "short" }).format(new Date()) });
   const parts = inParts(rec.steps);
   // The first part is saved last: it is the newest in the library, and the one that opens.
   let first: Flow | null = null;
