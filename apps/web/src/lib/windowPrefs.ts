@@ -1,7 +1,8 @@
 /**
  * Windows app window behaviour (Settings → Window, the pin button in the top bar): what the close
- * button does, minimize to tray, always on top. The app stores them itself so they apply before
- * this page has loaded; this module mirrors them and keeps the tray texts in the app's language.
+ * button does, minimize to tray, always on top, and whether a run gives the clipboard back. The app
+ * stores them itself so they apply before this page has loaded; this module mirrors them and keeps
+ * the tray texts in the app's language.
  */
 import { useSyncExternalStore } from "react";
 import type { TrayLabels, WindowPrefs } from "@autoflow/core";
@@ -47,7 +48,7 @@ export function trayLabels(): TrayLabels {
     keyUsedTwice: t("notice.keyUsedTwice"),
     recordingFull: t("notice.recordingFull"),
     recordingFullBody: t("notice.recordingFullBody"),
-    run: t("flows.run"),
+    run: t("tray.run"),
     suspend: t("tray.suspend"),
     permissions: Object.fromEntries(PERMISSIONS.map((k) => [k, t(k)])),
   };

@@ -2196,11 +2196,12 @@
   "quick.homeScreen": "Ajouter à l’écran d’accueil",
   "suspended.body": "Raccourcis, gestes, planifications et touches réaffectées sont en pause.",
   "suspended.resume": "Réactiver",
-  "tray.suspend": "Suspendre raccourcis et planifications",
+  "tray.suspend": "Suspendre les raccourcis et les planifications",
   "settings.recordKey": "Raccourci d’enregistrement",
   "settings.recordKeyHint": "Démarre un enregistrement depuis n’importe quelle application ; les mêmes touches l’arrêtent. Vide : aucun.",
   "settings.recordKeySame": "Ces touches arrêtent déjà tout. Choisissez-en d’autres.",
   "settings.restoreClipboard": "Rétablir le presse-papiers après l’exécution",
   "settings.restoreClipboardHint": "Ce que vous aviez copié revient. Laissez désactivé si vous utilisez ce qu’un flux a copié.",
-  "quick.noPins": "L’écran d’accueil de ce téléphone ne permet pas aux applications d’ajouter des raccourcis."
+  "quick.noPins": "L’écran d’accueil de ce téléphone ne permet pas aux applications d’ajouter des raccourcis.",
+  "tray.run": "Exécuter"
 }

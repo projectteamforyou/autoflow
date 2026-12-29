@@ -2185,11 +2185,12 @@
   "quick.homeScreen": "加到主畫面",
   "suspended.body": "快速鍵、手勢、排程和按鍵對應已暫停。",
   "suspended.resume": "重新開啟",
-  "tray.suspend": "暫停快速鍵和排程",
+  "tray.suspend": "暫停快捷鍵與排程",
   "settings.recordKey": "錄製快速鍵",
   "settings.recordKeyHint": "可在任何應用程式中開始錄製，再按一次結束。留空則不使用。",
   "settings.recordKeySame": "這些鍵已用於全部停止，請選擇其他鍵。",
   "settings.restoreClipboard": "執行後還原剪貼簿",
   "settings.restoreClipboardHint": "還原執行前複製的內容。若要使用流程複製的內容，請保持關閉。",
-  "quick.noPins": "此手機的主畫面不允許應用程式加入捷徑。"
+  "quick.noPins": "此手機的主畫面不允許應用程式加入捷徑。",
+  "tray.run": "執行"
 }

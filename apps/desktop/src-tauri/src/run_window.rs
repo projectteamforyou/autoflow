@@ -13,7 +13,8 @@
 //! during the run is not touched again. A recording does the same: it is made in other apps.
 
 use crate::tray;
-use autoflow_engine::schema::{Condition, Flow, Step, StepKind, Target};
+use autoflow_engine::keys::{copies, pastes};
+use autoflow_engine::schema::{Condition, Flow, Modifier, Step, StepKind, Target};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -67,6 +68,15 @@ pub fn uses_screen(flow: &Flow, library: &HashMap<String, Flow>) -> bool {
                     | StepKind::Type { .. }
             )
     })
+}
+
+/// True when the flow uses the clipboard on its way: a clipboard step, or keys that copy and keys that paste. One that only
+/// presses Ctrl+C may be there to leave the copy to the user.
+pub fn uses_clipboard(flow: &Flow, library: &HashMap<String, Flow>) -> bool {
+    let presses = |is: &dyn Fn(&str, &[Modifier]) -> bool| {
+        any_step(flow, library, &|s| matches!(&s.kind, StepKind::Key { key, modifiers, .. } if is(key, modifiers)))
+    };
+    any_step(flow, library, &|s| matches!(&s.kind, StepKind::Clipboard { .. })) || (presses(&copies) && presses(&pastes))
 }
 
 /// True when the flow looks at the screen, which has to stay on for that.
@@ -222,6 +232,20 @@ mod tests {
         let b = flow("b", json!([{ "id": "r", "type": "runFlow", "flowId": "a" }]));
         let library = HashMap::from([("a".to_owned(), a.clone()), ("b".to_owned(), b)]);
         assert!(!uses_screen(&a, &library));
+    }
+
+    #[test]
+    fn flows_that_copy_and_paste_use_the_clipboard() {
+        let none = HashMap::new();
+        let key = |id: &str, key: &str, m: &str| json!({ "id": id, "type": "key", "key": key, "modifiers": [m] });
+        let (copy, paste) = (key("c", "C", "ctrl"), key("v", "v", "ctrl"));
+        assert!(uses_clipboard(&flow("a", json!([copy.clone(), paste.clone()])), &none));
+        assert!(uses_clipboard(&flow("b", json!([key("c", "Insert", "ctrl"), key("v", "Insert", "shift")])), &none));
+        assert!(!uses_clipboard(&flow("c", json!([copy.clone()])), &none), "the copy is what it is for");
+        assert!(!uses_clipboard(&flow("d", json!([paste, key("x", "c", "alt")])), &none));
+        let set = json!({ "id": "s", "type": "clipboard", "op": "set", "value": "x" });
+        let library = HashMap::from([("callee".to_owned(), flow("callee", json!([set])))]);
+        assert!(uses_clipboard(&flow("e", json!([{ "id": "r", "type": "runFlow", "flowId": "callee" }])), &library));
     }
 
     #[test]

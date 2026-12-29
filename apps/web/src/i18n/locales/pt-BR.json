@@ -2196,11 +2196,12 @@
   "quick.homeScreen": "Adicionar à tela inicial",
   "suspended.body": "Atalhos, gestos, agendamentos e mapeamentos de teclas estão pausados.",
   "suspended.resume": "Ativar de novo",
-  "tray.suspend": "Pausar atalhos e agendamentos",
+  "tray.suspend": "Suspender atalhos e agendamentos",
   "settings.recordKey": "Atalho de gravação",
   "settings.recordKeyHint": "Inicia uma gravação em qualquer aplicativo; as mesmas teclas encerram. Vazio: nenhum.",
   "settings.recordKeySame": "Essas teclas já param tudo. Escolha outras.",
   "settings.restoreClipboard": "Restaurar a área de transferência após a execução",
   "settings.restoreClipboardHint": "O que você tinha copiado antes volta. Deixe desligado se usa o que um fluxo copiou.",
-  "quick.noPins": "A tela inicial deste telefone não permite que aplicativos adicionem atalhos."
+  "quick.noPins": "A tela inicial deste telefone não permite que aplicativos adicionem atalhos.",
+  "tray.run": "Executar"
 }

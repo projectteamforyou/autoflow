@@ -9,8 +9,9 @@ import { attachRunBridge, haltAll, pauseRun, resumeRun, stopRun } from "../lib/r
 import { isTypingTarget } from "../pages/editor/Shortcuts";
 import { invoke, hasNativeBridge, onBridgeEvent, platform } from "../platform";
 import { startQuick } from "../lib/quick";
-import { armedFlows } from "../lib/triggers";
+import { RECORD_KEY, armedFlows } from "../lib/triggers";
 import { errorText } from "../lib/errorText";
+import { t } from "../i18n";
 import { applyProfiles, profileLibrary, wasApplied } from "../lib/keyforgeApply";
 import { Home } from "../pages/Home";
 import { Library } from "../pages/Library";
@@ -135,7 +136,7 @@ function Effects() {
           const st = useStore.getState();
           // Toast only what is newly failing (this runs after every library edit); the Library badge shows the reason for as long as it lasts.
           const before = st.triggerFailures;
-          for (const f of r.failed) if (before[f.flowId] !== f.reason) st.toast("warning", `${flows.find((x) => x.id === f.flowId)?.name ?? f.flowId}: ${f.reason}`);
+          for (const f of r.failed) if (before[f.flowId] !== f.reason) st.toast("warning", `${f.flowId === RECORD_KEY ? t("settings.recordKey") : (flows.find((x) => x.id === f.flowId)?.name ?? f.flowId)}: ${f.reason}`);
           st.setTriggerFailures(r.failed);
           st.setGesturesActive(r.gesturesActive ?? false);
           lastSyncError = null;

@@ -66,6 +66,8 @@ export function Recorder({ onDone, startNow, bare }: { /** Inside a dialog that 
       const rec = await recordedSteps(await invoke("record_stop", {}), byHotkey);
       if (!rec.steps.length) return leaving ? undefined : toast("info", t("canvas.recordEmpty"));
       await onDone(rec, leaving);
+      // Ended by the key in another app: AutoFlow's window may still be in the tray or behind that app.
+      if (byHotkey && !leaving) void tryInvoke("window_show", {});
     } catch (e) {
       toast("error", errorText(e));
     } finally {

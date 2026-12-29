@@ -68,6 +68,9 @@ export function hasStep(flows: readonly Pick<Flow, "steps">[], types: ReadonlySe
   return flows.some((f) => any(f.steps));
 }
 
+/** `triggers_sync` reports the recording key under this name when it cannot be registered. */
+export const RECORD_KEY = "record";
+
 /** Flows handed to `triggers_sync`: armed, not paused by the user and, with `platform`, meant for it. */
 export function armedFlows(flows: Flow[], paused: readonly string[] = [], platform?: Platform): Flow[] {
   const off = new Set(paused);

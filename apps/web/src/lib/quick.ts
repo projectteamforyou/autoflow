@@ -7,9 +7,11 @@ import type { Flow } from "@autoflow/core";
 import { hasNativeBridge, invoke, onBridgeEvent, platform } from "../platform";
 import { t } from "../i18n";
 import { startFlow } from "./actions";
+import { useDialogs } from "./dialog";
 import { errorText } from "./errorText";
 import { tryInvoke } from "./native";
 import { useStore } from "./store";
+import { noteSuspended } from "./suspended";
 
 const MOST = 10;
 
@@ -28,6 +30,7 @@ export function quickFlows(flows: readonly Flow[], runs: readonly { flowId: stri
 let suspended = false;
 const subs = new Set<() => void>();
 const setSuspended = (on: boolean) => {
+  noteSuspended(on);
   suspended = on;
   subs.forEach((s) => s());
 };
@@ -35,13 +38,29 @@ const setSuspended = (on: boolean) => {
 export const useSuspended = (): boolean => useSyncExternalStore((s) => (subs.add(s), () => void subs.delete(s)), () => suspended);
 export const resume = (): Promise<unknown> => tryInvoke("suspend_set", { on: false });
 
+/** Windows: the window may be in the tray, where nobody sees a question or why nothing runs. */
+async function visibly(work: () => void | Promise<void>): Promise<void> {
+  if (platform !== "windows") return void (await work());
+  const show = () => void tryInvoke("window_show", {});
+  const offs = [
+    useDialogs.subscribe((s, b) => void (s.stack.length > b.stack.length && show())),
+    useStore.subscribe((s, b) => void (s.toasts !== b.toasts && s.toasts.some((x) => (x.kind === "error" || x.kind === "warning") && !b.toasts.includes(x)) && show())),
+  ];
+  try {
+    await work();
+  } finally {
+    offs.forEach((off) => off());
+  }
+}
+
 /** `navigate` as of react-router: a run on its way may have to show a page. */
 export function startQuick(navigate: (to: string) => void): () => void {
   if (!hasNativeBridge) return () => undefined;
   const run = (id: string) => {
-    const f = useStore.getState().flows.find((x) => x.id === id);
-    if (!f) return useStore.getState().toast("warning", t("quick.gone"));
-    void startFlow(f, navigate as never);
+    void visibly(() => {
+      const f = useStore.getState().flows.find((x) => x.id === id);
+      return f ? startFlow(f, navigate as never) : useStore.getState().toast("warning", t("quick.gone"));
+    });
   };
   let sent = "";
   let timer: ReturnType<typeof setTimeout> | undefined;

@@ -2196,11 +2196,12 @@
   "quick.homeScreen": "Zum Startbildschirm hinzufügen",
   "suspended.body": "Tastenkürzel, Gesten, Zeitpläne und Tastenbelegungen sind pausiert.",
   "suspended.resume": "Wieder einschalten",
-  "tray.suspend": "Tastenkürzel und Zeitpläne pausieren",
+  "tray.suspend": "Tastenkürzel und Zeitpläne aussetzen",
   "settings.recordKey": "Tastenkürzel für die Aufzeichnung",
   "settings.recordKeyHint": "Startet eine Aufzeichnung aus jeder App; dieselben Tasten beenden sie. Leer: keins.",
   "settings.recordKeySame": "Diese Tasten stoppen bereits alles. Bitte andere wählen.",
   "settings.restoreClipboard": "Zwischenablage nach dem Lauf zurücksetzen",
   "settings.restoreClipboardHint": "Was Sie vorher kopiert hatten, ist wieder da. Lassen Sie es aus, wenn Sie nutzen, was ein Flow kopiert hat.",
-  "quick.noPins": "Der Startbildschirm dieses Telefons lässt keine Verknüpfungen durch Apps zu."
+  "quick.noPins": "Der Startbildschirm dieses Telefons lässt keine Verknüpfungen durch Apps zu.",
+  "tray.run": "Ausführen"
 }

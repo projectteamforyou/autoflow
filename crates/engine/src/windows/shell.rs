@@ -23,7 +23,11 @@ fn working_dir(file: &str) -> Option<&str> {
     path.parent().and_then(Path::to_str)
 }
 
-fn shell_open(file: &str, params: Option<&str>) -> Result<(), BackendError> {
+/// Does `work` on its own short-lived STA thread and waits for it.
+///
+/// # Errors
+/// Fails when the thread cannot be created or panics.
+pub fn on_sta<T: Send>(work: impl FnOnce() -> T + Send) -> Result<T, BackendError> {
     let failed = || BackendError::new(ErrorCategory::Internal, "cannot start the launch thread");
     std::thread::scope(|s| {
         std::thread::Builder::new()
@@ -31,17 +35,21 @@ fn shell_open(file: &str, params: Option<&str>) -> Result<(), BackendError> {
             .spawn_scoped(s, || {
                 // SAFETY: COM initialisation of this new thread, balanced below.
                 let com = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
-                let r = shell_execute(file, params);
+                let r = work();
                 if com.is_ok() {
-                    // SAFETY: balances the successful initialisation; no COM object outlives the call above.
+                    // SAFETY: balances the successful initialisation; no COM object outlives `work`.
                     unsafe { CoUninitialize() };
                 }
                 r
             })
             .map_err(|_| failed())?
             .join()
-            .map_err(|_| failed())?
+            .map_err(|_| failed())
     })
+}
+
+fn shell_open(file: &str, params: Option<&str>) -> Result<(), BackendError> {
+    on_sta(|| shell_execute(file, params))?
 }
 
 fn shell_execute(file: &str, params: Option<&str>) -> Result<(), BackendError> {

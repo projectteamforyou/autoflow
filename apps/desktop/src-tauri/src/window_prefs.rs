@@ -65,6 +65,10 @@ pub struct TrayLabels {
     pub recording_full: String,
     /// Body of that notice.
     pub recording_full_body: String,
+    /// The submenu with the favourite flows.
+    pub run: String,
+    /// Check item that suspends hotkeys, gestures, schedules and key mappings.
+    pub suspend: String,
     /// What risky steps use, by permission key (`perm.input`).
     pub permissions: std::collections::BTreeMap<String, String>,
 }
@@ -94,6 +98,8 @@ impl Default for TrayLabels {
             key_used_twice: "{hotkey} stops this flow, so it cannot pause it as well".into(),
             recording_full: "Recording ended".into(),
             recording_full_body: "The longest possible recording is reached. Everything up to now is kept.".into(),
+            run: "Run".into(),
+            suspend: "Suspend hotkeys and schedules".into(),
             permissions: [
                 ("perm.input", "Mouse & keyboard"),
                 ("perm.clipboard", "Clipboard"),
@@ -133,6 +139,11 @@ pub fn fill(text: &str, values: &[(&str, &str)]) -> String {
     out + rest
 }
 
+/// A text for a menu item: `&` is doubled because it would mark a menu mnemonic.
+pub fn menu_text(text: &str) -> String {
+    text.replace('&', "&&")
+}
+
 impl TrayLabels {
     /// Replaces each non-empty label of `next`, trimmed and capped; empty ones keep the current text.
     pub fn merge(&mut self, next: &TrayLabels) {
@@ -164,15 +175,17 @@ impl TrayLabels {
         pick(&mut self.key_used_twice, &next.key_used_twice);
         pick(&mut self.recording_full, &next.recording_full);
         pick(&mut self.recording_full_body, &next.recording_full_body);
+        pick(&mut self.run, &next.run);
+        pick(&mut self.suspend, &next.suspend);
         for (key, text) in &mut self.permissions {
             pick(text, next.permissions.get(key).map_or("", String::as_str));
         }
     }
 
-    /// The Halt item for `hotkey`; `&` is doubled because it would mark a menu mnemonic.
+    /// The Halt item for `hotkey`.
     pub fn halt_for(&self, hotkey: &str) -> String {
         let text = if self.halt.contains("{hotkey}") { self.halt.replace("{hotkey}", hotkey) } else { format!("{} ({hotkey})", self.halt) };
-        text.replace('&', "&&")
+        menu_text(&text)
     }
 }
 
@@ -186,6 +199,8 @@ pub struct WindowPrefs {
     pub minimize_to_tray: bool,
     /// The window stays above other windows.
     pub always_on_top: bool,
+    /// What the user had copied is put back when a run that used the clipboard ends.
+    pub restore_clipboard: bool,
     /// The "still running in the tray" notice was shown once already.
     pub tray_hint_shown: bool,
     /// Tray texts.
@@ -198,6 +213,7 @@ impl Default for WindowPrefs {
             close_action: CloseAction::Tray,
             minimize_to_tray: false,
             always_on_top: false,
+            restore_clipboard: false,
             tray_hint_shown: false,
             labels: TrayLabels::default(),
         }
@@ -214,6 +230,8 @@ pub struct PublicPrefs {
     pub minimize_to_tray: bool,
     /// Always on top.
     pub always_on_top: bool,
+    /// The clipboard is put back after a run.
+    pub restore_clipboard: bool,
 }
 
 /// A partial update from `window_prefs_set`.
@@ -226,6 +244,8 @@ pub struct PrefsPatch {
     pub minimize_to_tray: Option<bool>,
     /// New always-on-top state.
     pub always_on_top: Option<bool>,
+    /// Put the clipboard back after a run.
+    pub restore_clipboard: Option<bool>,
     /// Tray texts in the current language.
     pub labels: Option<TrayLabels>,
 }
@@ -233,7 +253,12 @@ pub struct PrefsPatch {
 impl WindowPrefs {
     /// The part the web app shows.
     pub fn public(&self) -> PublicPrefs {
-        PublicPrefs { close_action: self.close_action, minimize_to_tray: self.minimize_to_tray, always_on_top: self.always_on_top }
+        PublicPrefs {
+            close_action: self.close_action,
+            minimize_to_tray: self.minimize_to_tray,
+            always_on_top: self.always_on_top,
+            restore_clipboard: self.restore_clipboard,
+        }
     }
 
     /// Applies `patch`; returns whether anything changed.
@@ -247,6 +272,9 @@ impl WindowPrefs {
         }
         if let Some(a) = patch.always_on_top {
             self.always_on_top = a;
+        }
+        if let Some(r) = patch.restore_clipboard {
+            self.restore_clipboard = r;
         }
         if let Some(l) = &patch.labels {
             self.labels.merge(l);
@@ -285,6 +313,12 @@ mod tests {
         assert_eq!(p.labels.show, "보이기");
         assert_eq!(p.labels.quit, "Quit AutoFlow");
         assert!(serde_json::from_str::<WindowPrefs>(r#"{"closeAction":"explode"}"#).is_err());
+        // A file of 1.5.8: the clipboard is left alone until someone asks for it.
+        assert!(!p.restore_clipboard && p.labels.run == "Run");
+        let patch: PrefsPatch = serde_json::from_str(r#"{"restoreClipboard":true}"#).unwrap();
+        let mut p = p;
+        assert!(p.apply(&patch) && !p.apply(&patch) && !p.apply(&PrefsPatch::default()));
+        assert_eq!(serde_json::to_value(p.public()).unwrap()["restoreClipboard"], true);
     }
 
     #[test]

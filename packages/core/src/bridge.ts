@@ -149,7 +149,7 @@ export interface BridgeCommands {
   /** `library`: flows that those call through "run flow" and that have no trigger of their own. */
   /** `gestures` (Windows): mouse gesture settings; `gesturesActive` says whether the gesture hook is watching. */
   /** `known`: every flow id of the library, so that the native side forgets deleted flows. */
-  /** `recordKey` (Windows, since 1.6): starts and ends a recording from any app (event hotkey "record"). */
+  /** `recordKey` (Windows, since 1.6): starts and ends a recording from any app (event hotkey "record"). A key that cannot be had is in `failed` as flowId "record". */
   triggers_sync: [{ recordKey?: Hotkey; flows: Flow[]; emergencyStop: Hotkey; library?: Flow[]; gestures?: GestureSettings; known?: string[] }, { registered: string[]; failed: { flowId: string; reason: string }[]; gesturesActive?: boolean }];
   /**
    * `looks` (Windows): keep a small picture of what each click hit, so the step can find it again. `hint` (Windows): shown as
@@ -210,13 +210,18 @@ export interface BridgeCommands {
   image_capture: [{ ref: string; region: Rect; displayId?: string }, { width: number; height: number; dataUrl: string }];
   /** The flows offered outside the app (favourites first, at most 10): tray menu, launcher shortcuts, Quick Settings tile. Since 1.6. */
   quick_sync: [{ flows: { id: string; name: string }[] }, void];
-  /** Flows that were asked for while no page was there to hear `runRequest`; each is answered once. Since 1.6. */
+  /**
+   * Flows that were asked for while no page was there to hear `runRequest`; each is answered once. Windows sends
+   * `runRequest` only after this was called, so ask when the listener is there. Since 1.6.
+   */
   run_requests: [Record<string, never>, string[]];
   /** Puts a shortcut that runs this flow on the desktop (Windows) or the home screen (Android asks the user). Since 1.6. */
   flow_shortcut: [{ flowId: string; name: string }, void];
   /** Windows: hotkeys, gestures, schedules and key mappings do nothing while suspended; the emergency stop still works. Since 1.6. */
   suspend_set: [{ on: boolean }, void];
   suspend_get: [Record<string, never>, boolean];
+  /** Windows: brings AutoFlow's window up, e.g. because a question has to be answered. Since 1.6. */
+  window_show: [Record<string, never>, void];
   /** Deletes a stored template image; a ref that is not stored is not an error (Windows + Android). */
   image_delete: [{ ref: string }, void];
   /** Windows only: visible titled top-level windows, topmost first, de-duplicated (≤ 200), for window pickers. */

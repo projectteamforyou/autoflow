@@ -27,12 +27,14 @@ import { Link } from "react-router-dom";
 import { BillingPolicy, BillingSection } from "./Billing";
 import { EditionNote } from "../components/Edition";
 import { errorText } from "../lib/errorText";
+import { RECORD_KEY } from "../lib/triggers";
 import { importProblemText, importWhere } from "../lib/importProblems";
 import { NumberInput } from "../components/DraftInput";
 
 export function SettingsPage() {
   const t = useT();
   const s = useStore((x) => x.settings);
+  const recordFailure = useStore((x) => (x.settings.recordHotkey ? x.triggerFailures[RECORD_KEY] : undefined));
   const update = useStore((x) => x.updateSettings);
   const loc = useLocale();
   return (
@@ -80,7 +82,7 @@ export function SettingsPage() {
             />
           </Field>
           {platform === "windows" && (
-            <Field label={t("settings.recordKey")} hint={t("settings.recordKeyHint")}>
+            <Field label={t("settings.recordKey")} hint={t("settings.recordKeyHint")} error={recordFailure}>
               <HotkeyInput
                 allowClear
                 value={s.recordHotkey}

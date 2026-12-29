@@ -6,13 +6,14 @@
 
 use crate::images;
 use crate::platform;
+use crate::quick::{self, QuickFlow};
 use crate::run_window::RunWindow;
 use crate::runs::{self, Origin};
 use crate::state::{emit, labels, lock, notify_quietly, AppState};
 use crate::triggers;
 use autoflow_engine::bridge::{
-    ActiveRuns, BridgeEvent, DeviceInfo, HotkeyAction, NativePermission, PermissionStatus, PickedPoint, ProfilesApplied, RecordingResult,
-    RunStarted, SceneCaptured, TriggersSynced, WindowEntry,
+    ActiveRuns, BridgeEvent, DeviceInfo, HotkeyAction, ImageCaptured, NativePermission, PermissionStatus, PickedPoint, ProfilesApplied,
+    RecordingResult, RunStarted, SceneCaptured, TriggersSynced, WindowEntry,
 };
 use autoflow_engine::display::{on_display, DisplayInfo};
 use autoflow_engine::input_profile::{parse_profile, InputProfile};
@@ -150,6 +151,7 @@ pub fn triggers_sync(
     library: Option<Vec<serde_json::Value>>,
     gestures: Option<autoflow_engine::gesture::GestureSettings>,
     known: Option<Vec<String>>,
+    record_key: Option<Hotkey>,
 ) -> TriggersSynced {
     // Deleted flows: a "run flow" step or a key mapping must not start them any more.
     if let Some(known) = known {
@@ -157,7 +159,59 @@ pub fn triggers_sync(
         lock(&app.state::<AppState>().library).retain(|id, _| known.contains(id));
     }
     remember_called_flows(&app, library);
-    triggers::sync(&app, &flows, emergency_stop, gestures.unwrap_or_default())
+    triggers::sync(&app, &flows, emergency_stop, gestures.unwrap_or_default(), record_key)
+}
+
+/// `suspend_set`
+#[tauri::command]
+pub fn suspend_set(app: AppHandle, on: bool) {
+    triggers::suspend(&app, on);
+}
+
+/// `suspend_get`
+#[tauri::command]
+pub fn suspend_get(app: AppHandle) -> bool {
+    triggers::is_suspended(&app)
+}
+
+/// `quick_sync`: the flows of the tray's "Run" submenu.
+#[tauri::command]
+pub fn quick_sync(app: AppHandle, flows: Vec<QuickFlow>) {
+    let flows = quick::tidy(flows);
+    {
+        let state = app.state::<AppState>();
+        let mut now = lock(&state.quick);
+        if *now == flows {
+            return;
+        }
+        *now = flows;
+    }
+    crate::tray::show_quick(&app);
+}
+
+/// `run_requests`: flows asked for before the page was there. From now on it hears `runRequest`.
+#[tauri::command]
+pub fn run_requests(state: State<'_, AppState>) -> Vec<String> {
+    lock(&state.requests).take()
+}
+
+/// Someone asked for a flow outside the window. The page starts it, with the questions of its Run button.
+pub fn request_run(app: &AppHandle, flow_id: &str) {
+    if lock(&app.state::<AppState>().requests).ask(flow_id) {
+        emit(app, &BridgeEvent::RunRequest { flow_id: flow_id.to_owned() });
+    }
+}
+
+/// `flow_shortcut` — `async`: the desktop may be a slow (network, OneDrive) folder.
+#[tauri::command]
+pub async fn flow_shortcut(flow_id: String, name: String) -> Result<(), String> {
+    off_ui_thread("making the shortcut", move || platform::flow_shortcut(&flow_id, &name)).await?
+}
+
+/// `window_show`: a page that has something to ask or to show while its window is minimized or in the tray.
+#[tauri::command]
+pub fn window_show(app: AppHandle) {
+    crate::show_main(&app);
 }
 
 /// Runs blocking platform work on the runtime's blocking pool.
@@ -206,7 +260,12 @@ pub async fn record_start(app: AppHandle, mask_sensitive: bool, looks: Option<bo
             notify_quietly(&full_app, &texts.recording_full, &texts.recording_full_body);
         });
         let aside = RunWindow::new(&app);
-        aside.engage();
+        // Started by its key in another app, AutoFlow's window may be somewhere behind it: it stays there. Brought back
+        // from the taskbar at the end it would come in front.
+        let in_the_way = app.get_webview_window("main").map_or(true, |w| platform::in_front(&w) || w.is_always_on_top().unwrap_or(false));
+        if in_the_way {
+            aside.engage();
+        }
         // An error lets go of `aside`, which brings the window back.
         let recorder = platform::Recorder::start(mask_sensitive, looks.unwrap_or(false), cb, on_full)?;
         *lock(&state.recorder) = Some(recorder);
@@ -348,6 +407,62 @@ pub async fn scene_capture(display_id: String, region: Rect) -> Result<SceneCapt
     tauri::async_runtime::spawn_blocking(move || platform::scene_capture(&display_id, &region))
         .await
         .map_err(|e| format!("capture failed: {e}"))?
+}
+
+/// AutoFlow's window hidden for a moment; it comes back as it was when this is dropped, whatever happened.
+struct Hidden(Option<(tauri::WebviewWindow, bool)>);
+
+impl Hidden {
+    /// Longest wait for the window to go, and what the screen gets to draw what was behind it.
+    const GONE: Duration = Duration::from_secs(1);
+    const SETTLE: Duration = Duration::from_millis(300);
+
+    fn new(app: &AppHandle) -> Self {
+        let shown =
+            app.get_webview_window("main").filter(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false)).map(|w| {
+                let front = platform::in_front(&w);
+                (w, front)
+            });
+        if let Some((w, _)) = &shown {
+            let _hidden = w.hide();
+            let until = std::time::Instant::now() + Self::GONE;
+            while w.is_visible().unwrap_or(false) && std::time::Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            std::thread::sleep(Self::SETTLE);
+        }
+        Self(shown)
+    }
+}
+
+impl Drop for Hidden {
+    fn drop(&mut self) {
+        if let Some((w, front)) = self.0.take() {
+            let _shown = w.show();
+            if front {
+                let _focused = w.set_focus();
+            }
+        }
+    }
+}
+
+/// `image_capture` — a picture of a part of a monitor, without AutoFlow's window in it. An empty `ref`: it is not stored.
+#[tauri::command]
+pub async fn image_capture(app: AppHandle, r#ref: String, region: Rect, display_id: Option<String>) -> Result<ImageCaptured, String> {
+    /// One at a time: the second would take the window for one that was hidden before.
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    off_ui_thread("taking the picture", move || {
+        images::check_name(&r#ref)?;
+        platform::image_rect(&platform::displays(), display_id.as_deref(), &region)?;
+        let (png, width, height) = {
+            let _one = lock(&ONE);
+            let _hidden = Hidden::new(&app);
+            platform::image_capture(display_id.as_deref(), &region)?
+        };
+        let data_url = images::keep(&app.state::<AppState>().images_dir, &r#ref, &png)?;
+        Ok(ImageCaptured { width, height, data_url })
+    })
+    .await?
 }
 
 /// `image_import` — stores a template image (`data:image/png;base64,…`) as `<images>/<ref>.png`.

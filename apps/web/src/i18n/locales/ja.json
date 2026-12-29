@@ -2191,5 +2191,6 @@
   "settings.recordKeySame": "このキーはすでに緊急停止に使われています。別のキーを選んでください。",
   "settings.restoreClipboard": "実行後にクリップボードを元に戻す",
   "settings.restoreClipboardHint": "実行前にコピーしていた内容が戻ります。フローがコピーした内容を使う場合はオフにしてください。",
-  "quick.noPins": "この端末のホーム画面では、アプリからショートカットを追加できません。"
+  "quick.noPins": "この端末のホーム画面では、アプリからショートカットを追加できません。",
+  "tray.run": "実行"
 }

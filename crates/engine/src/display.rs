@@ -305,6 +305,23 @@ pub fn base64(bytes: &[u8]) -> String {
     out
 }
 
+/// A picture of `w`×`h` BGRA pixels (rows from the top) as a PNG, exactly as it is. `None` when that is not its size.
+pub fn png_from_bgra(w: usize, h: usize, bgra: &[u8]) -> Option<Vec<u8>> {
+    if w == 0 || h == 0 || bgra.len() != w * h * 4 {
+        return None;
+    }
+    let rgb: Vec<u8> = bgra.chunks_exact(4).flat_map(|p| [p[2], p[1], p[0]]).collect();
+    let mut out = Vec::new();
+    let mut enc = png::Encoder::new(&mut out, u32::try_from(w).ok()?, u32::try_from(h).ok()?);
+    enc.set_color(png::ColorType::Rgb);
+    enc.set_depth(png::BitDepth::Eight);
+    enc.set_adaptive_filter(png::AdaptiveFilterType::Adaptive);
+    let mut writer = enc.write_header().ok()?;
+    writer.write_image_data(&rgb).ok()?;
+    writer.finish().ok()?;
+    Some(out)
+}
+
 /// A small PNG preview of a `w`×`h` image as a `data:image/png;base64,…` URL that fits
 /// `MAX_SCENE_THUMB_CHARS` (the width shrinks from `max_w` until it does). `None` for an empty image.
 pub fn thumbnail_data_url(w: usize, h: usize, rgb: impl Fn(usize, usize) -> [u8; 3], max_w: usize) -> Option<String> {
@@ -358,6 +375,17 @@ mod tests {
     fn rounding_is_half_up_for_negative_coordinates() {
         assert!((round_px(-1069.5) - (-1069.0)).abs() < f64::EPSILON);
         assert!((round_px(2.5) - 3.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn a_picture_keeps_its_size_and_colours() {
+        let bgra = [3, 2, 1, 0, 6, 5, 4, 9]; // two pixels, the last byte of each means nothing
+        let bytes = png_from_bgra(2, 1, &bgra).expect("png");
+        let mut r = png::Decoder::new(bytes.as_slice()).read_info().expect("info");
+        let mut px = vec![0; r.output_buffer_size()];
+        let info = r.next_frame(&mut px).expect("frame");
+        assert_eq!((info.width, info.height, &px[..info.buffer_size()]), (2, 1, &[1, 2, 3, 4, 5, 6][..]));
+        assert!(png_from_bgra(3, 1, &bgra).is_none() && png_from_bgra(0, 0, &[]).is_none());
     }
 
     #[test]

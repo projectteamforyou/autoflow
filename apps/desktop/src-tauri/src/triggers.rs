@@ -25,6 +25,8 @@ use tauri::{AppHandle, Manager};
 
 /// Hotkey id of the emergency stop.
 pub const HALT_ID: i32 = 1;
+/// Stands for the recording key among the flows of `TriggersSynced::failed`.
+const RECORD: &str = "record";
 /// First id of the emergency stop with extra modifiers (ids `2..=16`, below flow ids at 100).
 const HALT_VARIANT_ID: i32 = 2;
 
@@ -41,6 +43,8 @@ pub enum Binding {
     Stop(String),
     /// One key for start and stop (F6 / F6): stops the flow when it runs, else starts it.
     Toggle(String, Option<String>),
+    /// Start or end a recording (the page does it).
+    Record,
 }
 
 /// What a flow uses a key for. Stop and pause mean the flows that run: any number of flows may share such a key.
@@ -50,6 +54,7 @@ enum Role {
     Start,
     Pause,
     Stop,
+    Record,
 }
 
 impl Binding {
@@ -59,6 +64,7 @@ impl Binding {
             Binding::Start(..) | Binding::Toggle(..) => Role::Start,
             Binding::Pause(_) => Role::Pause,
             Binding::Stop(_) => Role::Stop,
+            Binding::Record => Role::Record,
         }
     }
 }
@@ -96,6 +102,11 @@ pub struct TriggerTable {
     app_hotkeys: Vec<(i32, Hotkey, String)>,
     /// Ids of `app_hotkeys` registered right now.
     app_hotkeys_live: HashSet<i32>,
+    /// The other hotkeys that rest while everything is suspended: all but the emergency stop.
+    resting: Vec<(i32, Hotkey)>,
+    /// Hotkeys, gestures, schedules, events and key mappings do nothing (see [`suspend`]). Not kept over a restart.
+    suspended: bool,
+    gesture_settings: GestureSettings,
     prev_processes: Option<HashSet<String>>,
     prev_foreground: Option<String>,
     prev_power: Option<(bool, Option<u8>)>,
@@ -104,7 +115,10 @@ pub struct TriggerTable {
 impl TriggerTable {
     /// Combinations registered right now (hotkeys of an app only while it is in front).
     pub fn registered(&self) -> HashSet<String> {
-        let asleep = |id: &i32| self.app_hotkeys.iter().any(|(a, _, _)| a == id) && !self.app_hotkeys_live.contains(id);
+        let asleep = |id: &i32| {
+            (self.app_hotkeys.iter().any(|(a, _, _)| a == id) && !self.app_hotkeys_live.contains(id))
+                || (self.suspended && self.bindings.get(id) != Some(&Binding::Halt))
+        };
         self.combos.iter().filter(|(id, _)| self.bindings.contains_key(id) && !asleep(id)).map(|(_, c)| c.clone()).collect()
     }
 }
@@ -240,7 +254,13 @@ fn clash<'a>(holders: &'a [Owner], role: Role, app: Option<&str>) -> Option<&'a 
 
 /// Replaces every trigger with those of `flows`.
 #[allow(clippy::too_many_lines)]
-pub fn sync(app: &AppHandle, flows: &[serde_json::Value], emergency: Hotkey, gestures: GestureSettings) -> TriggersSynced {
+pub fn sync(
+    app: &AppHandle,
+    flows: &[serde_json::Value],
+    emergency: Hotkey,
+    gestures: GestureSettings,
+    record_key: Option<Hotkey>,
+) -> TriggersSynced {
     let state = app.state::<AppState>();
     let labels = lock(&state.window_prefs).labels.clone();
     let mut failed: Vec<TriggerFailure> = Vec::new();
@@ -403,6 +423,22 @@ pub fn sync(app: &AppHandle, flows: &[serde_json::Value], emergency: Hotkey, ges
         }
     }
 
+    // After the flows: a key that one of them has keeps its meaning.
+    if let Some(h) = record_key {
+        if let Err(reason) = check_flow_hotkey(&h) {
+            fail(&mut failed, RECORD, format!("{}: {reason}", h.to_display_string()));
+        } else if let Some(o) = owner.get(&combo(&h)).and_then(|o| o.first()) {
+            fail(&mut failed, RECORD, fill(&labels.key_used_by, &[("hotkey", &h.to_display_string()), ("name", &o.name)]));
+        } else {
+            let own = Owner { flow: RECORD.into(), name: RECORD.into(), role: Role::Record, id: next_id, app: None };
+            owner.insert(combo(&h), vec![own]);
+            table.combos.insert(next_id, combo(&h));
+            table.bindings.insert(next_id, Binding::Record);
+            hotkeys.push((next_id, h));
+        }
+    }
+
+    table.gesture_settings = gestures.clone();
     let gestures_active = apply_gestures(app, &mut table.gestures, gestures, &mut failed);
 
     // Try the requested emergency stop first; if Windows refuses it, fall back to the previous
@@ -462,6 +498,7 @@ pub fn sync(app: &AppHandle, flows: &[serde_json::Value], emergency: Hotkey, ges
         if let Err(reason) = r {
             let flow = match table.bindings.get(&id) {
                 Some(Binding::Start(f, _) | Binding::Toggle(f, _) | Binding::Pause(f) | Binding::Stop(f)) => f.clone(),
+                Some(Binding::Record) => RECORD.into(),
                 _ => "emergency".into(),
             };
             table.bindings.remove(&id);
@@ -481,8 +518,13 @@ pub fn sync(app: &AppHandle, flows: &[serde_json::Value], emergency: Hotkey, ges
     // `refresh_app_hotkeys` below keeps only those whose app is in the foreground.
     table.app_hotkeys = app_hotkeys.into_iter().filter(|(id, _, _)| table.bindings.contains_key(id)).collect();
     table.app_hotkeys_live = table.app_hotkeys.iter().map(|(id, _, _)| *id).filter(|id| !not_live.contains(id)).collect();
+    table.resting = hotkeys
+        .into_iter()
+        .filter(|(id, _)| table.bindings.get(id).is_some_and(|b| *b != Binding::Halt) && !table.app_hotkeys.iter().any(|(a, _, _)| a == id))
+        .collect();
     {
         let mut t = lock(&state.triggers);
+        table.suspended = t.suspended;
         // Snapshots of triggers that no longer exist would make the first observation after one is
         // added look like an event (an app "launched" that was running all along).
         let (keep_app, keep_power) = (!table.app_events.is_empty(), !table.device_events.is_empty());
@@ -504,7 +546,12 @@ pub fn sync(app: &AppHandle, flows: &[serde_json::Value], emergency: Hotkey, ges
         remember_intervals(&state, &t, &gone);
     }
     if let Some(hk) = hk_guard.as_ref() {
-        refresh_app_hotkeys(&state, hk, platform::foreground().map(|(fg, _)| fg).as_deref());
+        // Registered a moment ago to find out which are taken: an edited flow must not switch anything on again.
+        if lock(&state.triggers).suspended {
+            let resting = lock(&state.triggers).resting.iter().map(|(id, _)| *id).collect();
+            hk.update(Vec::new(), resting);
+        }
+        refresh_app_hotkeys(state.for_run_keys(), hk, platform::foreground().map(|(fg, _)| fg).as_deref());
         run_keys::refresh(state.for_run_keys(), hk);
     }
     drop(hk_guard);
@@ -542,7 +589,8 @@ fn apply_gestures(
     let state = app.state::<AppState>();
     let service = lock(&state.gestures);
     let result = match service.as_ref() {
-        Some(g) => g.configure(bindings.clone(), settings),
+        // Suspended: none for now. `suspend` brings them back.
+        Some(g) => g.configure(if is_suspended(app) { Vec::new() } else { bindings.clone() }, settings),
         None if bindings.is_empty() => Ok(()),
         None => Err("mouse gestures are unavailable".to_owned()),
     };
@@ -577,6 +625,8 @@ pub fn on_hotkey(app: &AppHandle, id: i32) {
             }
         }
     }
+    // Unregistered while suspended; this press was on its way then.
+    let binding = binding.filter(|b| *b == Binding::Halt || !is_suspended(app));
     match binding {
         Some(Binding::Halt) => {
             runs::halt_all(app, "halt");
@@ -603,20 +653,21 @@ pub fn on_hotkey(app: &AppHandle, id: i32) {
             runs::stop_flow(app, &flow_id);
             emit(app, &BridgeEvent::Hotkey { action: HotkeyAction::Stop, flow_id: Some(flow_id) });
         }
+        Some(Binding::Record) => emit(app, &BridgeEvent::Hotkey { action: HotkeyAction::Record, flow_id: None }),
         None => {}
     }
 }
 
 /// Registers the app-scoped hotkeys whose app is in the foreground and unregisters the others.
 /// Called with the hotkey service locked (`hk`), which serializes it with `sync`. Returns whether anything changed.
-fn refresh_app_hotkeys(state: &AppState, hk: &platform::Hotkeys, foreground: Option<&str>) -> bool {
+fn refresh_app_hotkeys(state: run_keys::Shared<'_>, hk: &platform::Hotkeys, foreground: Option<&str>) -> bool {
     let (register, unregister) = {
-        let t = lock(&state.triggers);
-        let run_keys = lock(&state.run_keys);
+        let t = lock(state.triggers);
+        let run_keys = lock(state.run_keys);
         let mut register = Vec::new();
         let mut unregister = Vec::new();
         for (id, h, app) in &t.app_hotkeys {
-            let wanted = foreground.is_some_and(|fg| platform::same_app(fg, app));
+            let wanted = !t.suspended && foreground.is_some_and(|fg| platform::same_app(fg, app));
             let live = t.app_hotkeys_live.contains(id);
             if wanted && !live && !run_keys.holds(&combo(h)) {
                 register.push((*id, h.clone()));
@@ -631,7 +682,7 @@ fn refresh_app_hotkeys(state: &AppState, hk: &platform::Hotkeys, foreground: Opt
     }
     // Outside the table lock: the hotkey thread takes it in `on_hotkey`.
     let results = hk.update(register, unregister.clone());
-    let mut t = lock(&state.triggers);
+    let mut t = lock(state.triggers);
     for id in unregister {
         t.app_hotkeys_live.remove(&id);
     }
@@ -650,6 +701,79 @@ fn refresh_app_hotkeys(state: &AppState, hk: &platform::Hotkeys, foreground: Opt
         }
     }
     true
+}
+
+/// Hotkeys, gestures, schedules, events and key mappings are suspended.
+pub fn is_suspended(app: &AppHandle) -> bool {
+    lock(&app.state::<AppState>().triggers).suspended
+}
+
+/// Suspends everything that starts by itself or changes keys, or resumes it. The emergency stop goes on working, and so do
+/// the stop and pause keys of flows that run ([`run_keys`]). What came due meanwhile is not made up for: the watcher goes on
+/// looking and only starts nothing ([`due_flows`]).
+pub fn suspend(app: &AppHandle, on: bool) {
+    let state = app.state::<AppState>();
+    let refused = {
+        // Before the table is touched: a sync holds this for as long as it takes.
+        let hk = lock(&state.hotkeys);
+        if lock(&state.triggers).suspended == on {
+            return;
+        }
+        let foreground = platform::foreground().map(|(fg, _)| fg);
+        rest(state.for_run_keys(), hk.as_ref(), on, foreground.as_deref())
+    };
+    // Outside the lock of the table: these wait for their own threads.
+    let (bindings, settings) = {
+        let t = lock(&state.triggers);
+        (if on { Vec::new() } else { t.gestures.clone() }, t.gesture_settings.clone())
+    };
+    if let Some(Err(e)) = lock(&state.gestures).as_ref().map(|g| g.configure(bindings, settings)) {
+        note(&format!("mouse gestures: {e}"));
+    }
+    if let Some(kf) = lock(&state.keyforge).as_ref() {
+        kf.suspend(on);
+    }
+    // Another app took a key in the meantime.
+    let labels = lock(&state.window_prefs).labels.clone();
+    for (flow, hotkey) in refused {
+        let name = lock(&state.library).get(&flow).map_or_else(|| "AutoFlow".to_owned(), |f| f.name.clone());
+        crate::state::notify_flow_problem(app, &flow, &name, &fill(&labels.key_taken, &[("hotkey", &hotkey.to_display_string())]));
+    }
+    crate::tray::refresh(app);
+    emit(app, &BridgeEvent::Suspended { on });
+}
+
+/// The hotkeys' part of [`suspend`]. Returns the flows whose key is not to be had any more.
+fn rest(state: run_keys::Shared<'_>, hk: Option<&platform::Hotkeys>, on: bool, foreground: Option<&str>) -> Vec<(String, Hotkey)> {
+    let resting = {
+        let mut t = lock(state.triggers);
+        t.suspended = on;
+        t.resting.clone()
+    };
+    let Some(hk) = hk else { return Vec::new() };
+    if on {
+        hk.update(Vec::new(), resting.iter().map(|(id, _)| *id).collect());
+        refresh_app_hotkeys(state, hk, foreground);
+        // Keys of running flows that the table had until now.
+        run_keys::refresh(state, hk);
+        return Vec::new();
+    }
+    // The other way round: a key is only free once the runs have given it back.
+    run_keys::refresh(state, hk);
+    let results = hk.update(resting.clone(), Vec::new());
+    refresh_app_hotkeys(state, hk, foreground);
+    let mut t = lock(state.triggers);
+    let refused: Vec<i32> = results.into_iter().filter(|(_, r)| r.is_err()).map(|(id, _)| id).collect();
+    refused
+        .into_iter()
+        .filter_map(|id| {
+            let flow = match t.bindings.remove(&id)? {
+                Binding::Start(f, _) | Binding::Toggle(f, _) | Binding::Pause(f) | Binding::Stop(f) => f,
+                Binding::Halt | Binding::Record => RECORD.to_owned(),
+            };
+            Some((flow, resting.iter().find(|(r, _)| *r == id)?.1.clone()))
+        })
+        .collect()
 }
 
 /// Notes when interval schedules run next, for the next start of the app.
@@ -717,6 +841,10 @@ fn due_flows(table: &mut TriggerTable, observed: Observed) -> Vec<(String, Trigg
         }
         table.prev_power = power;
     }
+    // Looked at all the same: what came due while suspended is over then, and nothing of it starts afterwards.
+    if table.suspended {
+        due.clear();
+    }
     due
 }
 
@@ -735,7 +863,7 @@ pub fn spawn_watcher(app: AppHandle) {
         if hotkeys {
             let hk = lock(&state.hotkeys);
             if let Some(hk) = hk.as_ref() {
-                if refresh_app_hotkeys(&state, hk, foreground.as_ref().and_then(|f| f.as_deref())) {
+                if refresh_app_hotkeys(state.for_run_keys(), hk, foreground.as_ref().and_then(|f| f.as_deref())) {
                     run_keys::refresh(state.for_run_keys(), hk);
                 }
             }
@@ -816,5 +944,121 @@ mod tests {
         let all = halt_hotkeys(&hk("F12", &[Modifier::Ctrl]));
         assert_eq!(all.len(), 8);
         assert!(all.iter().all(|(id, _)| *id < 100));
+    }
+
+    #[test]
+    fn what_comes_due_while_suspended_does_not_start_afterwards() {
+        let every = |ms| Trigger::Schedule { cron: None, every_ms: Some(ms), start_at: None, end_at: None };
+        let cron = Trigger::Schedule { cron: Some("* * * * *".into()), every_ms: None, start_at: None, end_at: None };
+        let hour = 3_600_000;
+        let schedules = || {
+            // Due many times over: its first time was hours ago.
+            let late = Schedule::from_trigger(&every(hour), now_ms() - 5 * hour).expect("valid");
+            vec![("late".to_owned(), late), ("cron".to_owned(), Schedule::from_trigger(&cron, 0).expect("valid"))]
+        };
+        let look = |t: &mut TriggerTable, procs: &[&str]| {
+            let processes = Some(procs.iter().map(|p| (*p).to_owned()).collect());
+            let due = due_flows(t, Observed { processes, foreground: Some(None), power: Some(Some((procs.is_empty(), Some(50)))) });
+            due.into_iter().map(|(f, _)| f).collect::<Vec<_>>()
+        };
+        let table = |suspended| {
+            let mut t = TriggerTable { schedules: schedules(), suspended, ..Default::default() };
+            t.app_events.push(("game".into(), AppEventKind::Launched, "game.exe".into()));
+            t.device_events.push(("plug".into(), DeviceEventKind::Charging));
+            t
+        };
+        let mut t = table(false);
+        assert_eq!(look(&mut t, &["game.exe"]), ["late", "cron"]);
+        let mut t = table(true);
+        assert!(look(&mut t, &["other.exe"]).is_empty());
+        assert!(look(&mut t, &["game.exe"]).is_empty());
+        assert!(look(&mut t, &[]).is_empty());
+        t.suspended = false;
+        t.schedules.retain(|(f, _)| f == "late"); // a new minute may just have begun for the other
+        assert!(look(&mut t, &[]).is_empty(), "no burst");
+        assert_eq!(look(&mut t, &["game.exe"]), ["game"], "what happens from now on counts");
+    }
+
+    #[test]
+    fn suspended_keys_are_free_for_running_flows_and_the_emergency_stop_is_not() {
+        let mut t = TriggerTable::default();
+        for (id, b, key) in [(HALT_ID, Binding::Halt, "a"), (100, Binding::Stop("f".into()), "b"), (101, Binding::Record, "c")] {
+            t.bindings.insert(id, b);
+            t.combos.insert(id, key.into());
+        }
+        assert_eq!(t.registered().len(), 3);
+        t.suspended = true;
+        assert_eq!(t.registered(), HashSet::from(["a".to_owned()]));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "registers global hotkeys and presses keys; run explicitly with --ignored"]
+    fn suspended_hotkeys_rest_and_come_back() {
+        use crate::state::RunEntry;
+        use autoflow_engine::{FlowRun, MockBackend, Platform, RunOptions};
+        use std::sync::{mpsc, Arc, Mutex};
+        #[link(name = "user32")]
+        extern "system" {
+            fn keybd_event(vk: u8, scan: u8, flags: u32, extra: usize);
+        }
+        let (runs, triggers, run_keys) = (Mutex::default(), Mutex::new(TriggerTable::default()), Mutex::default());
+        let state = run_keys::Shared { runs: &runs, triggers: &triggers, run_keys: &run_keys };
+        let (tx, rx) = mpsc::channel();
+        let service = platform::Hotkeys::start(Arc::new(move |id| _ = tx.send(id))).expect("hotkeys");
+        let press = |vk: u8| {
+            // SAFETY: plain key events.
+            unsafe {
+                keybd_event(vk, 0, 0, 0);
+                keybd_event(vk, 0, 2, 0);
+            }
+            rx.recv_timeout(Duration::from_millis(500)).ok()
+        };
+        let (halt, start, stop, scoped) = (hk("F12", &[]), hk("F9", &[]), hk("F8", &[]), hk("F10", &[]));
+        {
+            let mut t = lock(state.triggers);
+            for (id, b, h) in [
+                (HALT_ID, Binding::Halt, &halt),
+                (100, Binding::Start("f".into(), None), &start),
+                (101, Binding::Stop("f".into()), &stop),
+                (102, Binding::Start("g".into(), Some("game.exe".into())), &scoped),
+            ] {
+                t.bindings.insert(id, b);
+                t.combos.insert(id, combo(h));
+            }
+            t.resting = vec![(100, start.clone()), (101, stop.clone())];
+            t.app_hotkeys = vec![(102, scoped.clone(), "game.exe".into())];
+            t.app_hotkeys_live = HashSet::from([102]);
+        }
+        let all = vec![(HALT_ID, halt), (100, start), (101, stop.clone()), (102, scoped)];
+        assert!(service.set(all).iter().all(|(_, r)| r.is_ok()));
+        let (f8, f9, f10, f12) = (0x77, 0x78, 0x79, 0x7B);
+        assert_eq!((press(f9), press(f8), press(f10), press(f12)), (Some(100), Some(101), Some(102), Some(HALT_ID)));
+
+        assert!(rest(state, Some(&service), true, Some("game.exe")).is_empty());
+        assert_eq!((press(f9), press(f8), press(f10), press(f12)), (None, None, None, Some(HALT_ID)));
+        // A flow that runs keeps its stop key.
+        let flow = parse_flow(&serde_json::json!({
+            "schemaVersion": "1.0", "id": "f", "name": "f", "steps": [],
+            "createdAt": "2026-12-21T00:00:00.000Z", "updatedAt": "2026-12-21T00:00:00.000Z"
+        }))
+        .expect("flow");
+        let run = FlowRun::new(flow, Box::new(MockBackend::new(Platform::Windows)), RunOptions::default());
+        let entry =
+            RunEntry { handle: run.handle(), flow_id: "f".into(), started_at: 0, presses: HashSet::new(), stop: stop.clone(), pause: None };
+        lock(state.runs).insert("r".into(), entry);
+        run_keys::refresh(state, &service);
+        assert_eq!(press(f8).and_then(|id| lock(state.run_keys).key(id)), Some(combo(&stop)));
+        assert!(!refresh_app_hotkeys(state, &service, Some("game.exe")), "the watcher switches nothing on");
+
+        // Resumed while it still runs.
+        assert!(rest(state, Some(&service), false, Some("game.exe")).is_empty());
+        assert_eq!((press(f9), press(f8), press(f10), press(f12)), (Some(100), Some(101), Some(102), Some(HALT_ID)));
+        // Another app takes a key while everything rests.
+        rest(state, Some(&service), true, None);
+        let other = platform::Hotkeys::start(Arc::new(|_| {})).expect("hotkeys");
+        assert!(other.set(vec![(1, hk("F9", &[]))])[0].1.is_ok());
+        let refused = rest(state, Some(&service), false, None);
+        assert_eq!(refused, [("f".to_owned(), hk("F9", &[]))]);
     }
 }

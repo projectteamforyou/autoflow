@@ -56,6 +56,7 @@ describe("window preferences (Windows app)", () => {
     const ko = calls.filter((c) => c.cmd === "window_prefs_set");
     expect(ko).toHaveLength(2);
     expect((ko[1]!.args as { prefs: { labels: Record<string, string> } }).prefs.labels.quit).toBe("AutoFlow 종료");
+    expect((ko[1]!.args as { prefs: { labels: Record<string, string> } }).prefs.labels).toMatchObject({ run: "실행", suspend: "단축키·예약 일시 중단" });
     expect((ko[1]!.args as { prefs: { labels: { failed: string; permissions: Record<string, string> } } }).prefs.labels.failed).toBe("‘{name}’ 실행 실패");
     expect((ko[1]!.args as { prefs: { labels: { permissions: Record<string, string> } } }).prefs.labels.permissions["perm.input"]).toMatch(/마우스/);
     await setLocale("en");

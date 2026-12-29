@@ -47,6 +47,8 @@ pub trait KeyforgeHost: Send + Sync {
 struct State {
     profiles: Vec<InputProfile>,
     enabled: bool,
+    /// Everything rests until it is resumed, whatever is applied meanwhile.
+    suspended: bool,
     forced: Option<String>,
     active: Option<String>,
     remapper: Remapper,
@@ -439,7 +441,7 @@ fn reevaluate(shared: &Shared) {
     let mut st = shared.lock();
     let app = ctx.app.clone();
     st.remapper.set_app(app);
-    let next = if !st.enabled {
+    let next = if !st.enabled || st.suspended {
         None
     } else if let Some(forced) = st.forced.clone().filter(|f| st.profiles.iter().any(|p| &p.id == f && p.enabled)) {
         st.profiles.iter().find(|p| p.id == forced).cloned()
@@ -571,6 +573,15 @@ impl Keyforge {
         }
     }
 
+    /// Suspends every mapping and pointer setting, or resumes them. Profiles applied or forced meanwhile count afterwards.
+    pub fn suspend(&self, on: bool) {
+        self.shared.lock().suspended = on;
+        if on {
+            self.shared.send(Exec::StopRepeats);
+        }
+        reevaluate(&self.shared);
+    }
+
     /// Also remap input injected by other software (on-screen keyboards, other tools). Off by
     /// default to avoid ping-pong loops with other remappers; AutoFlow's own output is never
     /// remapped either way.
@@ -613,6 +624,32 @@ impl Drop for Keyforge {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn suspended_mappings_stay_off_through_everything_applied_meanwhile() {
+        struct NoHost;
+        impl KeyforgeHost for NoHost {
+            fn profile_activated(&self, _: Option<&str>) {}
+            fn start_flow(&self, _: &str) {}
+        }
+        let k = Keyforge::start(Arc::new(NoHost)).expect("starts");
+        let profile = || {
+            crate::input_profile::parse_profile(&serde_json::json!({
+                "schemaVersion": "1.0", "id": "p", "name": "p", "layers": [{ "id": "base", "name": "Base" }],
+                "createdAt": "2026-12-21T00:00:00.000Z", "updatedAt": "2026-12-21T00:00:00.000Z"
+            }))
+            .expect("profile")
+        };
+        let apply = || k.apply(vec![profile()], true, &[], crate::schema::default_stop_hotkey()).0;
+        assert_eq!(apply().as_deref(), Some("p"));
+        k.suspend(true);
+        assert_eq!(k.active(), None);
+        assert_eq!(apply(), None);
+        k.force(Some("p".into())).expect("known");
+        assert_eq!(k.active(), None);
+        k.suspend(false);
+        assert_eq!(k.active().as_deref(), Some("p"));
+    }
 
     /// Session-only values (`NO_PERSIST`), and the machine's own are put back at the end.
     #[test]

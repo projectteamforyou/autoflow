@@ -15,7 +15,7 @@ use crate::schema::{ClickLook, LookMiss, Modifier, MouseButton};
 use ::windows::Win32::Foundation::{HWND, LPARAM, POINT, WPARAM};
 use ::windows::Win32::System::Threading::GetCurrentProcessId;
 use ::windows::Win32::UI::Input::Ime::ImmGetDefaultIMEWnd;
-use ::windows::Win32::UI::Input::KeyboardAndMouse::GetKeyboardLayout;
+use ::windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, GetKeyboardLayout};
 use ::windows::Win32::UI::WindowsAndMessaging::{
     GetAncestor, GetClassNameW, GetForegroundWindow, GetWindowThreadProcessId, SendMessageTimeoutW, WindowFromPoint, GA_ROOT,
     SMTO_ABORTIFHUNG,
@@ -37,6 +37,8 @@ struct Sink {
     skip_own: bool,
     /// Buttons and keys pressed on a window of this process: their release is skipped as well.
     skipped: Mutex<HashSet<Held>>,
+    /// Keys that were down when the recording began (the recording key itself): nothing of them until they are let go.
+    before: Mutex<HashSet<u32>>,
 }
 
 #[derive(PartialEq, Eq, Hash)]
@@ -51,7 +53,25 @@ fn own_window(hwnd: HWND) -> bool {
     unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) != 0 && pid == GetCurrentProcessId() }
 }
 
+/// Keys that are down now, by their virtual key code.
+fn keys_down() -> HashSet<u32> {
+    // From 7 on: the codes before it are mouse buttons.
+    // SAFETY: GetAsyncKeyState has no preconditions.
+    (7..=254).filter(|vk| unsafe { GetAsyncKeyState(*vk) } < 0).filter_map(|vk| u32::try_from(vk).ok()).collect()
+}
+
 impl Sink {
+    /// The end (or the repeats) of a press from before the recording.
+    fn held_since_before(&self, e: &RawEvent) -> bool {
+        let RawEvent::Key { vk, down, .. } = e else { return false };
+        let mut before = self.before.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if *down {
+            before.contains(vk)
+        } else {
+            before.remove(vk)
+        }
+    }
+
     /// Input meant for AutoFlow itself is not part of the macro: the click on Stop ended every recording, and on
     /// replay, with this window out of the way, it landed on whatever was underneath.
     fn for_us(&self, e: &RawEvent) -> bool {
@@ -137,7 +157,7 @@ impl HookSink for Sink {
             // Moves are only dispatched while a gesture is drawn; recordings capture clicks, not paths.
             RawEvent::Move { .. } => return false,
         };
-        if !ours && !self.for_us(e) {
+        if !ours && !self.held_since_before(e) && !self.for_us(e) {
             let _sent = self.tx.send((ms_since(self.start), e.clone()));
         }
         false
@@ -320,7 +340,11 @@ impl Recorder {
                 out
             })
             .map_err(|e| format!("cannot start the recorder: {e}"))?;
-        hooks::add_sink(SINK, Arc::new(Sink { start, tx, skip_own, skipped: Mutex::default() }))?;
+        let sink = Arc::new(Sink { start, tx, skip_own, skipped: Mutex::default(), before: Mutex::new(keys_down()) });
+        hooks::add_sink(SINK, Arc::<Sink>::clone(&sink))?;
+        // Let go of while the hooks were being installed: nobody saw that.
+        let down = keys_down();
+        sink.before.lock().unwrap_or_else(std::sync::PoisonError::into_inner).retain(|vk| down.contains(vk));
         Ok(Self { worker: Some(worker), screen: screen::primary_screen_info() })
     }
 
@@ -360,5 +384,35 @@ mod tests {
         assert_eq!(kept(vec![down(10), up(10), down(1060), up(1060)]), 2);
         assert_eq!(kept(vec![down(1060), up(1060), down(10), up(10)]), 4);
         assert_eq!(kept(Vec::new()), 0);
+    }
+
+    #[test]
+    #[ignore = "presses keys; run explicitly with --ignored"]
+    fn the_key_that_started_the_recording_is_not_in_it() {
+        use ::windows::Win32::UI::Input::KeyboardAndMouse::{keybd_event, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP};
+        // SAFETY: plain key events.
+        let key = |vk: u8, up: bool| unsafe { keybd_event(vk, 0, if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) }, 0) };
+        let (ctrl, f9) = (0x11, 0x78);
+        key(ctrl, false);
+        key(f9, false);
+        assert!(keys_down().contains(&u32::from(f9)));
+        let (tx, rx) = mpsc::channel();
+        let tx = Mutex::new(tx);
+        let seen = move |e: &RecordedEvent| _ = tx.lock().expect("lock").send(e.clone());
+        let r = Recorder::start(false, false, false, Arc::new(seen), Arc::new(|| {})).expect("recorder");
+        key(f9, false); // it repeats while it is held
+        key(f9, true);
+        key(ctrl, true);
+        // The same key again belongs to the recording.
+        key(f9, false);
+        key(f9, true);
+        for _ in 0..2 {
+            rx.recv_timeout(Duration::from_secs(5)).expect("recorded");
+        }
+        let (events, _) = r.stop();
+        assert!(
+            matches!(&events[..], [RecordedEvent::KeyDown { key: a, .. }, RecordedEvent::KeyUp { key: b, .. }] if a == "F9" && b == "F9"),
+            "{events:?}"
+        );
     }
 }

@@ -2185,11 +2185,12 @@
   "quick.homeScreen": "Tambah ke layar utama",
   "suspended.body": "Pintasan, gestur, jadwal, dan pemetaan tombol sedang dijeda.",
   "suspended.resume": "Aktifkan lagi",
-  "tray.suspend": "Jeda pintasan dan jadwal",
+  "tray.suspend": "Tangguhkan pintasan dan jadwal",
   "settings.recordKey": "Pintasan rekam",
   "settings.recordKeyHint": "Memulai rekaman dari aplikasi mana pun; tombol yang sama mengakhirinya. Kosong: tidak dipakai.",
   "settings.recordKeySame": "Tombol ini sudah dipakai untuk menghentikan semua. Pilih yang lain.",
   "settings.restoreClipboard": "Kembalikan papan klip setelah dijalankan",
   "settings.restoreClipboardHint": "Yang Anda salin sebelumnya kembali lagi. Biarkan mati jika Anda memakai hasil salinan alur.",
-  "quick.noPins": "Layar utama ponsel ini tidak mengizinkan aplikasi menambahkan pintasan."
+  "quick.noPins": "Layar utama ponsel ini tidak mengizinkan aplikasi menambahkan pintasan.",
+  "tray.run": "Jalankan"
 }

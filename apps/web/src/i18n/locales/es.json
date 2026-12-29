@@ -2196,11 +2196,12 @@
   "quick.homeScreen": "Añadir a la pantalla de inicio",
   "suspended.body": "Los atajos, gestos, programaciones y asignaciones de teclas están en pausa.",
   "suspended.resume": "Volver a activar",
-  "tray.suspend": "Pausar atajos y programaciones",
+  "tray.suspend": "Suspender atajos y programaciones",
   "settings.recordKey": "Atajo de grabación",
   "settings.recordKeyHint": "Inicia una grabación desde cualquier aplicación; las mismas teclas la terminan. Vacío: ninguno.",
   "settings.recordKeySame": "Estas teclas ya detienen todo. Elige otras.",
   "settings.restoreClipboard": "Restaurar el portapapeles tras la ejecución",
   "settings.restoreClipboardHint": "Vuelve lo que habías copiado antes. Déjalo desactivado si usas lo que copió un flujo.",
-  "quick.noPins": "La pantalla de inicio de este teléfono no permite que las aplicaciones añadan accesos directos."
+  "quick.noPins": "La pantalla de inicio de este teléfono no permite que las aplicaciones añadan accesos directos.",
+  "tray.run": "Ejecutar"
 }

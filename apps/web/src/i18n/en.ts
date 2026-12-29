@@ -2130,11 +2130,12 @@ export const en = {
   "quick.homeScreen": "Add to home screen",
   "suspended.body": "Hotkeys, gestures, schedules and key mappings are paused.",
   "suspended.resume": "Turn on again",
-  "tray.suspend": "Pause hotkeys and schedules",
+  "tray.suspend": "Suspend hotkeys and schedules",
   "settings.recordKey": "Recording hotkey",
   "settings.recordKeyHint": "Starts a recording from any app; the same keys end it. Empty: none.",
   "settings.recordKeySame": "These keys already stop everything. Choose others.",
   "settings.restoreClipboard": "Put the clipboard back after a run",
   "settings.restoreClipboardHint": "What you had copied before is there again. Leave this off if you use what a flow copied.",
   "quick.noPins": "This phone’s home screen does not let apps add shortcuts.",
+  "tray.run": "Run",
 } as const;

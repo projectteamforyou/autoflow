@@ -9,10 +9,16 @@ use crate::schema::{Rect, WindowMatch, WindowOp};
 use ::windows::core::BOOL;
 use ::windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
 use ::windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetWindowRect, IsIconic, IsWindowVisible, IsZoomed, PostMessageW, SetForegroundWindow, SetWindowPos, ShowWindow,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, WM_CLOSE,
+    EnumWindows, GetForegroundWindow, GetWindowRect, IsIconic, IsWindowVisible, IsZoomed, PostMessageW, SetForegroundWindow, SetWindowPos,
+    ShowWindow, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, WM_CLOSE,
 };
 use std::time::{Duration, Instant};
+
+/// The window (a handle as a number) is the one in front.
+pub fn is_foreground(hwnd: isize) -> bool {
+    // SAFETY: plain Win32 query.
+    unsafe { GetForegroundWindow() }.0 as isize == hwnd
+}
 
 /// A visible top-level window.
 #[derive(Debug, Clone)]

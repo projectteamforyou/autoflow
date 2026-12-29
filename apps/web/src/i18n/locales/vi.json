@@ -2185,11 +2185,12 @@
   "quick.homeScreen": "Thêm vào màn hình chính",
   "suspended.body": "Phím tắt, cử chỉ, lịch và gán phím đang tạm dừng.",
   "suspended.resume": "Bật lại",
-  "tray.suspend": "Tạm dừng phím tắt và lịch",
+  "tray.suspend": "Tạm ngưng phím tắt và lịch",
   "settings.recordKey": "Phím tắt ghi",
   "settings.recordKeyHint": "Bắt đầu ghi từ mọi ứng dụng; nhấn lại để kết thúc. Để trống: không dùng.",
   "settings.recordKeySame": "Các phím này đã dùng để dừng tất cả. Hãy chọn phím khác.",
   "settings.restoreClipboard": "Khôi phục bảng nhớ tạm sau khi chạy",
   "settings.restoreClipboardHint": "Nội dung bạn đã sao chép trước đó sẽ trở lại. Hãy tắt nếu bạn dùng nội dung luồng sao chép.",
-  "quick.noPins": "Màn hình chính của điện thoại này không cho phép ứng dụng thêm lối tắt."
+  "quick.noPins": "Màn hình chính của điện thoại này không cho phép ứng dụng thêm lối tắt.",
+  "tray.run": "Chạy"
 }

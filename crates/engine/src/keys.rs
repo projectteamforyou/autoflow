@@ -3,6 +3,26 @@
 //! [`canonical_key`] maps every accepted spelling to one canonical name so hotkeys, remaps and
 //! the platform key tables compare reliably.
 
+use crate::schema::Modifier;
+
+/// These keys copy or cut what is marked, in nearly every app.
+pub fn copies(key: &str, modifiers: &[Modifier]) -> bool {
+    match canonical_key(key).as_deref() {
+        Some("c" | "x" | "Insert") => modifiers.contains(&Modifier::Ctrl),
+        Some("Delete") => modifiers == [Modifier::Shift],
+        _ => false,
+    }
+}
+
+/// These keys paste.
+pub fn pastes(key: &str, modifiers: &[Modifier]) -> bool {
+    match canonical_key(key).as_deref() {
+        Some("v") => modifiers.contains(&Modifier::Ctrl),
+        Some("Insert") => modifiers == [Modifier::Shift],
+        _ => false,
+    }
+}
+
 /// Canonical name for a key, or `None` when the name is empty.
 ///
 /// - Single characters are kept as-is except ASCII letters, which are lower-cased

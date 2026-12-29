@@ -7,8 +7,9 @@ use crate::display::DisplayInfo;
 use crate::engine::{BackendError, ErrorCategory, InputAction, InputBackend, RunControl, ScreenInfo};
 use crate::expr::default_random;
 use crate::imagematch::Gray;
+use crate::keys::copies;
 use crate::look::{decode_look, locate, LOOK_WAIT_MS};
-use crate::schema::{ClickLook, KeyAction, Platform, Space, Target};
+use crate::schema::{ClickLook, KeyAction, Modifier, Platform, Space, Target};
 use crate::value::Value;
 use ::windows::core::{BOOL, PCWSTR};
 use ::windows::Win32::Foundation::{HWND, LPARAM, POINT, WPARAM};
@@ -30,6 +31,8 @@ pub trait Host: Send + Sync {
     fn switch_profile(&self, profile_id: &str) -> Result<(), BackendError>;
     /// Local file of a template image reference (`findImage`, image targets).
     fn image_path(&self, reference: &str) -> Option<PathBuf>;
+    /// For the app's log.
+    fn note(&self, _text: &str) {}
     /// Asks a yes/no question (`confirm` step). Defaults to a topmost message box.
     fn confirm(&self, message: &str, control: &RunControl) -> Result<bool, BackendError> {
         message_box_confirm(message, control)
@@ -127,6 +130,8 @@ pub struct WindowsBackend {
     held: HeldKeys,
     /// Modifiers of the hotkey that started the run, until the first input (see [`input::wait_for_hotkey_release`]).
     start_keys: Vec<crate::schema::Modifier>,
+    /// Gives the clipboard back to the user at the end.
+    keep: Option<clipboard::Keep>,
 }
 
 /// Keys a run holds down, and whether a pause has let go of them for now.
@@ -185,7 +190,15 @@ impl WindowsBackend {
     /// A backend using `host` for notifications, questions, profiles and template images.
     pub fn new(host: Arc<dyn Host>) -> Self {
         super::init_process();
-        Self { host, held: HeldKeys::default(), start_keys: Vec::new() }
+        Self { host, held: HeldKeys::default(), start_keys: Vec::new(), keep: None }
+    }
+
+    /// What the user had copied is put back when the run ends.
+    #[must_use]
+    pub fn keeping_clipboard(mut self) -> Self {
+        let host = Arc::clone(&self.host);
+        self.keep = Some(clipboard::Keep::new(move |text| host.note(text)));
+        self
     }
 
     /// The run was started by a hotkey with these modifiers: its first input waits until they are let go.
@@ -340,6 +353,9 @@ impl InputBackend for WindowsBackend {
             return Err(BackendError::aborted());
         }
         let r = self.perform_inner(action, control);
+        if let (Some(k), InputAction::Key { .. } | InputAction::Click { .. }) = (&mut self.keep, action) {
+            k.after_input();
+        }
         // Only a stop releases held keys: an action pre-empted by a step timeout also reports
         // `aborted`, but `onError` continue / retry may carry on and still rely on a key held by
         // an earlier key-down step (whatever is left is released when the backend is dropped).
@@ -409,6 +425,12 @@ impl WindowsBackend {
         if is_input {
             input::ensure_default_desktop()?;
             input::wait_for_hotkey_release(&std::mem::take(&mut self.start_keys), control)?;
+        }
+        if let (Some(k), InputAction::Key { key, modifiers, action: KeyAction::Press | KeyAction::Down }) = (&self.keep, action) {
+            let ctrl_held = self.held.keys.iter().any(|h| h.vk == 0x11);
+            if copies(key, modifiers) || (ctrl_held && copies(key, &[Modifier::Ctrl])) {
+                k.before_copy_keys(control)?;
+            }
         }
         match action {
             InputAction::Click { target, button, clicks, hold_ms, modifiers } => {
@@ -494,7 +516,10 @@ impl WindowsBackend {
             InputAction::AndroidGlobal { .. } => {
                 return Err(BackendError::new(ErrorCategory::Unsupported, "Android system actions are not available on Windows"));
             }
-            InputAction::ClipboardSet { value } => clipboard::set_text(value)?,
+            InputAction::ClipboardSet { value } => match &self.keep {
+                Some(k) => k.set_text(value, control)?,
+                None => clipboard::set_text(value)?,
+            },
             InputAction::ClipboardGet => return clipboard::get_text().map(Value::Str),
             InputAction::Notify { title, body } => self.host.notify(title, body)?,
             InputAction::Http { method, url, headers, body } => return http_action(control, *method, url, headers, body.as_deref()),
