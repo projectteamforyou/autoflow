@@ -2367,5 +2367,115 @@
    "Pemulihan cadangan bisa diurungkan",
    "5.000 riwayat disimpan"
   ]
+ },
+ "1.6.0": {
+  "en": [
+   "Start flows from the home screen or a Quick Settings tile",
+   "Record into a flow you already have",
+   "Click beside a picture, for example the box next to a label",
+   "Take the picture to look for straight from the screen",
+   "Conditions can check which app is in front",
+   "A hint when a flow was made with the phone turned the other way",
+   "Floating buttons stay in place when you turn the phone"
+  ],
+  "ko": [
+   "홈 화면 바로 가기와 빠른 설정 타일로 바로 실행합니다",
+   "만들어 둔 플로우 중간에 이어서 녹화합니다",
+   "이미지 옆 위치를 누를 수 있습니다 (예: 글자 옆 입력칸)",
+   "찾을 이미지를 화면에서 바로 따옵니다",
+   "어떤 앱이 앞에 있는지 조건으로 확인합니다",
+   "휴대폰 방향이 만들 때와 다르면 알려 줍니다",
+   "화면을 돌려도 떠 있는 버튼이 제자리에 있습니다"
+  ],
+  "ja": [
+   "ホーム画面のショートカットやクイック設定タイルから実行",
+   "作成済みのフローの途中に続けて記録",
+   "画像の横をクリック（例：ラベル横の入力欄）",
+   "探す画像を画面から直接取り込み",
+   "どのアプリが前面にあるかを条件で確認",
+   "端末の向きが作成時と違うとお知らせ",
+   "画面を回転しても浮動ボタンの位置を維持"
+  ],
+  "zh-CN": [
+   "从主屏幕快捷方式或快捷设置磁贴运行流程",
+   "在已有流程中间继续录制",
+   "点击图片旁边的位置，例如标签旁的输入框",
+   "直接从屏幕截取要查找的图片",
+   "条件可检查哪个应用在前台",
+   "手机方向与制作时不同会提示",
+   "旋转手机时悬浮按钮保持原位"
+  ],
+  "zh-TW": [
+   "從主畫面捷徑或快速設定方塊執行流程",
+   "在現有流程中間繼續錄製",
+   "點擊圖片旁邊的位置，例如標籤旁的輸入框",
+   "直接從螢幕擷取要尋找的圖片",
+   "條件可檢查哪個應用程式在前景",
+   "手機方向與製作時不同會提示",
+   "旋轉手機時懸浮按鈕保持原位"
+  ],
+  "es": [
+   "Inicia flujos desde la pantalla de inicio o los ajustes rápidos",
+   "Graba dentro de un flujo que ya tienes",
+   "Haz clic junto a una imagen, p. ej. el campo al lado de un texto",
+   "Toma la imagen que buscar directamente de la pantalla",
+   "Las condiciones comprueban qué aplicación está delante",
+   "Aviso si el teléfono está girado de otra forma que al crearlo",
+   "Los botones flotantes no se mueven al girar"
+  ],
+  "fr": [
+   "Lancer un flux depuis l’écran d’accueil ou les réglages rapides",
+   "Enregistrer au milieu d’un flux existant",
+   "Cliquer à côté d’une image, par ex. le champ près d’un libellé",
+   "Prendre l’image à chercher directement à l’écran",
+   "Les conditions vérifient quelle application est devant",
+   "Un avis si le téléphone est tourné autrement qu’à la création",
+   "Les boutons flottants restent en place quand vous tournez"
+  ],
+  "de": [
+   "Flows vom Startbildschirm oder per Schnelleinstellung starten",
+   "In einen vorhandenen Flow hinein aufzeichnen",
+   "Neben ein Bild klicken, z. B. ins Feld neben einer Beschriftung",
+   "Das gesuchte Bild direkt vom Bildschirm nehmen",
+   "Bedingungen prüfen, welche App vorne ist",
+   "Hinweis, wenn das Telefon anders gedreht ist als beim Erstellen",
+   "Schwebende Tasten bleiben beim Drehen an ihrem Platz"
+  ],
+  "pt-BR": [
+   "Inicie fluxos pela tela inicial ou pelas configurações rápidas",
+   "Grave dentro de um fluxo que você já tem",
+   "Clique ao lado de uma imagem, como o campo junto a um texto",
+   "Capture da tela a imagem a procurar",
+   "Condições verificam qual aplicativo está na frente",
+   "Aviso se o telefone está girado de outro jeito que na criação",
+   "Os botões flutuantes ficam no lugar ao girar"
+  ],
+  "ru": [
+   "Запуск сценариев с главного экрана и из быстрых настроек",
+   "Запись в середину готового сценария",
+   "Щелчок рядом с изображением, например в поле у подписи",
+   "Изображение для поиска берётся прямо с экрана",
+   "Условия проверяют, какое приложение впереди",
+   "Подсказка, если телефон повёрнут не так, как при создании",
+   "Плавающие кнопки остаются на месте при повороте"
+  ],
+  "vi": [
+   "Chạy luồng từ màn hình chính hoặc ô Cài đặt nhanh",
+   "Ghi tiếp vào luồng đã có",
+   "Nhấp bên cạnh ảnh, ví dụ ô nhập cạnh nhãn",
+   "Lấy ảnh cần tìm ngay từ màn hình",
+   "Điều kiện kiểm tra ứng dụng nào đang ở phía trước",
+   "Báo khi điện thoại xoay khác lúc tạo luồng",
+   "Nút nổi giữ nguyên vị trí khi xoay máy"
+  ],
+  "id": [
+   "Jalankan alur dari layar utama atau ubin Setelan Cepat",
+   "Rekam ke dalam alur yang sudah ada",
+   "Klik di samping gambar, misalnya kotak di sebelah label",
+   "Ambil gambar yang dicari langsung dari layar",
+   "Kondisi dapat memeriksa aplikasi mana yang di depan",
+   "Petunjuk jika arah ponsel berbeda dari saat dibuat",
+   "Tombol mengambang tetap di tempat saat ponsel diputar"
+  ]
  }
 }
