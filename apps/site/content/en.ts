@@ -132,7 +132,7 @@ export const en = {
     },
     eyebrow: "New in 1.6 · Start flows from the tray or home screen",
     newTag: "NEW",
-    news: "1.5: open Excel files directly, see variables while a flow runs, recorded clicks carry the button’s name, and a click waits for a button that appears late",
+    news: "1.6: start flows from the tray or your home screen, record into a flow you already have, click beside a picture, and check which window is in front",
     h1a: "Automate anything you repeat.",
     h1b: "Safely.",
     slogan: "A new world where what you imagine is what you build — and it runs.",

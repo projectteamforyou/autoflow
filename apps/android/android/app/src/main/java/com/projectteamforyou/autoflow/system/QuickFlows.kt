@@ -66,7 +66,7 @@ object QuickFlows {
     /** Every flow there is ([ids], from `triggers_sync`): shortcuts on the home screen of the others say that they are gone. */
     fun known(context: Context, ids: Set<String>): Deferred<Unit> {
         val app = context.applicationContext ?: context
-        return scope.async { shortcuts("checked") { retire(app, ids + stored(app).map { it.id }) } }
+        return scope.async { shortcuts("checked") { retire(app, ids) } }
     }
 
     /** What the tile runs; null when nothing is offered. */

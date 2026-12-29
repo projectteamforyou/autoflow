@@ -41,6 +41,7 @@ export async function applyProfiles(profiles: InputProfile[], flows: Flow[]) {
 }
 
 export async function wasApplied(): Promise<boolean> {
+  listen();
   if (!hasNativeBridge) return false;
   return (await kv.get<boolean>(KEYFORGE_APPLIED_KEY).catch(() => undefined)) === true;
 }
@@ -57,14 +58,18 @@ const set = (next: KeyforgeState) => {
   state = next;
   for (const l of listeners) l();
 };
+/** For the life of the page: the active profile changes on every page, also when all is suspended from the tray. */
+let listening = false;
+const listen = () => {
+  if (listening) return;
+  listening = true;
+  onBridgeEvent((e) => e.kind === "profileActivated" && set({ ...state, active: e.profileId }));
+};
 const subscribe = (l: () => void) => {
   listeners.add(l);
-  const off = onBridgeEvent((e) => e.kind === "profileActivated" && set({ ...state, active: e.profileId }));
+  listen();
   if (state.applied === null) void wasApplied().then((yes) => state.applied === null && set({ ...state, applied: yes }));
-  return () => {
-    off();
-    listeners.delete(l);
-  };
+  return () => void listeners.delete(l);
 };
 /** What Keyforge does on this device, for the screens that show it. */
 export const useKeyforgeState = (): KeyforgeState => useSyncExternalStore(subscribe, () => state);

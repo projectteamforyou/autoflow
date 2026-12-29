@@ -127,7 +127,7 @@ export const de: Content = {
     },
     eyebrow: "Neu in 1.6 · Start aus Infobereich oder Startbildschirm",
     newTag: "NEU",
-    news: "1.5: Excel-Dateien direkt öffnen, Variablen während der Ausführung sehen, aufgezeichnete Klicks tragen den Namen der Schaltfläche, und ein Klick wartet auf Schaltflächen, die später erscheinen",
+    news: "1.6: Flows aus dem Infobereich oder vom Startbildschirm starten, in einen vorhandenen Flow aufzeichnen, neben ein Bild klicken und prüfen, welches Fenster vorne ist",
     h1a: "Automatisiere alles, was du wiederholst.",
     h1b: "Sicher.",
     slogan: "Eine neue Welt: Was du dir vorstellst, baust du – und es läuft.",

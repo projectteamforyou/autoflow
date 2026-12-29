@@ -127,7 +127,7 @@ export const es: Content = {
     },
     eyebrow: "Novedad en 1.6 · Inicia desde la bandeja o la pantalla de inicio",
     newTag: "NUEVO",
-    news: "1.5: abre archivos de Excel directamente, mira las variables durante la ejecución, los clics grabados llevan el nombre del botón y un clic espera al botón que tarda en aparecer",
+    news: "1.6: inicia flujos desde la bandeja o la pantalla de inicio, graba dentro de un flujo que ya tienes, haz clic junto a una imagen y comprueba qué ventana está delante",
     h1a: "Automatiza todo lo que repites.",
     h1b: "Con seguridad.",
     slogan: "Un mundo nuevo: lo que imaginas, lo construyes, y funciona.",

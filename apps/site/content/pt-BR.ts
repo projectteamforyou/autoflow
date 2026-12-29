@@ -127,7 +127,7 @@ export const ptBR: Content = {
     },
     eyebrow: "Novo na 1.6 · Inicie pela bandeja ou tela inicial",
     newTag: "NOVO",
-    news: "1.5: abra arquivos do Excel diretamente, veja as variáveis durante a execução, os cliques gravados levam o nome do botão e um clique espera o botão que demora a aparecer",
+    news: "1.6: inicie fluxos pela bandeja ou pela tela inicial, grave dentro de um fluxo que você já tem, clique ao lado de uma imagem e verifique qual janela está na frente",
     h1a: "Automatize tudo o que você repete.",
     h1b: "Com segurança.",
     slogan: "Um novo mundo: o que você imagina, você constrói — e funciona.",

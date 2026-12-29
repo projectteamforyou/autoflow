@@ -127,7 +127,7 @@ export const id: Content = {
     },
     eyebrow: "Baru di 1.6 · Jalankan dari baki atau layar utama",
     newTag: "BARU",
-    news: "1.5: buka file Excel langsung, lihat variabel saat alur berjalan, klik rekaman diberi nama tombolnya, dan klik menunggu tombol yang terlambat muncul",
+    news: "1.6: jalankan alur dari baki atau layar utama, rekam ke alur yang sudah ada, klik di samping gambar, dan periksa jendela mana yang di depan",
     h1a: "Otomatiskan semua yang Anda ulang.",
     h1b: "Dengan aman.",
     slogan: "Dunia baru: apa yang Anda bayangkan, Anda bangun — dan langsung berjalan.",

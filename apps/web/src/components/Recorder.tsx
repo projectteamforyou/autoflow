@@ -4,7 +4,9 @@ import { useT } from "../i18n";
 import { errorText } from "../lib/errorText";
 import { tryInvoke } from "../lib/native";
 import { claimRecorder, recordedSteps, type Recorded } from "../lib/recording";
+import { useSuspended } from "../lib/quick";
 import { useStore } from "../lib/store";
+import { RECORD_KEY } from "../lib/triggers";
 import { invoke, onBridgeEvent, platform } from "../platform";
 import { requestAccessibility } from "./AccessibilityNeeded";
 import { Icon } from "./Icon";
@@ -24,7 +26,10 @@ export function Recorder({ onDone, startNow, bare }: { /** Inside a dialog that 
 
   const haltHotkey = useStore((s) => s.settings.haltHotkey);
   const recordHotkey = useStore((s) => s.settings.recordHotkey);
-  const stopKeys = [haltHotkey, ...(platform === "windows" && recordHotkey ? [recordHotkey] : [])].map(hotkeyToString).join(" / ");
+  // Another app may have the key, and while suspended only the emergency stop works.
+  const recordKeyOff = useStore((s) => !!s.triggerFailures[RECORD_KEY]);
+  const suspended = useSuspended();
+  const stopKeys = [haltHotkey, ...(platform === "windows" && recordHotkey && !recordKeyOff && !suspended ? [recordHotkey] : [])].map(hotkeyToString).join(" / ");
   // One stop at a time: the Stop button and the hotkey can arrive together.
   const stopping = useRef(false);
 

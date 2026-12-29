@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type ClipboardEvent, type ReactNode } from "react";
 import { Icon } from "../../components/Icon";
 import { confirmDialog, promptDialog } from "../../lib/dialog";
-import { IMAGE_MAX_BYTES, IMAGE_MAX_SIDE, checkPngDataUrl, deleteImage, importImage, isValidImageRef, listImages, readAsDataUrl, sanitizeImageRef, toPng } from "../../lib/images";
+import { IMAGE_MAX_BYTES, IMAGE_MAX_SIDE, checkPngDataUrl, deleteImage, importImage, isValidImageRef, pngBlob, listImages, readAsDataUrl, sanitizeImageRef, toPng } from "../../lib/images";
 import { distinct, listApps, listWindows, tryInvoke } from "../../lib/native";
 import { pickArea } from "../../lib/pickArea";
 import { errorText } from "../../lib/errorText";
@@ -98,7 +98,7 @@ export function ImageRefField({ value, onChange }: { value: string; onChange: (r
       const area = platform === "windows" ? await pickArea() : { region: { x: 0, y: 0, w: 0, h: 0 } };
       if (!area) return;
       const { dataUrl } = await invoke("image_capture", { ref: "", region: area.region, ...("display" in area && area.display ? { displayId: area.display } : {}) });
-      if (platform === "windows") await add(await (await fetch(dataUrl)).blob(), stamp("screen"));
+      if (platform === "windows") await add(pngBlob(dataUrl), stamp("screen"));
       else setShot(dataUrl);
     } catch (e) {
       const code = (e as { code?: unknown } | null)?.code;

@@ -127,7 +127,7 @@ export const fr: Content = {
     },
     eyebrow: "Nouveau en 1.6 · Lancement depuis la barre ou l’accueil",
     newTag: "NOUVEAU",
-    news: "1.5 : ouvrez directement un fichier Excel, suivez les variables pendant l’exécution, les clics enregistrés portent le nom du bouton, et un clic attend un bouton qui tarde à s’afficher",
+    news: "1.6 : lancez vos flux depuis la zone de notification ou l’écran d’accueil, enregistrez dans un flux existant, cliquez à côté d’une image et vérifiez quelle fenêtre est devant",
     h1a: "Automatisez tout ce que vous répétez.",
     h1b: "En toute sécurité.",
     slogan: "Un nouveau monde : ce que vous imaginez, vous le construisez, et ça tourne.",

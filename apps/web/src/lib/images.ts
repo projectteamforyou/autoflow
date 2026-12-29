@@ -58,6 +58,12 @@ export function pngSize(dataUrl: string): { width: number; height: number } | nu
   return { width: u32(16), height: u32(20) };
 }
 
+/** The picture of a PNG data URL. Not with `fetch`: the Windows app's content security policy refuses it for data URLs. */
+export function pngBlob(dataUrl: string): Blob {
+  const bytes = Uint8Array.from(atob(dataUrl.slice(dataUrl.indexOf(",") + 1)), (c) => c.charCodeAt(0));
+  return new Blob([bytes], { type: "image/png" });
+}
+
 export type ImageProblem = { key: "editor.image.notPng" } | { key: "editor.image.tooBig"; params: { mb: number } } | { key: "editor.image.tooLarge"; params: { px: number } };
 
 /** The reason a data URL would be refused by `image_import`, as an i18n key; null when it is fine. */

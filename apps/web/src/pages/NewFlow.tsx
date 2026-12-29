@@ -1,5 +1,5 @@
 import { SITE_URL } from "../lib/site";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from "react-router-dom";
 import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
@@ -104,12 +104,15 @@ function RecordIntro() {
 function NativeRecorder() {
   const t = useT();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  // Once: going back to this page or loading it again must not start a recording.
+  const [now] = useState(params.get("now") === "1");
+  useEffect(() => void (now && setParams({}, { replace: true })), []);
   return (
     <Shell title={<h2>{t("home.quick.record")}</h2>}>
       <div className="page" style={{ maxWidth: 680 }}>
         <Recorder
-          startNow={params.get("now") === "1"}
+          startNow={now}
           onDone={async (rec, leaving) => {
             const f = await saveRecording(rec);
             if (!f) return;

@@ -89,7 +89,8 @@ class QuickFlowsTest {
         assertEquals(listOf("p"), sm.pinnedShortcuts.map { it.id })
         known("a", "p")
         assertTrue(sm.pinnedShortcuts.single().isEnabled)
-        known("a")
+        runBlocking { QuickFlows.sync(app, listOf(QuickFlows.Item("p", "Pinned"))).await() }
+        known("a") // the page tells the triggers first, the offered flows a moment later
         assertEquals(setOf("p"), disabled().keys)
         disabled().values.forEach { ReflectionHelpers.callInstanceMethod<Any?>(it, "addFlags", ReflectionHelpers.ClassParameter.from(Int::class.java, 1 shl 6)) } // as Android marks it
         known("a", "p")

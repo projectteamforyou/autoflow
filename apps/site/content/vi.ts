@@ -127,7 +127,7 @@ export const vi: Content = {
     },
     eyebrow: "Mới trong 1.6 · Chạy từ khay hoặc màn hình chính",
     newTag: "MỚI",
-    news: "1.5: mở trực tiếp tệp Excel, xem biến khi luồng đang chạy, cú nhấp đã ghi mang tên nút, và cú nhấp chờ nút xuất hiện chậm",
+    news: "1.6: chạy luồng từ khay hoặc màn hình chính, ghi tiếp vào luồng đã có, nhấp bên cạnh ảnh và kiểm tra cửa sổ nào đang ở phía trước",
     h1a: "Tự động hóa mọi việc bạn lặp lại.",
     h1b: "Một cách an toàn.",
     slogan: "Một thế giới mới: tưởng tượng gì, tạo nấy — và chạy ngay.",
