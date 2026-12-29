@@ -1,5 +1,6 @@
 package com.projectteamforyou.autoflow
 
+import android.app.KeyguardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -17,6 +18,7 @@ import com.getcapacitor.CapConfig
 import com.getcapacitor.WebViewListener
 import com.projectteamforyou.autoflow.a11y.AccessibilityDisclosure
 import com.projectteamforyou.autoflow.bridge.AutoFlowNativePlugin
+import com.projectteamforyou.autoflow.run.RunRequests
 
 /** Hosts the web app (apps/web/dist) and registers the native AutoFlow bridge. */
 class MainActivity : BridgeActivity() {
@@ -28,6 +30,8 @@ class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         registerPlugin(AutoFlowNativePlugin::class.java)
         super.onCreate(savedInstanceState)
+        // Not of an activity that Android puts back (font size, a process that was closed): its intent was seen to before.
+        if (savedInstanceState == null) askedToRun(intent)
         if (bridge == null) {
             // No WebView at all (BridgeActivity has put up the same layout then), or a too old one ([load]).
             showWebViewHelp()
@@ -48,6 +52,30 @@ class MainActivity : BridgeActivity() {
     override fun onStart() {
         super.onStart()
         onScreen = true
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        askedToRun(intent)
+        passRunRequests()
+    }
+
+    private fun askedToRun(from: Intent?) {
+        val flow = RunRequests.flowOf(from) ?: return
+        // Used up: nothing reads it a second time.
+        intent = Intent(this, MainActivity::class.java)
+        RunRequests.add(flow)
+    }
+
+    /** Hands them to the page once the user can see it: resumed, and no lock screen over it (it goes a moment after). */
+    private fun passRunRequests() {
+        if (!resumed || isDestroyed || !RunRequests.any) return
+        if (locked(this)) window.decorView.postDelayed(::passRunRequests, UNLOCK_POLL_MS) else RunRequests.tell()
+    }
+
+    override fun onPause() {
+        resumed = false
+        super.onPause()
     }
 
     override fun onStop() {
@@ -109,6 +137,8 @@ class MainActivity : BridgeActivity() {
 
     override fun onResume() {
         super.onResume()
+        resumed = true
+        passRunRequests()
         // Back from Android's Accessibility settings without the service on: explain a blocked ("Restricted") switch.
         AccessibilityDisclosure.onActivityResumed(this)
     }
@@ -242,6 +272,14 @@ class MainActivity : BridgeActivity() {
         private const val TAG = "AutoFlow"
         /** The app is on screen: Android then lets it open other apps. */
         @Volatile internal var onScreen = false
+        @Volatile private var resumed = false
+        private const val UNLOCK_POLL_MS = 300L
+
+        private fun locked(context: android.content.Context) = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+
+        /** The user has the app before them, and no lock screen over it. */
+        internal fun inView(context: android.content.Context) = resumed && !locked(context)
+
         /** Survives recreate(): the activity instance is new, the process is not. */
         private var lastRendererGone = 0L
         /** How long Back waits for the web app's answer before falling back to history / leaving. */

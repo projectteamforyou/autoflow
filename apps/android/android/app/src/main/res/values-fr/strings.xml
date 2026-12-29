@@ -113,4 +113,10 @@
     <string name="err_cat_internal">Erreur interne</string>
     <string name="err_cat_display">Écran absent</string>
     <string name="err_cat_timeout">Délai dépassé</string>
+    <string name="capture_bar_hint">Ouvrez l\'app, puis Capturer</string>
+    <string name="capture_bar_start">Capturer</string>
+    <string name="shortcut_gone">Ce flux a été supprimé dans AutoFlow</string>
+    <string name="made_upright">Créé avec le téléphone à la verticale : tournez-le, puis Démarrer</string>
+    <string name="made_sideways">Créé avec le téléphone à l\'horizontale : tournez-le, puis Démarrer</string>
+    <string name="tile_run" formatted="true">Exécuter %1$s</string>
 </resources>

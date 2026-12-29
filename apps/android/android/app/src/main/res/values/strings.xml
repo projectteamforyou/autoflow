@@ -117,4 +117,10 @@
     <string name="err_cat_internal">Internal error</string>
     <string name="err_cat_display">Monitor missing</string>
     <string name="err_cat_timeout">Timed out</string>
+    <string name="capture_bar_hint">Open your app, then tap Capture</string>
+    <string name="capture_bar_start">Capture</string>
+    <string name="shortcut_gone">This flow was deleted in AutoFlow</string>
+    <string name="made_upright">Made with the phone upright: turn it, then tap Start</string>
+    <string name="made_sideways">Made with the phone sideways: turn it, then tap Start</string>
+    <string name="tile_run" formatted="true">Run %1$s</string>
 </resources>

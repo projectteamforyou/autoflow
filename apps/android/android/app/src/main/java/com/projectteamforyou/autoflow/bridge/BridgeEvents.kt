@@ -73,6 +73,8 @@ object BridgeEvents {
     fun profileActivated(profileId: String?) = emit(buildJsonObject { put("kind", "profileActivated"); put("profileId", profileId?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull) })
     /** The recording was ended over the other app: the page takes it over. */
     fun recordingEnded() = emit(buildJsonObject { put("kind", "recordingEnded") })
+    /** A flow asked for outside the app ([com.projectteamforyou.autoflow.run.RunRequests]): the page runs it as with its Run button. */
+    fun runRequest(flowId: String) = emit(buildJsonObject { put("kind", "runRequest"); put("flowId", flowId) })
     /** [picked]: the answer of `pick_point`. */
     fun pointPicked(picked: JsonObject) {
         val event = JsonObject(picked + ("kind" to kotlinx.serialization.json.JsonPrimitive("pointPicked")))

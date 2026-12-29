@@ -23,6 +23,7 @@ import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
+import com.projectteamforyou.autoflow.MainActivity
 import com.projectteamforyou.autoflow.a11y.AccessibilityDisclosure
 import com.projectteamforyou.autoflow.a11y.AutoFlowAccessibilityService
 import com.projectteamforyou.autoflow.a11y.ProtectedScreens
@@ -36,11 +37,13 @@ import com.projectteamforyou.autoflow.engine.placeRect
 import com.projectteamforyou.autoflow.keyforge.ProfileManager
 import com.projectteamforyou.autoflow.run.FinishedRuns
 import com.projectteamforyou.autoflow.run.RunManager
+import com.projectteamforyou.autoflow.run.RunRequests
 import com.projectteamforyou.autoflow.run.TemplateImages
 import com.projectteamforyou.autoflow.secrets.SecretStore
 import com.projectteamforyou.autoflow.system.CaptureService
 import com.projectteamforyou.autoflow.system.DeviceState
 import com.projectteamforyou.autoflow.system.Intents
+import com.projectteamforyou.autoflow.system.QuickFlows
 import com.projectteamforyou.autoflow.system.ScreenCapture
 import com.projectteamforyou.autoflow.triggers.TriggerEngine
 import kotlinx.coroutines.CancellationException
@@ -177,7 +180,10 @@ class AutoFlowNativePlugin : Plugin() {
         if (bridge == null) return
         for (event in batch) {
             // The page does not listen yet, or was just loaded again: the end of a run is kept for it, a picked point waits.
-            event.endedRun?.let { if (unsubscribe != null && hasListeners(BridgeEvents.EVENT_NAME)) FinishedRuns.seen(it) else FinishedRuns.missed(context, it) }
+            val heard = unsubscribe != null && hasListeners(BridgeEvents.EVENT_NAME)
+            event.endedRun?.let { if (heard) FinishedRuns.seen(it) else FinishedRuns.missed(context, it) }
+            // Either now or as an answer of run_requests, never both; and not when it was put off or answered meanwhile.
+            if (event.kind == "runRequest" && !(heard && MainActivity.inView(context) && RunRequests.take(event.js.getString("flowId").orEmpty()))) continue
             try {
                 notifyListeners(BridgeEvents.EVENT_NAME, event.js, event.kind == "pointPicked")
             } catch (e: Exception) {
@@ -434,8 +440,31 @@ class AutoFlowNativePlugin : Plugin() {
     }
 
     @PluginMethod
+    fun run_requests(call: PluginCall) = async(call) {
+        // Not before the user can see it: they come as events then (MainActivity.passRunRequests).
+        buildJsonArray { if (MainActivity.inView(context)) RunRequests.takeAll().forEach { add(JsonPrimitive(it)) } }
+    }
+
+    @PluginMethod
+    fun quick_sync(call: PluginCall) {
+        val flows = args(call)["flows"] as? JsonArray ?: return fail(call, "flows is required", "validation")
+        // Begun here, not in the background task: the calls come in order, and the last list has to win.
+        val done = QuickFlows.sync(context, QuickFlows.itemsOf(flows))
+        async(call) { done.await(); JsonNull }
+    }
+
+    @PluginMethod
+    fun flow_shortcut(call: PluginCall) = async(call) {
+        val a = args(call)
+        val id = a.string("flowId")?.takeIf(RunRequests::isFlowId) ?: throw IllegalArgumentException("flowId is required")
+        QuickFlows.pin(context, QuickFlows.Item(id, QuickFlows.shortName(a.string("name").orEmpty())))
+        JsonNull
+    }
+
+    @PluginMethod
     fun triggers_sync(call: PluginCall) = async(call) {
         val a = args(call)
+        (a["known"] as? JsonArray)?.let { k -> QuickFlows.known(context, k.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }.toSet()) }
         TriggerEngine.sync(context, a["flows"] as? JsonArray ?: JsonArray(emptyList()), a["emergencyStop"], a["library"] as? JsonArray).toJson()
     }
 
@@ -568,6 +597,64 @@ class AutoFlowNativePlugin : Plugin() {
             a.string("dataUrl") ?: throw IllegalArgumentException("dataUrl is required"),
         )
         JsonNull
+    }
+
+    /**
+     * A picture of the screen for `findImage` / image targets: AutoFlow leaves, the user opens the other app and taps
+     * "Capture" on a small bar. A region of 0 × 0, or as large as the screen, is the whole screen, whichever way the phone is
+     * held by then. Without a ref it is only answered, for the page to cut out the part that is then imported.
+     */
+    @PluginMethod
+    fun image_capture(call: PluginCall) {
+        val a = args(call)
+        val ref = a.string("ref") ?: return fail(call, "ref is required", "validation")
+        val r = a["region"] as? JsonObject ?: return fail(call, "region is required", "validation")
+        fun num(k: String): Double = (r[k] as? JsonPrimitive)?.doubleOrNull?.takeIf { it.isFinite() } ?: -1.0
+        val (x, y, w, h) = listOf("x", "y", "w", "h").map { num(it).roundToInt() }
+        if (x < 0 || y < 0 || w < 0 || h < 0 || (w == 0) != (h == 0)) return fail(call, "the region must be a rectangle on the screen, in px", "validation")
+        if ((a.string("displayId") ?: "primary") != "primary") return fail(call, "that display is not connected", "validation")
+        val s = DeviceState.screen(context)
+        val whole = w == 0 || (x == 0 && y == 0 && ((w == s.width && h == s.height) || (w == s.height && h == s.width)))
+        try {
+            // Said before the user goes to the other app for nothing.
+            if (ref.isNotEmpty()) TemplateImages.check(ref, if (whole) s.width else w, if (whole) s.height else h)
+        } catch (e: IllegalArgumentException) {
+            return fail(call, e.message ?: "invalid ref", "validation")
+        }
+        if (!ScreenCapture.isActive) return fail(call, "screen capture is not enabled: allow it in AutoFlow under Permissions", "permission")
+        val svc = a11yOrReject(call) ?: return
+        scope.launch {
+            try {
+                val shot = svc.overlays.startCapture {
+                    // Not of this activity, which does not hear that the phone was turned while it is in the background.
+                    val now = DeviceState.screen(svc)
+                    if (whole) ScreenCapture.capture(context, 0, 0, now.width, now.height) else ScreenCapture.capture(context, x, y, w, h)
+                }
+                if (shot.isActive) leave()
+                val taken = try {
+                    shot.await()
+                } catch (e: CancellationException) {
+                    // This page is gone: nobody waits for the picture any more, and the bar goes with it.
+                    shot.cancel()
+                    throw e
+                }
+                call.resolve(withContext(Dispatchers.Default) {
+                    val url = taken.toPngDataUrl()
+                    if (ref.isNotEmpty()) TemplateImages.save(context, ref, url)
+                    wrap(buildJsonObject { put("width", taken.w); put("height", taken.h); put("dataUrl", url) })
+                })
+            } catch (e: CancellationException) {
+                fail(call, "the capture was cancelled", "user")
+            } catch (e: BackendException) {
+                fail(call, e.message ?: "the capture failed", e.category.json)
+            } catch (e: IllegalArgumentException) {
+                fail(call, e.message ?: "the picture cannot be stored", "validation")
+            } catch (e: Exception) {
+                fail(call, "the capture failed: ${e.message ?: e.javaClass.simpleName}", "internal")
+            } catch (_: OutOfMemoryError) {
+                fail(call, "there is not enough memory for the picture", "environment")
+            }
+        }
     }
 
     @PluginMethod

@@ -19,9 +19,11 @@
 //      button is there) → Halt → the run is in the history as stopped; a second run is cancelled at the bar
 //   6. a recording over another app: Start recording → AutoFlow steps aside → "Record" on the bar → three taps → the red
 //      bar → AutoFlow comes back and opens a flow with the three taps
-//   7. activity recreation (font size change, which AutoFlow does not handle in configChanges) — twice: after each,
+//   7. a flow started from a launcher shortcut (its intent, sent with adb): the start bar shows, sent again a new one takes
+//      its place, and cancelled there it leaves nothing in the history
+//   8. activity recreation (font size change, which AutoFlow does not handle in configChanges) — twice: after each,
 //      exactly ONE WebView page may exist (a second one = the destroyed activity's WebView still running the app)
-//   8. the app still responds: Library again, the flow is still there
+//   9. the app still responds: Library again, the flow is still there
 // Fails on: any step timing out, an uncaught JS error / console.error in the app page (DevTools), or in logcat a
 // crash/ANR of the app, a "Handler on a dead thread" warning in the app, or an app console error (journey-lib.mjs).
 //
@@ -584,6 +586,48 @@ async function recordOverAnotherApp(ui) {
   await setService(false);
 }
 
+/** All rows of one of the app's tables. */
+const rows = (ui, table) => ui.cdp.eval((table) => new Promise((done) => {
+  const o = indexedDB.open("autoflow");
+  o.onsuccess = () => {
+    const g = o.result.transaction(table).objectStore(table).getAll();
+    g.onsuccess = () => { o.result.close(); done(g.result.map((r) => ({ id: r.id, name: r.name }))); };
+  };
+}), table);
+
+/** The intent of a launcher shortcut (RunRequests.kt), twice. The service on, so no uiautomator in here either. */
+async function runFromShortcut(ui) {
+  await setService(true);
+  await sleep(1500);
+  const flow = (await rows(ui, "flows")).find((f) => f.name.startsWith(S["new.name.click"])) ?? fail("the auto clicker is not in the Library");
+  const before = (await rows(ui, "runs")).length;
+  const all = async () => adb(["logcat", "-d", "-v", "brief"], { allowFail: true, timeout: 60_000 });
+  const count = async (re) => (await all()).match(re)?.length ?? 0;
+  const bars = await count(/start bar at/g);
+  const ends = await count(/\(manual\) ended: stopped/g);
+  const open = async (nth) => {
+    await sh(`am start -a ${PKG}.action.RUN_FLOW -n ${PKG}/.MainActivity --es flowId ${flow.id}`);
+    const bar = await waitFor("the start bar of the shortcut's flow", () => logged("start bar at (\\d+),(\\d+) cancel (\\d+),(\\d+)", bars + nth), { timeout: 20_000 });
+    await waitFor("AutoFlow out of the way", async () => (await inFront()) !== PKG, { timeout: 10_000 });
+    await sleep(2000);
+    return { x: +bar[3], y: +bar[4] };
+  };
+  await open(0);
+  await shot("shortcut-start-bar");
+  const cancel = await open(1);
+  await waitFor("the first of the two replaced", async () => (await count(/\(manual\) ended: stopped/g)) === ends + 1, { timeout: 10_000 });
+  await sh(`input tap ${cancel.x} ${cancel.y}`);
+  await waitFor("the run cancelled at the bar", async () => (await count(/\(manual\) ended: stopped/g)) === ends + 2, { timeout: 10_000 });
+  // Opened the usual way, and a moment for a request that would be answered twice.
+  await sh(`am start -n ${PKG}/.MainActivity`);
+  await waitFor("the app in front", async () => (await inFront()) === PKG, { timeout: 15_000 });
+  await sleep(3000);
+  if ((await count(/start bar at/g)) !== bars + 2) fail("a flow asked for twice was started more often");
+  const after = (await rows(ui, "runs")).length;
+  if (after !== before) fail(`runs that were cancelled before they began are in the history: ${after} instead of ${before}`);
+  await setService(false);
+}
+
 /* ================================================================== the journey */
 
 /** A main-navigation entry: the phone bottom bar, or the sidebar on a wide screen (only visible ones match). */
@@ -653,6 +697,8 @@ async function journey() {
   await step("run over another app", () => runOverAnotherApp(ui));
 
   await step("record over another app", () => recordOverAnotherApp(ui));
+
+  await step("started from a launcher shortcut", () => runFromShortcut(ui));
 
   await step("activity recreation ×2 → one WebView", async () => {
     await recreate(ui, "1.3", "recreation 1");
