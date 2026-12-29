@@ -1,15 +1,17 @@
-import { Suspense, lazy, useEffect, useMemo, type ComponentType } from "react";
-import { HashRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { calledFlows, hotkeyToString } from "@autoflow/core";
 import { useStore } from "../lib/store";
 import { applyTheme, DialogHost, PulseBar, Toasts } from "../components/Shell";
 import { keyFromEvent, withoutNumpad } from "../components/ui";
-import { rescueRecording } from "../lib/recording";
+import { recorderOpen, rescueRecording } from "../lib/recording";
 import { attachRunBridge, haltAll, pauseRun, resumeRun, stopRun } from "../lib/runner";
 import { isTypingTarget } from "../pages/editor/Shortcuts";
-import { invoke, hasNativeBridge, platform } from "../platform";
-import { armedFlows } from "../lib/triggers";
+import { invoke, hasNativeBridge, onBridgeEvent, platform } from "../platform";
+import { startQuick } from "../lib/quick";
+import { RECORD_KEY, armedFlows } from "../lib/triggers";
 import { errorText } from "../lib/errorText";
+import { t, useLocale } from "../i18n";
 import { applyProfiles, profileLibrary, wasApplied } from "../lib/keyforgeApply";
 import { Home } from "../pages/Home";
 import { Library } from "../pages/Library";
@@ -129,12 +131,12 @@ function Effects() {
       // Flows the armed ones call ("run flow") go along: a schedule that fires must be able to resolve them.
       const armed = armedFlows(flows, paused, platform);
       const called = calledFlows(armed, (id) => flows.find((f) => f.id === id));
-      void invoke("triggers_sync", { flows: armed, emergencyStop: settings.haltHotkey, gestures: settings.gestures, known: flows.map((f) => f.id), ...(called.length ? { library: called } : {}) })
+      void invoke("triggers_sync", { flows: armed, emergencyStop: settings.haltHotkey, gestures: settings.gestures, known: flows.map((f) => f.id), ...(platform === "windows" && settings.recordHotkey ? { recordKey: settings.recordHotkey } : {}), ...(called.length ? { library: called } : {}) })
         .then((r) => {
           const st = useStore.getState();
           // Toast only what is newly failing (this runs after every library edit); the Library badge shows the reason for as long as it lasts.
           const before = st.triggerFailures;
-          for (const f of r.failed) if (before[f.flowId] !== f.reason) st.toast("warning", `${flows.find((x) => x.id === f.flowId)?.name ?? f.flowId}: ${f.reason}`);
+          for (const f of r.failed) if (before[f.flowId] !== f.reason) st.toast("warning", `${f.flowId === RECORD_KEY ? t("settings.recordKey") : (flows.find((x) => x.id === f.flowId)?.name ?? f.flowId)}: ${f.reason}`);
           st.setTriggerFailures(r.failed);
           st.setGesturesActive(r.gesturesActive ?? false);
           lastSyncError = null;
@@ -149,7 +151,13 @@ function Effects() {
         });
     }, 800);
     return () => clearTimeout(id);
-  }, [flows, paused, settings.haltHotkey, settings.gestures, ready]);
+  }, [flows, paused, settings.haltHotkey, settings.recordHotkey, settings.gestures, ready]);
+  const navigate = useNavigate();
+  const go = useRef(navigate);
+  go.current = navigate;
+  useEffect(() => (ready ? startQuick((to) => go.current(to)) : undefined), [ready]);
+  // The recording key, pressed in another app: the recorder page hears it itself while it is open.
+  useEffect(() => onBridgeEvent((e) => void (e.kind === "hotkey" && e.action === "record" && !recorderOpen() && go.current("/new/record?now=1"))), []);
   // Keyforge: profiles the user applied on this device come back after a restart and follow every edit
   // (a deleted or disabled profile is switched off natively). Never applied here → nothing is sent.
   const profiles = useStore((s) => s.profiles);
@@ -176,6 +184,32 @@ function Effects() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profiles, libraryKey, ready]);
   return null;
+}
+
+/**
+ * The screen's name in the tab and for a screen reader. Every screen was called "AutoFlow", and opening a flow said
+ * nothing at all to someone who cannot see it.
+ */
+export function ScreenName() {
+  const { pathname } = useLocation();
+  const locale = useLocale();
+  const first = useRef(true);
+  const [name, setName] = useState("");
+  useEffect(() => {
+    let tries = 0;
+    // The screen may still be loading.
+    const id = setInterval(() => {
+      const text = (document.querySelector(".topbar-title :is(h1, h2)") ?? document.querySelector(".onboard h1"))?.textContent?.trim();
+      if (!text && ++tries < 50) return;
+      clearInterval(id);
+      document.title = text ? `${text} – AutoFlow` : "AutoFlow";
+      // The first one is read with the page.
+      if (!first.current && text) setName(text);
+      first.current = false;
+    }, 100);
+    return () => clearInterval(id);
+  }, [pathname, locale]);
+  return <div className="sr-only" role="status">{name}</div>;
 }
 
 /** The routes inside the error boundary; the boundary resets when the path changes. */
@@ -218,6 +252,7 @@ export function App() {
     <HashRouter>
       <Effects />
       <Screens />
+      <ScreenName />
       <PulseBar />
       <Toasts />
       <DialogHost />

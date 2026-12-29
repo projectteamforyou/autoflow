@@ -90,6 +90,8 @@ export class SandboxBackend implements Backend {
         return { ...this.pointer };
       case "element":
       case "image":
+      case "near":
+      case "calc": // the engine works these out before an action gets here
         return { x: Math.round(s.width / 2), y: Math.round(s.height / 2) };
     }
   }

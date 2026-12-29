@@ -23,6 +23,7 @@ const HOTKEY_ISSUES = new Set(["lint.hotkeyNoModifier", "lint.noStopHotkey"]);
  */
 export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChange: (f: Flow) => void; errors?: LintIssue[] }) {
   const t = useT();
+  const halt = hotkeyToString(useStore((x) => x.settings.haltHotkey));
   const hotkeyErrors = errors.filter((e) => HOTKEY_ISSUES.has(e.key));
   const otherErrors = errors.filter((e) => !HOTKEY_ISSUES.has(e.key));
   /** The interval set last. */
@@ -207,7 +208,7 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
           <Group label={t("easy.startHotkey")} hint={t("easy.startHotkeyHint")}>
             <HotkeyInput value={model.startHotkey} allowClear onChange={(h) => set({ startHotkey: h })} />
           </Group>
-          <Group label={t("easy.stopHotkey")} hint={t("easy.stopHotkeyHint")}>
+          <Group label={t("easy.stopHotkey")} hint={t("easy.stopHotkeyHint", { halt })}>
             <HotkeyInput value={model.stopHotkey} onChange={(h) => h && set({ stopHotkey: h })} />
           </Group>
         </div>}
@@ -228,7 +229,7 @@ export function EasyEditor({ flow, onChange, errors = [] }: { flow: Flow; onChan
         <div className="summary-line">
           <Icon name="Zap" size={16} />
           {kindUi === "click" && model.atCursor ? t("easy.sum.cursor") : kindUi === "click" ? t("easy.sum.click", { n: model.points.length }) : kindUi === "keys" ? t("easy.sum.keys", { keys: model.keys.map((k) => hotkeyToString(k)).join(" → ") }) : kindUi === "swipe" ? t("easy.sum.swipe") : t("easy.sum.text")}
-          <span className="badge">{t("easy.sum.every", { ms: model.intervalMs >= 1000 ? durationText(model.intervalMs, "s", t) : `${model.intervalMs} ms` })}</span>
+          <span className="badge">{t("easy.sum.every", { ms: model.intervalMs >= 1000 ? durationText(model.intervalMs, "s", t) : formatDuration(model.intervalMs) })}</span>
           {model.points.length > 1 && kindUi === "click" && !model.atCursor && <span className="badge">{t("easy.sum.round", { n: model.points.length, time: durationText(model.points.reduce((a, p) => a + (p.waitMs ?? model.intervalMs), 0), "s", t) })}</span>}
           <span className="badge">{est}</span>
           <span className="badge err"><Icon name="OctagonX" size={12} /> {platform === "android" ? t("easy.stopButton") : hotkeyToString(model.stopHotkey)}</span>
@@ -317,7 +318,7 @@ function PointsSection({ model, set, places, freeKey }: { freeKey: EasyModel["st
         {!model.atCursor && <div className="row wrap">
         {/* The board takes a click; a keyboard gets a point here and moves it with the arrows. */}
         <button
-          className="btn sm"
+          className={platform === "windows" ? "btn" : "btn sm"}
           disabled={pts.length >= 20 || nativeRun}
           onClick={() => {
             // Beside the others: 20 places in rows of five.
@@ -331,7 +332,7 @@ function PointsSection({ model, set, places, freeKey }: { freeKey: EasyModel["st
           <Icon name="Plus" size={14} /> {t("easy.addPoint")}
         </button>
         {hasNativeBridge && (
-          <button className={`btn pick${platform === "android" ? " accent" : ""}`} onClick={() => void pick()} disabled={pts.length >= 20}>
+          <button className="btn pick accent" onClick={() => void pick()} disabled={pts.length >= 20}>
             <Icon name="Target" size={16} /> {t("easy.pickOnScreen")}
           </button>
         )}
@@ -475,16 +476,16 @@ function KeysSection({ model, set, suggested }: { model: EasyModel; set: (p: Par
       </div>
       <div className="row wrap">
         {model.keys.map((k, i) => (
-          <span key={i} className="row" style={{ gap: 4 }}>
+          <span key={i} className="row wrap" style={{ gap: 4, maxWidth: "100%" }}>
             {i > 0 && <Icon name="ChevronRight" size={14} className="subtle" />}
             <span className="keycap">{hotkeyToString(k)}</span>
-            <label className="row small">
-              {t("easy.hold")}
-              <span style={{ width: 120 }}><DurationInput hint={false} max={60_000} step={100} value={k.holdMs ?? 0} onChange={(v) => set({ keys: model.keys.map((x, j) => (j === i ? { key: x.key, modifiers: x.modifiers, ...(v ? { holdMs: v } : {}) } : x)) })} aria-label={`${hotkeyToString(k)}: ${t("easy.hold")}`} /></span>
-            </label>
-            <button className="btn ghost icon sm" onClick={() => set({ keys: model.keys.filter((_, j) => j !== i) })} disabled={model.keys.length <= 1} aria-label={t("common.remove")}>
+            <button className="btn ghost icon sm" onClick={() => set({ keys: model.keys.filter((_, j) => j !== i) })} disabled={model.keys.length <= 1} aria-label={`${t("common.remove")}: ${hotkeyToString(k)}`}>
               <Icon name="X" size={13} />
             </button>
+            <label className="row small" style={{ whiteSpace: "nowrap" }}>
+              {t("easy.hold")}
+              <span style={{ width: 130, flexShrink: 0 }}><DurationInput hint={false} max={60_000} step={100} value={k.holdMs ?? 0} onChange={(v) => set({ keys: model.keys.map((x, j) => (j === i ? { key: x.key, modifiers: x.modifiers, ...(v ? { holdMs: v } : {}) } : x)) })} aria-label={`${hotkeyToString(k)}: ${t("easy.hold")}`} /></span>
+            </label>
           </span>
         ))}
         <button className={`btn sm capture${listening ? " listening" : ""}`} onClick={() => setListening(true)} onBlur={() => setListening(false)}>

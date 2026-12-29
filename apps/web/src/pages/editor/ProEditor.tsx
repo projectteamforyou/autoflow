@@ -1,11 +1,14 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { STEP_CAPABILITIES, describeStep, describeTrigger, findStep, walkSteps, type Flow, type LintIssue, type Step } from "@autoflow/core";
+import { MAX_TOTAL_STEPS, STEP_CAPABILITIES, countSteps, describeStep, describeTrigger, findStep, walkSteps, type Flow, type LintIssue, type Step } from "@autoflow/core";
 import { Icon } from "../../components/Icon";
 import { STEP_BY_TYPE, STEP_CATEGORIES, STEP_META, ancestorsOf, childLists, cloneWithNewIds, countNested, insertStep, isContainer, locate, moveStep, placeBeside, removeStep, siblingRange, siblingsAt, stepMatches, unwrapStep, updateStep, visibleStepIds, wrapStep, wrapSteps, type Location, type Slot, type WrapKind } from "../../lib/steps";
 import { copyStep, readCopiedSteps } from "../../lib/stepClipboard";
 import type { PartialMode } from "../../lib/partialRun";
-import { tp, useT } from "../../i18n";
-import { platform } from "../../platform";
+import { getLocale, tp, useT } from "../../i18n";
+import { hasNativeBridge, platform } from "../../platform";
+import { Recorder } from "../../components/Recorder";
+import { Modal } from "../../components/ui";
+import { saveRecording, type Recorded } from "../../lib/recording";
 import { useStore } from "../../lib/store";
 import { StepForm } from "./StepForm";
 import { FlowSettings } from "./FlowSettings";
@@ -240,6 +243,23 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
     setSteps(r.steps);
     setSelected(r.wrapperId);
   };
+  /** Where a recording goes; undefined: no recorder. */
+  const [recordAt, setRecordAt] = useState<Location | undefined>();
+  const insertRecording = async (rec: Recorded, leaving: boolean) => {
+    const at = recordAt;
+    setRecordAt(undefined);
+    const now = flowRef.current;
+    // Closed meanwhile, or more than one flow holds: it is kept as a flow of its own.
+    if (leaving || !at || (at.parentId !== null && !findStep(now.steps, at.parentId)) || countSteps(now.steps) + countSteps(rec.steps) + 1 > MAX_TOTAL_STEPS) {
+      const f = await saveRecording(rec);
+      if (f) useStore.getState().toast("info", t("canvas.recordingSaved", { name: f.name }));
+      return;
+    }
+    const group = { ...STEP_BY_TYPE.group.create(), name: t("record.group", { time: new Intl.DateTimeFormat(getLocale(), { timeStyle: "short" }).format(new Date()) }).slice(0, 80), body: rec.steps } as Step;
+    onChange({ ...now, steps: insertStep(now.steps, at, group), limits: { ...now.limits, maxDurationMs: rec.runLimit(now.limits.maxDurationMs) }, ...(rec.screen.onMissingDisplay && !now.onMissingDisplay ? { onMissingDisplay: rec.screen.onMissingDisplay } : {}) });
+    setSelected(group.id);
+    focusNext.current = group.id;
+  };
   const paste = (loc?: Location) => {
     const clip = readCopiedSteps();
     if (!clip) return false;
@@ -358,8 +378,8 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
   });
 
   // What the step list calls. One object for the life of the editor: a new one on every keystroke redrew all 500 steps.
-  const latest = useRef({ add, remove, toggleFlag, toggleCollapse, setSteps, paste, setSelected, extendTo });
-  useLayoutEffect(() => void (latest.current = { add, remove, toggleFlag, toggleCollapse, setSteps, paste, setSelected, extendTo }));
+  const latest = useRef({ add, remove, toggleFlag, toggleCollapse, setSteps, paste, setSelected, extendTo, setRecordAt });
+  useLayoutEffect(() => void (latest.current = { add, remove, toggleFlag, toggleCollapse, setSteps, paste, setSelected, extendTo, setRecordAt }));
   const actions = useMemo<ListActions>(() => ({
     onAdd: (type, loc) => latest.current.add(type, loc),
     onMoveTo: (id, loc) => latest.current.setSteps(moveStep(flowRef.current.steps, id, loc)),
@@ -367,6 +387,7 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
     onToggleCollapse: (s) => latest.current.toggleCollapse(s),
     onToggleDisabled: (id) => latest.current.toggleFlag(id, "disabled"),
     onPaste: (loc) => void latest.current.paste(loc),
+    onRecord: (loc) => latest.current.setRecordAt(loc),
     onDropAt: (id, where, data) => {
       const loc = locate(flowRef.current.steps, id);
       const s = findStep(flowRef.current.steps, id);
@@ -383,6 +404,11 @@ export function ProEditor({ flow, onChange, lint, onRunPartial, onShortcuts, rev
 
   return (
     <div className={`editor${selected ? " sheet-open" : ""}`}>
+      {recordAt && (
+        <Modal title={t("record.here")} icon="Radio" onClose={() => setRecordAt(undefined)}>
+          <Recorder bare onDone={insertRecording} />
+        </Modal>
+      )}
       <aside className="palette" aria-label={t("editor.palette")}>
         <div className="input-group">
           <Icon name="Search" size={15} />
@@ -547,6 +573,7 @@ interface ListActions {
   onToggleCollapse: (s: Step) => void;
   onToggleDisabled: (id: string) => void;
   onPaste: (loc: Location) => void;
+  onRecord: (loc: Location) => void;
   /** A step (or a new one from the palette) let go on another step's card. */
   onDropAt: (id: string, where: DropSide, data: { type?: Step["type"]; id?: string }) => void;
   setSelected: (id: string | null, extend?: boolean) => void;
@@ -646,7 +673,7 @@ const DropZone = memo(function DropZone({ actions, parentId, slot, index, empty,
         }}
       >
         {label}
-        {menu && <QuickAdd onPaste={() => { actions.onPaste(loc); setMenu(false); }} onPick={(ty) => { onAdd(ty, loc); setMenu(false); }} onClose={() => setMenu(false)} />}
+        {menu && <QuickAdd onRecord={() => { actions.onRecord(loc); setMenu(false); }} onPaste={() => { actions.onPaste(loc); setMenu(false); }} onPick={(ty) => { onAdd(ty, loc); setMenu(false); }} onClose={() => setMenu(false)} />}
       </div>
     );
   }
@@ -655,7 +682,7 @@ const DropZone = memo(function DropZone({ actions, parentId, slot, index, empty,
       <button ref={plus} className="add" onClick={() => setMenu((v) => !v)} aria-label={t("editor.addStep")} aria-expanded={menu}>
         <Icon name="Plus" size={14} />
       </button>
-      {menu && <QuickAdd onPaste={() => { actions.onPaste(loc); setMenu(false); }} onPick={(ty) => { onAdd(ty, loc); setMenu(false); }} onClose={(byKey) => { setMenu(false); if (byKey) plus.current?.focus(); }} />}
+      {menu && <QuickAdd onRecord={() => { actions.onRecord(loc); setMenu(false); }} onPaste={() => { actions.onPaste(loc); setMenu(false); }} onPick={(ty) => { onAdd(ty, loc); setMenu(false); }} onClose={(byKey) => { setMenu(false); if (byKey) plus.current?.focus(); }} />}
     </div>
   );
 });
@@ -666,7 +693,7 @@ const QUICK_TYPES: Step["type"][] = ["click", "key", "type", "wait", "if", "loop
  * Add-step menu of a connector. On phones the palette is hidden, so this is the only way to add a
  * step there: a search box and the whole catalogue (the 12 everyday types first, then by category).
  */
-function QuickAdd({ onPick, onPaste, onClose }: { onPick: (t: Step["type"]) => void; onPaste: () => void; onClose: (byKey?: boolean) => void }) {
+function QuickAdd({ onPick, onPaste, onRecord, onClose }: { onPick: (t: Step["type"]) => void; onPaste: () => void; onRecord: () => void; onClose: (byKey?: boolean) => void }) {
   const t = useT();
   const [q, setQ] = useState("");
   useEffect(() => {
@@ -716,6 +743,7 @@ function QuickAdd({ onPick, onPaste, onClose }: { onPick: (t: Step["type"]) => v
         />
       </div>
       <div className="quick-add-list">
+        {!needle && hasNativeBridge && <button type="button" className="btn sm" style={{ marginBottom: 8, marginInlineEnd: 8 }} onClick={onRecord}><Icon name="Radio" size={14} /> {t("record.here")}</button>}
         {!needle && copied > 0 && <button type="button" className="btn sm" style={{ marginBottom: 8 }} onClick={onPaste}><Icon name="Clipboard" size={14} /> {copied > 1 ? t("editor.pasteN", { n: copied }) : t("editor.paste")}</button>}
         {sections.map((s) => (
           <div key={s.key}>

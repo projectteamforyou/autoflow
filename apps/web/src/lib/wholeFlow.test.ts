@@ -104,3 +104,8 @@ test("the limits know rows, typing and what one pass was allowed", () => {
   // A step that waits for something: each pass gets what one had.
   expect(repeatLimits(f.limits, repeatAll([wait("w")], { mode: "count", count: 10 }), [], 600_000).maxDurationMs).toBe(6_000_000);
 });
+
+test("a calculated place follows a renamed variable", () => {
+  const steps = [{ id: "a", type: "click", target: { kind: "calc", x: "posX + 5", y: "posY", space: "screen" } }, { id: "b", type: "click", target: { kind: "point", x: 1, y: 2, space: "screen" } }] as never;
+  expect(renameVariable(steps, "posX", "left")).toMatchObject([{ target: { x: "left + 5", y: "posY" } }, { target: { x: 1, y: 2 } }]);
+});

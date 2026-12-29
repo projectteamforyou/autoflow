@@ -12,7 +12,7 @@ describe("formatDuration", () => {
     expect(formatDuration(2500)).toBe("2.5 s");
     expect(formatDuration(25_000)).toBe("25 s");
     expect(formatDuration(200_000)).toBe("3 min 20 s");
-    expect(formatDuration(119_600)).toBe("2 min 0 s");
+    expect(formatDuration(119_600)).toBe("2 min");
     expect(formatDuration(7_500_000)).toBe("2 h 5 min");
   });
 

@@ -1,11 +1,8 @@
-AutoFlow 1.5.8
-• Ganze Aufnahme wiederholen und Tempo ändern
-• Einfach: Wischen, Tasten halten, Wartezeit je Stelle
-• Android: Aufnahme verpasst keine Tipps mehr
-• Android: mehrere Stellen auf einmal wählen
-• Fehlgeschlagene Zeitpläne nennen den Grund
-• Android: Leiser-Taste kann stoppen
-• Pro: mehrere Schritte wählen und kopieren
-• Windows: Stopptasten wirken immer
-• Wiederherstellung lässt sich rückgängig machen
-• 5.000 Läufe im Verlauf
+AutoFlow 1.6.0
+• Flows vom Startbildschirm oder per Schnelleinstellung starten
+• In einen vorhandenen Flow hinein aufzeichnen
+• Neben ein Bild klicken, z. B. ins Feld neben einer Beschriftung
+• Das gesuchte Bild direkt vom Bildschirm nehmen
+• Bedingungen prüfen, welche App vorne ist
+• Hinweis, wenn das Telefon anders gedreht ist als beim Erstellen
+• Schwebende Tasten bleiben beim Drehen an ihrem Platz

@@ -3,6 +3,7 @@
  * Unsupported steps are blocked before a run starts — never silently skipped.
  */
 import type { Platform, Step, StepType, Target, Trigger } from "./schema.js";
+import { callsFunction, scanPlaceholders } from "./expr.js";
 import { walkSteps } from "./schema.js";
 
 export type Support = "supported" | "limited" | "unsupported";
@@ -79,9 +80,78 @@ export function usesScreenProbe(s: Step): boolean {
 
 export function targetSupport(t: Target, platform: Platform): CapabilityNote {
   if (t.kind === "element" && platform === "web") return U("cap.element.web");
-  if (t.kind === "image" && platform === "web") return U("cap.native");
+  if ((t.kind === "image" || t.kind === "near") && platform === "web") return U("cap.native");
   if (t.kind === "current" && platform === "android") return U("cap.current.android");
   return S;
+}
+
+/** The step's own expressions: conditions, values, calculated places and what is written in {{ }}. */
+export function stepExpressions(s: Step): string[] {
+  const out: string[] = [];
+  const texts: (string | undefined)[] = [];
+  const targets: (Target | undefined)[] = [];
+  switch (s.type) {
+    case "click":
+    case "move":
+    case "scroll":
+      targets.push(s.target);
+      break;
+    case "drag":
+      targets.push(s.from, s.to);
+      break;
+    case "if":
+    case "waitFor":
+    case "loop":
+      if (s.condition) out.push(s.condition.expr);
+      break;
+    case "setVar":
+      out.push(s.value);
+      break;
+    case "forEach":
+      out.push(s.list);
+      break;
+    case "type":
+      texts.push(s.text);
+      break;
+    case "log":
+    case "confirm":
+      texts.push(s.message);
+      break;
+    case "notify":
+      texts.push(s.title, s.body);
+      break;
+    case "clipboard":
+      if (s.op === "set") texts.push(s.value);
+      break;
+    case "launchApp":
+      texts.push(...s.args);
+      break;
+    case "openUrl":
+      texts.push(s.url);
+      break;
+    case "window":
+      texts.push(s.match.title);
+      break;
+    case "http":
+      texts.push(s.url, s.body, ...Object.values(s.headers));
+      break;
+    case "file":
+      texts.push(s.path, s.dest, s.content);
+      break;
+    default:
+      break;
+  }
+  for (const t of targets) if (t?.kind === "calc") out.push(t.x, t.y);
+  for (const t of texts) for (const p of scanPlaceholders(t ?? "")) if (!p.inner.startsWith("secret:")) out.push(p.inner);
+  return out;
+}
+
+/** windowActive() and windowOpen() in a step's expressions: Android only tells which app is in front, the browser neither. */
+function windowSupport(s: Step, platform: Platform): CapabilityNote {
+  if (platform === "windows") return S;
+  const calls = (fn: string) => stepExpressions(s).some((e) => callsFunction(e, fn));
+  if (platform === "android") return calls("windowOpen") ? U("cap.windowOpen.android") : S;
+  return calls("windowOpen") || calls("windowActive") ? L("cap.sandbox") : S;
 }
 
 export interface CompatIssue {
@@ -106,6 +176,8 @@ export function compatibility(steps: Step[], platform: Platform): CompatIssue[] 
       if (rank(tc.support) > rank(worst.support)) worst = tc;
     }
     if (usesScreenProbe(s) && rank(CONDITION_PROBE_CAPABILITY[platform].support) > rank(worst.support)) worst = CONDITION_PROBE_CAPABILITY[platform];
+    const w = windowSupport(s, platform);
+    if (rank(w.support) > rank(worst.support)) worst = w;
     if (worst.support !== "supported") out.push({ stepId: s.id, stepType: s.type, support: worst.support, noteKey: worst.noteKey });
   });
   return out;

@@ -25,6 +25,8 @@ export function GestureSettingsCard() {
     if (hash === "#gestures") ref.current?.scrollIntoView({ block: "start" });
   }, [hash]);
 
+  // A phone has no mouse to draw with: a screen full of switches and .exe names stood between its own settings.
+  const [open, setOpen] = useState(platform === "windows" || hash === "#gestures");
   const set = (patch: Partial<typeof g>) => void update({ gestures: { ...g, ...patch } });
   const addApp = () => {
     // "a.exe, b.exe" is two apps.
@@ -43,6 +45,8 @@ export function GestureSettingsCard() {
       <h3><Icon name="MousePointer2" size={16} /> {t("settings.gestures")}</h3>
       <p className="hint">{t("settings.gestures.sub")}</p>
       {platform !== "windows" && <div className="callout info"><Icon name="Info" size={16} /><span className="small">{t("settings.gestures.windowsOnly")}</span></div>}
+      {platform !== "windows" && <button type="button" className="btn sm" style={{ justifySelf: "start" }} aria-expanded={open} onClick={() => setOpen(!open)}><Icon name={open ? "ChevronUp" : "ChevronDown"} size={14} /> {t("settings.gestures.forWindows")}</button>}
+      {open && <>
       <div className="row between">
         <span className="label">
           {t("settings.gestures.enabled")}
@@ -132,6 +136,7 @@ export function GestureSettingsCard() {
           )}
         </div>
       )}
+      </>}
     </section>
   );
 }

@@ -222,4 +222,71 @@ class OverAppsTest {
         }
         scope.cancel()
     }
+
+    private fun made(places: List<Pair<Int, Int>>, screen: String? = null, before: String = "") = com.projectteamforyou.autoflow.engine.FlowParser.parse(
+        com.projectteamforyou.autoflow.support.flowJson("m", before + places.joinToString(",") { (x, y) -> tapStep(x, y).replace("\"t\"", "\"t$x-$y\"") }).let { if (screen == null) it else it.replaceFirst("{", "{\"screen\":$screen,") },
+    )
+    private val tall = com.projectteamforyou.autoflow.engine.ScreenInfo(1080, 2400, 3.0)
+    private val wide = com.projectteamforyou.autoflow.engine.ScreenInfo(2400, 1080, 3.0)
+
+    @Test
+    fun `which way a flow was made shows in its places, and only when it is certain`() {
+        val rec = """{"width":1080,"height":2400,"scale":3}"""
+        assertEquals(R.string.made_upright, turnHint(made(listOf(500 to 2000)), wide))
+        assertEquals(R.string.made_sideways, turnHint(made(listOf(2000 to 500)), tall))
+        assertEquals(R.string.made_upright, turnHint(made(listOf(500 to 500, 500 to 2000), rec), wide))
+        for ((why, hint) in listOf(
+            "held right" to turnHint(made(listOf(500 to 2000), rec), tall),
+            "fits both ways" to turnHint(made(listOf(500 to 500), rec), wide),
+            "a game: recorded sideways, saved upright" to turnHint(made(listOf(2000 to 500), rec), wide),
+            "the app turns the screen after the first tap" to turnHint(made(listOf(500 to 500, 2000 to 500)), tall),
+            "fits neither way" to turnHint(made(listOf(500 to 2000, 2000 to 500)), wide),
+            "another phone" to turnHint(made(listOf(500 to 2000), """{"width":720,"height":2000,"scale":2}"""), wide),
+            "opens its app first" to turnHint(made(listOf(500 to 2000), rec, """{"id":"l","type":"launchApp","app":"com.game"},"""), wide),
+            "touches nothing" to turnHint(flow("w", WAIT), wide),
+        )) assertNull(why, hint)
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land-mdpi")
+    fun `a flow made upright says so once at Start, and starts when the phone is turned`() {
+        val id = start("up", tapStep(200, 700), bar = true)
+        assertTrue(idleUntil { bar() != null })
+        fun words() = ((bar() as ViewGroup).getChildAt(0) as android.widget.TextView).text.toString()
+        fun go() = buttons(bar()!!)[0]
+        assertEquals(service.getString(R.string.start_bar_hint), words())
+        go().performClick()
+        assertTrue(idleUntil { words() == service.getString(R.string.made_upright) })
+        assertTrue("it still waits", RunManager.isWaiting(id))
+        RuntimeEnvironment.setQualifiers("w360dp-h800dp-port-mdpi")
+        assertTrue("turned", idleUntil { words() == service.getString(R.string.start_bar_hint) })
+        RuntimeEnvironment.setQualifiers("w800dp-h360dp-land-mdpi")
+        go().performClick()
+        assertTrue(idleUntil { words() == service.getString(R.string.made_upright) })
+        go().performClick()
+        assertTrue("told once, it does as asked", idleUntil { !RunManager.isWaiting(id) })
+    }
+
+    @Test
+    fun `turning the phone keeps Halt and Pause apart, and a screen reader can press Halt`() {
+        RuntimeEnvironment.setQualifiers("w360dp-h800dp-port-mdpi")
+        start("a", WAIT)
+        assertTrue(idleUntil { named(R.string.halt_button) != null })
+        drag(named(R.string.halt_button)!!, 0f, 9000f)
+        RuntimeEnvironment.setQualifiers("w800dp-h360dp-land-mdpi")
+        service.onConfigurationChanged(service.resources.configuration)
+        val halt = named(R.string.halt_button)!!
+        val pause = named(R.string.action_pause)!!
+        assertTrue("on the screen: ${place(halt)}", place(halt).second + halt.layoutParams.height <= 360)
+        assertTrue("${place(halt)} ${place(pause)}", place(pause).second >= place(halt).second + halt.layoutParams.height || place(pause).second + pause.layoutParams.height <= place(halt).second)
+        assertTrue(halt.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null))
+        assertTrue(idleUntil { !RunManager.hasActiveRuns() })
+    }
+
+    @Test
+    fun `a flow that waits at its bar is not called running`() {
+        start("later", tapStep(), bar = true)
+        assertTrue(idleUntil { bar() != null })
+        assertEquals("later", RunService.buildNotification(app).extras.getString("android.title"))
+    }
 }

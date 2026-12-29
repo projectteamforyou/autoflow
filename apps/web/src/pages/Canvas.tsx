@@ -12,7 +12,7 @@ import { justStarted, liveEvents, runInCanvas, stepRun, stopRun } from "../lib/r
 import { practiceWorld, renderPractice, usePracticeCount } from "../lib/displays";
 import { collectInputs } from "../lib/actions";
 import { DOUBLE_CLICK_MS, recordingRunLimit } from "../lib/recording";
-import { formatDuration, useT } from "../i18n";
+import { formatDuration, getLocale, useT } from "../i18n";
 import { errorText } from "../lib/errorText";
 
 /** Classic single practice screen; with 2–4 simulated monitors each one is 1280×720 (see lib/displays). */
@@ -242,7 +242,7 @@ export function CanvasPage() {
     if (!leaving) setRecording(false);
     const steps = eventsToSteps(recEvents.current, { doubleClickMs: DOUBLE_CLICK_MS, ...(world ? { displays: world.displays } : { screen: { width: W, height: H } }) });
     if (!steps.length) return leaving ? undefined : useStore.getState().toast("info", t("canvas.recordEmpty"));
-    const f = createFlow({ name: t("canvas.recordedName", { date: new Date().toLocaleString() }), id: newId("f"), mode: "pro", icon: "sparkles", color: "#EF4444", limits: { maxDurationMs: recordingRunLimit(recEvents.current, useStore.getState().settings.maxDurationMs) }, steps: [{ id: newId(), type: "group", name: t("canvas.recordedActions"), body: steps }], ...(world ? {} : { screen: { width: W, height: H, scale: 1 } }) });
+    const f = createFlow({ name: t("canvas.recordedName", { date: new Intl.DateTimeFormat(getLocale(), { dateStyle: "short", timeStyle: "short" }).format(new Date()) }), id: newId("f"), mode: "pro", icon: "sparkles", color: "#EF4444", limits: { maxDurationMs: recordingRunLimit(recEvents.current, useStore.getState().settings.maxDurationMs) }, steps: [{ id: newId(), type: "group", name: t("canvas.recordedActions"), body: steps }], ...(world ? {} : { screen: { width: W, height: H, scale: 1 } }) });
     try {
       const saved = await save(f, { snapshot: false, created: true });
       if (leaving) useStore.getState().toast("success", t("canvas.recordingSaved", { name: saved.name }));

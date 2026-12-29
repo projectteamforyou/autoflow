@@ -17,14 +17,14 @@ fn ev(src: &str) -> Value {
     let vars = vars();
     let now = || 0.0;
     let random = || 0.0;
-    eval_expr(src, &ExprEnv { vars: &vars, now: &now, random: &random }).unwrap_or_else(|e| panic!("{src}: {e}"))
+    eval_expr(src, &ExprEnv { vars: &vars, now: &now, random: &random, window: None }).unwrap_or_else(|e| panic!("{src}: {e}"))
 }
 
 fn err(src: &str) -> String {
     let vars = vars();
     let now = || 0.0;
     let random = || 0.0;
-    eval_expr(src, &ExprEnv { vars: &vars, now: &now, random: &random }).expect_err(src).message
+    eval_expr(src, &ExprEnv { vars: &vars, now: &now, random: &random, window: None }).expect_err(src).message
 }
 
 fn n(x: f64) -> Value {
@@ -76,7 +76,7 @@ fn interpolates_text_and_resolves_secrets_without_inlining_them() {
     let vars = vars();
     let now = || 0.0;
     let random = || 0.0;
-    let env = ExprEnv { vars: &vars, now: &now, random: &random };
+    let env = ExprEnv { vars: &vars, now: &now, random: &random, window: None };
     assert_eq!(interpolate("Hi {{ s }} x{{a*2}}", &env, None).unwrap(), "Hi Hello x4");
     let secret = |name: &str| (name == "main").then(|| "s3cret".to_owned());
     assert_eq!(interpolate("pw={{secret:main}}", &env, Some(&secret)).unwrap(), "pw=s3cret");
@@ -182,7 +182,7 @@ fn date_functions_use_local_time() {
     let ms = t.timestamp_millis() as f64;
     let now = move || ms;
     let random = || 0.5;
-    let env = ExprEnv { vars: &vars, now: &now, random: &random };
+    let env = ExprEnv { vars: &vars, now: &now, random: &random, window: None };
     let get = |src: &str| eval_expr(src, &env).unwrap();
     assert_eq!(get("date()"), s("2026-10-19"));
     assert_eq!(get("time()"), s("09:05:07"));
@@ -221,7 +221,7 @@ fn expression_fixture_matches_typescript() {
     // 2026-01-01T00:00:00Z, like the emitter; only date()/time() of out-of-range values are exercised.
     let now = || 1_767_225_600_000.0;
     let random = || 0.5;
-    let env = ExprEnv { vars: &vars, now: &now, random: &random };
+    let env = ExprEnv { vars: &vars, now: &now, random: &random, window: None };
     let mut failures = Vec::new();
     for case in doc["cases"].as_array().unwrap() {
         let expr = case["expr"].as_str().unwrap();
@@ -249,4 +249,54 @@ fn expression_fixture_matches_typescript() {
         doc["cases"].as_array().unwrap().len(),
         failures.join("\n")
     );
+}
+
+/// Replays `packages/core/fixtures/engine/functions.json`: `json()`, `extract()`, `windowActive()` and `windowOpen()`.
+#[test]
+fn function_fixture_matches_typescript() {
+    use serde_json::Value as Json;
+    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../packages/core/fixtures/engine/functions.json");
+    let doc: Json = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    /// A text, `{ "$repeat": [text, count] }`, or a list of those, joined.
+    fn text(v: &Json) -> String {
+        match v {
+            Json::String(s) => s.clone(),
+            Json::Array(a) => a.iter().map(text).collect(),
+            Json::Object(o) => o["$repeat"][0].as_str().unwrap().repeat(o["$repeat"][1].as_u64().unwrap() as usize),
+            _ => String::new(),
+        }
+    }
+    fn depth(v: &Value) -> usize {
+        match v {
+            Value::List(l) => 1 + l.iter().map(depth).max().unwrap_or(0),
+            _ => 0,
+        }
+    }
+    let has = |list: &str, q: &str| doc["windows"][list].as_array().unwrap().iter().any(|w| w == q);
+    let window = |q: &str, active: bool| has(if active { "active" } else { "open" }, q);
+    let cases = doc["cases"].as_array().unwrap();
+    assert!(cases.len() > 150);
+    let mut failures = Vec::new();
+    for case in cases {
+        let mut vars = Vars::new();
+        vars.insert("t".into(), Value::Str(text(&case["t"])));
+        vars.insert("p".into(), Value::Str(text(&case["p"])));
+        vars.insert("big".into(), Value::Str(text(&doc["big"])));
+        let want = &case["expect"];
+        let got =
+            match eval_expr(case["expr"].as_str().unwrap(), &ExprEnv { vars: &vars, now: &|| 0.0, random: &|| 0.0, window: Some(&window) })
+            {
+                Err(e) => serde_json::json!({ "error": e.message }),
+                Ok(v) if want.get("depth").is_some() => serde_json::json!({ "depth": depth(&v) }),
+                Ok(v) if want.get("len").is_some() => serde_json::json!({ "len": v.to_js_string().encode_utf16().count() }),
+                Ok(v) => serde_json::json!({ "value": v }),
+            };
+        if got != *want {
+            failures.push(format!("{}: want {want}, got {got}", case.to_string().chars().take(200).collect::<String>()));
+        }
+    }
+    assert!(failures.is_empty(), "{} of {} cases differ:\n{}", failures.len(), cases.len(), failures.join("\n"));
+    // Without a run there is nobody to ask, and checking an expression asks nobody.
+    assert_eq!(err("windowOpen(\"a\")"), "windowOpen() only works while a flow runs");
+    assert_eq!(check_expr("windowOpen(\"a\") && windowActive(\"b\")"), None);
 }

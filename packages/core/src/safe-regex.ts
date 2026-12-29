@@ -1,5 +1,5 @@
 /**
- * Linear-time regular expressions for the `matches()` expression function.
+ * Linear-time regular expressions for the `matches()` and `extract()` expression functions.
  *
  * Patterns come from shared flows, so they are untrusted input. The JavaScript RegExp engine
  * backtracks: `^(a|a)*$` against "aaaa…b" takes exponential time and would freeze the tab or the
@@ -15,7 +15,8 @@
  * named groups and \p{…} properties.
  *
  * Matching works on UTF-16 code units, exactly like JavaScript strings, and is a search
- * (unanchored unless the pattern uses ^ / $), the same as `RegExp.prototype.test`.
+ * (unanchored unless the pattern uses ^ / $), the same as `RegExp.prototype.test`. `find` tells where the first match
+ * is, and where its first ( ) group: the leftmost match, and there the one that `RegExp.prototype.exec` prefers.
  */
 
 export class RegexError extends Error {
@@ -39,7 +40,9 @@ type Ast =
   | { k: "char"; pred: CharPred }
   | { k: "cat"; items: Ast[] }
   | { k: "alt"; items: Ast[] }
-  | { k: "rep"; a: Ast; min: number; max: number /* -1 = unbounded */ }
+  | { k: "rep"; a: Ast; min: number; max: number /* -1 = unbounded */; lazy: boolean; /** Has the first ( ) group in it. */ group: boolean }
+  /** The first ( ) group; the others only group. */
+  | { k: "group"; a: Ast }
   | { k: "bol" }
   | { k: "eol" }
   | { k: "wordb"; negate: boolean };
@@ -53,6 +56,8 @@ const isLineTerminator: CharPred = (c) => c === 10 || c === 13 || c === 0x2028 |
 
 class Parser {
   private i = 0;
+  /** ( ) groups opened so far. */
+  groups = 0;
   constructor(private readonly src: string) {}
 
   parse(): Ast {
@@ -86,6 +91,7 @@ class Parser {
   }
 
   private quantified(): Ast {
+    const before = this.groups;
     const atom = this.atom();
     const c = this.peek();
     let min: number;
@@ -103,25 +109,29 @@ class Parser {
       this.i += m[0].length - 1;
     } else return atom;
     this.i++;
-    if (this.peek() === "?") this.i++; // lazy: same result for a yes/no test
+    const lazy = this.peek() === "?"; // the same answer for a yes/no test, a shorter match for `find`
+    if (lazy) this.i++;
     const next = this.peek();
     if (next === "*" || next === "+" || next === "?") throw new RegexError("nothing to repeat");
-    if (atom.k === "bol" || atom.k === "eol" || atom.k === "wordb") throw new RegexError("nothing to repeat");
-    return { k: "rep", a: atom, min, max };
+    // Also alone in a group: `(^)*` is refused like `^*`.
+    const what = atom.k === "group" ? atom.a.k : atom.k;
+    if (what === "bol" || what === "eol" || what === "wordb") throw new RegexError("nothing to repeat");
+    return { k: "rep", a: atom, min, max, lazy, group: before === 0 && this.groups > 0 };
   }
 
   private atom(): Ast {
     const c = this.src[this.i++]!;
     switch (c) {
       case "(": {
+        let first = false;
         if (this.peek() === "?") {
           if (this.src[this.i + 1] !== ":") throw new RegexError("lookaround and named groups are not supported");
           this.i += 2;
-        }
+        } else first = ++this.groups === 1;
         const inner = this.alternation();
         if (this.peek() !== ")") throw new RegexError("unterminated group");
         this.i++;
-        return inner;
+        return first ? { k: "group", a: inner } : inner;
       }
       case ".":
         return { k: "char", pred: (x) => !isLineTerminator(x) };
@@ -262,10 +272,13 @@ type Inst =
   | { op: "split"; x: number; y: number }
   | { op: "jmp"; x: number }
   | { op: "assert"; kind: "bol" | "eol" | "wordb" | "nwordb" }
+  /** Only for `find`: the first group starts or ends here, or a new round of a repetition forgets it. */
+  | { op: "save"; what: "start" | "end" | "forget" }
   | { op: "match" };
 
 class Compiler {
   readonly prog: Inst[] = [];
+  constructor(private readonly captures: boolean) {}
 
   private push(i: Inst): number {
     if (this.prog.length >= MAX_PROGRAM) throw new RegexError("pattern too complex");
@@ -273,8 +286,25 @@ class Compiler {
     return this.prog.length - 1;
   }
 
+  /** Another round of a repetition: in JavaScript a group only knows the round it was in last. */
+  private round(a: Extract<Ast, { k: "rep" }>): void {
+    if (this.captures && a.group) this.push({ op: "save", what: "forget" });
+    this.emit(a.a);
+  }
+
+  /** Sets where a split goes: into the body first, or past it first when lazy (only `find` tells the difference). */
+  private setSplit(split: number, body: number, exit: number, lazy: boolean): void {
+    const i = this.prog[split] as { x: number; y: number };
+    [i.x, i.y] = lazy ? [exit, body] : [body, exit];
+  }
+
   emit(a: Ast): void {
     switch (a.k) {
+      case "group":
+        if (this.captures) this.push({ op: "save", what: "start" });
+        this.emit(a.a);
+        if (this.captures) this.push({ op: "save", what: "end" });
+        return;
       case "empty":
         return;
       case "char":
@@ -309,7 +339,7 @@ class Compiler {
       case "rep": {
         for (let n = 0; n < a.min; n++) {
           const before = this.prog.length;
-          this.emit(a.a);
+          this.round(a);
           // An empty body adds nothing however often it repeats. MAX_PROGRAM never sees it, so nested counts of an
           // empty group ("((){100}){100}…") would multiply and never end.
           if (this.prog.length === before) break;
@@ -317,39 +347,52 @@ class Compiler {
         if (a.max === -1) {
           // L: split body, end ; body ; jmp L
           const split = this.push({ op: "split", x: 0, y: 0 });
-          (this.prog[split] as { x: number }).x = this.prog.length;
-          this.emit(a.a);
+          this.round(a);
           this.push({ op: "jmp", x: split });
-          (this.prog[split] as { y: number }).y = this.prog.length;
+          this.setSplit(split, split + 1, this.prog.length, a.lazy);
           return;
         }
         const splits: number[] = [];
         for (let n = a.min; n < a.max; n++) {
-          const split = this.push({ op: "split", x: 0, y: 0 });
-          (this.prog[split] as { x: number }).x = this.prog.length;
-          splits.push(split);
-          this.emit(a.a);
+          splits.push(this.push({ op: "split", x: 0, y: 0 }));
+          this.round(a);
         }
-        for (const s of splits) (this.prog[s] as { y: number }).y = this.prog.length;
+        for (const s of splits) this.setSplit(s, s + 1, this.prog.length, a.lazy);
         return;
       }
     }
   }
 }
 
+/** Where a match is, and where the first group in it (null: that group took no part). */
+export interface RegexMatch {
+  start: number;
+  end: number;
+  group: [number, number] | null;
+}
+
 export interface SafeRegex {
   test(subject: string): boolean;
+  /** Whether the pattern has a ( ) group. */
+  readonly hasGroup: boolean;
+  /** The first match (throws RegexError when the pattern is too large with what this has to remember). */
+  find(subject: string): RegexMatch | null;
 }
 
 /** Compiles a pattern; throws RegexError for invalid or unsupported syntax or excessive size. */
 export function compileSafeRegex(pattern: string): SafeRegex {
   if (pattern.length > MAX_PATTERN) throw new RegexError("pattern too long");
-  const ast = new Parser(pattern).parse();
-  const c = new Compiler();
-  c.emit(ast);
-  c.prog.push({ op: "match" });
-  const prog = c.prog;
-  return { test: (subject) => run(prog, subject) };
+  const parser = new Parser(pattern);
+  const ast = parser.parse();
+  const compile = (captures: boolean): Inst[] => {
+    const c = new Compiler(captures);
+    c.emit(ast);
+    c.prog.push({ op: "match" });
+    return c.prog;
+  };
+  const prog = compile(false);
+  let finder: Inst[] | undefined;
+  return { test: (subject) => run(prog, subject), hasGroup: parser.groups > 0, find: (subject) => find((finder ??= compile(true)), subject) };
 }
 
 /** Pike VM: every thread advances in lock step, so each (instruction, position) is visited once. */
@@ -399,6 +442,8 @@ function run(prog: Inst[], s: string): boolean {
         case "char":
           list[count++] = pc;
           break;
+        case "save": // not in a program for `test`
+          break;
       }
     }
     return [count, matched];
@@ -426,4 +471,100 @@ function run(prog: Inst[], s: string): boolean {
     ccount = ncount;
   }
   return false;
+}
+
+/**
+ * The same machine, with what each thread remembers: where its match and the first group began and ended. The threads are
+ * in the order in which a backtracking engine would try them, so a match drops the threads behind it, and the
+ * ones before it go on.
+ */
+function find(prog: Inst[], s: string): RegexMatch | null {
+  const n = prog.length;
+  // Per thread: the instruction, then start of the match, start and end of the group (-1: none).
+  let clist = new Int32Array(n * 4);
+  let nlist = new Int32Array(n * 4);
+  let ccount = 0;
+  const mark = new Int32Array(n).fill(-1);
+  /** Second branches still to be looked at, as threads. */
+  const stack = new Int32Array(n * 4);
+  let best: RegexMatch | null = null;
+
+  const wordAt = (i: number) => i >= 0 && i < s.length && isWord(s.charCodeAt(i));
+  /** `add` of `run`: the new length of the list, or -1 - length when Match was reached (then `best` is set). */
+  const add = (list: Int32Array, count: number, pc: number, pos: number, start: number, gs: number, ge: number): number => {
+    let sp = 0;
+    for (;;) {
+      if (mark[pc] !== pos) {
+        mark[pc] = pos;
+        const inst = prog[pc]!;
+        switch (inst.op) {
+          case "jmp":
+            pc = inst.x;
+            continue;
+          case "split":
+            stack[sp] = inst.y;
+            stack[sp + 1] = start;
+            stack[sp + 2] = gs;
+            stack[sp + 3] = ge;
+            sp += 4;
+            pc = inst.x;
+            continue;
+          case "save":
+            if (inst.what === "start") gs = pos;
+            ge = inst.what === "end" ? pos : -1;
+            pc++;
+            continue;
+          case "assert": {
+            let ok: boolean;
+            if (inst.kind === "bol") ok = pos === 0;
+            else if (inst.kind === "eol") ok = pos === s.length;
+            else ok = (wordAt(pos - 1) !== wordAt(pos)) === (inst.kind === "wordb");
+            if (!ok) break;
+            pc++;
+            continue;
+          }
+          case "match":
+            best = { start, end: pos, group: ge < 0 ? null : [gs, ge] };
+            return -1 - count;
+          case "char":
+            list[count * 4] = pc;
+            list[count * 4 + 1] = start;
+            list[count * 4 + 2] = gs;
+            list[count * 4 + 3] = ge;
+            count++;
+            break;
+        }
+      }
+      if (sp === 0) return count;
+      sp -= 4;
+      pc = stack[sp]!;
+      start = stack[sp + 1]!;
+      gs = stack[sp + 2]!;
+      ge = stack[sp + 3]!;
+    }
+  };
+
+  ccount = add(clist, 0, 0, 0, 0, -1, -1);
+  if (ccount < 0) ccount = -1 - ccount;
+  for (let pos = 0; pos < s.length && (ccount > 0 || !best); pos++) {
+    let ncount = 0;
+    const ch = s.charCodeAt(pos);
+    for (let t = 0; t < ccount * 4; t += 4) {
+      const pc = clist[t]!;
+      if (!(prog[pc] as { pred: CharPred }).pred(ch)) continue;
+      ncount = add(nlist, ncount, pc + 1, pos + 1, clist[t + 1]!, clist[t + 2]!, clist[t + 3]!);
+      if (ncount < 0) {
+        ncount = -1 - ncount;
+        break;
+      }
+    }
+    // Nothing found yet: a match may also start here, after every one that started before.
+    if (!best) {
+      ncount = add(nlist, ncount, 0, pos + 1, pos + 1, -1, -1);
+      if (ncount < 0) ncount = -1 - ncount;
+    }
+    [clist, nlist] = [nlist, clist];
+    ccount = ncount;
+  }
+  return best;
 }

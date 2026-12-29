@@ -51,6 +51,15 @@ fn engine_v2_matches_the_typescript_engine() {
             let displays: Vec<DisplayInfo> = serde_json::from_value(d.clone()).expect("displays");
             backend = backend.with_displays(displays).with_pixels(script(&c["pixels"])).with_scene_hashes(script(&c["sceneHashes"]));
         }
+        if let Some(images) = c["images"].as_object() {
+            let at = |v: &Json| v.as_array().map(|p| (p[0].as_f64().unwrap(), p[1].as_f64().unwrap()));
+            backend =
+                backend.with_images(images.iter().map(|(k, seq)| (k.clone(), seq.as_array().unwrap().iter().map(at).collect())).collect());
+        }
+        if let Some(windows) = c["windows"].as_object() {
+            let answers = |seq: &Json| seq.as_array().unwrap().iter().map(|b| b.as_bool().unwrap()).collect();
+            backend = backend.with_windows(windows.iter().map(|(k, seq)| (k.clone(), answers(seq))).collect());
+        }
         if let Some(ff) = c["failFirst"].as_object() {
             let kind = ff["type"].as_str().unwrap().to_owned();
             let mut left = ff["count"].as_u64().unwrap();
@@ -130,6 +139,21 @@ fn engine_v2_matches_the_typescript_engine() {
         normalize_numbers(&mut want);
         assert_eq!(got, want, "{name}: targets");
         assert_eq!(json!(state.typed), e["typed"], "{name}: typed");
+        if let Some(want) = e.get("points") {
+            assert_eq!(json!(state.effects.iter().flat_map(|fx| fx.points.clone()).collect::<Vec<_>>()), *want, "{name}: points");
+        }
+        if let Some(want) = e.get("finds") {
+            let finds = state.effects.iter().filter_map(|fx| match &fx.action {
+                InputAction::FindImage { reference, confidence, timeout_ms, region } => {
+                    Some(json!([reference, confidence, timeout_ms, region.map(|r| [r.x, r.y, r.w, r.h])]))
+                }
+                _ => None,
+            });
+            let (mut got, mut want) = (Json::Array(finds.collect()), want.clone());
+            normalize_numbers(&mut got);
+            normalize_numbers(&mut want);
+            assert_eq!(got, want, "{name}: finds");
+        }
         if let Some(want_probes) = e.get("probes") {
             let (mut got, mut want) = (json!(state.probes), want_probes.clone());
             normalize_numbers(&mut got);

@@ -3658,5 +3658,2032 @@
       "targets": [],
       "typed": []
     }
+  },
+  {
+    "name": "calc-in-every-step",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "l",
+          "type": "loop",
+          "mode": "count",
+          "count": 3,
+          "indexVar": "i",
+          "body": [
+            {
+              "id": "c",
+              "type": "click",
+              "target": {
+                "kind": "calc",
+                "x": "100 + i * 40",
+                "y": "base + 0.5"
+              }
+            }
+          ]
+        },
+        {
+          "id": "m",
+          "type": "move",
+          "target": {
+            "kind": "calc",
+            "x": "7",
+            "y": "8"
+          }
+        },
+        {
+          "id": "d",
+          "type": "drag",
+          "from": {
+            "kind": "calc",
+            "x": "1",
+            "y": "2"
+          },
+          "to": {
+            "kind": "calc",
+            "x": "\"3\"",
+            "y": "' 4 '"
+          }
+        },
+        {
+          "id": "s",
+          "type": "scroll",
+          "dy": 120,
+          "target": {
+            "kind": "calc",
+            "x": "9",
+            "y": "10"
+          }
+        },
+        {
+          "id": "n",
+          "type": "click",
+          "target": {
+            "kind": "calc",
+            "x": "i / 4",
+            "y": "0.5",
+            "space": "normalized"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "name": "base",
+          "type": "number",
+          "initial": 20
+        }
+      ]
+    },
+    "expect": {
+      "status": "completed",
+      "error": null,
+      "durationMs": 0,
+      "actions": 7,
+      "iterations": 3,
+      "steps": 8,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [],
+      "targets": [
+        [
+          100,
+          20.5
+        ],
+        [
+          140,
+          20.5
+        ],
+        [
+          180,
+          20.5
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          0.5,
+          0.5
+        ]
+      ],
+      "typed": [],
+      "points": [
+        [
+          100,
+          21
+        ],
+        [
+          140,
+          21
+        ],
+        [
+          180,
+          21
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          9,
+          10
+        ],
+        [
+          640,
+          400
+        ]
+      ]
+    }
+  },
+  {
+    "name": "calc-on-displays",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "displays": [
+      {
+        "id": "A",
+        "name": "A",
+        "primary": true,
+        "bounds": {
+          "x": 0,
+          "y": 0,
+          "w": 1920,
+          "h": 1080
+        },
+        "workArea": {
+          "x": 0,
+          "y": 0,
+          "w": 1920,
+          "h": 1040
+        },
+        "scale": 1,
+        "orientation": "landscape"
+      },
+      {
+        "id": "B",
+        "name": "B",
+        "primary": false,
+        "bounds": {
+          "x": 1920,
+          "y": -200,
+          "w": 1000,
+          "h": 800
+        },
+        "workArea": {
+          "x": 1920,
+          "y": -200,
+          "w": 1000,
+          "h": 800
+        },
+        "scale": 1,
+        "orientation": "landscape"
+      }
+    ],
+    "pixels": {},
+    "sceneHashes": {},
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "n",
+          "type": "click",
+          "target": {
+            "kind": "calc",
+            "x": "0.5",
+            "y": "0.25",
+            "space": "normalized"
+          }
+        },
+        {
+          "id": "d",
+          "type": "click",
+          "target": {
+            "kind": "calc",
+            "x": "10",
+            "y": "20",
+            "space": "display"
+          }
+        },
+        {
+          "id": "e",
+          "type": "click",
+          "target": {
+            "kind": "calc",
+            "x": "10",
+            "y": "20",
+            "space": "display",
+            "display": "primary"
+          }
+        },
+        {
+          "id": "s",
+          "type": "click",
+          "target": {
+            "kind": "calc",
+            "x": "1930",
+            "y": "0"
+          }
+        },
+        {
+          "id": "o",
+          "type": "click",
+          "target": {
+            "kind": "calc",
+            "x": "999 + 1",
+            "y": "20",
+            "space": "display"
+          }
+        }
+      ],
+      "stage": {
+        "display": {
+          "index": 1
+        },
+        "pauseOnTakeover": false
+      }
+    },
+    "expect": {
+      "status": "failed",
+      "error": {
+        "category": "display",
+        "stepId": "o",
+        "message": "point (2920, -180) is outside display index 1"
+      },
+      "durationMs": 0,
+      "actions": 5,
+      "iterations": 0,
+      "steps": 5,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [],
+      "targets": [
+        [
+          2420,
+          0
+        ],
+        [
+          1930,
+          -180
+        ],
+        [
+          10,
+          20
+        ],
+        [
+          1930,
+          0
+        ]
+      ],
+      "typed": [],
+      "vars": {},
+      "probes": [],
+      "points": [
+        [
+          2420,
+          0
+        ],
+        [
+          1930,
+          -180
+        ],
+        [
+          10,
+          20
+        ],
+        [
+          1930,
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "name": "calc-display-missing",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "displays": [
+      {
+        "id": "A",
+        "name": "A",
+        "primary": true,
+        "bounds": {
+          "x": 0,
+          "y": 0,
+          "w": 1920,
+          "h": 1080
+        },
+        "workArea": {
+          "x": 0,
+          "y": 0,
+          "w": 1920,
+          "h": 1040
+        },
+        "scale": 1,
+        "orientation": "landscape"
+      },
+      {
+        "id": "B",
+        "name": "B",
+        "primary": false,
+        "bounds": {
+          "x": 1920,
+          "y": -200,
+          "w": 1000,
+          "h": 800
+        },
+        "workArea": {
+          "x": 1920,
+          "y": -200,
+          "w": 1000,
+          "h": 800
+        },
+        "scale": 1,
+        "orientation": "landscape"
+      }
+    ],
+    "pixels": {},
+    "sceneHashes": {},
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "c",
+          "type": "click",
+          "target": {
+            "kind": "calc",
+            "x": "1",
+            "y": "1",
+            "space": "display",
+            "display": "C"
+          }
+        }
+      ]
+    },
+    "expect": {
+      "status": "failed",
+      "error": {
+        "category": "display",
+        "stepId": "c",
+        "message": "display \"C\" is not connected"
+      },
+      "durationMs": 0,
+      "actions": 1,
+      "iterations": 0,
+      "steps": 1,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [],
+      "targets": [],
+      "typed": [],
+      "vars": {},
+      "probes": [],
+      "points": []
+    }
+  },
+  {
+    "name": "calc-humanized",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "c",
+          "type": "click",
+          "target": {
+            "kind": "calc",
+            "x": "200",
+            "y": "300"
+          }
+        },
+        {
+          "id": "n",
+          "type": "click",
+          "target": {
+            "kind": "calc",
+            "x": "0.5",
+            "y": "0.5",
+            "space": "normalized"
+          }
+        }
+      ],
+      "humanize": {
+        "offsetPx": 5,
+        "delayMs": 0,
+        "seed": 42
+      }
+    },
+    "expect": {
+      "status": "completed",
+      "error": null,
+      "durationMs": 0,
+      "actions": 2,
+      "iterations": 0,
+      "steps": 2,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [],
+      "targets": [
+        [
+          201,
+          299
+        ],
+        [
+          0.5,
+          0.5
+        ]
+      ],
+      "typed": [],
+      "points": [
+        [
+          201,
+          299
+        ],
+        [
+          640,
+          400
+        ]
+      ]
+    }
+  },
+  {
+    "name": "calc-text",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "v",
+          "type": "setVar",
+          "name": "none",
+          "value": "null"
+        },
+        {
+          "id": "c",
+          "type": "click",
+          "target": {
+            "kind": "calc",
+            "x": "\"abc\"",
+            "y": "1"
+          }
+        }
+      ]
+    },
+    "expect": {
+      "status": "failed",
+      "error": {
+        "category": "expression",
+        "stepId": "c",
+        "message": "the calculated x is not a number"
+      },
+      "durationMs": 0,
+      "actions": 1,
+      "iterations": 0,
+      "steps": 2,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [],
+      "targets": [],
+      "typed": [],
+      "points": []
+    }
+  },
+  {
+    "name": "calc-blank",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "v",
+          "type": "setVar",
+          "name": "none",
+          "value": "null"
+        },
+        {
+          "id": "c",
+          "type": "click",
+          "target": {
+            "kind": "calc",
+            "x": "1",
+            "y": "\" \""
+          }
+        }
+      ]
+    },
+    "expect": {
+      "status": "failed",
+      "error": {
+        "category": "expression",
+        "stepId": "c",
+        "message": "the calculated y is not a number"
+      },
+      "durationMs": 0,
+      "actions": 1,
+      "iterations": 0,
+      "steps": 2,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [],
+      "targets": [],
+      "typed": [],
+      "points": []
+    }
+  },
+  {
+    "name": "calc-nothing",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "v",
+          "type": "setVar",
+          "name": "none",
+          "value": "null"
+        },
+        {
+          "id": "c",
+          "type": "click",
+          "target": {
+            "kind": "calc",
+            "x": "none",
+            "y": "1"
+          }
+        }
+      ]
+    },
+    "expect": {
+      "status": "failed",
+      "error": {
+        "category": "expression",
+        "stepId": "c",
+        "message": "the calculated x is not a number"
+      },
+      "durationMs": 0,
+      "actions": 1,
+      "iterations": 0,
+      "steps": 2,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [],
+      "targets": [],
+      "typed": [],
+      "points": []
+    }
+  },
+  {
+    "name": "calc-nothing-plus",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "v",
+          "type": "setVar",
+          "name": "none",
+          "value": "null"
+        },
+        {
+          "id": "c",
+          "type": "click",
+          "target": {
+            "kind": "calc",
+            "x": "none[0] + 40",
+            "y": "1"
+          }
+        }
+      ]
+    },
+    "expect": {
+      "status": "failed",
+      "error": {
+        "category": "expression",
+        "stepId": "c",
+        "message": "there is no value to calculate with"
+      },
+      "durationMs": 0,
+      "actions": 1,
+      "iterations": 0,
+      "steps": 2,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [],
+      "targets": [],
+      "typed": [],
+      "points": []
+    }
+  },
+  {
+    "name": "calc-nothing-rounded",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "v",
+          "type": "setVar",
+          "name": "none",
+          "value": "null"
+        },
+        {
+          "id": "c",
+          "type": "click",
+          "target": {
+            "kind": "calc",
+            "x": "1",
+            "y": "round(none)"
+          }
+        }
+      ]
+    },
+    "expect": {
+      "status": "failed",
+      "error": {
+        "category": "expression",
+        "stepId": "c",
+        "message": "there is no value to calculate with"
+      },
+      "durationMs": 0,
+      "actions": 1,
+      "iterations": 0,
+      "steps": 2,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [],
+      "targets": [],
+      "typed": [],
+      "points": []
+    }
+  },
+  {
+    "name": "calc-nothing-negative",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "v",
+          "type": "setVar",
+          "name": "none",
+          "value": "null"
+        },
+        {
+          "id": "c",
+          "type": "click",
+          "target": {
+            "kind": "calc",
+            "x": "1",
+            "y": "-none"
+          }
+        }
+      ]
+    },
+    "expect": {
+      "status": "failed",
+      "error": {
+        "category": "expression",
+        "stepId": "c",
+        "message": "there is no value to calculate with"
+      },
+      "durationMs": 0,
+      "actions": 1,
+      "iterations": 0,
+      "steps": 2,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [],
+      "targets": [],
+      "typed": [],
+      "points": []
+    }
+  },
+  {
+    "name": "calc-list",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "v",
+          "type": "setVar",
+          "name": "none",
+          "value": "null"
+        },
+        {
+          "id": "c",
+          "type": "click",
+          "target": {
+            "kind": "calc",
+            "x": "[1, 2]",
+            "y": "1"
+          }
+        }
+      ]
+    },
+    "expect": {
+      "status": "failed",
+      "error": {
+        "category": "expression",
+        "stepId": "c",
+        "message": "the calculated x is not a number"
+      },
+      "durationMs": 0,
+      "actions": 1,
+      "iterations": 0,
+      "steps": 2,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [],
+      "targets": [],
+      "typed": [],
+      "points": []
+    }
+  },
+  {
+    "name": "calc-truth",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "v",
+          "type": "setVar",
+          "name": "none",
+          "value": "null"
+        },
+        {
+          "id": "c",
+          "type": "click",
+          "target": {
+            "kind": "calc",
+            "x": "true",
+            "y": "1"
+          }
+        }
+      ]
+    },
+    "expect": {
+      "status": "failed",
+      "error": {
+        "category": "expression",
+        "stepId": "c",
+        "message": "the calculated x is not a number"
+      },
+      "durationMs": 0,
+      "actions": 1,
+      "iterations": 0,
+      "steps": 2,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [],
+      "targets": [],
+      "typed": [],
+      "points": []
+    }
+  },
+  {
+    "name": "calc-infinite",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "v",
+          "type": "setVar",
+          "name": "none",
+          "value": "null"
+        },
+        {
+          "id": "c",
+          "type": "click",
+          "target": {
+            "kind": "calc",
+            "x": "\"Infinity\"",
+            "y": "1"
+          }
+        }
+      ]
+    },
+    "expect": {
+      "status": "failed",
+      "error": {
+        "category": "expression",
+        "stepId": "c",
+        "message": "the calculated x is not a number"
+      },
+      "durationMs": 0,
+      "actions": 1,
+      "iterations": 0,
+      "steps": 2,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [],
+      "targets": [],
+      "typed": [],
+      "points": []
+    }
+  },
+  {
+    "name": "calc-far",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "v",
+          "type": "setVar",
+          "name": "none",
+          "value": "null"
+        },
+        {
+          "id": "c",
+          "type": "click",
+          "target": {
+            "kind": "calc",
+            "x": "1",
+            "y": "1000001"
+          }
+        }
+      ]
+    },
+    "expect": {
+      "status": "failed",
+      "error": {
+        "category": "expression",
+        "stepId": "c",
+        "message": "the calculated y is too large"
+      },
+      "durationMs": 0,
+      "actions": 1,
+      "iterations": 0,
+      "steps": 2,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [],
+      "targets": [],
+      "typed": [],
+      "points": []
+    }
+  },
+  {
+    "name": "calc-unknown",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "v",
+          "type": "setVar",
+          "name": "none",
+          "value": "null"
+        },
+        {
+          "id": "c",
+          "type": "click",
+          "target": {
+            "kind": "calc",
+            "x": "nowhere",
+            "y": "1"
+          }
+        }
+      ]
+    },
+    "expect": {
+      "status": "failed",
+      "error": {
+        "category": "expression",
+        "stepId": "c",
+        "message": "unknown variable \"nowhere\""
+      },
+      "durationMs": 0,
+      "actions": 1,
+      "iterations": 0,
+      "steps": 2,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [],
+      "targets": [],
+      "typed": [],
+      "points": []
+    }
+  },
+  {
+    "name": "calc-empty",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "v",
+          "type": "setVar",
+          "name": "none",
+          "value": "null"
+        },
+        {
+          "id": "c",
+          "type": "click",
+          "target": {
+            "kind": "calc",
+            "x": "",
+            "y": "1"
+          }
+        }
+      ]
+    },
+    "expect": {
+      "status": "failed",
+      "error": {
+        "category": "expression",
+        "stepId": "c",
+        "message": "unexpected token"
+      },
+      "durationMs": 0,
+      "actions": 1,
+      "iterations": 0,
+      "steps": 2,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [],
+      "targets": [],
+      "typed": [],
+      "points": []
+    }
+  },
+  {
+    "name": "calc-guarded",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "v",
+          "type": "setVar",
+          "name": "none",
+          "value": "null"
+        },
+        {
+          "id": "c",
+          "type": "click",
+          "target": {
+            "kind": "calc",
+            "x": "none ? none[0] + 40 : 5",
+            "y": "1"
+          }
+        }
+      ]
+    },
+    "expect": {
+      "status": "completed",
+      "error": null,
+      "durationMs": 0,
+      "actions": 1,
+      "iterations": 0,
+      "steps": 2,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [],
+      "targets": [
+        [
+          5,
+          1
+        ]
+      ],
+      "typed": [],
+      "points": [
+        [
+          5,
+          1
+        ]
+      ]
+    }
+  },
+  {
+    "name": "calc-joined",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "v",
+          "type": "setVar",
+          "name": "none",
+          "value": "null"
+        },
+        {
+          "id": "c",
+          "type": "click",
+          "target": {
+            "kind": "calc",
+            "x": "json(\"[7]\", \"[\" + 0 + \"]\")",
+            "y": "1"
+          }
+        }
+      ]
+    },
+    "expect": {
+      "status": "completed",
+      "error": null,
+      "durationMs": 0,
+      "actions": 1,
+      "iterations": 0,
+      "steps": 2,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [],
+      "targets": [
+        [
+          7,
+          1
+        ]
+      ],
+      "typed": [],
+      "points": [
+        [
+          7,
+          1
+        ]
+      ]
+    }
+  },
+  {
+    "name": "calc-error-caught",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "t",
+          "type": "try",
+          "errorVar": "e",
+          "body": [
+            {
+              "id": "c",
+              "type": "click",
+              "target": {
+                "kind": "calc",
+                "x": "1 / 0",
+                "y": "1"
+              }
+            }
+          ],
+          "catch": [
+            {
+              "id": "l",
+              "type": "log",
+              "message": "{{e}}"
+            }
+          ]
+        }
+      ]
+    },
+    "expect": {
+      "status": "completed",
+      "error": null,
+      "durationMs": 0,
+      "actions": 1,
+      "iterations": 0,
+      "steps": 3,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [
+        "division by zero"
+      ],
+      "targets": [],
+      "typed": [],
+      "points": []
+    }
+  },
+  {
+    "name": "near-in-every-step",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "images": {
+      "a": [
+        [
+          100,
+          200
+        ],
+        [
+          110,
+          210
+        ]
+      ],
+      "b": [
+        [
+          500,
+          500
+        ]
+      ]
+    },
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "c",
+          "type": "click",
+          "target": {
+            "kind": "near",
+            "ref": "a",
+            "dx": 10,
+            "dy": -20
+          }
+        },
+        {
+          "id": "m",
+          "type": "move",
+          "target": {
+            "kind": "near",
+            "ref": "a",
+            "dx": 0,
+            "dy": 0,
+            "confidence": 0.75
+          }
+        },
+        {
+          "id": "d",
+          "type": "drag",
+          "from": {
+            "kind": "near",
+            "ref": "a",
+            "dx": 1,
+            "dy": 1,
+            "region": {
+              "x": 1,
+              "y": 2,
+              "w": 300,
+              "h": 400
+            }
+          },
+          "to": {
+            "kind": "near",
+            "ref": "b",
+            "dx": -500,
+            "dy": 5
+          }
+        },
+        {
+          "id": "s",
+          "type": "scroll",
+          "dy": 120,
+          "target": {
+            "kind": "near",
+            "ref": "b",
+            "dx": 3,
+            "dy": 4
+          }
+        },
+        {
+          "id": "f",
+          "type": "findImage",
+          "target": {
+            "kind": "image",
+            "ref": "b"
+          },
+          "resultVar": "found",
+          "timeoutMs": 700
+        },
+        {
+          "id": "k",
+          "type": "click",
+          "target": {
+            "kind": "calc",
+            "x": "found[0] + 40",
+            "y": "found[1]"
+          }
+        }
+      ]
+    },
+    "expect": {
+      "status": "completed",
+      "error": null,
+      "durationMs": 0,
+      "actions": 5,
+      "iterations": 0,
+      "steps": 6,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [],
+      "targets": [
+        [
+          110,
+          180
+        ],
+        [
+          111,
+          211
+        ],
+        [
+          0,
+          505
+        ],
+        [
+          540,
+          500
+        ]
+      ],
+      "typed": [],
+      "vars": {
+        "found": [
+          500,
+          500
+        ]
+      },
+      "finds": [
+        [
+          "a",
+          0.9,
+          3000,
+          null
+        ],
+        [
+          "a",
+          0.75,
+          3000,
+          null
+        ],
+        [
+          "a",
+          0.9,
+          3000,
+          [
+            1,
+            2,
+            300,
+            400
+          ]
+        ],
+        [
+          "b",
+          0.9,
+          3000,
+          null
+        ],
+        [
+          "b",
+          0.9,
+          3000,
+          null
+        ],
+        [
+          "b",
+          0.9,
+          700,
+          null
+        ]
+      ],
+      "points": [
+        [
+          110,
+          180
+        ],
+        [
+          110,
+          210
+        ],
+        [
+          111,
+          211
+        ],
+        [
+          0,
+          505
+        ],
+        [
+          503,
+          504
+        ],
+        [
+          540,
+          500
+        ]
+      ]
+    }
+  },
+  {
+    "name": "near-on-a-display",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "displays": [
+      {
+        "id": "A",
+        "name": "A",
+        "primary": true,
+        "bounds": {
+          "x": 0,
+          "y": 0,
+          "w": 1920,
+          "h": 1080
+        },
+        "workArea": {
+          "x": 0,
+          "y": 0,
+          "w": 1920,
+          "h": 1040
+        },
+        "scale": 1,
+        "orientation": "landscape"
+      },
+      {
+        "id": "B",
+        "name": "B",
+        "primary": false,
+        "bounds": {
+          "x": 1920,
+          "y": -200,
+          "w": 1000,
+          "h": 800
+        },
+        "workArea": {
+          "x": 1920,
+          "y": -200,
+          "w": 1000,
+          "h": 800
+        },
+        "scale": 1,
+        "orientation": "landscape"
+      }
+    ],
+    "pixels": {},
+    "sceneHashes": {},
+    "images": {
+      "a": [
+        [
+          2000,
+          0
+        ]
+      ]
+    },
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "c",
+          "type": "click",
+          "target": {
+            "kind": "near",
+            "ref": "a",
+            "dx": 5,
+            "dy": 5,
+            "display": {
+              "index": 1
+            }
+          }
+        },
+        {
+          "id": "r",
+          "type": "click",
+          "target": {
+            "kind": "near",
+            "ref": "a",
+            "dx": 5,
+            "dy": 5,
+            "display": {
+              "index": 1
+            },
+            "region": {
+              "x": 10,
+              "y": 20,
+              "w": 30,
+              "h": 40
+            }
+          }
+        },
+        {
+          "id": "x",
+          "type": "click",
+          "target": {
+            "kind": "near",
+            "ref": "a",
+            "dx": 5,
+            "dy": 5,
+            "display": "C"
+          }
+        }
+      ]
+    },
+    "expect": {
+      "status": "failed",
+      "error": {
+        "category": "display",
+        "stepId": "x",
+        "message": "display \"C\" is not connected"
+      },
+      "durationMs": 0,
+      "actions": 3,
+      "iterations": 0,
+      "steps": 3,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [],
+      "targets": [
+        [
+          2005,
+          5
+        ],
+        [
+          2005,
+          5
+        ]
+      ],
+      "typed": [],
+      "vars": {},
+      "probes": [],
+      "finds": [
+        [
+          "a",
+          0.9,
+          3000,
+          [
+            1920,
+            -200,
+            1000,
+            800
+          ]
+        ],
+        [
+          "a",
+          0.9,
+          3000,
+          [
+            1930,
+            -180,
+            30,
+            40
+          ]
+        ]
+      ],
+      "points": [
+        [
+          2005,
+          5
+        ],
+        [
+          2005,
+          5
+        ]
+      ]
+    }
+  },
+  {
+    "name": "near-humanized",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "images": {
+      "a": [
+        [
+          100,
+          200
+        ]
+      ]
+    },
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "c",
+          "type": "click",
+          "target": {
+            "kind": "near",
+            "ref": "a",
+            "dx": 10,
+            "dy": 20
+          }
+        }
+      ],
+      "humanize": {
+        "offsetPx": 5,
+        "delayMs": 0,
+        "seed": 7
+      }
+    },
+    "expect": {
+      "status": "completed",
+      "error": null,
+      "durationMs": 0,
+      "actions": 1,
+      "iterations": 0,
+      "steps": 1,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [],
+      "targets": [
+        [
+          105,
+          215
+        ]
+      ],
+      "typed": [],
+      "vars": {},
+      "finds": [
+        [
+          "a",
+          0.9,
+          3000,
+          null
+        ]
+      ],
+      "points": [
+        [
+          105,
+          215
+        ]
+      ]
+    }
+  },
+  {
+    "name": "near-not-found",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "images": {
+      "a": [
+        null
+      ]
+    },
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "c",
+          "type": "click",
+          "target": {
+            "kind": "near",
+            "ref": "a",
+            "dx": 10,
+            "dy": 20
+          }
+        }
+      ]
+    },
+    "expect": {
+      "status": "failed",
+      "error": {
+        "category": "target",
+        "stepId": "c",
+        "message": "image \"a\" not found on screen"
+      },
+      "durationMs": 0,
+      "actions": 1,
+      "iterations": 0,
+      "steps": 1,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [],
+      "targets": [],
+      "typed": [],
+      "vars": {},
+      "finds": [
+        [
+          "a",
+          0.9,
+          3000,
+          null
+        ]
+      ],
+      "points": []
+    }
+  },
+  {
+    "name": "near-found-on-retry",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "images": {
+      "a": [
+        null,
+        null,
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "c",
+          "type": "click",
+          "target": {
+            "kind": "near",
+            "ref": "a",
+            "dx": 1,
+            "dy": 1
+          },
+          "onError": {
+            "strategy": "retry",
+            "retries": 3,
+            "backoffMs": 100
+          }
+        }
+      ]
+    },
+    "expect": {
+      "status": "completed",
+      "error": null,
+      "durationMs": 300,
+      "actions": 3,
+      "iterations": 0,
+      "steps": 3,
+      "retryDelays": [
+        100,
+        200
+      ],
+      "timeouts": [],
+      "logs": [],
+      "targets": [
+        [
+          6,
+          7
+        ]
+      ],
+      "typed": [],
+      "vars": {},
+      "finds": [
+        [
+          "a",
+          0.9,
+          3000,
+          null
+        ],
+        [
+          "a",
+          0.9,
+          3000,
+          null
+        ],
+        [
+          "a",
+          0.9,
+          3000,
+          null
+        ]
+      ],
+      "points": [
+        [
+          6,
+          7
+        ]
+      ]
+    }
+  },
+  {
+    "name": "windows-everywhere",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "windows": {
+      "active:Shop": [
+        false,
+        false,
+        true
+      ],
+      "open:setup": [
+        true,
+        true,
+        false
+      ],
+      "open:x": [
+        true
+      ]
+    },
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "w",
+          "type": "waitFor",
+          "condition": {
+            "expr": "windowActive(\"Shop\")"
+          },
+          "pollMs": 50,
+          "timeoutMs": 1000
+        },
+        {
+          "id": "l",
+          "type": "loop",
+          "mode": "while",
+          "condition": {
+            "expr": "windowOpen(\"setup\")"
+          },
+          "body": [
+            {
+              "id": "p",
+              "type": "wait",
+              "ms": 50
+            }
+          ]
+        },
+        {
+          "id": "i",
+          "type": "if",
+          "condition": {
+            "expr": "windowOpen(\"none\")"
+          },
+          "then": [
+            {
+              "id": "a",
+              "type": "log",
+              "message": "no"
+            }
+          ],
+          "else": [
+            {
+              "id": "b",
+              "type": "log",
+              "message": "yes {{windowOpen(\"x\")}}"
+            }
+          ]
+        },
+        {
+          "id": "s",
+          "type": "setVar",
+          "name": "v",
+          "value": "windowActive(\"Shop\") ? 3 : 4"
+        },
+        {
+          "id": "t",
+          "type": "type",
+          "text": "{{v}} {{windowOpen(\"setup\")}}"
+        },
+        {
+          "id": "c",
+          "type": "click",
+          "target": {
+            "kind": "calc",
+            "x": "windowOpen(\"x\") ? 11 : 12",
+            "y": "v"
+          }
+        },
+        {
+          "id": "e",
+          "type": "setVar",
+          "name": "v",
+          "value": "windowOpen(\"\")"
+        }
+      ]
+    },
+    "expect": {
+      "status": "failed",
+      "error": {
+        "category": "expression",
+        "stepId": "e",
+        "message": "windowOpen() needs the name of a program or a part of a window title"
+      },
+      "durationMs": 200,
+      "actions": 2,
+      "iterations": 2,
+      "steps": 10,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [
+        "yes true"
+      ],
+      "targets": [
+        [
+          11,
+          3
+        ]
+      ],
+      "typed": [
+        "3 false"
+      ]
+    }
+  },
+  {
+    "name": "windows-timeout",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "windows": {},
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "w",
+          "type": "waitFor",
+          "condition": {
+            "expr": "windowActive(\"Shop\")"
+          },
+          "pollMs": 50,
+          "timeoutMs": 1000
+        }
+      ]
+    },
+    "expect": {
+      "status": "failed",
+      "error": {
+        "category": "target",
+        "stepId": "w",
+        "message": "condition not met within 1000 ms"
+      },
+      "durationMs": 1000,
+      "actions": 0,
+      "iterations": 0,
+      "steps": 1,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [],
+      "targets": [],
+      "typed": []
+    }
+  },
+  {
+    "name": "windows-not-simulated",
+    "random": 0,
+    "failFirst": null,
+    "secrets": {},
+    "flow": {
+      "schemaVersion": "1.0",
+      "id": "f_conf",
+      "name": "conformance",
+      "createdAt": "2026-10-19T00:00:00.000Z",
+      "updatedAt": "2026-10-19T00:00:00.000Z",
+      "steps": [
+        {
+          "id": "l",
+          "type": "log",
+          "message": "{{windowActive(\"a\")}} {{windowOpen(\"b\")}}"
+        },
+        {
+          "id": "m",
+          "type": "log",
+          "message": "{{windowOpen(\"c\")}}"
+        }
+      ]
+    },
+    "expect": {
+      "status": "completed",
+      "error": null,
+      "durationMs": 0,
+      "actions": 0,
+      "iterations": 0,
+      "steps": 2,
+      "retryDelays": [],
+      "timeouts": [],
+      "logs": [
+        "there are no real windows here: windowActive() and windowOpen() are always true",
+        "true true",
+        "true"
+      ],
+      "targets": [],
+      "typed": []
+    }
   }
 ]

@@ -49,8 +49,8 @@ import kotlin.math.abs
  */
 class Overlays(private val service: AutoFlowAccessibilityService) {
     private val wm = service.getSystemService(WindowManager::class.java)
-    private val density = service.resources.displayMetrics.density
-    private fun dp(v: Int) = (v * density).toInt()
+    /** Asked each time: the display size can be changed in Settings while the service is on. */
+    private fun dp(v: Int) = (v * service.resources.displayMetrics.density).toInt()
 
     private val bg = Color.parseColor("#0B0B1A")
     private val primary = Color.parseColor("#7C5CFF")
@@ -85,7 +85,7 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
             (if (touchable) 0 else WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
         PixelFormat.TRANSLUCENT,
-    )
+    ).apply { title = service.getString(R.string.app_name) } // said by a screen reader when the window opens
 
     fun add(view: View, p: WindowManager.LayoutParams) = try {
         wm.addView(view, p)
@@ -167,7 +167,8 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
         val v = TextView(service).apply {
             text = "■"
             setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+            // A sign on a button of a fixed size: it does not grow with the letters.
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 22f)
             gravity = Gravity.CENTER
             contentDescription = service.getString(R.string.halt_button)
             background = GradientDrawable().apply {
@@ -180,10 +181,8 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
         val p = params(size, size).apply {
             flags = keepFlag(flags, keepScreenOn)
             gravity = Gravity.TOP or Gravity.END
-            x = dp(12)
-            y = (service.resources.displayMetrics.heightPixels * 0.35f).toInt()
         }
-        atLastPlace("halt", p, size, size)
+        placeHalt(p)
         // Tap = Halt (stop every run). Drag = move the button out of the way.
         val drag = Drag(v, p, "halt", towardsLeft = true) { pause?.follow(p) }
         var own = false
@@ -193,12 +192,43 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
             if (e.actionMasked == MotionEvent.ACTION_UP && !drag.moved && !own) RunManager.haltAll("halt button")
             true
         }
+        // A screen reader clicks without a touch.
+        v.setOnClickListener { RunManager.haltAll("halt button") }
+        saysButton(v)
         if (add(v, p)) {
             halt = v
             haltParams = p
             v.post { IntArray(2).let { at -> v.getLocationOnScreen(at); Log.i(TAG, "halt button at ${at[0] + size / 2},${at[1] + size / 2}") } }
             pause = PauseButton(paused).takeIf { it.show(p) }
         }
+    }
+
+    private fun placeHalt(p: WindowManager.LayoutParams) {
+        p.x = dp(12)
+        p.y = (DeviceState.screen(service).height * 0.35f).toInt()
+        atLastPlace("halt", p, p.width, p.height)
+    }
+
+    private fun saysButton(v: View) = v.setAccessibilityDelegate(object : View.AccessibilityDelegate() {
+        override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(host, info)
+            info.className = Button::class.java.name
+        }
+    })
+
+    /**
+     * The phone was turned, or its display size changed: what floats goes where it belongs now. Android only pushes a window
+     * back onto the screen: Halt and Pause then lay on top of each other, and a bar as wide as the phone was long lost its ✕.
+     */
+    fun onScreenChanged() {
+        val h = halt
+        val p = haltParams
+        if (h != null && p != null) {
+            placeHalt(p)
+            update(h, p)
+            pause?.follow(p)
+        }
+        for (bar in listOfNotNull(startBar, picker?.takeIf { !crosshair })) if (bar is LinearLayout) place(bar, bar.layoutParams as WindowManager.LayoutParams)
     }
 
     /** Pause and Resume under the Halt button: elsewhere they are only in a notification, which may be turned off. */
@@ -212,6 +242,7 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(bg); setStroke(dp(2), Color.WHITE) }
             elevation = dp(6).toFloat()
             describe()
+            saysButton(this)
             setOnClickListener { if (paused) RunManager.resumeAll() else RunManager.pauseAll() }
         }
 
@@ -329,15 +360,15 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
     /**
      * Runs [block] with those of the app's own small windows hidden that a gesture point would land on: the Halt and Pause
      * buttons, and the bar of another flow that waits for its Start. Hiding a window takes effect with the next frame: a
-     * gesture sent at once would still hit the button, and a tap on it stops every run.
+     * gesture sent at once would still hit the button, and a tap on it stops every run. Without [points]: all of them.
      */
-    suspend fun <T> withHaltClear(points: List<Pair<Float, Float>>, block: suspend () -> T): T {
+    suspend fun <T> withHaltClear(points: List<Pair<Float, Float>>?, block: suspend () -> T): T {
         val hide = withContext(Dispatchers.Main.immediate) {
             val loc = IntArray(2)
             val pad = dp(8)
             listOfNotNull(halt, pause, startBar, picker?.takeIf { !crosshair }).filter { v ->
                 v.getLocationOnScreen(loc)
-                points.any { (x, y) -> x >= loc[0] - pad && x <= loc[0] + v.width + pad && y >= loc[1] - pad && y <= loc[1] + v.height + pad }
+                points == null || points.any { (x, y) -> x >= loc[0] - pad && x <= loc[0] + v.width + pad && y >= loc[1] - pad && y <= loc[1] + v.height + pad }
             }.onEach { it.visibility = View.GONE }
         }
         try {
@@ -393,7 +424,7 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
             val frame = FrameLayout(service).apply {
                 setBackgroundColor(Color.parseColor("#66000000"))
                 setPadding(dp(16), dp(32), dp(16), dp(32))
-                addView(card, FrameLayout.LayoutParams(dp(320), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+                addView(card, FrameLayout.LayoutParams(minOf(dp(320), DeviceState.screen(service).width - dp(32)), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
             }
             view = frame
             if (add(frame, params(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))) {
@@ -497,11 +528,40 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
     /**
      * A small bar over the other apps: the user opens the app the flow is for and taps "Start". True when that was tapped,
      * false when it was cancelled ([stopped] too, or by the bar of another run); null when no window could be shown.
+     * [turn]: what to say, once, when the phone is held the other way than the flow needs it.
      */
-    suspend fun awaitStart(name: String, again: Boolean, stopped: () -> Boolean): Boolean? {
+    suspend fun awaitStart(name: String, again: Boolean, turn: () -> Int? = { null }, stopped: () -> Boolean): Boolean? {
         // What to do: AutoFlow has just gone, and a name with a button said nothing.
         val hint = service.getString(if (again) R.string.start_bar_again else R.string.start_bar_hint)
-        return awaitBar(hint, "$name. $hint", R.string.start_bar_start, "start bar", stopped = stopped)
+        return awaitBar(hint, "$name. $hint", R.string.start_bar_start, "start bar", turn = turn, stopped = stopped)
+    }
+
+    /**
+     * `image_capture`: the same bar with "Capture" on it, then [grab] while nothing of AutoFlow is on the screen, then
+     * AutoFlow again. In the service's own scope, like [startPick]. Cancelled with ✕, or when another bar takes its place.
+     */
+    fun <T> startCapture(grab: suspend () -> T): Deferred<T> {
+        if (AutoFlowAccessibilityService.instance !== service) throw service.turnedOff()
+        return service.scope.async {
+            val hint = service.getString(R.string.capture_bar_hint)
+            when (awaitBar(hint, hint, R.string.capture_bar_start, "capture bar", onCancel = ::openApp) { false }) {
+                false -> throw CancellationException("not captured")
+                null -> throw BackendException("the bar could not be shown on the screen", ErrorCategory.ENVIRONMENT)
+                true -> Unit
+            }
+            try {
+                if (service.frontPackage() == service.packageName) {
+                    RunManager.leaveApp?.invoke()
+                    delay(LEAVE_MS)
+                }
+                withHaltClear(null) {
+                    delay(CLEAR_FRAME_MS)
+                    grab()
+                }
+            } finally {
+                openApp()
+            }
+        }
     }
 
     /**
@@ -534,28 +594,45 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
         recordWait = null
     }
 
-    private suspend fun awaitBar(hint: String, spoken: String, go: Int, log: String, onCancel: () -> Unit = {}, stopped: () -> Boolean): Boolean? {
+    private suspend fun awaitBar(hint: String, spoken: String, go: Int, log: String, onCancel: () -> Unit = {}, turn: () -> Int? = { null }, stopped: () -> Boolean): Boolean? {
         val answer = CompletableDeferred<Boolean>()
         var view: View? = null
+        /** Shows the hint again once the phone is held right; main thread only, null while there is nothing to take back. */
+        var turnedBack: (() -> Unit)? = null
         try {
             val shown = withContext(Dispatchers.Main) {
                 if (AutoFlowAccessibilityService.instance !== service) return@withContext false
                 pendingStart?.complete(false)
                 remove(startBar)
                 val (bar, p) = floatingBar()
-                bar.addView(TextView(service).apply {
+                val words = TextView(service).apply {
                     text = hint
                     contentDescription = spoken
                     setTextColor(Color.WHITE)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                    maxLines = 3
                     ellipsize = android.text.TextUtils.TruncateAt.END
-                    maxWidth = dp(132)
                     setPadding(0, 0, dp(8), 0)
-                })
+                    accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+                }
+                bar.addView(words)
+                fun say(text: String, spoken: String) {
+                    words.text = text
+                    words.contentDescription = spoken
+                    place(bar, p)
+                }
                 val start = Button(service).apply {
                     text = service.getString(go)
-                    setOnClickListener { answer.complete(true) }
+                    setOnClickListener {
+                        // Asked now, not when the bar came: the user has gone to the app since, and it may have turned the screen.
+                        val wrong = if (turnedBack == null) turn() else null
+                        if (wrong == null) {
+                            answer.complete(true)
+                            return@setOnClickListener
+                        }
+                        turnedBack = { turnedBack = null; say(hint, spoken) }
+                        service.getString(wrong).let { say(it, it) }
+                        Log.i(TAG, "made with the phone turned the other way")
+                    }
                 }
                 val cancel = Button(service).apply {
                     text = "✕"
@@ -569,9 +646,8 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
                     addView(start)
                     addView(cancel)
                 })
-                fit(bar)
+                place(bar, p)
                 view = bar
-                atLastPlace("bar", p, bar.measuredWidth, bar.measuredHeight)
                 add(bar, p).also { ok ->
                     if (ok) {
                         startBar = bar
@@ -587,7 +663,10 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
             if (!shown) return null
             // Stopped in the app, by a hotkey or the notification: nobody taps the bar any more.
             val until = SystemClock.elapsedRealtime() + START_WAITS_MS
-            while (!answer.isCompleted && !stopped() && SystemClock.elapsedRealtime() < until) kotlinx.coroutines.withTimeoutOrNull(STOP_POLL_MS) { answer.join() }
+            while (!answer.isCompleted && !stopped() && SystemClock.elapsedRealtime() < until) {
+                kotlinx.coroutines.withTimeoutOrNull(STOP_POLL_MS) { answer.join() }
+                withContext(Dispatchers.Main) { turnedBack?.let { if (turn() == null) it() } }
+            }
             return answer.isCompleted && answer.await()
         } finally {
             withContext(Dispatchers.Main + NonCancellable) {
@@ -620,7 +699,6 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
     private fun floatingBar(): Pair<LinearLayout, WindowManager.LayoutParams> {
         val p = params(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = dp(64)
         }
         val bar = object : LinearLayout(service) {
             val drag = Drag(this, p, "bar", towardsLeft = false)
@@ -639,20 +717,35 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
         }
         bar.apply {
             setPadding(dp(12), dp(8), dp(12), dp(8))
-            gravity = Gravity.CENTER_VERTICAL
             background = GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(bg); setStroke(dp(1), primary) }
             elevation = dp(8).toFloat()
         }
         return bar to p
     }
 
+    /** Sizes [bar] for the screen as it is now and puts it where the user has left such a bar, or near the top. */
+    private fun place(bar: LinearLayout, p: WindowManager.LayoutParams) {
+        fit(bar)
+        p.x = 0
+        p.y = dp(64)
+        atLastPlace("bar", p, bar.measuredWidth, bar.measuredHeight)
+        if (bar === startBar || bar === picker) update(bar, p)
+    }
+
     /**
      * Once [bar] has its content: too wide for the screen (long words, large fonts, a small phone), its parts go below each
-     * other. In one row the last button, Cancel, was squeezed to nothing. Then back to where the user has put such a bar.
+     * other. In one row the last button, Cancel, was squeezed to nothing.
      */
     private fun fit(bar: LinearLayout) {
         val any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
         val room = DeviceState.screen(service).width - dp(16)
+        bar.orientation = LinearLayout.HORIZONTAL
+        bar.gravity = Gravity.CENTER_VERTICAL
+        for (i in 0 until bar.childCount) when (val part = bar.getChildAt(i)) {
+            is Button -> Unit
+            is TextView -> { part.maxWidth = dp(132); part.maxLines = 3 }
+            is LinearLayout -> (part.getChildAt(0) as Button).maxWidth = Int.MAX_VALUE
+        }
         bar.measure(any, any)
         val cut = (bar.getChildAt(0) as TextView).layout?.let { it.lineCount > 0 && it.getEllipsisCount(it.lineCount - 1) > 0 } == true
         if (bar.measuredWidth > room || cut) {
@@ -674,8 +767,7 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
             setOnClickListener { if (result.isActive) showCrosshair(result, max) }
         })
         bar.addView(pickCancelButton(result))
-        fit(bar)
-        atLastPlace("bar", p, bar.measuredWidth, bar.measuredHeight)
+        place(bar, p)
         showPicker(result, bar, p)
     }
 
@@ -809,6 +901,8 @@ class Overlays(private val service: AutoFlowAccessibilityService) {
         private const val TAG = "AutoFlowOverlays"
         /** A few frames: until a window change (hidden, touches passing through) reaches the system's touch dispatch. */
         const val WINDOW_SETTLE_MS = 50L
+        /** Until the mirror of the screen has the picture without the bar. */
+        private const val CLEAR_FRAME_MS = 500L
         /** How long the service's own cancelling touch may take to arrive. */
         private const val OWN_TOUCH_MS = 500L
         private const val MAX_QUESTION = 4_000

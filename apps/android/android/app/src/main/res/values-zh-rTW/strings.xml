@@ -113,4 +113,10 @@
     <string name="err_cat_internal">內部錯誤</string>
     <string name="err_cat_display">螢幕缺少</string>
     <string name="err_cat_timeout">逾時</string>
+    <string name="capture_bar_hint">開啟應用程式，然後點按擷取</string>
+    <string name="capture_bar_start">擷取</string>
+    <string name="shortcut_gone">此流程已在 AutoFlow 中刪除</string>
+    <string name="made_upright">此流程是以直向製作：請轉動手機，再點按開始</string>
+    <string name="made_sideways">此流程是以橫向製作：請轉動手機，再點按開始</string>
+    <string name="tile_run" formatted="true">執行 %1$s</string>
 </resources>

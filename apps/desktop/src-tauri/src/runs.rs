@@ -213,6 +213,7 @@ fn try_start(
     let sink_window = run_window.clone();
     // Dropped with the run's event sink, when the run is over.
     let awake = if dry_run { None } else { platform::keep_awake(run_window::watches_screen(&flow, &library)) };
+    let keep_clipboard = !dry_run && lock(&state.window_prefs).restore_clipboard && run_window::uses_clipboard(&flow, &library);
     let opts = RunOptions {
         on_event: Some(Arc::new(move |e: &RunEvent| {
             if let (Some(k), RunEvent::State { state, .. }) = (&awake, e) {
@@ -246,7 +247,8 @@ fn try_start(
         let displays = platform::displays();
         Box::new(if displays.is_empty() { mock } else { mock.with_displays(displays) })
     } else {
-        platform::real_backend(Arc::new(Hooks { app: app.clone() }), start_keys(&flow, source)).map_err(StartError::Failed)?
+        platform::real_backend(Arc::new(Hooks { app: app.clone() }), start_keys(&flow, source), keep_clipboard)
+            .map_err(StartError::Failed)?
     };
     let (flow_id, flow_name, prevent_overlap) = (flow.id.clone(), flow.name.clone(), flow.limits.prevent_overlap);
     let (stop, pause) = (flow.hotkeys.stop.clone(), flow.hotkeys.pause.clone());
@@ -346,6 +348,10 @@ fn start_known(app: &AppHandle, flow_id: &str, origin: Origin, source: TriggerSo
 
 /// Starts a flow for a trigger and tells the UI, which follows and records the run like its own.
 pub fn start_triggered(app: &AppHandle, flow_id: &str, origin: Origin, source: TriggerSource) -> Option<String> {
+    // One that was on its way when everything was suspended.
+    if crate::triggers::is_suspended(app) {
+        return None;
+    }
     let run_id = start_known(app, flow_id, origin, source)?;
     app.state::<AppState>().outbox.send(BridgeEvent::TriggerRun { run_id: run_id.clone(), flow_id: flow_id.to_owned(), source });
     Some(run_id)

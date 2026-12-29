@@ -113,4 +113,10 @@
     <string name="err_cat_internal">Lỗi nội bộ</string>
     <string name="err_cat_display">Thiếu màn hình</string>
     <string name="err_cat_timeout">Hết thời gian</string>
+    <string name="capture_bar_hint">Mở ứng dụng rồi chạm Chụp</string>
+    <string name="capture_bar_start">Chụp</string>
+    <string name="shortcut_gone">Luồng này đã bị xóa trong AutoFlow</string>
+    <string name="made_upright">Được tạo khi cầm dọc điện thoại: hãy xoay máy rồi chạm Bắt đầu</string>
+    <string name="made_sideways">Được tạo khi cầm ngang điện thoại: hãy xoay máy rồi chạm Bắt đầu</string>
+    <string name="tile_run" formatted="true">Chạy %1$s</string>
 </resources>

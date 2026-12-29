@@ -113,4 +113,10 @@
     <string name="err_cat_internal">Error internal</string>
     <string name="err_cat_display">Monitor tidak ada</string>
     <string name="err_cat_timeout">Waktu habis</string>
+    <string name="capture_bar_hint">Buka aplikasi, lalu ketuk Ambil</string>
+    <string name="capture_bar_start">Ambil</string>
+    <string name="shortcut_gone">Alur ini telah dihapus di AutoFlow</string>
+    <string name="made_upright">Dibuat dengan ponsel tegak: putar ponsel, lalu ketuk Mulai</string>
+    <string name="made_sideways">Dibuat dengan ponsel mendatar: putar ponsel, lalu ketuk Mulai</string>
+    <string name="tile_run" formatted="true">Jalankan %1$s</string>
 </resources>

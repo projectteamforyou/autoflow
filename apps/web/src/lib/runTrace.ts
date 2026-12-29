@@ -2,7 +2,8 @@
  * Ledger view model: folds a stored run's flat event list into per-step rows (pure, unit-tested).
  * The folding itself is `createTraceRecorder` from @autoflow/core, the same one the debugger uses.
  */
-import { createTraceRecorder, stepTimings, walkSteps, type Flow, type RunEvent, type RunTrace, type TraceSpan, describeStep, type Phrase } from "@autoflow/core";
+import { createTraceRecorder, stepTimings, walkSteps, type Flow, type RunEvent, type RunTrace, type Step, type TraceSpan, describeStep, type Phrase } from "@autoflow/core";
+import { tableStep } from "./table";
 
 export type SpanStatus = "ok" | "failed" | "timeout" | "interrupted" | "running";
 
@@ -75,6 +76,13 @@ export function stepLabels(flow: Pick<Flow, "steps"> | undefined): Map<string, s
   return out;
 }
 
+/** The steps of a table as the editor names them: `split(row, "\\t")[2]` told nobody which column that was. */
+function inTable(s: Step): Phrase | undefined {
+  const cell = s.label ? null : tableStep(s);
+  if (!cell) return undefined;
+  return "columns" in cell ? { key: "editor.table.columns", params: { names: cell.columns.join(", ") } } : { key: "table.cellOf", params: { name: s.type === "setVar" ? s.name : "", n: cell.column } };
+}
+
 const said = new WeakMap<object, Map<string, Phrase>>();
 /** What each step does, as the editor says it ("Click left at 50%, 50%"): "Click" alone did not tell which one it was. */
 export function stepSentences(flow: Pick<Flow, "steps"> | undefined): ReadonlyMap<string, Phrase> {
@@ -82,7 +90,7 @@ export function stepSentences(flow: Pick<Flow, "steps"> | undefined): ReadonlyMa
   let out = said.get(flow);
   if (!out) {
     const map = (out = new Map<string, Phrase>());
-    walkSteps(flow.steps, (s) => void map.set(s.id, describeStep(s)));
+    walkSteps(flow.steps, (s) => void map.set(s.id, inTable(s) ?? describeStep(s)));
     said.set(flow, out);
   }
   return out;

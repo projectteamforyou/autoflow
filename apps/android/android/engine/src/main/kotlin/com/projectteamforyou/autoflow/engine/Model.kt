@@ -46,6 +46,16 @@ sealed class Target {
     data class Image(val ref: String, val confidence: Double = 0.9, val region: Rect? = null, val display: DisplayRef? = null) : Target() {
         override val kind get() = "image"
     }
+
+    /** A place that is worked out when the step runs: [x] and [y] are expressions, [space] is never `window`. */
+    data class Calc(val x: String, val y: String, val space: String = "screen", val display: DisplayRef? = null) : Target() {
+        override val kind get() = "calc"
+    }
+
+    /** Beside a picture: [dx] / [dy] px from its middle. */
+    data class Near(val image: Image, val dx: Int, val dy: Int) : Target() {
+        override val kind get() = "near"
+    }
 }
 
 /* ------------------------------------------------------------------- errors */

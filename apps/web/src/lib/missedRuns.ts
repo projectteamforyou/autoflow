@@ -11,6 +11,7 @@ import { liveRuns } from "./runner";
 import { readSeen, writeSeen, type SchedulesSeen } from "./schedulesSeen";
 import { useStore } from "./store";
 import { armedFlows } from "./triggers";
+import { wasSuspended } from "./suspended";
 
 const MINUTE = 60_000;
 /** Until then a run may still be made up for (half an hour) and has to get into the history. */
@@ -59,7 +60,7 @@ export async function checkSchedules(now = Date.now()): Promise<void> {
     const known = seen?.since[f.id];
     since[f.id] = known?.cron === cron ? known : { at: now, cron };
     if (!seen || known?.cron !== cron) continue;
-    const times = missedTimes(f, Math.max(seen.to, known.at), to, runs);
+    const times = missedTimes(f, Math.max(seen.to, known.at), to, runs).filter((x) => !wasSuspended(x));
     if (times.length) missed.push({ flow: f, times });
   }
   // The clock set back: start over from now instead of finding everything a second time.

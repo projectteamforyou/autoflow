@@ -9,6 +9,10 @@
 // the last one repeats; unknown keys answer #000000 / 0000000000000000) and expect the final `vars`
 // and every probe in call order (`probes`: [x, y] pixels and [x, y, w, h] scene regions).
 //
+// Cases with `images` (ref → what each search answers in turn: the middle [x, y], or null) or `windows`
+// ("active:name" / "open:name" → what each question answers in turn; others are false) also expect `finds`, every
+// picture search in call order: [ref, confidence, timeoutMs, region or null].
+//
 // Also writes fixtures/engine/dhash.json: fixed RGB images with their dHash, which every engine's
 // dHash implementation must reproduce bit for bit, plus pairwise similarities.
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -312,6 +316,104 @@ cases.push(
   },
 );
 
+const calc = (x, y, extra = {}) => ({ kind: "calc", x, y, ...extra });
+const near = (ref, dx, dy, extra = {}) => ({ kind: "near", ref, dx, dy, ...extra });
+const at = (id, target, extra = {}) => ({ id, type: "click", target, ...extra });
+const desk = [
+  { id: "A", name: "A", primary: true, bounds: { x: 0, y: 0, w: 1920, h: 1080 }, workArea: { x: 0, y: 0, w: 1920, h: 1040 }, scale: 1, orientation: "landscape" },
+  { id: "B", name: "B", primary: false, bounds: { x: 1920, y: -200, w: 1000, h: 800 }, workArea: { x: 1920, y: -200, w: 1000, h: 800 }, scale: 1, orientation: "landscape" },
+];
+const vars = (v) => ({ variables: Object.entries(v).map(([name, initial]) => ({ name, type: Array.isArray(initial) ? "list" : typeof initial, initial })) });
+cases.push(
+  // --- places worked out when the step runs
+  {
+    name: "calc-in-every-step",
+    flow: flow([
+      { id: "l", type: "loop", mode: "count", count: 3, indexVar: "i", body: [at("c", calc("100 + i * 40", "base + 0.5"))] },
+      { id: "m", type: "move", target: calc("7", "8") },
+      { id: "d", type: "drag", from: calc("1", "2"), to: calc('"3"', "' 4 '") },
+      { id: "s", type: "scroll", dy: 120, target: calc("9", "10") },
+      at("n", calc("i / 4", "0.5", { space: "normalized" })),
+    ], vars({ base: 20 })),
+  },
+  {
+    name: "calc-on-displays",
+    displays: desk,
+    flow: flow([
+      at("n", calc("0.5", "0.25", { space: "normalized" })),
+      at("d", calc("10", "20", { space: "display" })),
+      at("e", calc("10", "20", { space: "display", display: "primary" })),
+      at("s", calc("1930", "0")),
+      at("o", calc("999 + 1", "20", { space: "display" })),
+    ], { stage: { display: { index: 1 }, pauseOnTakeover: false } }),
+  },
+  { name: "calc-display-missing", displays: desk, flow: flow([at("c", calc("1", "1", { space: "display", display: "C" }))]) },
+  { name: "calc-humanized", flow: flow([at("c", calc("200", "300")), at("n", calc("0.5", "0.5", { space: "normalized" }))], { humanize: { offsetPx: 5, delayMs: 0, seed: 42 } }) },
+  // A place that cannot be worked out is an error, never 0.
+  ...Object.entries({
+    text: ['"abc"', "1"],
+    blank: ["1", '" "'],
+    nothing: ["none", "1"],
+    "nothing-plus": ["none[0] + 40", "1"],
+    "nothing-rounded": ["1", "round(none)"],
+    "nothing-negative": ["1", "-none"],
+    list: ["[1, 2]", "1"],
+    truth: ["true", "1"],
+    infinite: ['"Infinity"', "1"],
+    far: ["1", "1000001"],
+    unknown: ["nowhere", "1"],
+    empty: ["", "1"],
+    guarded: ["none ? none[0] + 40 : 5", "1"],
+    joined: ['json("[7]", "[" + 0 + "]")', "1"],
+  }).map(([what, [x, y]]) => ({ name: `calc-${what}`, flow: flow([{ id: "v", type: "setVar", name: "none", value: "null" }, at("c", calc(x, y))]) })),
+  { name: "calc-error-caught", flow: flow([{ id: "t", type: "try", errorVar: "e", body: [at("c", calc("1 / 0", "1"))], catch: [{ id: "l", type: "log", message: "{{e}}" }] }]) },
+  // --- places beside a picture
+  {
+    name: "near-in-every-step",
+    images: { a: [[100, 200], [110, 210]], b: [[500, 500]] },
+    flow: flow([
+      at("c", near("a", 10, -20)),
+      { id: "m", type: "move", target: near("a", 0, 0, { confidence: 0.75 }) },
+      { id: "d", type: "drag", from: near("a", 1, 1, { region: { x: 1, y: 2, w: 300, h: 400 } }), to: near("b", -500, 5) },
+      { id: "s", type: "scroll", dy: 120, target: near("b", 3, 4) },
+      { id: "f", type: "findImage", target: { kind: "image", ref: "b" }, resultVar: "found", timeoutMs: 700 },
+      at("k", calc("found[0] + 40", "found[1]")),
+    ]),
+  },
+  {
+    name: "near-on-a-display",
+    images: { a: [[2000, 0]] },
+    displays: desk,
+    flow: flow([at("c", near("a", 5, 5, { display: { index: 1 } })), at("r", near("a", 5, 5, { display: { index: 1 }, region: { x: 10, y: 20, w: 30, h: 40 } })), at("x", near("a", 5, 5, { display: "C" }))]),
+  },
+  { name: "near-humanized", images: { a: [[100, 200]] }, flow: flow([at("c", near("a", 10, 20))], { humanize: { offsetPx: 5, delayMs: 0, seed: 7 } }) },
+  { name: "near-not-found", images: { a: [null] }, flow: flow([at("c", near("a", 10, 20))]) },
+  { name: "near-found-on-retry", images: { a: [null, null, [5, 6]] }, flow: flow([at("c", near("a", 1, 1), { onError: { strategy: "retry", retries: 3, backoffMs: 100 } })]) },
+  // --- windows, asked anew every time and wherever an expression stands
+  {
+    name: "windows-everywhere",
+    windows: { "active:Shop": [false, false, true], "open:setup": [true, true, false], "open:x": [true] },
+    flow: flow([
+      { id: "w", type: "waitFor", condition: { expr: 'windowActive("Shop")' }, pollMs: 50, timeoutMs: 1000 },
+      { id: "l", type: "loop", mode: "while", condition: { expr: 'windowOpen("setup")' }, body: [wait("p", 50)] },
+      { id: "i", type: "if", condition: { expr: 'windowOpen("none")' }, then: [{ id: "a", type: "log", message: "no" }], else: [{ id: "b", type: "log", message: 'yes {{windowOpen("x")}}' }] },
+      { id: "s", type: "setVar", name: "v", value: 'windowActive("Shop") ? 3 : 4' },
+      { id: "t", type: "type", text: '{{v}} {{windowOpen("setup")}}' },
+      at("c", calc('windowOpen("x") ? 11 : 12', "v")),
+      { id: "e", type: "setVar", name: "v", value: 'windowOpen("")' },
+    ]),
+  },
+  {
+    name: "windows-timeout",
+    windows: {},
+    flow: flow([{ id: "w", type: "waitFor", condition: { expr: 'windowActive("Shop")' }, pollMs: 50, timeoutMs: 1000 }]),
+  },
+  {
+    name: "windows-not-simulated",
+    flow: flow([{ id: "l", type: "log", message: '{{windowActive("a")}} {{windowOpen("b")}}' }, { id: "m", type: "log", message: '{{windowOpen("c")}}' }]),
+  },
+);
+
 class Backend extends SandboxBackend {
   constructor(c) {
     super({ platform: "windows", ...(c.displays ? { displays: c.displays } : {}) });
@@ -320,6 +422,14 @@ class Backend extends SandboxBackend {
     this.pixels = structuredClone(c.pixels ?? {});
     this.sceneHashes = structuredClone(c.sceneHashes ?? {});
     this.probes = [];
+    this.images = structuredClone(c.images ?? {});
+    this.windows = c.windows && structuredClone(c.windows);
+    this.finds = [];
+  }
+  windowIs(q, active) {
+    if (!this.windows) return undefined;
+    const seq = this.windows[`${active ? "active" : "open"}:${q}`];
+    return seq ? (seq.length > 1 ? seq.shift() : seq[0]) : false;
   }
   async perform(action, signal) {
     if (this.failFirst && action.type === this.failFirst.type && this.failed < this.failFirst.count) {
@@ -327,6 +437,11 @@ class Backend extends SandboxBackend {
       throw Object.assign(new Error("target not found"), { category: "target" });
     }
     const next = (seq, fallback) => (seq ? (seq.length > 1 ? seq.shift() : seq[0]) : fallback);
+    if (action.type === "findImage" && this.images[action.ref]) {
+      const r = action.region;
+      this.finds.push([action.ref, action.confidence, action.timeoutMs, r ? [r.x, r.y, r.w, r.h] : null]);
+      return next(this.images[action.ref], null);
+    }
     if (action.type === "pixel") {
       this.probes.push([action.x, action.y]);
       return next(this.pixels[`${action.x},${action.y}`], "#000000");
@@ -377,7 +492,11 @@ for (const c of cases) {
   };
   const multi = c.displays !== undefined;
   if (multi) Object.assign(expect, { vars: r.vars, probes: backend.probes });
-  if (c.inputs) expect.vars = r.vars;
+  if (c.inputs || c.images) expect.vars = r.vars;
+  if (c.images) expect.finds = backend.finds;
+  // Moves and scrolls count here too: these cases are about where every kind of step acts.
+  const everywhere = /^(calc|near)-/.test(c.name);
+  if (everywhere) expect.points = backend.effects.flatMap((e) => e.points ?? []).map((p) => [p.x, p.y]);
   out.push({
     name: c.name,
     random,
@@ -385,6 +504,8 @@ for (const c of cases) {
     secrets: c.secrets ?? {},
     ...(multi ? { displays: c.displays, pixels: c.pixels ?? {}, sceneHashes: c.sceneHashes ?? {} } : {}),
     ...(c.inputs ? { inputs: c.inputs } : {}),
+    ...(c.images ? { images: c.images } : {}),
+    ...(c.windows ? { windows: c.windows } : {}),
     ...(c.library ? { library: c.library } : {}),
     flow: c.flow,
     expect,

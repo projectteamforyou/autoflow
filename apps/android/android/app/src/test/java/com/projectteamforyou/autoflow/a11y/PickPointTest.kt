@@ -294,4 +294,81 @@ class PickPointTest {
             assertEquals(null, button(R.string.record_bar_start))
         }
     }
+
+    private fun capture(data: String) = RecordedCall("image_capture", data).also { c -> Thread { plugin().invoke("image_capture", c) }.start() }
+    private fun capturing(on: Boolean) = ReflectionHelpers.setField(com.projectteamforyou.autoflow.system.ScreenCapture, "projection", if (on) Shadow.newInstanceOf(android.media.projection.MediaProjection::class.java) else null)
+
+    @Test
+    fun `a picture is refused before the user leaves for nothing`() {
+        open()
+        val whole = """"region":{"x":0,"y":0,"w":0,"h":0}"""
+        for ((data, code) in listOf(
+            """{"ref":"",$whole}""" to "permission", """{$whole}""" to "validation", """{"ref":"../x",$whole}""" to "validation", """{"ref":"CON",$whole}""" to "validation",
+            """{"ref":""}""" to "validation", """{"ref":"a","region":{"x":0,"y":0,"w":5,"h":0}}""" to "validation", """{"ref":"a","region":{"x":-4,"y":0,"w":5,"h":5}}""" to "validation",
+            """{"ref":"a","region":{"x":0,"y":0,"w":3000,"h":5}}""" to "validation", """{"ref":"","region":{"x":"1","w":1e99}}""" to "validation",
+        )) {
+            val c = capture(data)
+            assertTrue(idleUntil { c.answers.isNotEmpty() })
+            assertEquals(data, code, c.code)
+        }
+        assertFalse(shadowOf(activity!!.get()).isTaskMovedToBack())
+        assertEquals(null, button(R.string.capture_bar_start))
+    }
+
+    @Test
+    fun `a capture waits at a bar over the other app, and comes back however it ends`() {
+        open()
+        capturing(true)
+        try {
+            fun start() = capture("""{"ref":"","region":{"x":0,"y":0,"w":0,"h":0}}""").also { assertTrue(idleUntil { button(R.string.capture_bar_start) != null }) }
+            val first = start()
+            assertTrue("AutoFlow is out of the way", idleUntil { shadowOf(activity!!.get()).isTaskMovedToBack() })
+            windows().firstNotNullOf { findText(it, "✕") }.performClick()
+            assertTrue(idleUntil { advance(20); first.answers.isNotEmpty() })
+            assertEquals("user", first.code)
+            assertTrue(openedApp())
+            val replaced = start()
+            val second = capture("""{"ref":"","region":{"x":0,"y":0,"w":0,"h":0}}""")
+            assertTrue(idleUntil { advance(20); replaced.answers.isNotEmpty() })
+            assertEquals("user", replaced.code)
+            assertFalse(openedApp())
+            assertTrue(idleUntil { button(R.string.capture_bar_start) != null })
+            capturing(false) // Stop in the notification meanwhile
+            button(R.string.capture_bar_start)!!.performClick()
+            assertTrue(idleUntil { advance(20); second.answers.isNotEmpty() })
+            assertEquals("permission", second.code)
+            assertTrue(openedApp())
+            capturing(true)
+            start()
+            close()
+            assertTrue("nobody waits for it any more", idleUntil { advance(20); button(R.string.capture_bar_start) == null })
+        } finally {
+            capturing(false)
+        }
+    }
+
+    @Test
+    fun `nothing of AutoFlow is in the picture`() {
+        service.overlays.setHaltVisible(true)
+        var seen: List<View>? = null
+        val shot = service.overlays.startCapture { windows().filter { it.visibility == View.VISIBLE }.also { seen = it } }
+        assertTrue(idleUntil { button(R.string.capture_bar_start) != null })
+        button(R.string.capture_bar_start)!!.performClick()
+        assertTrue(idleUntil { advance(20); shot.isCompleted })
+        assertEquals(emptyList<View>(), seen)
+        assertEquals("the buttons are back", 2, windows().count { it.visibility == View.VISIBLE })
+        assertTrue(openedApp())
+        service.overlays.setHaltVisible(false)
+    }
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun `the picture is a PNG that can be imported`() {
+        val rgba = ByteArray(6 * 4 * 4) { if (it % 4 == 3 || it % 4 == 1) -1 else 0 }
+        val url = com.projectteamforyou.autoflow.system.ScreenCapture.Capture(0, 0, 6, 4, rgba).toPngDataUrl()
+        val app = RuntimeEnvironment.getApplication()
+        com.projectteamforyou.autoflow.run.TemplateImages.save(app, "shot", url)
+        val back = android.graphics.BitmapFactory.decodeFile(java.io.File(com.projectteamforyou.autoflow.run.TemplateImages.dir(app), "shot.png").path)
+        assertEquals(listOf(6, 4, 0xFF00FF00.toInt()), listOf(back.width, back.height, back.getPixel(5, 3)))
+    }
 }

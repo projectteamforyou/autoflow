@@ -2,17 +2,24 @@
 
 use super::input;
 use super::keymap::KeySpec;
-use super::process::{exe_name, same_app, window_pid, window_title};
+use super::process::{exe_name, foreground, same_app, window_pid, window_title};
 use crate::actions::run_interruptible;
 use crate::engine::{BackendError, ErrorCategory, RunControl};
 use crate::schema::{Rect, WindowMatch, WindowOp};
 use ::windows::core::BOOL;
 use ::windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
 use ::windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetWindowRect, IsIconic, IsWindowVisible, IsZoomed, PostMessageW, SetForegroundWindow, SetWindowPos, ShowWindow,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, WM_CLOSE,
+    EnumWindows, GetForegroundWindow, GetShellWindow, GetWindowRect, IsIconic, IsWindowVisible, IsZoomed, PostMessageW,
+    SetForegroundWindow, SetWindowPos, ShowWindow, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_MAXIMIZE, SW_MINIMIZE,
+    SW_RESTORE, WM_CLOSE,
 };
 use std::time::{Duration, Instant};
+
+/// The window (a handle as a number) is the one in front.
+pub fn is_foreground(hwnd: isize) -> bool {
+    // SAFETY: plain Win32 query.
+    unsafe { GetForegroundWindow() }.0 as isize == hwnd
+}
 
 /// A visible top-level window.
 #[derive(Debug, Clone)]
@@ -87,6 +94,45 @@ pub fn find(m: &WindowMatch) -> Option<WindowInfo> {
     windows()
         .into_iter()
         .find(|w| title.as_ref().map_or(true, |t| w.title.to_lowercase().contains(t)) && app.map_or(true, |a| same_app(&w.app, a)))
+}
+
+/// `windowActive()`: the window in front is of the program `q` or has it in its title, ignoring case.
+pub fn is_active(q: &str) -> bool {
+    foreground().is_some_and(|(app, title)| in_title(&title, &q.to_lowercase()) || is_app(&app, q))
+}
+
+/// `windowOpen()`: the same for any window the user could look at, also behind others or minimized. Not for the
+/// desktop itself (a window of explorer.exe), nor for one that Windows hides: a Store app that was closed but is still there,
+/// and what is on another virtual desktop.
+pub fn is_open(q: &str) -> bool {
+    let mut handles: Vec<HWND> = Vec::new();
+    // SAFETY: as in `windows()`; GetShellWindow has no preconditions.
+    let desktop = unsafe {
+        let _ok = EnumWindows(Some(collect), LPARAM(std::ptr::addr_of_mut!(handles) as isize));
+        GetShellWindow()
+    };
+    let q_title = q.to_lowercase();
+    // Asked every 50 ms: the program is only looked up where the title is not enough, and once for each process.
+    let mut apps = std::collections::HashMap::new();
+    handles.into_iter().filter(|h| *h != desktop).any(|hwnd| {
+        let title = window_title(hwnd);
+        if title.is_empty() {
+            return false;
+        }
+        let matches = in_title(&title, &q_title) || {
+            let pid = window_pid(hwnd);
+            *apps.entry(pid).or_insert_with(|| exe_name(pid).is_some_and(|app| is_app(&app, q)))
+        };
+        matches && !cloaked(hwnd)
+    })
+}
+
+fn in_title(title: &str, lower: &str) -> bool {
+    title.to_lowercase().contains(lower)
+}
+
+fn is_app(app: &str, q: &str) -> bool {
+    !app.is_empty() && same_app(app, q)
 }
 
 /// Waits up to `timeout` for a matching window (apps launched just before take a moment).
@@ -203,4 +249,99 @@ fn apply_to(hwnd: HWND, op: WindowOp, rect: Option<&Rect>) -> Result<(), Backend
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ::windows::core::w;
+    use ::windows::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DestroyWindow, GetForegroundWindow, WINDOW_EX_STYLE, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
+    };
+
+    #[test]
+    fn a_program_is_its_file_name_and_a_title_any_part() {
+        assert!(is_app("Notepad.exe", "notepad") && is_app("notepad.exe", " NOTEPAD.EXE "));
+        assert!(!is_app("notepad.exe", "note") && !is_app("", ".exe") && !is_app("notepad.exe", ".exe"));
+        assert!(in_title("Order 12 - SHOP", "shop"));
+    }
+
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetProcessWindowStation() -> isize;
+        fn GetUserObjectInformationW(object: isize, index: i32, info: *mut [u32; 3], length: u32, needed: *mut u32) -> i32;
+    }
+
+    /// This process has a desktop that somebody can see (not that of a service).
+    fn on_a_screen() -> bool {
+        const UOI_FLAGS: i32 = 1;
+        const WSF_VISIBLE: u32 = 1;
+        // USEROBJECTFLAGS: fInherit, fReserved, dwFlags.
+        let mut flags = [0u32; 3];
+        let mut needed = 0u32;
+        // SAFETY: `flags` has the 12 bytes of USEROBJECTFLAGS; the station's handle needs no closing.
+        let ok = unsafe { GetUserObjectInformationW(GetProcessWindowStation(), UOI_FLAGS, &mut flags, 12, &mut needed) };
+        ok != 0 && flags[2] & WSF_VISIBLE != 0
+    }
+
+    #[test]
+    fn sees_an_open_window_and_that_it_closed() {
+        let title = "AutoFlow window test 7f3a";
+        assert!(!is_open(title) && !is_active(title));
+        // SAFETY: a plain window of a system class, on this thread, destroyed below.
+        let made = unsafe {
+            CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                w!("STATIC"),
+                w!("AutoFlow window test 7f3a"),
+                WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                0,
+                0,
+                200,
+                100,
+                None,
+                None,
+                None,
+                None,
+            )
+        };
+        // A runner without a desktop (a service) cannot make one: nothing to look at there.
+        let Ok(hwnd) = made else {
+            eprintln!("skipped: no window can be made here");
+            return;
+        };
+        let exe = std::env::current_exe().expect("exe");
+        let (file, stem) = (exe.file_name().unwrap_or_default().to_string_lossy(), exe.file_stem().unwrap_or_default().to_string_lossy());
+        // A runner that is a service may make one, but on a desktop that nobody sees: Windows keeps it hidden, so it is not
+        // "open". Only there, and only when that is what Windows says of this very window.
+        // SAFETY: a plain query on the window of this test.
+        let hidden = !unsafe { IsWindowVisible(hwnd) }.as_bool() || cloaked(hwnd);
+        if hidden && !on_a_screen() {
+            assert!(!is_open(title), "a hidden window is not open");
+            // SAFETY: as above.
+            unsafe { DestroyWindow(hwnd) }.expect("closed");
+            eprintln!("skipped: windows are not shown here");
+            return;
+        }
+        for q in ["WINDOW test 7F3A", &*file, &*stem, &stem.to_uppercase()] {
+            assert!(is_open(q), "{q:?} is open; hidden: {hidden}, on a screen: {}, listed: {:?}", on_a_screen(), titles(50));
+        }
+        assert!(!is_open("window test 7f3b"));
+        let started = Instant::now();
+        for _ in 0..100 {
+            assert!(!is_open("window test 7f3b"));
+        }
+        assert!(started.elapsed() < Duration::from_secs(2), "cheap enough to ask every 50 ms: {:?}", started.elapsed());
+        // SAFETY: plain calls on the window of this test. A desktop without a window manager may not put it in front: then nothing is said about it.
+        let front = unsafe {
+            let _asked = SetForegroundWindow(hwnd);
+            GetForegroundWindow() == hwnd
+        };
+        if front {
+            assert!(is_active("window test 7f3a") && is_active(&stem) && !is_active("window test 7f3b"));
+        }
+        // SAFETY: as above.
+        unsafe { DestroyWindow(hwnd) }.expect("closed");
+        assert!(!is_open(title) && !is_active(title));
+    }
 }

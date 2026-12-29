@@ -113,4 +113,10 @@
     <string name="err_cat_internal">Erro interno</string>
     <string name="err_cat_display">Monitor ausente</string>
     <string name="err_cat_timeout">Tempo esgotado</string>
+    <string name="capture_bar_hint">Abra o app e toque em Capturar</string>
+    <string name="capture_bar_start">Capturar</string>
+    <string name="shortcut_gone">Este fluxo foi excluído no AutoFlow</string>
+    <string name="made_upright">Criado com o celular na vertical: gire-o e toque em Iniciar</string>
+    <string name="made_sideways">Criado com o celular na horizontal: gire-o e toque em Iniciar</string>
+    <string name="tile_run" formatted="true">Executar %1$s</string>
 </resources>

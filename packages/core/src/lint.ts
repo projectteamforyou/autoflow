@@ -3,7 +3,8 @@
  */
 import type { Condition, DisplayRef, Flow, Hotkey, Step, Target } from "./schema.js";
 import { walkSteps, childLists } from "./schema.js";
-import { checkExpr, referencedVars, scanPlaceholders } from "./expr.js";
+import { stepExpressions } from "./capabilities.js";
+import { callsFunction, checkExpr, referencedVars, scanPlaceholders } from "./expr.js";
 import { parseCron } from "./schedule.js";
 
 export type LintSeverity = "error" | "warning" | "info";
@@ -137,6 +138,8 @@ export function lintFlow(flow: Flow, opts: { knownFlowIds?: string[] } = {}): Li
         default:
           break;
       }
+      for (const t of targets(s)) if (t.kind === "calc") for (const src of [t.x, t.y]) checkExprField(s, src);
+      if (stepExpressions(s).some((e) => callsFunction(e, "windowOpen")) && flow.targets.includes("android")) out.push({ severity: "info", stepId: s.id, key: "lint.windowOpenAndroid" });
       // Shared flows (links, Atlas, exports) never carry the author's template images (share.ts sanitizeForSharing):
       // without this the first run failed inside the backend with "template image is empty". A warning, not an
       // error: the Atlas gate refuses errors, and every shared flow that looks for an image has an empty ref.
@@ -177,12 +180,12 @@ export function lintFlow(flow: Flow, opts: { knownFlowIds?: string[] } = {}): Li
   return out;
 }
 
-/** The image targets of one step (findImage, click / move / scroll on an image, drag from / to an image). */
+/** Where one step acts or looks (findImage, click / move / scroll, both ends of a drag). */
 function targets(s: Step): Target[] {
   if (s.type === "drag") return [s.from, s.to];
   return (s.type === "findImage" || s.type === "click" || s.type === "move" || s.type === "scroll") && s.target ? [s.target] : [];
 }
-const imageTargets = (s: Step) => targets(s).filter((t): t is Extract<Target, { kind: "image" }> => t.kind === "image");
+const imageTargets = (s: Step) => targets(s).filter((t): t is Extract<Target, { kind: "image" | "near" }> => t.kind === "image" || t.kind === "near");
 const elementTargets = (s: Step) => targets(s).filter((t): t is Extract<Target, { kind: "element" }> => t.kind === "element");
 
 function containsWait(list: Step[]): boolean {
@@ -200,7 +203,7 @@ export function displayRefs(flow: Pick<Flow, "steps"> & Partial<Pick<Flow, "stag
     if (r !== undefined) refs.push(r);
   };
   const target = (t: Target | undefined) => {
-    if (t && (t.kind === "point" || t.kind === "region" || t.kind === "image")) add(t.display);
+    if (t && (t.kind === "point" || t.kind === "region" || t.kind === "image" || t.kind === "near" || t.kind === "calc")) add(t.display);
   };
   add(flow.stage?.display);
   for (const sc of flow.scenes ?? []) add(sc.display);

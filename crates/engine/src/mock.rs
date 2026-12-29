@@ -77,14 +77,17 @@ pub struct MockBackend {
     pixels: HashMap<String, Vec<String>>,
     look_at: Option<Option<(f64, f64)>>,
     scene_hashes: HashMap<String, Vec<String>>,
+    images: HashMap<String, Vec<Option<(f64, f64)>>>,
+    windows: Option<Mutex<HashMap<String, Vec<bool>>>>,
 }
 
 /// Next scripted answer: each call takes the next value, the last one repeats.
-fn next_answer(map: &mut HashMap<String, Vec<String>>, key: &str, fallback: &str) -> String {
-    match map.get_mut(key) {
-        Some(seq) if seq.len() > 1 => seq.remove(0),
-        Some(seq) => seq.first().cloned().unwrap_or_else(|| fallback.to_owned()),
-        None => fallback.to_owned(),
+fn next_answer<T: Clone>(map: &mut HashMap<String, Vec<T>>, key: &str) -> Option<T> {
+    let seq = map.get_mut(key)?;
+    if seq.len() > 1 {
+        Some(seq.remove(0))
+    } else {
+        seq.first().cloned()
     }
 }
 
@@ -110,6 +113,8 @@ impl MockBackend {
             pixels: HashMap::new(),
             look_at: None,
             scene_hashes: HashMap::new(),
+            images: HashMap::new(),
+            windows: None,
         }
     }
 
@@ -138,6 +143,21 @@ impl MockBackend {
     #[must_use]
     pub fn with_scene_hashes(mut self, hashes: HashMap<String, Vec<String>>) -> Self {
         self.scene_hashes = hashes;
+        self
+    }
+
+    /// Where the middle of each picture is found, by its reference (`None`: nowhere). Other pictures are nowhere.
+    #[must_use]
+    pub fn with_images(mut self, images: HashMap<String, Vec<Option<(f64, f64)>>>) -> Self {
+        self.images = images;
+        self
+    }
+
+    /// Answers of `windowActive()` and `windowOpen()`, keyed `"active:name"` / `"open:name"` (others: false). Without it,
+    /// there are no windows here and the engine says yes to both.
+    #[must_use]
+    pub fn with_windows(mut self, windows: HashMap<String, Vec<bool>>) -> Self {
+        self.windows = Some(Mutex::new(windows));
         self
     }
 
@@ -205,7 +225,8 @@ impl MockBackend {
                 }
             }
             Target::Current => pointer,
-            Target::Element { .. } | Target::Image(_) => (r(w / 2.0), r(h / 2.0)),
+            // The engine works the last two out before an action gets here.
+            Target::Element { .. } | Target::Image(_) | Target::Calc { .. } | Target::Near { .. } => (r(w / 2.0), r(h / 2.0)),
         }
     }
 }
@@ -237,6 +258,11 @@ impl InputBackend for MockBackend {
             None => Some(target.clone()),
             Some(at) => at.map(|(x, y)| Target::Point { x, y, space: Space::Screen, monitor: None, display: None }),
         })
+    }
+
+    fn window_is(&self, q: &str, active: bool) -> Option<bool> {
+        let mut map = self.windows.as_ref()?.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        Some(next_answer(&mut map, &format!("{}:{q}", if active { "active" } else { "open" })).unwrap_or(false))
     }
 
     fn pointer_position(&mut self) -> Option<(f64, f64)> {
@@ -277,12 +303,14 @@ impl InputBackend for MockBackend {
                 }
                 InputAction::Pixel { x, y } => {
                     st.probes.push(vec![*x, *y]);
-                    result = Value::Str(next_answer(&mut self.pixels, &format!("{},{}", num_key(*x), num_key(*y)), "#000000"));
+                    result = Value::Str(
+                        next_answer(&mut self.pixels, &format!("{},{}", num_key(*x), num_key(*y))).unwrap_or_else(|| "#000000".into()),
+                    );
                 }
                 InputAction::SceneHash { region: r } => {
                     st.probes.push(vec![r.x, r.y, r.w, r.h]);
                     let key = format!("{},{},{},{}", num_key(r.x), num_key(r.y), num_key(r.w), num_key(r.h));
-                    result = Value::Str(next_answer(&mut self.scene_hashes, &key, "0000000000000000"));
+                    result = Value::Str(next_answer(&mut self.scene_hashes, &key).unwrap_or_else(|| "0000000000000000".into()));
                 }
                 InputAction::Type { text, .. } => st.typed.push(text.clone()),
                 InputAction::ClipboardSet { value } => st.clipboard.clone_from(value),
@@ -304,6 +332,11 @@ impl InputBackend for MockBackend {
                     }
                     FileOp::Copy | FileOp::Move => {}
                 },
+                InputAction::FindImage { reference, .. } => {
+                    if let Some(Some((x, y))) = next_answer(&mut self.images, reference) {
+                        result = Value::List(vec![x.into(), y.into()]);
+                    }
+                }
                 InputAction::Ocr { .. } => result = Value::Str(String::new()),
                 _ => {}
             }

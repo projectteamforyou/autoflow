@@ -21,6 +21,8 @@ pub enum HotkeyAction {
     Pause,
     Stop,
     Halt,
+    /// The recording key: the page starts or ends the recording.
+    Record,
 }
 
 /// Native permissions.
@@ -90,6 +92,14 @@ pub enum BridgeEvent {
         run_id: String,
         flow_id: String,
         source: TriggerSource,
+    },
+    /// Someone asked for a flow outside the app (tray, desktop shortcut): the page starts it as its Run button does.
+    RunRequest {
+        flow_id: String,
+    },
+    /// Hotkeys, gestures, schedules and key mappings were suspended or resumed.
+    Suspended {
+        on: bool,
     },
     /// Mouse gesture diagnostics (strokes only, never the drawn path).
     Gesture {
@@ -284,6 +294,18 @@ pub struct SceneCaptured {
     pub height: u32,
 }
 
+/// `image_capture` result.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImageCaptured {
+    /// Width in px.
+    pub width: u32,
+    /// Height in px.
+    pub height: u32,
+    /// The picture as a PNG data URL.
+    pub data_url: String,
+}
+
 /// One entry of the `windows_list` result.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WindowEntry {
@@ -312,6 +334,10 @@ mod tests {
         assert_eq!(serde_json::to_string(&e).expect("serializes"), r#"{"kind":"profileActivated","profileId":null}"#);
         let h = BridgeEvent::Hotkey { action: HotkeyAction::Halt, flow_id: None };
         assert_eq!(serde_json::to_string(&h).expect("serializes"), r#"{"kind":"hotkey","action":"halt"}"#);
+        let json = |e: &BridgeEvent| serde_json::to_string(e).expect("serializes");
+        assert_eq!(json(&BridgeEvent::RunRequest { flow_id: "f_1".into() }), r#"{"kind":"runRequest","flowId":"f_1"}"#);
+        assert_eq!(json(&BridgeEvent::Suspended { on: true }), r#"{"kind":"suspended","on":true}"#);
+        assert_eq!(json(&BridgeEvent::Hotkey { action: HotkeyAction::Record, flow_id: None }), r#"{"kind":"hotkey","action":"record"}"#);
     }
 
     #[test]

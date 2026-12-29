@@ -14,9 +14,12 @@ import com.projectteamforyou.autoflow.a11y.AutoFlowAccessibilityService
 object Intents {
     fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
         context, 0,
-        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        launchIntent(context),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
+
+    fun launchIntent(context: Context): Intent =
+        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
     /** The settings page for a bridge `open_settings` page / `permission_request` permission. */
     fun settings(context: Context, page: String): Intent {

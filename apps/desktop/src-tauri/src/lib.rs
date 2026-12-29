@@ -17,9 +17,11 @@ pub mod images;
 mod intervals;
 mod outbox;
 pub mod platform;
+pub mod quick;
 pub mod run_keys;
 pub mod run_window;
 pub mod runs;
+pub mod shortcuts;
 pub mod state;
 pub mod tray;
 pub mod triggers;
@@ -86,6 +88,11 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         if let Some(w) = app.get_webview_window("main") {
             let _pinned = w.set_always_on_top(true);
         }
+    }
+
+    // Started by a flow's shortcut: the page asks for this once it is there.
+    if let Some(flow_id) = quick::run_argument(std::env::args_os()) {
+        commands::request_run(&handle, &flow_id);
     }
 
     // Started by Windows at sign-in: stay in the tray (only when there is one to come back from).
@@ -167,8 +174,8 @@ pub(crate) fn show_fatal(notice: &crash::Notice, log: Option<&std::path::Path>) 
 /// window, then the second process exits. Windows drops that message when it comes from a process
 /// with lower rights (User Interface Privilege Isolation): with AutoFlow started "as administrator"
 /// and sitting in the tray, a normal click on the Start menu entry did nothing at all. The window
-/// only shows the main window on that message (the arguments are ignored), so accepting it from any
-/// process of this desktop is harmless.
+/// only shows the main window on that message or passes on which flow was asked for (`--run`, nothing else
+/// is taken from the arguments), and the page treats that like a click on Run, questions included.
 #[cfg(windows)]
 fn accept_second_instance_from_lower_rights(identifier: &str) {
     use std::ffi::c_void;
@@ -204,10 +211,19 @@ fn accept_second_instance_from_lower_rights(identifier: &str) {
 #[cfg(not(windows))]
 fn accept_second_instance_from_lower_rights(_identifier: &str) {}
 
+/// A second start of AutoFlow ended itself and handed over its arguments: it brings the window up, unless it asks for a flow
+/// ([`quick::RUN_ARG`]). That runs from where the user is; the page brings the window up when it has to ask something.
+fn on_second_instance(app: &tauri::AppHandle, args: &[String]) {
+    match quick::run_argument(args) {
+        Some(flow_id) => commands::request_run(app, &flow_id),
+        None => show_main(app),
+    }
+}
+
 /// Builds and runs the app.
 pub fn run() {
     let builder = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| show_main(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| on_second_instance(app, &args)))
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--autostart"])))
         // Remember size/position, but never the hidden-in-tray visibility.
         .plugin(
@@ -217,6 +233,14 @@ pub fn run() {
         )
         .plugin(tauri_plugin_notification::init())
         .setup(setup)
+        .on_page_load(|view, load| {
+            // Loaded again: what is asked for now waits until the new page listens.
+            if view.label() == "main" && load.event() == tauri::webview::PageLoadEvent::Started {
+                if let Some(state) = view.try_state::<AppState>() {
+                    lock(&state.requests).page_gone();
+                }
+            }
+        })
         .on_window_event(|window, event| {
             if window.label() != "main" {
                 return;
@@ -277,6 +301,12 @@ pub fn run() {
             commands::runs_active,
             commands::halt_all,
             commands::triggers_sync,
+            commands::suspend_set,
+            commands::suspend_get,
+            commands::quick_sync,
+            commands::run_requests,
+            commands::flow_shortcut,
+            commands::window_show,
             commands::record_start,
             commands::record_stop,
             commands::pick_point,
@@ -292,6 +322,7 @@ pub fn run() {
             commands::displays_identify,
             commands::deck_pin,
             commands::scene_capture,
+            commands::image_capture,
             commands::image_import,
             commands::image_list,
             commands::image_delete,

@@ -8,7 +8,7 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Safe expression language — a line-by-line port of packages/core/src/expr.ts.
  *
- * - No reflection, no host object access, no I/O.
+ * - No reflection, no host object access, no I/O (windowActive / windowOpen ask the run's backend).
  * - Values: number, string, boolean, null, lists.
  * - Operators: + - * / % ! && || == != < <= > >= ?: and parentheses; [index] on lists/strings.
  * - Functions: the fixed allow-list in [FUNCTIONS].
@@ -221,6 +221,8 @@ class ExprEnv(
     val now: () -> Long = { System.currentTimeMillis() },
     val random: (() -> Double)? = null,
     val zone: ZoneId = ZoneId.systemDefault(),
+    /** Is a window of this program or title in front (second argument true), or open at all? Only there while a flow runs. */
+    val window: ((String, Boolean) -> Boolean)? = null,
 )
 
 /** Deepest list nesting a value may have; deeper values are rejected like oversized ones. */
@@ -320,10 +322,15 @@ private fun pad2(n: Int) = n.toString().padStart(2, '0')
  */
 private val NESTED_QUANTIFIER = Regex("\\([^)]*[+*][^)]*\\)[+*{]")
 
+/** What a pattern sees of a text. */
+private const val MAX_SUBJECT = 10_000
+
 private val REGEX_CACHE = ConcurrentHashMap<String, SafeRegex>()
 
 /** expr.ts `safeRegex`: compiles through [SafeRegex] (linear time) and caches a few recent patterns. */
 private fun safeRegex(pattern: String): SafeRegex {
+    if (pattern.length > MAX_PATTERN) throw ExprError("pattern too long")
+    if (NESTED_QUANTIFIER.containsMatchIn(pattern)) throw ExprError("pattern too complex")
     REGEX_CACHE[pattern]?.let { return it }
     val re = try {
         SafeRegex.compile(pattern)
@@ -337,6 +344,26 @@ private fun safeRegex(pattern: String): SafeRegex {
 
 /** A built-in function: arguments, environment and the evaluation's step budget (expr.ts `Fn`). */
 typealias ExprFn = (List<Value>, ExprEnv, Budget) -> Value
+
+private fun windowIs(name: String, a: List<Value>, env: ExprEnv, active: Boolean): Value {
+    arity(name, a, 1)
+    val q = jsTrim(toStr(a[0]))
+    if (q.isEmpty()) throw ExprError("$name() needs the name of a program or a part of a window title")
+    val window = env.window ?: throw ExprError("$name() only works while a flow runs")
+    return Value.of(window(q, active))
+}
+
+/** Halves of a surrogate pair become U+FFFD, as in the Rust engine, whose texts cannot hold them. */
+internal fun wellFormed(s: String): String {
+    var out: StringBuilder? = null
+    var i = 0
+    while (i < s.length) {
+        val pair = i + 1 < s.length && Character.isSurrogatePair(s[i], s[i + 1])
+        if (!pair && Character.isSurrogate(s[i])) (out ?: StringBuilder(s).also { out = it }).setCharAt(i, '\uFFFD')
+        i += if (pair) 2 else 1
+    }
+    return out?.toString() ?: s
+}
 
 val FUNCTIONS: Map<String, ExprFn> = mapOf(
     "len" to { a, _, _ -> arity("len", a, 1); val x = a[0]; Value.Num(if (x is Value.VList) x.items.size.toDouble() else toStr(x).length.toDouble()) },
@@ -450,16 +477,52 @@ val FUNCTIONS: Map<String, ExprFn> = mapOf(
      */
     "matches" to { a, _, _ ->
         arity("matches", a, 2)
-        val pattern = toStr(a[1])
-        if (pattern.length > MAX_PATTERN) throw ExprError("pattern too long")
-        if (NESTED_QUANTIFIER.containsMatchIn(pattern)) throw ExprError("pattern too complex")
-        Value.of(safeRegex(pattern).test(toStr(a[0]).take(10_000)))
+        Value.of(safeRegex(toStr(a[1])).test(toStr(a[0]).take(MAX_SUBJECT)))
     },
+    /** The first match of a pattern (see `matches`), or its first ( ) group when it has one; null when there is none. */
+    "extract" to { a, _, _ ->
+        arity("extract", a, 2)
+        val re = safeRegex(toStr(a[1]))
+        val s = toStr(a[0]).take(MAX_SUBJECT)
+        val m = try {
+            re.find(s)
+        } catch (e: RegexError) {
+            throw ExprError("invalid pattern: ${e.message}")
+        }
+        val at = m?.let { if (re.hasGroup) it.group else it.start to it.end }
+        if (at == null) Value.Null else Value.Str(wellFormed(s.substring(at.first, at.second)))
+    },
+    /** One thing out of a JSON text, see [JsonText]. */
+    "json" to { a, _, budget ->
+        arity("json", a, 1, 2)
+        val text = toStr(a[0])
+        val path = if (a.size > 1) toStr(a[1]) else ""
+        if (text.length > MAX_STRING) throw ExprError("string too large")
+        // Reading 1 MB again and again is what costs time here, not the number of calls.
+        budget.steps += text.length / 1000
+        if (budget.steps > MAX_STEPS) throw ExprError("expression too expensive")
+        JsonText.at(text, path)
+    },
+    "windowActive" to { a, env, _ -> windowIs("windowActive", a, env, true) },
+    "windowOpen" to { a, env, _ -> windowIs("windowOpen", a, env, false) },
 )
 
 val FUNCTION_NAMES: Set<String> get() = FUNCTIONS.keys
 
-fun evaluate(node: Node, env: ExprEnv): Value {
+/** Functions that take null for 0. */
+private val NUMERIC = setOf("num", "round", "floor", "ceil", "abs", "min", "max", "random")
+
+private fun isNothing(v: Value) = v == Value.Null || (v is Value.Str && jsTrim(v.v).isEmpty())
+
+private fun some(vararg vs: Value) {
+    if (vs.any { isNothing(it) }) throw ExprError("there is no value to calculate with")
+}
+
+/**
+ * [strict], for a calculated place: nothing (null, a blank text) is no number there. `found[0] + 40` would otherwise
+ * tap at 40 when the picture was not found.
+ */
+fun evaluate(node: Node, env: ExprEnv, strict: Boolean = false): Value {
     val budget = Budget()
     fun ev(n: Node): Value {
         budget.spend()
@@ -469,6 +532,7 @@ fun evaluate(node: Node, env: ExprEnv): Value {
             is Node.ListLit -> guard(Value.VList(n.items.map { ev(it) }))
             is Node.Un -> {
                 val v = ev(n.a)
+                if (strict && n.op == "-") some(v)
                 if (n.op == "!") Value.of(!truthy(v)) else guard(Value.Num(-toNum(v)))
             }
             is Node.Cond -> if (truthy(ev(n.c))) ev(n.a) else ev(n.b)
@@ -487,7 +551,11 @@ fun evaluate(node: Node, env: ExprEnv): Value {
                     if (k in 0 until s.length) Value.Str(s[k.toInt()].toString()) else Value.Null
                 }
             }
-            is Node.Call -> guard(FUNCTIONS.getValue(n.fn)(n.args.map { ev(it) }, env, budget))
+            is Node.Call -> {
+                val args = n.args.map { ev(it) }
+                if (strict && n.fn in NUMERIC) some(*args.toTypedArray())
+                guard(FUNCTIONS.getValue(n.fn)(args, env, budget))
+            }
             is Node.Bin -> {
                 // A chain "1*1*…*1" parses into a left-deep tree as long as the source allows (~1000 operators), and one
                 // JVM frame pair per operator overflows the stack where TypeScript and Rust do not. The left spine is
@@ -501,7 +569,7 @@ fun evaluate(node: Node, env: ExprEnv): Value {
                     cur = cur.a
                 }
                 var acc = ev(cur)
-                for (k in spine.indices.reversed()) acc = binary(spine[k], acc, ::ev, budget)
+                for (k in spine.indices.reversed()) acc = binary(spine[k], acc, ::ev, budget, strict)
                 acc
             }
         }
@@ -510,10 +578,11 @@ fun evaluate(node: Node, env: ExprEnv): Value {
 }
 
 /** One binary operator with its left operand already evaluated to [a]; the right operand is evaluated on demand. */
-private fun binary(n: Node.Bin, a: Value, ev: (Node) -> Value, budget: Budget): Value {
+private fun binary(n: Node.Bin, a: Value, ev: (Node) -> Value, budget: Budget, strict: Boolean): Value {
     if (n.op == "&&") return if (truthy(a)) ev(n.b) else a
     if (n.op == "||") return if (truthy(a)) a else ev(n.b)
     val b = ev(n.b)
+    if (strict && (n.op in setOf("-", "*", "/", "%") || (n.op == "+" && a !is Value.Str && b !is Value.Str))) some(a, b)
     return when (n.op) {
         "+" -> when {
             a is Value.Str || b is Value.Str -> guard(Value.Str(toStr(a) + toStr(b)))
@@ -558,12 +627,55 @@ private fun binary(n: Node.Bin, a: Value, ev: (Node) -> Value, budget: Budget): 
 
 private val CACHE = ConcurrentHashMap<String, Node>()
 
-fun evalExpr(src: String, env: ExprEnv): Value {
-    val n = CACHE[src] ?: parseExpr(src).also {
-        if (CACHE.size > 500) CACHE.clear()
-        CACHE[src] = it
+private fun parsed(src: String): Node = CACHE[src] ?: parseExpr(src).also {
+    if (CACHE.size > 500) CACHE.clear()
+    CACHE[src] = it
+}
+
+fun evalExpr(src: String, env: ExprEnv): Value = evaluate(parsed(src), env)
+
+/**
+ * A coordinate of a calculated place (`evalCoord` in expr.ts). Only a number, or a text that is one, will do: [toNum]
+ * would make 0 of nothing at all and the length of a list.
+ */
+fun evalCoord(src: String, axis: String, env: ExprEnv): Double {
+    val n = when (val v = evaluate(parsed(src), env, strict = true)) {
+        is Value.Num -> v.v
+        is Value.Str -> if (isNothing(v)) Double.NaN else jsStringToNumber(v.v)
+        else -> Double.NaN
     }
-    return evaluate(n, env)
+    if (!n.isFinite()) throw ExprError("the calculated $axis is not a number")
+    // As far as a place in a flow may be (`coord` in schema.ts).
+    if (Math.abs(n) > 1_000_000) throw ExprError("the calculated $axis is too large")
+    return n
+}
+
+/** Whether an expression calls a function by this name, without evaluating it. */
+fun callsFunction(src: String, fn: String): Boolean {
+    fun calls(n: Node): Boolean = when (n) {
+        is Node.Call -> n.fn == fn || n.args.any(::calls)
+        is Node.Un -> calls(n.a)
+        // "1+1+…" nests as deep to the left as the source allows (see [evaluate]).
+        is Node.Bin -> {
+            var cur: Node = n
+            var found = false
+            while (!found && cur is Node.Bin) {
+                found = calls(cur.b)
+                cur = cur.a
+            }
+            found || calls(cur)
+        }
+        is Node.Cond -> calls(n.c) || calls(n.a) || calls(n.b)
+        is Node.Idx -> calls(n.a) || calls(n.i)
+        is Node.ListLit -> n.items.any(::calls)
+        is Node.Lit, is Node.Var -> false
+    }
+    if (fn !in src) return false
+    return try {
+        calls(parseExpr(src))
+    } catch (_: ExprError) {
+        false // invalid expressions are reported elsewhere
+    }
 }
 
 /** Returns null when valid, or a human-readable error. */

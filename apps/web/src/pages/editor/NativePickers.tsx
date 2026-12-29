@@ -6,10 +6,13 @@
 import { useCallback, useEffect, useId, useRef, useState, type ClipboardEvent, type ReactNode } from "react";
 import { Icon } from "../../components/Icon";
 import { confirmDialog, promptDialog } from "../../lib/dialog";
-import { IMAGE_MAX_BYTES, IMAGE_MAX_SIDE, checkPngDataUrl, deleteImage, importImage, isValidImageRef, listImages, readAsDataUrl, sanitizeImageRef, toPng } from "../../lib/images";
-import { distinct, listApps, listWindows } from "../../lib/native";
+import { IMAGE_MAX_BYTES, IMAGE_MAX_SIDE, checkPngDataUrl, deleteImage, importImage, isValidImageRef, pngBlob, listImages, readAsDataUrl, sanitizeImageRef, toPng } from "../../lib/images";
+import { distinct, listApps, listWindows, tryInvoke } from "../../lib/native";
+import { pickArea } from "../../lib/pickArea";
+import { errorText } from "../../lib/errorText";
+import { CropDialog } from "../../components/CropDialog";
 import { useT } from "../../i18n";
-import { hasNativeBridge, platform } from "../../platform";
+import { hasNativeBridge, invoke, platform } from "../../platform";
 
 /**
  * A native list that may not exist: `undefined` while loading, `null` when unavailable.
@@ -43,6 +46,9 @@ export function ImageRefField({ value, onChange }: { value: string; onChange: (r
   const file = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  /** The whole screen of an Android phone, to be cut here. */
+  const [shot, setShot] = useState<string | null>(null);
 
   // Browser, or an app version without the image store: the name is typed by hand, as before.
   if (!refs) {
@@ -84,12 +90,34 @@ export function ImageRefField({ value, onChange }: { value: string; onChange: (r
     onChange(ref);
   };
 
+  /** Windows: two corners on the screen. Android: the whole screen, cut in the dialog. */
+  const fromScreen = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      const area = platform === "windows" ? await pickArea() : { region: { x: 0, y: 0, w: 0, h: 0 } };
+      if (!area) return;
+      const { dataUrl } = await invoke("image_capture", { ref: "", region: area.region, ...("display" in area && area.display ? { displayId: area.display } : {}) });
+      if (platform === "windows") await add(pngBlob(dataUrl), stamp("screen"));
+      else setShot(dataUrl);
+    } catch (e) {
+      const code = (e as { code?: unknown } | null)?.code;
+      if (code === "user") return; // ✕ on the bar
+      // The bar over the other app needs the accessibility service, the picture needs screen capture.
+      const off = code === "permission" ? await tryInvoke("permissions_status", {}) : null;
+      const noService = off?.ok === true && off.value.some((s) => s.permission === "accessibility" && !s.granted);
+      setError(noService ? t("editor.pickA11yOff") : code === "permission" ? t("editor.image.captureOff") : errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const onPaste = (e: ClipboardEvent) => {
     const item = [...e.clipboardData.items].find((i) => i.kind === "file" && i.type.startsWith("image/"));
     const blob = item?.getAsFile();
     if (!blob) return;
     e.preventDefault();
-    void add(blob, blob.name && blob.name !== "image.png" ? blob.name : `pasted_${new Date().toISOString().slice(0, 19).replace(/[-:T]/g, "")}`);
+    void add(blob, blob.name && blob.name !== "image.png" ? blob.name : stamp("pasted"));
   };
 
   const remove = async () => {
@@ -115,6 +143,7 @@ export function ImageRefField({ value, onChange }: { value: string; onChange: (r
       </div>
       <div className="row wrap">
         <button type="button" className="btn sm" disabled={busy} onClick={() => file.current?.click()}><Icon name="Upload" size={14} /> {t("editor.image.import")}</button>
+        <button type="button" className="btn sm" disabled={busy} onClick={() => void fromScreen()}><Icon name="Crop" size={14} /> {t("editor.image.fromScreen")}</button>
         <input
           ref={file}
           type="file"
@@ -127,12 +156,15 @@ export function ImageRefField({ value, onChange }: { value: string; onChange: (r
           }}
         />
       </div>
+      {shot && <CropDialog src={shot} onClose={() => setShot(null)} onDone={(png) => { setShot(null); void add(png, stamp("screen")); }} />}
       {error && <small className="hint" role="alert" style={{ color: "var(--af-danger)" }}>{error}</small>}
       {missing && !error && <small className="hint" style={{ color: "var(--af-danger)" }}>{t("editor.image.missing", { ref: value })}</small>}
       <small className="hint">{t("editor.image.nativeHint", { mb: IMAGE_MAX_BYTES / (1024 * 1024), px: IMAGE_MAX_SIDE })}</small>
     </div>
   );
 }
+
+const stamp = (what: string) => `${what}_${new Date().toISOString().slice(0, 19).replace(/[-:T]/g, "")}`;
 
 /** Text input with suggestions (free text stays possible) and an optional refresh button. */
 function SuggestInput({ value, onChange, options, onRefresh, placeholder, label, mono }: { value: string; onChange: (v: string) => void; options: { value: string; label?: string }[] | null; onRefresh?: () => void; placeholder?: string; label?: string; mono?: boolean }) {

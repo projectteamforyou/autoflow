@@ -113,4 +113,10 @@
     <string name="err_cat_internal">내부 오류</string>
     <string name="err_cat_display">모니터 없음</string>
     <string name="err_cat_timeout">시간 초과</string>
+    <string name="capture_bar_hint">앱을 연 뒤 캡처를 누르세요</string>
+    <string name="capture_bar_start">캡처</string>
+    <string name="shortcut_gone">AutoFlow에서 삭제된 플로우입니다</string>
+    <string name="made_upright">휴대폰을 세워서 만든 플로우입니다. 휴대폰을 돌린 뒤 시작을 누르세요</string>
+    <string name="made_sideways">휴대폰을 눕혀서 만든 플로우입니다. 휴대폰을 돌린 뒤 시작을 누르세요</string>
+    <string name="tile_run" formatted="true">%1$s 실행</string>
 </resources>

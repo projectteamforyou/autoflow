@@ -37,19 +37,53 @@ pub fn decode_data_url(data_url: &str) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
+/// The PNG as a data URL.
+pub fn data_url(png: &[u8]) -> String {
+    format!("{DATA_URL_PREFIX}{}", STANDARD.encode(png))
+}
+
+/// Largest picture that is only handed to the page.
+const MAX_ANSWER_BYTES: usize = 32 * 1024 * 1024;
+
+/// Looks at a new image's name before there is an image. An empty one: it is not stored.
+pub fn check_name(reference: &str) -> Result<(), String> {
+    if reference.is_empty() {
+        return Ok(());
+    }
+    checked_ref(reference).map(|_| ())
+}
+
+/// `image_capture`: stores the picture under `reference`, unless that is empty, and gives its data URL.
+pub fn keep(dir: &Path, reference: &str, png: &[u8]) -> Result<String, String> {
+    if !reference.is_empty() {
+        store(dir, reference, png)?;
+    } else if png.len() > MAX_ANSWER_BYTES {
+        return Err(format!("the image is larger than {} MB", MAX_ANSWER_BYTES / (1024 * 1024)));
+    }
+    Ok(data_url(png))
+}
+
+/// Stores a template image that comes as a data URL.
+pub fn import(dir: &Path, reference: &str, data_url: &str) -> Result<(), String> {
+    checked_ref(reference)?;
+    store(dir, reference, &decode_data_url(data_url)?)
+}
+
 /// Stores a template image as `<dir>/<ref>.png`, replacing an existing one.
 ///
 /// The file is written under a temporary name and renamed, so a run that looks the image up at
 /// the same moment sees either the old or the new image, never a partial file.
-pub fn import(dir: &Path, reference: &str, data_url: &str) -> Result<(), String> {
+fn store(dir: &Path, reference: &str, bytes: &[u8]) -> Result<(), String> {
     static NEXT_TMP: AtomicU32 = AtomicU32::new(0);
     let reference = checked_ref(reference)?;
-    let bytes = decode_data_url(data_url)?;
-    check_png(&bytes, MAX_IMAGE_SIDE).map_err(|e| e.message)?;
+    if bytes.len() > MAX_IMAGE_BYTES {
+        return Err(format!("the image is larger than {} MB", MAX_IMAGE_BYTES / (1024 * 1024)));
+    }
+    check_png(bytes, MAX_IMAGE_SIDE).map_err(|e| e.message)?;
     std::fs::create_dir_all(dir).map_err(|e| format!("cannot create the images folder: {e}"))?;
     // Not a `.png` name, so a leftover temporary file never shows up in `list`.
     let tmp = dir.join(format!("{reference}.png.{}.tmp", NEXT_TMP.fetch_add(1, Ordering::Relaxed)));
-    crate::files::replace(&dir.join(format!("{reference}.png")), &tmp, &bytes).map_err(|e| format!("cannot save the image: {e}"))
+    crate::files::replace(&dir.join(format!("{reference}.png")), &tmp, bytes).map_err(|e| format!("cannot save the image: {e}"))
 }
 
 /// References of the stored template images (file stems of `*.png`), sorted.
@@ -107,6 +141,22 @@ mod tests {
         delete(&dir, "ok-button").expect("delete");
         delete(&dir, "ok-button").expect("deleting a missing image is fine");
         assert_eq!(list(&dir), ["a.b_1"]);
+        let _removed = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_captured_picture_is_stored_under_a_name_or_only_answered() {
+        let dir = temp_dir("captured");
+        let png = decode_data_url(PIXEL).expect("png");
+        assert_eq!(keep(&dir, "shot", &png).expect("kept"), PIXEL);
+        assert_eq!(keep(&dir, "", &png).expect("answered"), PIXEL);
+        assert_eq!(list(&dir), ["shot"]);
+        assert!(check_name("").is_ok() && check_name("shot").is_ok() && check_name("../x").is_err());
+        // The limits of the store are not those of a mere answer.
+        let wide = autoflow_engine::display::png_from_bgra(5000, 4, &vec![7; 5000 * 4 * 4]).expect("png");
+        assert!(keep(&dir, "wide", &wide).is_err() && keep(&dir, "", &wide).is_ok());
+        assert!(keep(&dir, "", &vec![0; MAX_ANSWER_BYTES + 1]).is_err());
+        assert_eq!(list(&dir), ["shot"]);
         let _removed = std::fs::remove_dir_all(&dir);
     }
 

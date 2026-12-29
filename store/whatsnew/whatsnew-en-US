@@ -1,11 +1,8 @@
-AutoFlow 1.5.8
-• Repeat a whole recording and change its speed
-• Easy mode: swipes, held keys, a wait after each place
-• Android: recording no longer misses taps
-• Android: pick several places in one go
-• Failed schedules tell you why
-• Android: volume down can stop a flow
-• Pro: select, move and copy several steps
-• Windows: stop keys always work
-• Restoring a backup can be undone
-• 5,000 runs are kept in the history
+AutoFlow 1.6.0
+• Start flows from the home screen or a Quick Settings tile
+• Record into a flow you already have
+• Click beside a picture, for example the box next to a label
+• Take the picture to look for straight from the screen
+• Conditions can check which app is in front
+• A hint when a flow was made with the phone turned the other way
+• Floating buttons stay in place when you turn the phone

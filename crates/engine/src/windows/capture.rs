@@ -115,6 +115,12 @@ pub fn scene_capture(x: i32, y: i32, w: i32, h: i32) -> Result<(String, String, 
     Ok((hash, thumb, u32::try_from(shot.w).unwrap_or(0), u32::try_from(shot.h).unwrap_or(0)))
 }
 
+/// A virtual-desktop rectangle as a PNG.
+pub fn png(x: i32, y: i32, w: i32, h: i32) -> Result<Vec<u8>, BackendError> {
+    let shot = capture(x, y, w, h)?;
+    crate::display::png_from_bgra(shot.w, shot.h, &shot.bgra).ok_or_else(|| BackendError::action("cannot encode the picture"))
+}
+
 /// Searches the screen (or `region`) for a PNG template until `timeout_ms` passes.
 /// Returns the match centre in physical pixels, `None` when not found in time.
 pub fn find_on_screen(

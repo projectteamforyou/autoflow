@@ -113,4 +113,10 @@
     <string name="err_cat_internal">内部エラー</string>
     <string name="err_cat_display">モニターが見つからない</string>
     <string name="err_cat_timeout">タイムアウト</string>
+    <string name="capture_bar_hint">アプリを開いてキャプチャをタップ</string>
+    <string name="capture_bar_start">キャプチャ</string>
+    <string name="shortcut_gone">このフローはAutoFlowで削除されました</string>
+    <string name="made_upright">端末を縦にして作成したフローです。向きを変えて開始をタップしてください</string>
+    <string name="made_sideways">端末を横にして作成したフローです。向きを変えて開始をタップしてください</string>
+    <string name="tile_run" formatted="true">%1$s を実行</string>
 </resources>

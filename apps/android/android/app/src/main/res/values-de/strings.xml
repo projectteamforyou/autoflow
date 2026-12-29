@@ -113,4 +113,10 @@
     <string name="err_cat_internal">Interner Fehler</string>
     <string name="err_cat_display">Monitor fehlt</string>
     <string name="err_cat_timeout">Zeitüberschreitung</string>
+    <string name="capture_bar_hint">App öffnen, dann Erfassen tippen</string>
+    <string name="capture_bar_start">Erfassen</string>
+    <string name="shortcut_gone">Dieser Flow wurde in AutoFlow gelöscht</string>
+    <string name="made_upright">Im Hochformat erstellt: Handy drehen, dann Start tippen</string>
+    <string name="made_sideways">Im Querformat erstellt: Handy drehen, dann Start tippen</string>
+    <string name="tile_run" formatted="true">%1$s ausführen</string>
 </resources>

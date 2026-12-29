@@ -34,6 +34,7 @@ pub mod process;
 pub mod recorder;
 pub mod screen;
 pub mod shell;
+pub mod shortcut;
 pub mod uia;
 pub mod window;
 

@@ -1,3 +1,5 @@
+import { platform } from "../platform";
+import { makeShortcut } from "../lib/quick";
 import { useDeferredValue, useMemo, useRef, useState, type DragEvent, useEffect } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { clip } from "../lib/clip";
@@ -6,6 +8,7 @@ import { Shell } from "../components/Shell";
 import { Icon } from "../components/Icon";
 import { Empty, FlowIcon, Modal, SafetyBadge, Seg, pickFiles } from "../components/ui";
 import { TriggerBadge } from "../components/TriggerBadge";
+import { TableEdit, tableLoops } from "./editor/TableButton";
 import { FlowCard } from "./Home";
 import { useStore } from "../lib/store";
 import { confirmDialog, promptDialog } from "../lib/dialog";
@@ -316,6 +319,18 @@ export function Library() {
     setPending(joined.ok ? joined : asIs);
   };
 
+  const newFlow = () => navigate(useStore.getState().settings.defaultMode === "pro" ? "/new/pro" : "/new/click");
+  const filtered = !!q || filter !== "all" || tag !== null || folder !== null;
+  const showAll = () => {
+    setQ("");
+    setFilter("all");
+    setTag(null);
+    setFolder(null);
+  };
+  /** The flow whose table is being changed: for many that is all there is to do before a run. */
+  const [tableId, setTableId] = useState<string | null>(null);
+  const tableOfFlow = tableId ? flows.find((f) => f.id === tableId) : undefined;
+  const tableLoop = tableOfFlow ? tableLoops(tableOfFlow)[0] : undefined;
   const toggle = (id: string) =>
     setSelected((s) => {
       const next = new Set(s ?? []);
@@ -335,7 +350,13 @@ export function Library() {
     () => (
       list.length === 0 ? (
         <div className="card">
-          <Empty icon="Workflow" title={flows.length ? t("common.noResults") : t("flows.empty")} body={flows.length ? undefined : t("flows.emptyBody")} action={!flows.length ? <button className="btn primary" onClick={() => navigate("/atlas")}><Icon name="Map" size={16} /> {t("nav.atlas")}</button> : undefined} />
+          <Empty icon="Workflow" title={flows.length ? t("common.noResults") : t("flows.empty")} body={flows.length ? undefined : t("flows.emptyBody")} action={!flows.length ? (
+            <div className="row wrap" style={{ justifyContent: "center" }}>
+              <button className="btn primary" onClick={newFlow}><Icon name="Plus" size={16} /> {t("flows.new")}</button>
+              <button className="btn" onClick={() => navigate("/atlas")}><Icon name="Map" size={16} /> {t("nav.atlas")}</button>
+              <button className="btn" onClick={onImportFile}><Icon name="Upload" size={16} /> {t("import.file")}</button>
+            </div>
+          ) : filtered ? <button className="btn" onClick={showAll}>{t("flows.showAll")}</button> : undefined} />
         </div>
       ) : view === "grid" ? (
         <div className="grid auto">
@@ -400,7 +421,7 @@ export function Library() {
       )
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [list.length, shown, selected, view, sort, folder, lastRun, flows, locale, navigate],
+    [list.length, shown, selected, view, sort, folder, lastRun, flows, locale, navigate, filtered],
   );
 
   return (
@@ -410,7 +431,7 @@ export function Library() {
         <div className="row">
           <button className="btn sm" onClick={onImportCode} title={t("import.code")} aria-label={t("import.code")}><Icon name="Link" size={15} /> <span className="wide-text">{t("import.code")}</span></button>
           <button className="btn sm" onClick={onImportFile} title={t("import.file")} aria-label={t("import.file")}><Icon name="Upload" size={15} /> <span className="wide-text">{t("import.file")}</span></button>
-          <button className="btn sm primary" onClick={() => navigate(useStore.getState().settings.defaultMode === "pro" ? "/new/pro" : "/new/click")}><Icon name="Plus" size={15} /> {t("flows.new")}</button>
+          <button className="btn sm primary" onClick={newFlow}><Icon name="Plus" size={15} /> {t("flows.new")}</button>
         </div>
       }
     >
@@ -474,13 +495,28 @@ export function Library() {
           onClose={() => setMenu(null)}
           items={[
             { id: "run", icon: "Play", label: t("flows.run"), run: () => void startFlow(menuFlow, navigate) },
+            ...(tableLoops(menuFlow).length === 1 ? [{ id: "table", icon: "Table", label: t("flows.table"), run: () => setTableId(menuFlow.id) }] : []),
             { id: "rename", icon: "Pen", label: t("flows.rename"), run: () => void rename(menuFlow) },
             { id: "duplicate", icon: "Copy", label: t("flows.duplicate"), run: () => void dup(menuFlow.id) },
             { id: "move", icon: "FolderInput", label: t("flows.folder.move"), run: () => setMoving([menuFlow]) },
             { id: "share", icon: "Share2", label: t("flows.share"), run: () => void shareLink(menuFlow) },
             { id: "export", icon: "Download", label: t("flows.export"), run: () => void exportToFile(menuFlow) },
+            ...(platform === "web" ? [] : [{ id: "shortcut", icon: "ExternalLink", label: t(platform === "windows" ? "quick.desktop" : "quick.homeScreen"), run: () => void makeShortcut(menuFlow) }]),
             { id: "delete", icon: "Trash2", label: t("common.delete"), danger: true, run: () => void removeMany([menuFlow]) },
           ]}
+        />
+      )}
+      {tableOfFlow && tableLoop && (
+        <TableEdit
+          step={tableLoop}
+          flow={tableOfFlow}
+          onClose={() => setTableId(null)}
+          onFlow={(f) =>
+            void saveFlow(f).then(
+              () => toast("success", t("flows.tableChanged", { name: f.name }), { label: t("flows.run"), run: () => void startFlow(useStore.getState().flows.find((x) => x.id === f.id) ?? f, navigate) }),
+              (e: unknown) => toast("error", errorText(e)),
+            )
+          }
         />
       )}
       {trash && (

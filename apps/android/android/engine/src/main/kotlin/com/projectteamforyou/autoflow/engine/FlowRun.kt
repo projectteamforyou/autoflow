@@ -70,14 +70,17 @@ class FlowRun(
     private var lastPointer: Pair<Double, Double>? = null
     private val displayWarned = HashSet<String>()
     private val displayAnswers = HashMap<String, Boolean>()
+    private var windowsNoted = false
     private val clock = opts.clock
-    private val env = ExprEnv(vars, now = { clock.now() }, random = opts.random, zone = opts.zone)
+    private val env = ExprEnv(vars, now = { clock.now() }, random = opts.random, zone = opts.zone, window = ::windowIs)
 
     companion object {
         /** Stop latency target is 500 ms; long waits are sliced so pause/stop/limits are observed quickly. */
         const val SLICE_MS = 100L
         /** Default pointer movement (px) that counts as the user taking over a Stage run. */
         const val TAKEOVER_PX = 24
+        /** How long a tap on a picture waits for it to show up; the same for a place beside one. */
+        const val IMAGE_WAIT_MS = 3000L
         private val INPUT_TYPES = setOf("click", "move", "drag", "scroll", "key", "type")
 
         data class Preflight(val compat: List<CompatIssue>, val blocked: List<CompatIssue>, val risk: RiskReport)
@@ -265,8 +268,43 @@ class FlowRun(
     private fun outside(what: String, ref: DisplayRef): RunFailure =
         RunFailure(RunError(message = "$what is outside display ${ref.label}", category = ErrorCategory.DISPLAY))
 
-    /** Places display-relative point/region/image targets on absolute pixels; other targets are returned unchanged. */
+    private fun windowIs(q: String, active: Boolean): Boolean {
+        val answer = backend.windowIs(q, active)
+        if (answer == null && !windowsNoted) {
+            windowsNoted = true
+            emit(RunEvent.Log("warn", "there are no real windows here: windowActive() and windowOpen() are always true", null, clock.now()))
+        }
+        return answer ?: true
+    }
+
+    /** A place beside a picture: looks for it like a tap on it does, then goes on from its middle. */
+    private suspend fun beside(t: Target.Near): Target {
+        val region = (place(t.image) as? Target.Image)?.region
+        while (true) {
+            val at = (perform(InputAction.FindImage(t.image.ref, t.image.confidence, IMAGE_WAIT_MS, region)) as? Value.VList)?.items
+            // Looking takes a while. Whoever paused or took the mouse meanwhile must not have it pulled away; and when the
+            // run goes on, the picture may be elsewhere.
+            if (pauseGate != null) {
+                gate()
+                continue
+            }
+            val known = lastPointer != null
+            checkTakeover()
+            if (known && lastPointer == null) continue
+            val x = (at?.getOrNull(0) as? Value.Num)?.v
+            val y = (at?.getOrNull(1) as? Value.Num)?.v
+            if (x == null || y == null) throw RunFailure(RunError(message = "image \"${t.image.ref}\" not found on screen", category = ErrorCategory.TARGET))
+            return Target.Point(x + t.dx, y + t.dy, "screen")
+        }
+    }
+
+    /**
+     * Places display-relative point/region/image targets on absolute pixels, works out calculated places and finds the
+     * picture of a place beside one; other targets are returned unchanged.
+     */
     private suspend fun place(t: Target): Target {
+        if (t is Target.Near) return beside(t)
+        if (t is Target.Calc) return place(Target.Point(evalCoord(t.x, "x", env), evalCoord(t.y, "y", env), t.space, display = t.display))
         if (t is Target.Image) {
             val ref = t.display ?: return t
             val d = display(ref)
@@ -925,7 +963,7 @@ fun usesScreenCoordinates(steps: List<Step>): Boolean {
             else -> Unit
         }
         s.condition()?.pixel?.let { ts.add(it.at) }
-        if (ts.any { (it is Target.Point && it.space == "screen") || (it is Target.Region && it.space == "screen") }) uses = true
+        if (ts.any { (it is Target.Point && it.space == "screen") || (it is Target.Region && it.space == "screen") || (it is Target.Calc && it.space == "screen") }) uses = true
         if (s is Step.Ocr) uses = true // the region is always in screen pixels
     }
     return uses

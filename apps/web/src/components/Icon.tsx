@@ -1,6 +1,6 @@
 import {
   Activity, AppWindow, ArrowDownUp, ArrowLeft, Scissors, BadgeCheck, Bell, Bolt, Book, BookOpen, Boxes, Bug, Check, ChevronDown, ChevronRight, ChevronUp, CircleHelp, Clipboard, Cloud, CloudOff,
-  Command, Copy, CornerDownRight, Cpu, Download, ExternalLink, Eye, FileJson, FileText, FlaskConical, Gamepad2, GitBranch, Globe, GripVertical, Hand, History, Home, Hourglass,
+  Command, Copy, CornerDownRight, Cpu, Crop, Download, ExternalLink, Eye, FileJson, FileText, FlaskConical, Gamepad2, GitBranch, Globe, GripVertical, Hand, History, Home, Hourglass,
   Image, Info, Keyboard, Languages, Layers, LayoutGrid, LayoutTemplate, ListOrdered, Lock, LogOut, Map, MessageCircleQuestion, Monitor, Moon, MousePointer2, MousePointerClick,
   Move, OctagonX, PanelsTopLeft, Pause, Pen, Play, Plus, Pointer, Radio, Repeat, RotateCcw, Save, ScanSearch, ScanText, ScrollText, Search, Send, Settings, Share2, Shield,
   ShieldAlert, ShieldCheck, SkipForward, Smartphone, Sparkles, Square, Star, StepForward, Sun, Table, Tag, Target, Timer, TimerReset, Trash2, Type, Upload, User, Variable,
@@ -11,7 +11,7 @@ import {
 
 const ICONS: Record<string, LucideIcon> = {
   Activity, AppWindow, ArrowDownUp, ArrowLeft, Scissors, BadgeCheck, Bell, Bolt, Book, BookOpen, Boxes, Bug, Check, ChevronDown, ChevronRight, ChevronUp, CircleHelp, Clipboard, Cloud, CloudOff,
-  Command, Copy, CornerDownRight, Cpu, Download, ExternalLink, Eye, FileJson, FileText, FlaskConical, Gamepad2, GitBranch, Globe, GripVertical, Hand, History, Home, Hourglass,
+  Command, Copy, CornerDownRight, Cpu, Crop, Download, ExternalLink, Eye, FileJson, FileText, FlaskConical, Gamepad2, GitBranch, Globe, GripVertical, Hand, History, Home, Hourglass,
   Image, Info, Keyboard, Languages, Layers, LayoutGrid, LayoutTemplate, ListOrdered, Lock, LogOut, Map, MessageCircleQuestion, Monitor, Moon, MousePointer2, MousePointerClick,
   Move, OctagonX, PanelsTopLeft, Pause, Pen, Play, Plus, Pointer, Radio, Repeat, RotateCcw, Save, ScanSearch, ScanText, ScrollText, Search, Send, Settings, Share2, Shield,
   ShieldAlert, ShieldCheck, SkipForward, Smartphone, Sparkles, Square, Star, StepForward, Sun, Table, Tag, Target, Timer, TimerReset, Trash2, Type, Upload, User, Variable,

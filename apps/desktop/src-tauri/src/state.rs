@@ -57,6 +57,10 @@ pub struct AppState {
     pub keyforge: Mutex<Option<platform::Keyforge>>,
     /// Mouse gesture service.
     pub gestures: Mutex<Option<platform::Gestures>>,
+    /// Flows in the tray's "Run" submenu.
+    pub quick: Mutex<Vec<crate::quick::QuickFlow>>,
+    /// Flows asked for from outside the window.
+    pub requests: Mutex<crate::quick::Requests>,
     /// Active recording.
     pub recorder: Mutex<Option<platform::Recorder>>,
     /// Held for the whole of a `record_start` / `record_stop` (which run off the main thread and may
@@ -93,6 +97,10 @@ pub struct AppState {
     pub pin_item: Mutex<Option<tauri::menu::CheckMenuItem<tauri::Wry>>>,
     /// The tray's Quit item.
     pub quit_item: Mutex<Option<tauri::menu::MenuItem<tauri::Wry>>>,
+    /// The tray's "Suspend" check item.
+    pub suspend_item: Mutex<Option<tauri::menu::CheckMenuItem<tauri::Wry>>>,
+    /// The tray menu and its "Run" submenu, which is only in it while there are flows to offer.
+    pub run_menu: Mutex<Option<(tauri::menu::Menu<tauri::Wry>, tauri::menu::Submenu<tauri::Wry>)>>,
 }
 
 impl AppState {
@@ -109,6 +117,8 @@ impl AppState {
             run_keys: Mutex::default(),
             keyforge: Mutex::new(None),
             gestures: Mutex::new(None),
+            quick: Mutex::default(),
+            requests: Mutex::default(),
             recorder: Mutex::new(None),
             recording_op: Mutex::new(()),
             recording_window: Mutex::new(None),
@@ -125,6 +135,8 @@ impl AppState {
             show_item: Mutex::new(None),
             pin_item: Mutex::new(None),
             quit_item: Mutex::new(None),
+            suspend_item: Mutex::new(None),
+            run_menu: Mutex::new(None),
         }
     }
 }

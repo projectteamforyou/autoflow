@@ -1,11 +1,8 @@
-AutoFlow 1.5.8
-• Ulangi seluruh rekaman dan ubah kecepatannya
-• Mode mudah: usap, tahan tombol, jeda tiap titik
-• Android: rekaman tidak lagi melewatkan ketukan
-• Android: pilih beberapa titik sekaligus
-• Jadwal yang gagal memberi tahu sebabnya
-• Android: volume turun bisa menghentikan
-• Pro: pilih dan salin beberapa langkah
-• Windows: tombol berhenti selalu berfungsi
-• Pemulihan cadangan bisa diurungkan
-• 5.000 riwayat disimpan
+AutoFlow 1.6.0
+• Jalankan alur dari layar utama atau ubin Setelan Cepat
+• Rekam ke dalam alur yang sudah ada
+• Klik di samping gambar, misalnya kotak di sebelah label
+• Ambil gambar yang dicari langsung dari layar
+• Kondisi dapat memeriksa aplikasi mana yang di depan
+• Petunjuk jika arah ponsel berbeda dari saat dibuat
+• Tombol mengambang tetap di tempat saat ponsel diputar

@@ -23,12 +23,12 @@ use crate::display::{
     color_distance, display_ref_key, display_ref_label, find_display, hash_similarity, is_hash, keep_on_display, on_display, parse_color,
     place_point, place_rect, rect_on_display, sort_displays, to_hex_color, DisplayInfo,
 };
-use crate::expr::{default_random, interpolate_with, ExprEnv, ExprError, Vars};
+use crate::expr::{default_random, eval_coord, interpolate_with, ExprEnv, ExprError, Vars};
 use crate::risk::{analyze_risk, analyze_risk_with_calls, RiskReport};
 use crate::schema::{
-    retry_delay_ms, ClickLook, Condition, DisplayRef, ErrorStrategy, FileOp, Flow, FlowMode, HttpMethod, Humanize, KeyAction, LogLevel,
-    LookMiss, LoopMode, Modifier, MouseButton, Mulberry32, OnMissingDisplay, Platform, Rect, Scene, Space, Step, StepKind, Target, VarType,
-    WindowMatch, WindowOp,
+    retry_delay_ms, ClickLook, Condition, DisplayRef, ErrorStrategy, FileOp, Flow, FlowMode, HttpMethod, Humanize, ImageTarget, KeyAction,
+    LogLevel, LookMiss, LoopMode, Modifier, MouseButton, Mulberry32, OnMissingDisplay, Platform, Rect, Scene, Space, Step, StepKind,
+    Target, VarType, WindowMatch, WindowOp,
 };
 use crate::value::{js_number_to_string, Value};
 use indexmap::IndexMap;
@@ -131,7 +131,7 @@ pub enum InputAction {
         reference: String,
         confidence: f64,
         timeout_ms: u64,
-        /// Search area in virtual-desktop px (display-scoped steps only).
+        /// Search area in virtual-desktop px (display-scoped steps, and places beside a picture).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         region: Option<Rect>,
     },
@@ -285,6 +285,12 @@ pub trait InputBackend: Send {
     }
     /// Current pointer position (Stage takeover detection); `None` when there is no pointer.
     fn pointer_position(&mut self) -> Option<(f64, f64)> {
+        None
+    }
+    /// `windowActive()` / `windowOpen()`: is a window of the program or title `q` in front (`active`), or open at all? Asked
+    /// anew each time, every 50 ms in a tight wait. `None`: there are no windows to look at here, then the answer is yes
+    /// and the log says so once.
+    fn window_is(&self, _q: &str, _active: bool) -> Option<bool> {
         None
     }
     /// The run is about to wait in a pause or at a breakpoint: let go of anything the backend
@@ -941,6 +947,10 @@ impl From<Aborted> for Signal {
 
 type Flowing<T = ()> = Result<T, Signal>;
 
+fn not_found(image: &ImageTarget) -> Signal {
+    Signal::Fail(RunError::new(ErrorCategory::Target, format!("image \"{}\" not found on screen", image.reference)))
+}
+
 fn to_run_error(mut e: RunError, step_id: &str, path: &str) -> RunError {
     if e.step_id.is_none() {
         e.step_id = Some(step_id.to_owned());
@@ -1014,6 +1024,8 @@ pub fn humanize_target(t: &Target, offset_px: u32, rnd: &mut dyn FnMut() -> f64)
 
 /// Default takeover distance in px (`TAKEOVER_PX`).
 const TAKEOVER_PX: u32 = 24;
+/// How long a click on a picture waits for it to show up; the same for a place beside one.
+pub const IMAGE_WAIT_MS: u64 = 3000;
 
 /// Monitor setup of the flow whose steps run now: a called flow's own, where it has one.
 #[derive(Clone)]
@@ -1046,6 +1058,7 @@ pub struct FlowRun {
     last_pointer: Option<(f64, f64)>,
     display_warned: HashSet<String>,
     display_answers: HashMap<String, bool>,
+    windows_noted: std::cell::Cell<bool>,
 }
 
 impl FlowRun {
@@ -1077,6 +1090,7 @@ impl FlowRun {
             last_pointer: None,
             display_warned: HashSet::new(),
             display_answers: HashMap::new(),
+            windows_noted: std::cell::Cell::new(false),
         }
     }
 
@@ -1272,10 +1286,61 @@ impl FlowRun {
         Ok(primary)
     }
 
-    /// Places display-relative point/region/image targets on absolute pixels (`place` in
-    /// engine.ts). Targets without a display reference outside Stage mode are returned unchanged.
+    fn window_is(&self, q: &str, active: bool) -> bool {
+        let is = self.backend.window_is(q, active);
+        if is.is_none() && !self.windows_noted.replace(true) {
+            self.emit(RunEvent::Log {
+                level: LogLevel::Warn,
+                message: "there are no real windows here: windowActive() and windowOpen() are always true".into(),
+                step_id: None,
+                at: self.now(),
+            });
+        }
+        is.unwrap_or(true)
+    }
+
+    /// A place beside a picture: looks for it like a click on it does, then goes on from its middle.
+    fn beside(&mut self, image: &ImageTarget, dx: i64, dy: i64) -> Flowing<Target> {
+        let region = match self.place(&Target::Image(image.clone()))? {
+            Target::Image(img) => img.region,
+            _ => None,
+        };
+        let look =
+            InputAction::FindImage { reference: image.reference.clone(), confidence: image.confidence, timeout_ms: IMAGE_WAIT_MS, region };
+        loop {
+            let at = self.perform(&look)?;
+            if !self.undisturbed()? {
+                continue;
+            }
+            let Value::List(at) = &at else { return Err(not_found(image)) };
+            let [Value::Num(x), Value::Num(y)] = at[..] else { return Err(not_found(image)) };
+            #[allow(clippy::cast_precision_loss)]
+            return Ok(Target::Point { x: x + dx as f64, y: y + dy as f64, space: Space::Screen, monitor: None, display: None });
+        }
+    }
+
+    /// After looking for something, which can take seconds. Whoever paused or took the mouse meanwhile must not have it
+    /// pulled away for the click; and when the run goes on, the screen may be another one: false, look again.
+    fn undisturbed(&mut self) -> Flowing<bool> {
+        if self.shared.control.is_paused() {
+            self.gate()?;
+            return Ok(false);
+        }
+        let placed_before = self.last_pointer.is_some();
+        self.check_takeover()?;
+        Ok(!placed_before || self.last_pointer.is_some())
+    }
+
+    /// Places display-relative point/region/image targets on absolute pixels, works out calculated places and finds the
+    /// picture of a place beside one (`place` in engine.ts). Targets without a display reference outside Stage mode are
+    /// returned unchanged.
     fn place(&mut self, t: &Target) -> Flowing<Target> {
         match t {
+            Target::Near { image, dx, dy } => self.beside(image, *dx, *dy),
+            Target::Calc { x, y, space, display } => {
+                let (x, y) = self.with_env(|env| Ok::<_, ExprError>((eval_coord(x, "x", env)?, eval_coord(y, "y", env)?)))?;
+                self.place(&Target::Point { x, y, space: *space, monitor: None, display: display.clone() })
+            }
             Target::Image(img) => {
                 let Some(r) = &img.display else { return Ok(t.clone()) };
                 let d = self.display(r)?;
@@ -1350,15 +1415,7 @@ impl FlowRun {
         }
         let found = loop {
             let found = self.backend_call(|backend, control| backend.locate_look(&placed, look, control))?;
-            // Looking can take seconds. Whoever paused or took the mouse meanwhile must not have it pulled away for
-            // the click; and when the run goes on, the screen may be another one.
-            if self.shared.control.is_paused() {
-                self.gate()?;
-                continue;
-            }
-            let placed_before = self.last_pointer.is_some();
-            self.check_takeover()?;
-            if !placed_before || self.last_pointer.is_some() {
+            if self.undisturbed()? {
                 break found;
             }
         };
@@ -1823,7 +1880,8 @@ impl FlowRun {
         #[allow(clippy::cast_precision_loss)]
         let now = || clock.now() as f64;
         let random = || self.random();
-        f(&ExprEnv { vars: &self.vars, now: &now, random: &random })
+        let window = |q: &str, active: bool| self.window_is(q, active);
+        f(&ExprEnv { vars: &self.vars, now: &now, random: &random, window: Some(&window) })
     }
 
     fn eval(&self, src: &str) -> Flowing<Value> {
@@ -2341,7 +2399,14 @@ fn default_for(t: VarType) -> Value {
 /// True when any step targets points/regions in `screen` space (`usesScreenCoordinates`).
 pub fn uses_screen_coordinates(steps: &[Step]) -> bool {
     let mut uses = false;
-    let on_screen = |t: &Target| matches!(t, Target::Point { space: Space::Screen, .. } | Target::Region { space: Space::Screen, .. });
+    let on_screen = |t: &Target| {
+        matches!(
+            t,
+            Target::Point { space: Space::Screen, .. }
+                | Target::Calc { space: Space::Screen, .. }
+                | Target::Region { space: Space::Screen, .. }
+        )
+    };
     crate::schema::walk_steps(steps, &mut |s, _, _| {
         if s.targets().into_iter().any(on_screen) {
             uses = true;

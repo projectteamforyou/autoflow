@@ -17,7 +17,7 @@
  */
 import type { Condition, DisplayRef, Flow, Humanize, OnError, Platform, Scene, Step, Target, Hotkey } from "./schema.js";
 import { walkSteps } from "./schema.js";
-import { evalExpr, interpolate, toNum, toStr, truthy, type ExprEnv, type Value } from "./expr.js";
+import { evalCoord, evalExpr, interpolate, toNum, toStr, truthy, type ExprEnv, type Value } from "./expr.js";
 import {
   colorDistance,
   displayRefKey,
@@ -57,7 +57,7 @@ export type InputAction =
   | { type: "http"; method: string; url: string; headers: Record<string, string>; body?: string }
   | { type: "file"; op: string; path: string; dest?: string; content?: string }
   | { type: "ocr"; region: { x: number; y: number; w: number; h: number } }
-  /** `region` (virtual-desktop px) is set when the step is scoped to a display. */
+  /** `region` (virtual-desktop px) is set when the step is scoped to a display, and for places beside a picture. */
   | { type: "findImage"; ref: string; confidence: number; timeoutMs: number; region?: Rect }
   | { type: "switchProfile"; profileId: string }
   /** Probe: color of one virtual-desktop pixel as "#rrggbb". */
@@ -82,6 +82,11 @@ export interface Backend {
   displays?(): Promise<DisplayInfo[]>;
   /** Current pointer position in virtual-desktop px (Stage takeover detection); undefined when there is none. */
   pointerPosition?(): Promise<{ x: number; y: number } | undefined>;
+  /**
+   * windowActive() / windowOpen(): is a window of the program or title `q` in front (`active`), or open at all? Asked anew each
+   * time. Without it, or with undefined, there are no windows to look at: the answer is yes, and the log says so once.
+   */
+  windowIs?(q: string, active: boolean): boolean | undefined;
 }
 
 export interface Clock {
@@ -295,6 +300,8 @@ export class RunFailure extends Error {
 
 const STOP_REASON = Symbol("stop");
 const TAKEOVER_PX = 24;
+/** How long a click on a picture waits for it to show up; the same for a place beside one. */
+const IMAGE_WAIT_MS = 3000;
 const INPUT_TYPES = new Set<Step["type"]>(["click", "move", "drag", "scroll", "key", "type"]);
 /** Stop latency target is 500 ms; long waits are sliced so pause/stop/limits are observed quickly. */
 const SLICE_MS = 100;
@@ -333,13 +340,14 @@ export class FlowRun {
   private lastPointer: { x: number; y: number } | undefined;
   private readonly displayWarned = new Set<string>();
   private readonly displayAnswers = new Map<string, boolean>();
+  private windowsNoted = false;
   private readonly clock: Clock;
   private readonly env: ExprEnv;
 
   constructor(private readonly flow: Flow, private readonly backend: Backend, private readonly opts: RunOptions = {}) {
     this.id = `run_${Math.random().toString(36).slice(2, 10)}`;
     this.clock = opts.clock ?? runClock();
-    this.env = { vars: this.vars, now: () => this.clock.now(), random: opts.random };
+    this.env = { vars: this.vars, now: () => this.clock.now(), random: opts.random, window: (q, active) => this.windowIs(q, active) };
     const h = flow.humanize;
     this.humanize = h && (h.offsetPx > 0 || h.delayMs > 0) ? h : undefined;
     this.scope = flow;
@@ -501,11 +509,47 @@ export class FlowRun {
     return primary;
   }
 
+  private windowIs(q: string, active: boolean): boolean {
+    const is = this.backend.windowIs?.(q, active);
+    if (is === undefined && !this.windowsNoted) {
+      this.windowsNoted = true;
+      this.emit({ type: "log", level: "warn", message: "there are no real windows here: windowActive() and windowOpen() are always true", at: this.clock.now() });
+    }
+    return is ?? true;
+  }
+
+  /** A place beside a picture: looks for it like a click on it does, then goes on from its middle. */
+  private async beside(t: Extract<Target, { kind: "near" }>): Promise<Target> {
+    const { dx, dy, ...image } = t;
+    const placed = await this.place({ ...image, kind: "image" });
+    const region = placed.kind === "image" ? placed.region : undefined;
+    for (;;) {
+      const at = await this.perform({ type: "findImage", ref: t.ref, confidence: t.confidence, timeoutMs: IMAGE_WAIT_MS, ...(region ? { region } : {}) });
+      // Looking takes a while. Whoever paused or took the mouse meanwhile must not have it pulled away; and when the run
+      // goes on, the picture may be elsewhere.
+      if (this.pauseGate) {
+        await this.gate();
+        continue;
+      }
+      const known = this.lastPointer !== undefined;
+      await this.checkTakeover();
+      if (known && !this.lastPointer) continue;
+      if (!Array.isArray(at) || typeof at[0] !== "number" || typeof at[1] !== "number") throw new RunFailure({ message: `image "${t.ref}" not found on screen`, category: "target" });
+      return { kind: "point", x: at[0] + dx, y: at[1] + dy, space: "screen" };
+    }
+  }
+
   /**
-   * Places display-relative point/region/image targets on absolute pixels. Targets without a display
-   * reference (and outside Stage mode) are returned unchanged, so old flows behave exactly as before.
+   * Places display-relative point/region/image targets on absolute pixels, works out calculated places and finds the
+   * picture of a place beside one. Targets without a display reference (and outside Stage mode) are returned unchanged,
+   * so old flows behave exactly as before.
    */
   private async place(t: Target): Promise<Target> {
+    if (t.kind === "near") return this.beside(t);
+    if (t.kind === "calc") {
+      const { x, y, kind: _calc, ...rest } = t;
+      return this.place({ ...rest, kind: "point", x: evalCoord(x, "x", this.env), y: evalCoord(y, "y", this.env) });
+    }
     if (t.kind === "image") {
       if (t.display === undefined) return t;
       const d = await this.display(t.display);
@@ -1174,7 +1218,7 @@ export function usesScreenCoordinates(steps: Step[]): boolean {
     // Probes read pixels at recorded positions too: a different screen geometry needs the same confirmation.
     if (s.type === "pixelCheck" || s.type === "waitForPixel") ts.push(s.at);
     if ("condition" in s && s.condition?.pixel) ts.push(s.condition.pixel.at);
-    if (ts.some((t) => (t.kind === "point" || t.kind === "region") && t.space === "screen")) uses = true;
+    if (ts.some((t) => (t.kind === "point" || t.kind === "calc" || t.kind === "region") && t.space === "screen")) uses = true;
     if (s.type === "ocr") uses = true; // the region is always in screen pixels
   });
   return uses;

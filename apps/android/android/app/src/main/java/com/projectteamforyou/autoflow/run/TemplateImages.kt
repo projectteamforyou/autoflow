@@ -75,12 +75,18 @@ object TemplateImages {
         return ref
     }
 
-    /** `image_import`: validates a `data:image/png;base64,…` URL and writes it as `<ref>.png` (replacing any old one). */
-    fun save(context: Context, ref: String, dataUrl: String) {
+    /** Whether a picture of [w] × [h] px may be stored as [ref]: throws what [save] would. */
+    fun check(ref: String, w: Int, h: Int) {
         checkedRef(ref)
         if (isWindowsDeviceName(ref)) {
             throw IllegalArgumentException("\"$ref\" is a reserved device name on Windows and cannot be an image name")
         }
+        if (w > MAX_SIDE || h > MAX_SIDE) throw IllegalArgumentException("image is larger than ${MAX_SIDE}x$MAX_SIDE pixels")
+    }
+
+    /** `image_import`: validates a `data:image/png;base64,…` URL and writes it as `<ref>.png` (replacing any old one). */
+    fun save(context: Context, ref: String, dataUrl: String) {
+        check(ref, 0, 0)
         if (!dataUrl.startsWith(DATA_URL_PREFIX)) throw IllegalArgumentException("dataUrl must be a data:image/png;base64 URL")
         // 4 base64 characters carry 3 bytes: refuse oversized input before decoding it.
         if (dataUrl.length - DATA_URL_PREFIX.length > MAX_BYTES / 3 * 4 + 8) throw IllegalArgumentException("image is larger than 4 MB")
@@ -93,9 +99,7 @@ object TemplateImages {
         opts.inJustDecodeBounds = true
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
         if (opts.outWidth <= 0 || opts.outHeight <= 0) throw IllegalArgumentException("image is not a readable PNG")
-        if (opts.outWidth > MAX_SIDE || opts.outHeight > MAX_SIDE) {
-            throw IllegalArgumentException("image is larger than ${MAX_SIDE}x$MAX_SIDE pixels")
-        }
+        check(ref, opts.outWidth, opts.outHeight)
         if (!isCompletePng(bytes)) throw IllegalArgumentException("image is not a readable PNG (the file is incomplete or damaged)")
         val dir = dir(context)
         dir.mkdirs()

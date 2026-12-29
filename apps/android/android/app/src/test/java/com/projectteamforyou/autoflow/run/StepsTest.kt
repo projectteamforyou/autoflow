@@ -104,6 +104,33 @@ class StepsTest {
     }
 
     @Test
+    fun `which app is in front, asked by package or name, and nothing about others`() {
+        fun log(expr: String) = """{"id":"a","type":"file","op":"write","path":"w.txt","content":"{{$expr}}"}"""
+        fun answer(expr: String): String {
+            assertEquals("", run(log(expr)))
+            return File(app.getExternalFilesDir(null), "AutoFlow/w.txt").readText()
+        }
+        assertTrue(run(log("windowActive('x')")).startsWith("permission: AutoFlow's accessibility service is off"))
+        val service = connectService().get()
+        val game = android.content.pm.PackageInfo().apply {
+            packageName = "com.game"
+            applicationInfo = android.content.pm.ApplicationInfo().apply { packageName = "com.game"; nonLocalizedLabel = "Super Game" }
+        }
+        shadowOf(app.packageManager).installPackage(game)
+        org.robolectric.util.ReflectionHelpers.setField(service, "foregroundPackage", "com.game")
+        for ((q, yes) in listOf("com.game" to true, "COM.GAME" to true, "super" to true, "Super Game" to true, "com" to false, "Chess" to false)) {
+            assertEquals(q, "$yes", answer("windowActive('$q')"))
+        }
+        // Asked anew: another app came to the front, one whose name Android keeps from us.
+        org.robolectric.util.ReflectionHelpers.setField(service, "foregroundPackage", "com.hidden")
+        assertEquals("false true", answer("windowActive('super')}} {{windowActive('com.hidden')"))
+        assertTrue(run(log("windowOpen('x')")).startsWith("unsupported: 1 step(s) are not supported on android"))
+        val e = org.junit.Assert.assertThrows(com.projectteamforyou.autoflow.engine.BackendException::class.java) { AndroidBackend(app).windowIs("x", false) }
+        assertEquals(com.projectteamforyou.autoflow.engine.ErrorCategory.UNSUPPORTED, e.category)
+        assertTrue(e.message!!.startsWith("windowOpen() works only on Windows"))
+    }
+
+    @Test
     fun `moving or copying a file onto itself keeps it`() {
         val f = File(File(app.getExternalFilesDir(null), "AutoFlow"), "keep.txt").apply { parentFile!!.mkdirs(); writeText("mine") }
         for (op in listOf("copy", "move")) {

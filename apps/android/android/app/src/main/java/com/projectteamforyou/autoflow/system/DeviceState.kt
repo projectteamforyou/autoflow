@@ -156,6 +156,14 @@ object DeviceState {
         return buildJsonArray { sorted.forEach { (pkg, label) -> add(buildJsonObject { put("label", label); put("package", pkg) }) } }
     }
 
+    /** The name of an app as the launcher shows it; its package where Android hides the app from us. */
+    fun appLabel(context: Context, pkg: String): String = try {
+        val pm = context.packageManager
+        pm.getApplicationInfo(pkg, 0).loadLabel(pm).toString().trim().ifEmpty { pkg }
+    } catch (_: android.content.pm.PackageManager.NameNotFoundException) {
+        pkg
+    }
+
     fun deviceInfo(context: Context): JsonObject {
         val s = screen(context)
         val im = context.getSystemService(InputManager::class.java)

@@ -110,7 +110,7 @@ pub fn repair_action(value: Option<&str>, approved_on: bool, exe: &str, register
 
 /// The running executable as a string (`None` when it cannot be found or is not valid Unicode).
 #[cfg(windows)]
-fn current_exe() -> Option<String> {
+pub fn current_exe() -> Option<String> {
     let exe = std::env::current_exe().ok()?;
     let exe = exe.to_str()?.to_owned();
     Some(exe.strip_prefix(r"\\?\").map(str::to_owned).unwrap_or(exe))

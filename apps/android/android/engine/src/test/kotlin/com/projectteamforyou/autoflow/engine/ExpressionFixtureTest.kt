@@ -9,6 +9,8 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -64,5 +66,42 @@ class ExpressionFixtureTest {
             }
         }
         if (failures.isNotEmpty()) fail("${failures.size} of ${cases.size} cases differ:\n" + failures.joinToString("\n"))
+    }
+
+    /** fixtures/engine/functions.json: json(), extract(), windowActive() and windowOpen() with odd input. */
+    @Test fun everyFunctionCaseMatchesTheTypeScriptEvaluator() {
+        val fx = Json.parseToJsonElement(File(file.parentFile, "functions.json").readText()).jsonObject
+        // A text, {"$repeat": [text, count]}, or a list of those, joined.
+        fun text(e: JsonElement?): String = when (e) {
+            is JsonArray -> e.joinToString("") { text(it) }
+            is JsonObject -> e["\$repeat"]!!.jsonArray.let { it[0].jsonPrimitive.content.repeat(it[1].jsonPrimitive.longOrNull!!.toInt()) }
+            is JsonPrimitive -> e.content
+            null -> ""
+        }
+        fun depth(v: Value): Int = if (v is Value.VList) 1 + (v.items.maxOfOrNull { depth(it) } ?: 0) else 0
+        val windows = fx["windows"]!!.jsonObject.mapValues { (_, l) -> l.jsonArray.map { it.jsonPrimitive.content } }
+        val cases = fx["cases"]!!.jsonArray.map { it.jsonObject }
+        assertTrue(cases.size > 150)
+        val failures = ArrayList<String>()
+        for (c in cases) {
+            val vars = mutableMapOf<String, Value>("t" to Value.Str(text(c["t"])), "p" to Value.Str(text(c["p"])), "big" to Value.Str(text(fx["big"])))
+            val env = ExprEnv(vars, window = { q, active -> q in windows.getValue(if (active) "active" else "open") })
+            val want = c["expect"]!!.jsonObject
+            val got = try {
+                val v = evalExpr(c["expr"]!!.jsonPrimitive.content, env)
+                when {
+                    "depth" in want -> depth(v) == text(want["depth"]).toInt()
+                    "len" in want -> toStr(v).length == text(want["len"]).toInt()
+                    else -> "error" !in want && v == Value.fromJson(want["value"])
+                }
+            } catch (e: ExprError) {
+                e.message == (want["error"] as? JsonPrimitive)?.content
+            }
+            if (!got) failures.add("${c.toString().take(200)}: want $want")
+        }
+        if (failures.isNotEmpty()) fail("${failures.size} of ${cases.size} cases differ:\n" + failures.joinToString("\n"))
+        // Without a run there is nobody to ask, and checking an expression asks nobody.
+        assertEquals("windowOpen() only works while a flow runs", assertThrows(ExprError::class.java) { evalExpr("windowOpen(\"a\")", ExprEnv(HashMap())) }.message)
+        assertEquals(null, checkExpr("windowOpen(\"a\") && windowActive(\"b\")"))
     }
 }

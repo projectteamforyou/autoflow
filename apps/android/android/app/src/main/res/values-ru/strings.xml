@@ -113,4 +113,10 @@
     <string name="err_cat_internal">Внутренняя ошибка</string>
     <string name="err_cat_display">Нет монитора</string>
     <string name="err_cat_timeout">Время истекло</string>
+    <string name="capture_bar_hint">Откройте приложение и нажмите Снять</string>
+    <string name="capture_bar_start">Снять</string>
+    <string name="shortcut_gone">Этот сценарий удалён в AutoFlow</string>
+    <string name="made_upright">Создано при вертикальном положении телефона: поверните его и нажмите Старт</string>
+    <string name="made_sideways">Создано при горизонтальном положении телефона: поверните его и нажмите Старт</string>
+    <string name="tile_run" formatted="true">Запустить: %1$s</string>
 </resources>

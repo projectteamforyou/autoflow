@@ -22,7 +22,9 @@ import com.projectteamforyou.autoflow.engine.walkSteps
 import com.projectteamforyou.autoflow.engine.RunStatus
 import com.projectteamforyou.autoflow.engine.Value
 import com.projectteamforyou.autoflow.secrets.SecretStore
+import com.projectteamforyou.autoflow.system.DeviceState
 import com.projectteamforyou.autoflow.system.Notifications
+import com.projectteamforyou.autoflow.system.QuickFlows
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -205,7 +207,7 @@ object RunManager {
     private suspend fun awaitStart(app: Context, a: Active) {
         val overlays = AutoFlowAccessibilityService.instance?.overlays
         val go = try {
-            overlays?.awaitStart(a.flow.name, a.again) { a.run.stopRequested }
+            overlays?.awaitStart(a.flow.name, a.again, { turnHint(a.flow, DeviceState.screen(app)) }) { a.run.stopRequested }
         } catch (e: Exception) {
             Log.w(TAG, "start bar: ${e.javaClass.simpleName}")
             null
@@ -259,9 +261,11 @@ object RunManager {
 
     /** The run ended over another app, where nothing else says so. */
     private suspend fun sayEnd(app: Context, flow: Flow, status: RunStatus, why: String?) {
+        // Android shows two lines: a long name would leave no room for what happened.
+        val name = QuickFlows.shortName(flow.name)
         val text = when (status) {
-            RunStatus.COMPLETED -> app.getString(R.string.run_done, flow.name)
-            RunStatus.FAILED -> app.getString(R.string.run_failed_title, flow.name) + "\n" + (why ?: "")
+            RunStatus.COMPLETED -> app.getString(R.string.run_done, name)
+            RunStatus.FAILED -> app.getString(R.string.run_failed_title, name) + "\n" + (why ?: "")
             else -> return
         }
         withContext(Dispatchers.Main) {

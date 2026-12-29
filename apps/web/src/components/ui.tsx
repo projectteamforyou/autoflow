@@ -244,9 +244,16 @@ function keyName(e: KeyboardEvent | React.KeyboardEvent): string | null {
 }
 
 /** Click, then press a key combination. Esc cancels; Backspace clears (when allowed). */
-export function HotkeyInput({ value, onChange, allowClear, label }: { value?: Hotkey; onChange: (h: Hotkey | undefined) => void; allowClear?: boolean; label?: string }) {
+export function HotkeyInput({ value, onChange, allowClear, label, empty, listen }: { value?: Hotkey; onChange: (h: Hotkey | undefined) => void; allowClear?: boolean; label?: string; /** Shown while there is no key, instead of "Not set". */ empty?: string; /** Listens as soon as it appears: the key to press is the next thing to do. */ listen?: boolean }) {
   const t = useT();
-  const [listening, setListening] = useState(false);
+  const [listening, setListening] = useState(!!listen);
+  const btn = useRef<HTMLButtonElement>(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!listen) return;
+    btn.current?.scrollIntoView?.({ block: "center" });
+    btn.current?.focus({ preventScroll: true });
+  }, []);
   useEffect(() => {
     if (!listening) return;
     const onKey = (e: KeyboardEvent) => {
@@ -274,9 +281,9 @@ export function HotkeyInput({ value, onChange, allowClear, label }: { value?: Ho
     // this hotkey (and swallow it).
     // preventDefault: inside a <label> field, a click on the <kbd> (removed by the re-render) made the label click the
     // button again, so listening stopped at once and the hotkey could not be changed with the mouse.
-    <button type="button" className={`btn sm capture${listening ? " listening" : ""}`} onClick={(e) => { e.preventDefault(); setListening((v) => !v); }} onBlur={() => setListening(false)} aria-label={label}>
+    <button ref={btn} type="button" className={`btn sm capture${listening ? " listening" : ""}`} onClick={(e) => { e.preventDefault(); setListening((v) => !v); }} onBlur={() => setListening(false)} aria-label={label}>
       <Icon name="Keyboard" size={14} />
-      {listening ? t("hotkey.listening") : value ? <kbd>{hotkeyToString(value)}</kbd> : t("hotkey.none")}
+      {listening ? t("hotkey.listening") : value ? <kbd>{hotkeyToString(value)}</kbd> : empty ?? t("hotkey.none")}
     </button>
   );
 }

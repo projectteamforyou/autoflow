@@ -68,9 +68,43 @@ val CONDITION_PROBE_CAPABILITY: Map<Platform, CapabilityNote> = row(S, l("cap.sc
 
 fun targetSupport(t: Target, platform: Platform): CapabilityNote = when {
     t is Target.Element && platform == Platform.WEB -> u("cap.element.web")
-    t is Target.Image && platform == Platform.WEB -> u("cap.native")
+    (t is Target.Image || t is Target.Near) && platform == Platform.WEB -> u("cap.native")
     t is Target.Current && platform == Platform.ANDROID -> u("cap.current.android")
     else -> S
+}
+
+/** The step's own expressions: conditions, values, calculated places and what is written in {{ }} (`stepExpressions`). */
+fun stepExpressions(s: Step): List<String> {
+    val out = ArrayList<String>()
+    s.condition()?.let { out.add(it.expr) }
+    for (t in s.targets()) if (t is Target.Calc) { out.add(t.x); out.add(t.y) }
+    val texts: List<String?> = when (s) {
+        is Step.SetVar -> { out.add(s.value); emptyList() }
+        is Step.ForEach -> { out.add(s.list); emptyList() }
+        is Step.Type -> listOf(s.text)
+        is Step.Log -> listOf(s.message)
+        is Step.Confirm -> listOf(s.message)
+        is Step.Notify -> listOf(s.title, s.body)
+        is Step.Clipboard -> if (s.op == "set") listOf(s.value) else emptyList()
+        is Step.LaunchApp -> s.args
+        is Step.OpenUrl -> listOf(s.url)
+        is Step.Window -> listOf(s.matchTitle)
+        is Step.Http -> listOf(s.url, s.body) + s.headers.values
+        is Step.File -> listOf(s.path, s.dest, s.content)
+        else -> emptyList()
+    }
+    for (t in texts) if (t != null) for (p in scanPlaceholders(t)) if (!p.inner.startsWith("secret:")) out.add(p.inner)
+    return out
+}
+
+/** windowActive() and windowOpen() in a step's expressions: Android only tells which app is in front, the browser neither. */
+private fun windowSupport(s: Step, platform: Platform): CapabilityNote {
+    fun calls(fn: String) = stepExpressions(s).any { callsFunction(it, fn) }
+    return when {
+        platform == Platform.ANDROID && calls("windowOpen") -> u("cap.windowOpen.android")
+        platform == Platform.WEB && (calls("windowOpen") || calls("windowActive")) -> l("cap.sandbox")
+        else -> S
+    }
 }
 
 data class CompatIssue(val stepId: String, val stepType: String, val support: Support, val noteKey: String?)
@@ -90,6 +124,8 @@ fun compatibility(steps: List<Step>, platform: Platform): List<CompatIssue> {
             val pc = CONDITION_PROBE_CAPABILITY.getValue(platform)
             if (pc.support.rank > worst.support.rank) worst = pc
         }
+        val w = windowSupport(s, platform)
+        if (w.support.rank > worst.support.rank) worst = w
         if (worst.support != Support.SUPPORTED) out.add(CompatIssue(s.id, s.type, worst.support, worst.noteKey))
     }
     return out

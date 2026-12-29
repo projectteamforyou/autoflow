@@ -132,6 +132,12 @@ class Recorder(private val service: AutoFlowAccessibilityService, private val ov
                 true
             }
         }
+        // Turned, or its text got longer: a bar that was dragged stays where it can be tapped.
+        root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            val side = maxOf(0, root.width - banner.width) / 2f
+            banner.translationX = banner.translationX.coerceIn(-side, side)
+            banner.translationY = banner.translationY.coerceIn(-banner.top.toFloat(), maxOf(0, root.height - banner.bottom).toFloat())
+        }
         this.banner = banner
         root.addView(banner, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = overlays.dpx(40) })
         val fingers = LinkedHashMap<Int, Finger>()

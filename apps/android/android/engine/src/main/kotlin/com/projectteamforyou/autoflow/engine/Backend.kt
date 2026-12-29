@@ -25,7 +25,7 @@ sealed class InputAction {
     data class Http(val method: String, val url: String, val headers: Map<String, String>, val body: String?) : InputAction() { override val type get() = "http" }
     data class FileOp(val op: String, val path: String, val dest: String?, val content: String?) : InputAction() { override val type get() = "file" }
     data class Ocr(val region: Target.Rect) : InputAction() { override val type get() = "ocr" }
-    /** [region] (virtual-desktop px) is set for display-scoped steps only. */
+    /** [region] (virtual-desktop px) is set for display-scoped steps, and for places beside a picture. */
     data class FindImage(val ref: String, val confidence: Double, val timeoutMs: Long, val region: Target.Rect? = null) : InputAction() { override val type get() = "findImage" }
     data class SwitchProfile(val profileId: String) : InputAction() { override val type get() = "switchProfile" }
     /** Probe: color of one virtual-desktop pixel as "#rrggbb". */
@@ -63,6 +63,13 @@ interface Backend {
 
     /** Pointer position for Stage takeover detection (touch screens have none). */
     suspend fun pointerPosition(): Pair<Double, Double>? = null
+
+    /**
+     * windowActive() / windowOpen(): is a window of the program or title [q] in front ([active]), or open at all? Asked anew
+     * each time, every 50 ms in a tight wait. Null: there are no windows to look at here, then the answer is yes and the
+     * log says so once.
+     */
+    fun windowIs(q: String, active: Boolean): Boolean? = null
 }
 
 /** One-shot abort flag that suspending code can race against (the Kotlin counterpart of AbortSignal). */

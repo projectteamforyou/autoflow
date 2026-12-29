@@ -194,11 +194,11 @@ export function hashSimilarity(a: string, b: string): number {
  * without a stage land on the primary display, like the sandbox resolves them.
  */
 export function previewPoint(
-  t: { kind: string; x?: number; y?: number; space?: string; display?: DisplayRef },
+  t: { kind: string; x?: number | string; y?: number | string; space?: string; display?: DisplayRef },
   displays: readonly DisplayInfo[],
   stage?: DisplayRef,
 ): { x: number; y: number; display: DisplayInfo } | undefined {
-  if (t.kind !== "point" || t.x === undefined || t.y === undefined || t.space === "window") return undefined;
+  if (t.kind !== "point" || typeof t.x !== "number" || typeof t.y !== "number" || t.space === "window") return undefined;
   const sorted = sortDisplays(displays);
   const space = t.space ?? "screen";
   const ref = t.display ?? (space === "screen" ? undefined : (stage ?? "primary"));

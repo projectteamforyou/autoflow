@@ -1,6 +1,6 @@
 import { MAX_TOTAL_STEPS, countSteps, createFlow, eventsToSteps, newId, type BridgeResult, type Flow, type Hotkey, type RecordedEvent, type Step } from "@autoflow/core";
 import { hasNativeBridge, invoke, platform } from "../platform";
-import { t } from "../i18n";
+import { getLocale, t } from "../i18n";
 import { errorText } from "./errorText";
 import { tryInvoke } from "./native";
 import { useStore } from "./store";
@@ -46,18 +46,39 @@ export function recordingRunLimit(events: readonly { t: number }[], settingMs: n
   return Math.min(7 * 86_400_000, Math.max(settingMs, Math.ceil((span * 1.25) / 60_000 + 1) * 60_000));
 }
 
-/** Saves a recording; null when nothing was recorded. `byHotkey`: the stop hotkey at its end is not part of the macro. */
-export async function saveRecording(r: BridgeResult<"record_stop">, byHotkey = false): Promise<Flow | null> {
-  const { settings, saveFlow } = useStore.getState();
-  const events = byHotkey ? trimStopHotkey(r.events, settings.haltHotkey) : r.events;
+/** Recorders on screen: the recording key is theirs while there is one. */
+let recorders = 0;
+export const recorderOpen = (): boolean => recorders > 0;
+export function claimRecorder(): () => void {
+  recorders++;
+  return () => void recorders--;
+}
+
+export interface Recorded {
+  steps: Step[];
+  /** The run limit the recording needs, starting from the given one. */
+  runLimit: (settingMs: number) => number;
+  /** What the flow that holds the steps has to know about the screen. */
+  screen: Pick<Flow, "screen" | "onMissingDisplay">;
+}
+
+/** The steps of a recording. `stopKey`: the hotkey it was ended with is not part of the macro. */
+export async function recordedSteps(r: BridgeResult<"record_stop">, stopKey?: Hotkey): Promise<Recorded> {
+  const events = stopKey ? trimStopHotkey(r.events, stopKey) : r.events;
   // With several monitors, points are stored relative to the monitor they were recorded on.
   const displays = await invoke("displays_list", {}).catch(() => []);
   const multi = displays.length > 1;
   const steps = eventsToSteps(events, { maskedLabel: t("record.maskedStep"), ...(platform === "windows" ? { keyboard: true, doubleClickMs: DOUBLE_CLICK_MS } : {}), ...(platform === "android" ? androidTouch(r.screen.scale) : {}), ...(multi ? { displays } : { screen: { width: r.screen.width, height: r.screen.height } }) });
   if (r.missed) useStore.getState().toast("warning", t("record.missed", { n: r.missed }), { label: t("common.ok"), run: () => undefined });
-  if (!steps.length) return null;
-  const name = t("canvas.recordedName", { date: new Date().toLocaleString() });
-  const parts = inParts(steps);
+  return { steps, runLimit: (ms) => recordingRunLimit(events, ms), screen: multi ? { onMissingDisplay: "ask" as const } : { screen: r.screen } };
+}
+
+/** Saves a recording as a flow of its own; null when nothing was recorded. */
+export async function saveRecording(rec: Recorded): Promise<Flow | null> {
+  const { settings, saveFlow } = useStore.getState();
+  if (!rec.steps.length) return null;
+  const name = t("canvas.recordedName", { date: new Intl.DateTimeFormat(getLocale(), { dateStyle: "short", timeStyle: "short" }).format(new Date()) });
+  const parts = inParts(rec.steps);
   // The first part is saved last: it is the newest in the library, and the one that opens.
   let first: Flow | null = null;
   for (let i = parts.length - 1; i >= 0; i--) first = await save(parts[i]!, parts.length > 1 ? `${name} (${i + 1}/${parts.length})` : name);
@@ -65,7 +86,7 @@ export async function saveRecording(r: BridgeResult<"record_stop">, byHotkey = f
   return first;
 
   function save(steps: Step[], name: string) {
-    return saveFlow(createFlow({ name, id: newId("f"), mode: "pro", icon: "sparkles", color: "#EF4444", limits: { maxDurationMs: recordingRunLimit(events, settings.maxDurationMs) }, steps, ...(multi ? { onMissingDisplay: "ask" as const } : { screen: r.screen }) }), { snapshot: false, created: true });
+    return saveFlow(createFlow({ name, id: newId("f"), mode: "pro", icon: "sparkles", color: "#EF4444", limits: { maxDurationMs: rec.runLimit(settings.maxDurationMs) }, steps, ...rec.screen }), { snapshot: false, created: true });
   }
 }
 
@@ -100,7 +121,7 @@ export async function rescueRecording(): Promise<void> {
   const r = await tryInvoke("record_stop", {});
   if (!r.ok || !r.value?.events?.length) return;
   try {
-    const f = await saveRecording(r.value);
+    const f = await saveRecording(await recordedSteps(r.value));
     if (f) useStore.getState().toast("success", t("canvas.recordingSaved", { name: f.name }), { label: t("copilot.showDraft"), run: () => void (location.hash = `#/flows/${f.id}`) });
   } catch (e) {
     useStore.getState().toast("error", errorText(e));

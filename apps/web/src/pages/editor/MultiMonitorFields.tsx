@@ -3,14 +3,15 @@ import { DurationInput } from "../../components/DurationInput";
  * Editor fields for multi-monitor flows: display references, pixel probes, scene conditions and the
  * pixel / scene steps. Kept apart from StepForm so the common step form stays readable.
  */
-import { type ReactNode } from "react";
-import { FUNCTION_NAMES, checkExpr, type Condition, type DisplayRef, type Flow } from "@autoflow/core";
+import { useState, type ReactNode } from "react";
+import { FUNCTION_NAMES, checkExpr, type Condition, type DisplayRef, type Flow, joinWindow, splitWindow, type WindowCond } from "@autoflow/core";
 import { DraftInput, NumberInput, parseNumberDraft } from "../../components/DraftInput";
 import { Field, Group, Range, Seg, Switch } from "../../components/ui";
 import { COORDS, HexInput, PAIR, VarField } from "./fields";
 import { Icon } from "../../components/Icon";
-import { hasNativeBridge } from "../../platform";
+import { hasNativeBridge, platform } from "../../platform";
 import { pickOnScreen } from "../../lib/pickPoint";
+import { AppInput } from "./NativePickers";
 import { useDisplays } from "../../lib/displays";
 import { useT } from "../../i18n";
 
@@ -106,9 +107,9 @@ function Tolerance({ value, onChange }: { value: number; onChange: (v: number) =
   );
 }
 
-function ExprField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function ExprField({ value, optional, onChange }: { value: string; /** Something else is asked as well: it may stay empty. */ optional?: boolean; onChange: (v: string) => void }) {
   const t = useT();
-  const err = checkExpr(value);
+  const err = optional && !value.trim() ? null : checkExpr(value);
   return (
     <Field label={t("editor.condition")} error={err} hint={t("editor.exprHint", { fns: FUNCTION_NAMES.slice(0, 12).join(", ") })}>
       <input className={`input mono${err ? " invalid" : ""}`} value={value} maxLength={2000} onChange={(e) => onChange(e.target.value)} spellCheck={false} />
@@ -124,9 +125,35 @@ export function ConditionEditor({ value, onChange, flow }: { value: Condition; o
   const scenes = flow.scenes ?? [];
   const sc = value.scene;
   const px = value.pixel;
+  // What is typed stays as typed: read back from the stored expression, spaces, an emptied field and half-finished
+  // brackets would change under the cursor. Taken apart anew only when the expression comes from elsewhere (undo).
+  const [typed, setTyped] = useState(() => ({ expr: value.expr, ...splitWindow(value.expr) }));
+  const { window: win, rest } = typed.expr === value.expr ? typed : splitWindow(value.expr);
+  const setWin = (w: WindowCond | undefined, r = rest) => {
+    const expr = joinWindow(w, r);
+    setTyped({ expr, window: w, rest: r });
+    onChange({ ...value, expr });
+  };
   return (
     <div className="stack-sm">
-      <ExprField value={value.expr} onChange={(expr) => onChange({ ...value, expr })} />
+      <ExprField value={rest} optional={!!win} onChange={(expr) => setWin(win, expr)} />
+      <div className="row between">
+        <span className="label">{t("cond.useWindow")}</span>
+        <Switch checked={!!win} onChange={(on) => setWin(on ? { how: "active", match: platform === "android" ? "" : "notepad.exe" } : undefined)} label={t("cond.useWindow")} />
+      </div>
+      {win && (
+        <div className="card stack-sm" style={{ padding: 12, background: "var(--af-bg-2)" }}>
+          <Field label={t("cond.windowMatch")} hint={t(platform === "android" ? "cond.windowHint.android" : "cond.windowHint")} error={win.match.trim() ? null : t("cond.windowEmpty")}>
+            <AppInput label={t("cond.windowMatch")} value={win.match} onChange={(match) => setWin({ ...win, match })} />
+          </Field>
+          <Seg
+            label={t("cond.useWindow")}
+            value={`${win.how}${win.not ? "-not" : ""}`}
+            onChange={(v) => setWin({ match: win.match, how: v.startsWith("open") ? "open" : "active", ...(v.endsWith("-not") ? { not: true } : {}) })}
+            options={[{ value: "active", label: t("cond.window.active") }, { value: "active-not", label: t("cond.window.activeNot") }, ...(platform === "android" && win.how !== "open" ? [] : [{ value: "open", label: t("cond.window.open") }, { value: "open-not", label: t("cond.window.openNot") }])]}
+          />
+        </div>
+      )}
       <div className="row between">
         <span className="label">{t("cond.useScene")}</span>
         <Switch checked={!!sc} onChange={(on) => onChange({ ...value, scene: on ? { name: scenes[0]?.name ?? "lobby", minSimilarity: 0.9 } : undefined })} label={t("cond.useScene")} />

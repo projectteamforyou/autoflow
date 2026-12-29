@@ -72,7 +72,7 @@ export function Home() {
           <Stat icon="Workflow" label={t("home.stat.flows")} value={String(flows.length)} />
           <Stat icon="Play" label={t("home.stat.runs7")} value={String(week.length)} />
           <Stat icon="BadgeCheck" label={t("home.stat.success")} value={judged ? `${Math.round((ok / judged) * 100)}%` : "—"} />
-          <Stat icon="Timer" label={t("home.stat.time")} value={formatDuration(week.reduce((a, r) => a + r.durationMs, 0))} />
+          <Stat icon="Timer" label={t("home.stat.time")} value={week.length ? formatDuration(week.reduce((a, r) => a + r.durationMs, 0)) : "—"} />
         </div>
 
         {favorites.length > 0 && (

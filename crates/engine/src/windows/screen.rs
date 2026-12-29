@@ -217,7 +217,7 @@ pub fn resolve_basic(t: &Target, random: &dyn Fn() -> f64) -> Result<Option<(i32
             }
         }
         Target::Current => cursor_pos()?,
-        Target::Element { .. } | Target::Image(_) => return Ok(None),
+        Target::Element { .. } | Target::Image(_) | Target::Calc { .. } | Target::Near { .. } => return Ok(None),
     }))
 }
 

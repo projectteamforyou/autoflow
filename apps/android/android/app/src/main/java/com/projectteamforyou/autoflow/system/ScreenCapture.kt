@@ -61,6 +61,15 @@ object ScreenCapture {
             bmp.copyPixelsFromBuffer(ByteBuffer.wrap(rgba))
             return bmp
         }
+
+        fun toPngDataUrl(): String {
+            val bmp = toBitmap()
+            val bytes = ByteArrayOutputStream()
+            val ok = bmp.compress(Bitmap.CompressFormat.PNG, 100, bytes)
+            bmp.recycle()
+            if (!ok) throw BackendException("cannot encode the picture", ErrorCategory.ACTION)
+            return "data:image/png;base64," + Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP)
+        }
     }
 
     private val lock = Any()

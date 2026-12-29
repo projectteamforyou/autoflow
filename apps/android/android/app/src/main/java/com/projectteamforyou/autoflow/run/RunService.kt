@@ -117,12 +117,14 @@ class RunService : Service() {
         fun buildNotification(context: Context): Notification {
             val runs = RunManager.active().toList()
             val first = runs.firstOrNull()
+            val waiting = runs.isNotEmpty() && runs.all { it.waiting }
             val title = when {
                 runs.size > 1 -> context.getString(R.string.run_notification_many, runs.size)
+                // Nothing runs before Start is tapped.
+                first != null && waiting -> first.flow.name
                 first != null -> context.getString(R.string.run_notification_one, first.flow.name)
                 else -> context.getString(R.string.app_name)
             }
-            val waiting = runs.isNotEmpty() && runs.all { it.waiting }
             val text = if (waiting) context.getString(R.string.start_bar_hint) else when (first?.state) {
                 RunState.COUNTDOWN -> context.getString(R.string.run_state_countdown, ((first.countdownMs + 999) / 1000).toInt())
                 RunState.PAUSED -> context.getString(R.string.run_state_paused)

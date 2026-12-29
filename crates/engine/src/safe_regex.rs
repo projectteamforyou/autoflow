@@ -1,4 +1,4 @@
-//! Linear-time regular expressions for the `matches()` expression function — a port of
+//! Linear-time regular expressions for the `matches()` and `extract()` expression functions — a port of
 //! `packages/core/src/safe-regex.ts` (`SafeRegex.kt` on Android).
 //!
 //! Patterns come from shared flows, so they are untrusted input: a pattern is compiled into a
@@ -12,7 +12,7 @@
 //! class escapes, groups `( )` and `(?: )`, alternation, quantifiers `* + ? {n} {n,} {n,m}` (a lazy
 //! suffix is accepted), anchors `^ $` and `\b \B`. Back-references, lookaround, named groups, inline
 //! flags and `\p{…}` are refused. Matching is an unanchored search over UTF-16 units, exactly like
-//! `RegExp.prototype.test`.
+//! `RegExp.prototype.test`; [`SafeRegex::find`] tells where the first match and its first group are.
 
 /// Pattern source limit in UTF-16 units (also enforced by the expression function).
 pub const MAX_PATTERN: usize = 200;
@@ -92,13 +92,24 @@ enum Ast {
     Char(Pred),
     Cat(Vec<Ast>),
     Alt(Vec<Ast>),
-    Rep { a: Box<Ast>, min: u32, max: Option<u32> },
+    /// `group`: has the first ( ) group in it.
+    Rep {
+        a: Box<Ast>,
+        min: u32,
+        max: Option<u32>,
+        lazy: bool,
+        group: bool,
+    },
+    /// The first ( ) group; the others only group.
+    Group(Box<Ast>),
     Assert(Assert),
 }
 
 struct Parser {
     src: Vec<u16>,
     i: usize,
+    /// ( ) groups opened so far.
+    groups: u32,
 }
 
 fn unit(c: char) -> u16 {
@@ -180,6 +191,7 @@ impl Parser {
     }
 
     fn quantified(&mut self) -> Res<Ast> {
+        let before = self.groups;
         let atom = self.atom()?;
         let (min, max, len) = match self.peek() {
             Some('*') => (0, None, 1),
@@ -198,13 +210,17 @@ impl Parser {
             return Err("numbers out of order in {} quantifier".into());
         }
         self.i += len;
-        if self.peek() == Some('?') {
-            self.i += 1; // lazy: same result for a yes/no test
+        // The same answer for a yes/no test, a shorter match for `find`.
+        let lazy = self.peek() == Some('?');
+        if lazy {
+            self.i += 1;
         }
-        if matches!(self.peek(), Some('*' | '+' | '?')) || matches!(atom, Ast::Assert(_)) {
+        // Also alone in a group: `(^)*` is refused like `^*`.
+        let what = if let Ast::Group(inner) = &atom { inner } else { &atom };
+        if matches!(self.peek(), Some('*' | '+' | '?')) || matches!(what, Ast::Assert(_)) {
             return Err("nothing to repeat".into());
         }
-        Ok(Ast::Rep { a: Box::new(atom), min, max })
+        Ok(Ast::Rep { a: Box::new(atom), min, max, lazy, group: before == 0 && self.groups > 0 })
     }
 
     fn atom(&mut self) -> Res<Ast> {
@@ -213,18 +229,26 @@ impl Parser {
         self.i += 1;
         Ok(match c {
             Some('(') => {
+                let mut first = false;
                 if self.peek() == Some('?') {
                     if self.at(self.i + 1) != Some(':') {
                         return Err("lookaround and named groups are not supported".into());
                     }
                     self.i += 2;
+                } else {
+                    self.groups += 1;
+                    first = self.groups == 1;
                 }
                 let inner = self.alternation()?;
                 if self.peek() != Some(')') {
                     return Err("unterminated group".into());
                 }
                 self.i += 1;
-                inner
+                if first {
+                    Ast::Group(Box::new(inner))
+                } else {
+                    inner
+                }
             }
             Some('.') => Ast::Char(Pred::One(Item::Class { class: Class::LineTerminator, negate: true })),
             Some('^') => Ast::Assert(Assert::Bol),
@@ -339,12 +363,18 @@ enum Inst {
     Split(usize, usize),
     Jmp(usize),
     Assert(Assert),
+    /// Only for `find`: the first group starts here…
+    Start,
+    /// …ends here…
+    End,
+    /// …or a new round of a repetition forgets it.
+    Forget,
     Match,
 }
 
-#[derive(Default)]
 struct Compiler {
     prog: Vec<Inst>,
+    captures: bool,
 }
 
 impl Compiler {
@@ -356,20 +386,31 @@ impl Compiler {
         Ok(self.prog.len() - 1)
     }
 
-    /// Emits `a` behind a split whose second branch is filled in by the caller.
-    fn optional(&mut self, a: &Ast) -> Res<usize> {
-        let split = self.push(Inst::Split(0, 0))?;
-        self.emit(a)?;
-        Ok(split)
+    /// Another round of a repetition: in JavaScript a group only knows the round it was in last.
+    fn round(&mut self, a: &Ast, group: bool) -> Res<()> {
+        if self.captures && group {
+            self.push(Inst::Forget)?;
+        }
+        self.emit(a)
     }
 
-    fn set_exit(&mut self, split: usize, exit: usize) {
-        self.prog[split] = Inst::Split(split + 1, exit);
+    /// Sets where a split goes: into the body first, or past it first when lazy (only `find` tells the difference).
+    fn set_exit(&mut self, split: usize, exit: usize, lazy: bool) {
+        self.prog[split] = if lazy { Inst::Split(exit, split + 1) } else { Inst::Split(split + 1, exit) };
     }
 
     fn emit(&mut self, a: &Ast) -> Res<()> {
         match a {
             Ast::Empty => {}
+            Ast::Group(a) => {
+                if self.captures {
+                    self.push(Inst::Start)?;
+                }
+                self.emit(a)?;
+                if self.captures {
+                    self.push(Inst::End)?;
+                }
+            }
             Ast::Char(p) => {
                 self.push(Inst::Char(p.clone()))?;
             }
@@ -389,20 +430,21 @@ impl Compiler {
                         self.emit(it)?;
                         break;
                     }
-                    let split = self.optional(it)?;
+                    let split = self.push(Inst::Split(0, 0))?;
+                    self.emit(it)?;
                     jumps.push(self.push(Inst::Jmp(0))?);
                     let next = self.prog.len();
-                    self.set_exit(split, next);
+                    self.set_exit(split, next, false);
                 }
                 let end = self.prog.len();
                 for j in jumps {
                     self.prog[j] = Inst::Jmp(end);
                 }
             }
-            Ast::Rep { a, min, max } => {
+            Ast::Rep { a, min, max, lazy, group } => {
                 for _ in 0..*min {
                     let before = self.prog.len();
-                    self.emit(a)?;
+                    self.round(a, *group)?;
                     // An empty body adds nothing however often it repeats. MAX_PROGRAM never sees it, so nested
                     // counts of an empty group ("((){100}){100}…") would multiply and never end.
                     if self.prog.len() == before {
@@ -411,19 +453,21 @@ impl Compiler {
                 }
                 let Some(max) = max else {
                     // L: split body, end ; body ; jmp L
-                    let split = self.optional(a)?;
+                    let split = self.push(Inst::Split(0, 0))?;
+                    self.round(a, *group)?;
                     self.push(Inst::Jmp(split))?;
                     let end = self.prog.len();
-                    self.set_exit(split, end);
+                    self.set_exit(split, end, *lazy);
                     return Ok(());
                 };
                 let mut splits = Vec::new();
                 for _ in *min..*max {
-                    splits.push(self.optional(a)?);
+                    splits.push(self.push(Inst::Split(0, 0))?);
+                    self.round(a, *group)?;
                 }
                 let end = self.prog.len();
                 for s in splits {
-                    self.set_exit(s, end);
+                    self.set_exit(s, end, *lazy);
                 }
             }
         }
@@ -435,7 +479,30 @@ impl Compiler {
 #[derive(Debug)]
 pub struct SafeRegex {
     prog: Vec<Inst>,
+    ast: Ast,
+    /// The program that also remembers places, once `find` was asked for one.
+    finder: std::cell::OnceCell<Result<Vec<Inst>, String>>,
+    has_group: bool,
 }
+
+fn compile(ast: &Ast, captures: bool) -> Res<Vec<Inst>> {
+    let mut c = Compiler { prog: Vec::new(), captures };
+    c.emit(ast)?;
+    c.prog.push(Inst::Match);
+    Ok(c.prog)
+}
+
+/// Where a match is, and where the first group in it (`None`: that group took no part), in UTF-16 units.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RegexMatch {
+    /// Start and end of the whole match.
+    pub all: (usize, usize),
+    /// Start and end of the first group.
+    pub group: Option<(usize, usize)>,
+}
+
+/// What a thread of [`SafeRegex::find`] remembers: start of the match, start and end of the group.
+type Places = (usize, usize, Option<usize>);
 
 /// The threads alive at one position, plus the scratch space of the epsilon closure.
 struct Vm<'a> {
@@ -448,6 +515,16 @@ struct Vm<'a> {
 impl Vm<'_> {
     fn word_at(&self, i: Option<usize>) -> bool {
         i.and_then(|i| self.s.get(i)).is_some_and(|c| Class::Word.has(*c))
+    }
+
+    fn holds(&self, kind: Assert, pos: usize) -> bool {
+        let boundary = || self.word_at(pos.checked_sub(1)) != self.word_at(Some(pos));
+        match kind {
+            Assert::Bol => pos == 0,
+            Assert::Eol => pos == self.s.len(),
+            Assert::WordB => boundary(),
+            Assert::NotWordB => !boundary(),
+        }
     }
 
     /// Adds `pc` and its epsilon closure at `pos` to `list`; true when a match is reached.
@@ -464,22 +541,50 @@ impl Vm<'_> {
                 Inst::Jmp(x) => self.stack.push(*x),
                 Inst::Split(x, y) => self.stack.extend([*y, *x]),
                 Inst::Assert(kind) => {
-                    let boundary = || self.word_at(pos.checked_sub(1)) != self.word_at(Some(pos));
-                    let ok = match kind {
-                        Assert::Bol => pos == 0,
-                        Assert::Eol => pos == self.s.len(),
-                        Assert::WordB => boundary(),
-                        Assert::NotWordB => !boundary(),
-                    };
-                    if ok {
+                    if self.holds(*kind, pos) {
                         self.stack.push(pc + 1);
                     }
                 }
                 Inst::Match => matched = true,
                 Inst::Char(_) => list.push(pc),
+                Inst::Start | Inst::End | Inst::Forget => {} // not in a program for `test`
             }
         }
         matched
+    }
+
+    /// `add` for `find`: the threads keep the order in which a backtracking engine would try them, so a match ends the list.
+    fn add_places(
+        &mut self,
+        list: &mut Vec<(usize, Places)>,
+        stack: &mut Vec<(usize, Places)>,
+        first: (usize, Places),
+        pos: usize,
+    ) -> Option<RegexMatch> {
+        stack.clear();
+        stack.push(first);
+        while let Some((pc, at)) = stack.pop() {
+            if self.mark[pc] == pos + 1 {
+                continue;
+            }
+            self.mark[pc] = pos + 1;
+            let (start, from, _) = at;
+            match &self.prog[pc] {
+                Inst::Jmp(x) => stack.push((*x, at)),
+                Inst::Split(x, y) => stack.extend([(*y, at), (*x, at)]),
+                Inst::Start => stack.push((pc + 1, (start, pos, None))),
+                Inst::End => stack.push((pc + 1, (start, from, Some(pos)))),
+                Inst::Forget => stack.push((pc + 1, (start, from, None))),
+                Inst::Assert(kind) => {
+                    if self.holds(*kind, pos) {
+                        stack.push((pc + 1, at));
+                    }
+                }
+                Inst::Match => return Some(RegexMatch { all: (start, pos), group: at.2.map(|end| (from, end)) }),
+                Inst::Char(_) => list.push((pc, at)),
+            }
+        }
+        None
     }
 }
 
@@ -494,11 +599,47 @@ impl SafeRegex {
         if src.len() > MAX_PATTERN {
             return Err("pattern too long".into());
         }
-        let ast = Parser { src, i: 0 }.parse()?;
-        let mut c = Compiler::default();
-        c.emit(&ast)?;
-        c.prog.push(Inst::Match);
-        Ok(Self { prog: c.prog })
+        let mut parser = Parser { src, i: 0, groups: 0 };
+        let ast = parser.parse()?;
+        Ok(Self { prog: compile(&ast, false)?, ast, finder: std::cell::OnceCell::new(), has_group: parser.groups > 0 })
+    }
+
+    /// Whether the pattern has a ( ) group.
+    pub fn has_group(&self) -> bool {
+        self.has_group
+    }
+
+    /// The first match: the leftmost one, and there the one that `RegExp.prototype.exec` prefers.
+    ///
+    /// # Errors
+    /// The pattern is too large with what this has to remember.
+    pub fn find(&self, s: &[u16]) -> Result<Option<RegexMatch>, String> {
+        let prog = self.finder.get_or_init(|| compile(&self.ast, true)).as_ref().map_err(Clone::clone)?;
+        let n = prog.len();
+        let mut vm = Vm { prog, s, mark: vec![0; n], stack: Vec::new() };
+        let (mut now, mut next, mut stack) = (Vec::with_capacity(n), Vec::with_capacity(n), Vec::new());
+        let mut best = vm.add_places(&mut now, &mut stack, (0, (0, 0, None)), 0);
+        for (pos, ch) in s.iter().enumerate() {
+            if now.is_empty() && best.is_some() {
+                break;
+            }
+            next.clear();
+            for &(pc, at) in &now {
+                if matches!(&prog[pc], Inst::Char(p) if p.has(*ch)) {
+                    if let Some(m) = vm.add_places(&mut next, &mut stack, (pc + 1, at), pos + 1) {
+                        // Ahead of every thread behind it; the ones before it go on.
+                        best = Some(m);
+                        break;
+                    }
+                }
+            }
+            // Nothing found yet: a match may also start here, after every one that started before.
+            if best.is_none() {
+                best = vm.add_places(&mut next, &mut stack, (0, (pos + 1, 0, None)), pos + 1);
+            }
+            std::mem::swap(&mut now, &mut next);
+        }
+        Ok(best)
     }
 
     /// Unanchored search over UTF-16 units (`RegExp.prototype.test`). Every thread advances in

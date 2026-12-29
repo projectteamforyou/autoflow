@@ -325,6 +325,101 @@ fn a_pause_while_looking_holds_the_click() {
 }
 
 #[test]
+fn a_pause_while_a_picture_is_looked_for_holds_the_click_beside_it() {
+    /// Takes a moment to look, and finds the picture somewhere else each time.
+    struct Slow(Arc<std::sync::Mutex<Vec<String>>>);
+    impl InputBackend for Slow {
+        fn platform(&self) -> Platform {
+            Platform::Windows
+        }
+        fn perform(&mut self, a: &InputAction, _: &RunControl) -> Result<Value, BackendError> {
+            let mut seen = self.0.lock().unwrap();
+            if let InputAction::Click { target, .. } = a {
+                seen.push(serde_json::to_value(target).unwrap().to_string());
+                return Ok(Value::Null);
+            }
+            seen.push(a.type_name().into());
+            let n = seen.len() as f64;
+            drop(seen);
+            std::thread::sleep(Duration::from_millis(200));
+            Ok(Value::List(vec![Value::Num(n * 100.0), Value::Num(5.0)]))
+        }
+        fn confirm(&mut self, _: &str, _: &RunControl) -> Result<bool, BackendError> {
+            Ok(true)
+        }
+    }
+    let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let flow = mk(json!([{ "id": "c", "type": "click", "target": { "kind": "near", "ref": "a", "dx": 7, "dy": -1 } }]));
+    let (handle, join) =
+        FlowRun::new(flow, Box::new(Slow(Arc::clone(&seen))), RunOptions { skip_countdown: true, ..RunOptions::default() })
+            .spawn()
+            .expect("thread");
+    wait_until(|| !seen.lock().unwrap().is_empty());
+    handle.pause();
+    std::thread::sleep(Duration::from_millis(400));
+    assert_eq!(*seen.lock().unwrap(), ["findImage"], "no click while paused");
+    handle.resume();
+    assert_eq!(join.join().expect("run").status, RunStatus::Completed);
+    assert_eq!(*seen.lock().unwrap(), ["findImage", "findImage", r#"{"kind":"point","space":"screen","x":207.0,"y":4.0}"#]);
+}
+
+#[test]
+fn new_targets_are_checked_like_in_zod() {
+    let doc = |target: serde_json::Value| {
+        json!({ "schemaVersion": "1.0", "id": "f", "name": "t", "createdAt": "2026-10-19T00:00:00.000Z", "updatedAt": "2026-10-19T00:00:00.000Z",
+                "steps": [{ "id": "c", "type": "click", "target": target }] })
+    };
+    let issues = |t: serde_json::Value| -> Vec<String> {
+        autoflow_engine::parse_flow(&doc(t)).err().unwrap_or_default().into_iter().map(|i| i.path).collect()
+    };
+    assert!(issues(json!({ "kind": "calc", "x": "a", "y": "b" })).is_empty());
+    assert!(issues(json!({ "kind": "near", "ref": "a", "dx": -5000, "dy": 5000 })).is_empty());
+    assert_eq!(issues(json!({ "kind": "calc", "x": "a", "y": "b", "space": "window" })), ["steps.0.target.space"]);
+    assert_eq!(issues(json!({ "kind": "calc", "x": "a".repeat(2001), "y": "b" })), ["steps.0.target.x"]);
+    assert_eq!(issues(json!({ "kind": "near", "ref": "a", "dx": -5001, "dy": 5001 })), ["steps.0.target.dx", "steps.0.target.dy"]);
+    assert_eq!(issues(json!({ "kind": "near", "ref": "a", "dx": 1, "dy": 1, "confidence": 0.1 })), ["steps.0.target.confidence"]);
+    for bad in [
+        json!({ "kind": "calc", "x": 1, "y": "b" }),
+        json!({ "kind": "calc", "x": "1" }),
+        json!({ "kind": "near", "ref": "a" }),
+        json!({ "kind": "near", "ref": "a", "dx": 1.5, "dy": 0 }),
+        json!({ "kind": "near", "dx": 1, "dy": 0 }),
+    ] {
+        assert!(!issues(bad.clone()).is_empty(), "{bad}");
+    }
+    // Pixels of a screen of another size: asked about like those of a point.
+    let on_screen = |t| autoflow_engine::engine::uses_screen_coordinates(&autoflow_engine::parse_flow(&doc(t)).unwrap().steps);
+    assert!(on_screen(json!({ "kind": "calc", "x": "1", "y": "1" })));
+    assert!(!on_screen(json!({ "kind": "calc", "x": "1", "y": "1", "space": "normalized" })));
+    assert!(!on_screen(json!({ "kind": "near", "ref": "a", "dx": 1, "dy": 1 })));
+    // Written back as it came.
+    let t = json!({ "kind": "near", "ref": "a", "confidence": 0.8, "display": { "index": 1 }, "dx": 1, "dy": -2 });
+    let flow = autoflow_engine::parse_flow(&doc(t.clone())).unwrap();
+    assert_eq!(serde_json::to_value(flow.steps[0].targets()[0]).unwrap(), t);
+}
+
+#[test]
+fn window_functions_are_refused_where_nothing_can_answer() {
+    use autoflow_engine::capabilities::compatibility;
+    let note = |steps: serde_json::Value, platform| -> Vec<(String, Option<String>)> {
+        compatibility(&mk(steps).steps, platform).into_iter().map(|i| (i.step_id, i.note_key)).collect()
+    };
+    let steps = json!([
+        { "id": "a", "type": "if", "condition": { "expr": "windowOpen(\"x\")" }, "then": [{ "id": "b", "type": "log", "message": "{{ 1 + len(str(windowOpen(\"y\"))) }}" }] },
+        { "id": "c", "type": "setVar", "name": "v", "value": "windowActive(\"x\")" },
+        { "id": "d", "type": "log", "message": "windowOpen(\"x\") {{ \"windowOpen(1)\" }}" },
+        { "id": "e", "type": "drag", "from": { "kind": "point", "x": 1, "y": 1 }, "to": { "kind": "calc", "x": "1", "y": "windowOpen(\"x\") ? 1 : 2" } },
+    ]);
+    let key = |s: &str| Some(s.to_owned());
+    assert_eq!(note(steps.clone(), Platform::Android), ["a", "b", "e"].map(|id| (id.to_owned(), key("cap.windowOpen.android"))));
+    assert_eq!(note(steps.clone(), Platform::Web), ["a", "b", "c", "e"].map(|id| (id.to_owned(), key("cap.sandbox"))));
+    assert!(note(steps, Platform::Windows).is_empty());
+    let near =
+        json!([{ "id": "n", "type": "drag", "from": { "kind": "near", "ref": "a", "dx": 0, "dy": 0 }, "to": { "kind": "current" } }]);
+    assert_eq!(note(near, Platform::Web), [("n".to_owned(), key("cap.native"))]);
+}
+
+#[test]
 fn blocks_unsupported_steps_before_running() {
     let flow = mk(json!([{ "id": "w", "type": "window", "op": "close", "match": { "title": "x" } }]));
     let r = run(flow);
